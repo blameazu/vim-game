@@ -52,6 +52,8 @@ interface LevelBase {
   best: KnownSolution;
   /** Two-step hint: first the direction, then the command. */
   hints: [Localized, Localized];
+  /** Daily puzzles and real tasks: open once this level is finished. */
+  unlockAfter?: string;
 }
 
 /** Move the cursor onto targets, in order. */
@@ -88,4 +90,14 @@ export interface PlayRecord {
   completed: boolean;
   /** 0, 1 or 2 hint steps shown. */
   hintsUsed: number;
+  /** How the level was started. Missing means from the level list. */
+  mode?: PlayMode;
 }
+
+/** Ways to play a level besides the level list. */
+export type PlayMode =
+  | { kind: 'daily'; date: string; tier: DailyTier }
+  | { kind: 'review'; command: string }
+  | { kind: 'task' };
+
+export type DailyTier = 'beginner' | 'advanced';

@@ -1,19 +1,42 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { Key, PlayRecord } from './core/types';
+import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
-import { cheatSheet, coachCommands, saveFinishedPlay } from './core/progress';
+import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay } from './core/progress';
+import { dailyResult, shareText, utcDate } from './core/daily';
+import { applyReview } from './core/review';
 import { LEVELS, levelById, nextLevel } from './levels';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 import { GameScreen } from './ui/GameScreen';
 import { ResultScreen } from './ui/ResultScreen';
 import { CheatSheet } from './ui/CheatSheet';
+import { Home, Tasks } from './ui/Home';
+import { StatsScreen } from './ui/StatsScreen';
+import { ShareBox } from './ui/ShareBox';
 
 type Known = { keys: Key[]; proven: boolean; mine: boolean };
 type Screen =
   | { name: 'select' }
-  | { name: 'play'; levelId: string; attempt: number }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known };
+  | { name: 'stats' }
+  | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
+  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode };
+
+/** Commands the coach may suggest. Extras allow only commands taught before they open. */
+function coachSet(level: Level): Set<string> {
+  const i = LEVELS.indexOf(level);
+  if (i >= 0) return coachCommands(LEVELS, i);
+  const after = LEVELS.findIndex((l) => l.id === level.unlockAfter);
+  const learned = learnedCommands(LEVELS, after);
+  return new Set(level.allowed.filter((c) => learned.has(c)));
+}
+
+function modeLabel(level: Level, mode: PlayMode | undefined): string {
+  const m = strings.modeLabel;
+  if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier);
+  if (mode?.kind === 'review') return m.review(mode.command);
+  if (mode?.kind === 'task') return m.task;
+  return `${LEVELS.indexOf(level) + 1}.`;
+}
 
 function isTouchOnly(): boolean {
   if (typeof matchMedia !== 'function') return false;
@@ -36,45 +59,77 @@ export function App() {
     },
     [store],
   );
-  const record = useCallback((r: PlayRecord) => commit(addRecord(saveRef.current, r)), [commit]);
+  const withMode = (r: PlayRecord, mode: PlayMode | undefined): PlayRecord => (mode ? { ...r, mode } : r);
 
-  const play = useCallback((levelId: string) => {
-    setScreen((s) => ({ name: 'play', levelId, attempt: s.name === 'play' ? s.attempt + 1 : 0 }));
+  const play = useCallback((levelId: string, mode?: PlayMode) => {
+    setScreen((s) => ({ name: 'play', levelId, attempt: s.name === 'play' ? s.attempt + 1 : 0, ...(mode ? { mode } : {}) }));
   }, []);
   const toSelect = useCallback(() => setScreen({ name: 'select' }), []);
+  const today = utcDate(new Date());
 
   let body: React.ReactNode = null;
-  const level = screen.name === 'select' ? undefined : levelById(screen.levelId);
-  if (!level) {
-    body = <LevelSelect levels={LEVELS} save={save} onPlay={play} onReplaceSave={commit} />;
+  const level = screen.name === 'select' || screen.name === 'stats' ? undefined : levelById(screen.levelId);
+  if (screen.name === 'stats') {
+    body = <StatsScreen save={save} today={today} onBack={toSelect} />;
+  } else if (!level) {
+    body = (
+      <LevelSelect
+        levels={LEVELS}
+        save={save}
+        onPlay={(id) => play(id)}
+        onReplaceSave={commit}
+        top={<Home save={save} today={today} onPlay={play} />}
+        bottom={<Tasks save={save} onPlay={play} />}
+        onStats={() => setScreen({ name: 'stats' })}
+      />
+    );
   } else if (screen.name === 'play') {
+    const mode = screen.mode;
     body = (
       <GameScreen
         key={`${level.id}:${screen.attempt}`}
         level={level}
-        levelNumber={LEVELS.indexOf(level) + 1}
-        onComplete={(r) => {
-          const { save: next, known } = saveFinishedPlay(saveRef.current, level, r);
+        levelLabel={modeLabel(level, mode)}
+        onComplete={(raw) => {
+          const r = withMode(raw, mode);
+          let { save: next, known } = saveFinishedPlay(saveRef.current, level, r);
+          next = applyReview(next, r, new Date());
           commit(next);
-          setScreen({ name: 'result', levelId: level.id, record: r, known });
+          setScreen({ name: 'result', levelId: level.id, record: r, known, ...(mode ? { mode } : {}) });
         }}
-        onAbandon={record}
-        onRestart={() => play(level.id)}
+        onAbandon={(r) => commit(addRecord(saveRef.current, withMode(r, mode)))}
+        onRestart={() => play(level.id, mode)}
         onExit={toSelect}
         sidePanel={<CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />}
       />
     );
   } else if (screen.name === 'result') {
-    const next = nextLevel(level.id);
+    const mode = screen.mode;
+    const next = mode ? undefined : nextLevel(level.id);
+    let extra: React.ReactNode = null;
+    if (mode?.kind === 'daily') {
+      const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
+      const url = `${location.origin}${location.pathname}`;
+      extra = <ShareBox text={shareText({ date: mode.date, tier: mode.tier, record: best, level, url })} />;
+    } else if (mode?.kind === 'review') {
+      const good = screen.record.stars === 3 && screen.record.hintsUsed === 0;
+      extra = (
+        <p className="dim" data-testid="review-note">
+          {good ? strings.result.practiceDone : strings.result.practiceAgain}
+        </p>
+      );
+    }
     body = (
       <ResultScreen
         level={level}
         record={screen.record}
-        learned={coachCommands(LEVELS, LEVELS.indexOf(level))}
+        learned={coachSet(level)}
         known={screen.known}
-        hasNext={!!next}
-        onRetry={() => play(level.id)}
-        onNext={() => next && play(next.id)}
+        hasNext={mode ? true : !!next}
+        {...(mode ? { nextLabel: strings.result.home } : {})}
+        extra={extra}
+        onRetry={() => play(level.id, mode)}
+        onNext={() => (mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );

@@ -1,0 +1,241 @@
+import type { Page } from '@playwright/test';
+import { test, expect, pressKeys, unlockLevels, readSave } from './fixtures';
+import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
+import { addDays, dailyPuzzle } from '../src/core/daily';
+import { starsFor } from '../src/core/scoring';
+import { STORAGE_KEY } from '../src/core/storage';
+import type { DailyTier, Level } from '../src/core/types';
+
+const BASE_DATE = '2026-12-07';
+const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
+
+/** A UTC date on which `level` is the daily puzzle of its tier. */
+function dateFor(tier: DailyTier, level: Level): string {
+  for (let i = 0; i < 400; i++) {
+    const d = addDays(BASE_DATE, i);
+    if (dailyPuzzle(POOLS[tier], tier, d).id === level.id) return d;
+  }
+  throw new Error(`no date for ${level.id}`);
+}
+
+async function atDate(page: Page, date: string) {
+  await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
+}
+
+/** Type a path key by key: every key allowed and counted, and the level ends on the last key. */
+async function typePath(page: Page, keys: readonly string[]) {
+  for (let i = 0; i < keys.length - 1; i++) {
+    await pressKeys(page, [keys[i]!]);
+    await expect(page.getByTestId('key-count')).toHaveText(String(i + 1));
+    await expect(page.getByTestId('hint')).not.toContainText('not used');
+    await expect(page.getByTestId('hint')).not.toContainText('does not');
+  }
+  await expect(page.getByTestId('result')).toHaveCount(0);
+  await pressKeys(page, [keys.at(-1)!]);
+  await expect(page.getByTestId('result')).toBeVisible();
+}
+
+function pathsOf(level: Level) {
+  const paths = [{ name: 'recommended', keys: level.recommended.keys }];
+  if (level.best.keys.join('') !== level.recommended.keys.join('')) {
+    paths.push({ name: level.best.proven ? 'shortest' : 'best known', keys: level.best.keys });
+  }
+  return paths;
+}
+
+const tierOf = (l: Level): DailyTier => (DAILY_BEGINNER.includes(l) ? 'beginner' : 'advanced');
+
+// Every daily puzzle, opened from the home screen on its own date, typed live.
+for (const level of [...DAILY_BEGINNER, ...DAILY_ADVANCED]) {
+  for (const path of pathsOf(level)) {
+    test(`${level.id}: ${path.name} path (${path.keys.join('')}) as the daily puzzle`, async ({ page }) => {
+      const tier = tierOf(level);
+      const date = dateFor(tier, level);
+      await atDate(page, date);
+      await unlockLevels(page, LEVELS.length);
+      await page.goto('/');
+      const button = page.getByTestId(`daily-${tier}`);
+      await expect(button).toHaveAttribute('data-level', level.id);
+      await button.click();
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await typePath(page, path.keys);
+      const n = path.keys.length;
+      await expect(page.getByTestId('result-keys')).toHaveText(`${n} ${n === 1 ? 'key' : 'keys'}`);
+      const stars = starsFor(true, n, level.recommended.keys.length);
+      const rec = (await readSave(page)).records.at(-1);
+      expect(rec).toMatchObject({ levelId: level.id, totalKeys: n, stars, completed: true, mode: { kind: 'daily', date, tier } });
+      expect(rec.keys.map((k: { key: string }) => k.key)).toEqual(path.keys);
+      await expect(page.getByTestId('share-text')).toContainText(`daily ${date} (${tier})`);
+    });
+  }
+}
+
+// Every real task, opened from the task list, typed live.
+for (const level of TASKS) {
+  for (const path of pathsOf(level)) {
+    test(`${level.id}: ${path.name} path as a real task`, async ({ page }) => {
+      await unlockLevels(page, LEVELS.findIndex((l) => l.id === level.unlockAfter) + 1);
+      await page.goto('/');
+      await page.getByTestId(`level-${level.id}`).click();
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await typePath(page, path.keys);
+      const rec = (await readSave(page)).records.at(-1);
+      expect(rec).toMatchObject({ levelId: level.id, totalKeys: path.keys.length, completed: true, mode: { kind: 'task' } });
+    });
+  }
+}
+
+test('daily puzzles open after their chapter; the result can be shared without the path', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await atDate(page, BASE_DATE);
+  const beginner = dailyPuzzle(DAILY_BEGINNER, 'beginner', BASE_DATE);
+  // Finished up to chapter 2's last level: beginner opens, advanced stays locked.
+  await unlockLevels(page, LEVELS.findIndex((l) => l.id === 'move-mix') + 1);
+  await page.goto('/');
+  await expect(page.getByTestId('today')).toContainText(BASE_DATE);
+  await expect(page.getByTestId('daily-advanced')).toBeDisabled();
+  await expect(page.getByTestId('daily-advanced')).toContainText('Verbs + motions');
+  await expect(page.getByTestId('level-task-json')).toBeDisabled();
+  await page.screenshot({ path: 'test-results/home.png', fullPage: true });
+
+  await page.getByTestId('daily-beginner').click();
+  await expect(page.getByTestId('game')).toContainText('Daily');
+  await pressKeys(page, beginner.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  const n = beginner.recommended.keys.length;
+  const text = `Vim Path Coach daily ${BASE_DATE} (beginner)\n★★★ ${n} keys · 3 stars at ${n} or fewer\nhttp://localhost:5199/`;
+  await expect(page.getByTestId('share-text')).toHaveText(text);
+  await page.getByTestId('share-copy').click();
+  await expect(page.getByTestId('share')).toContainText('Copied');
+  // The Windows clipboard turns \n into \r\n.
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(text);
+  await page.screenshot({ path: 'test-results/daily-result.png', fullPage: true });
+
+  // The home button (Enter when no button has focus) goes home, where today's puzzle shows as done.
+  await expect(page.getByTestId('next')).toHaveText(/home/);
+  await page.getByTestId('next').click();
+  await expect(page.getByTestId('daily-beginner')).toContainText(`Done today: ★★★ ${n} keys`);
+  // The next UTC day brings a different puzzle.
+  await atDate(page, addDays(BASE_DATE, 1));
+  await page.reload();
+  await expect(page.getByTestId('daily-beginner')).toContainText('Not played yet');
+  await expect(page.getByTestId('daily-beginner')).not.toHaveAttribute('data-level', beginner.id);
+});
+
+test('review explains why a command comes up and schedules it after practice', async ({ page }) => {
+  await atDate(page, BASE_DATE);
+  const level = levelById('find-f')!; // recommended path uses f
+  const i = LEVELS.indexOf(level);
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS.slice(0, i + 1)) best[l.id] = { levelVersion: l.version, stars: 1, keys: 99 };
+  const slow = ['l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l'];
+  const record = {
+    levelId: level.id, levelVersion: level.version, startedAt: `${addDays(BASE_DATE, -1)}T10:00:00.000Z`,
+    keys: slow.map((key, t) => ({ key, t })), totalKeys: slow.length, stars: 1, completed: true, hintsUsed: 0,
+  };
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    [STORAGE_KEY, JSON.stringify({ version: 2, records: [record], best, personalBest: {} })],
+  );
+  await page.goto('/');
+  const item = page.getByTestId('review-f');
+  await expect(item).toContainText('You left out f once');
+  await expect(item).toContainText(`"${level.title.en}"`);
+  await page.screenshot({ path: 'test-results/review.png', fullPage: true });
+  await item.click();
+  await expect(page.getByTestId('game')).toContainText('Review f');
+  // Practice on a level whose recommended path uses f (3 stars, no hint).
+  const played = levelById((await page.getByTestId('game').getAttribute('data-level'))!)!;
+  expect(played.recommended.keys).toContain('f');
+  await pressKeys(page, played.recommended.keys);
+  await expect(page.getByTestId('review-note')).toContainText('come back later');
+  const save = await readSave(page);
+  expect(save.version).toBe(3);
+  expect(save.review.f).toMatchObject({ box: 0, due: addDays(BASE_DATE, 1) });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('review-f')).toHaveCount(0);
+  // Due again tomorrow, with the reason.
+  await atDate(page, addDays(BASE_DATE, 1));
+  await page.reload();
+  await expect(page.getByTestId('review-f')).toContainText('You practiced this yesterday');
+});
+
+test('stats show most used commands, the trend and what to practice', async ({ page }) => {
+  await atDate(page, BASE_DATE);
+  await unlockLevels(page, 3);
+  await page.goto('/');
+  await page.getByTestId('open-stats').click();
+  await expect(page.getByTestId('stats-top')).toContainText('No finished plays yet');
+  await page.getByTestId('stats-back').click();
+  const first = LEVELS[0]!;
+  await page.getByTestId(`level-${first.id}`).click();
+  await pressKeys(page, first.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.keyboard.press('l');
+  await page.getByTestId('open-stats').click();
+  await expect(page.getByTestId('stats')).toContainText('Finished plays: 1');
+  await expect(page.getByTestId('stats-trend')).toContainText('12-07');
+  await expect(page.getByTestId('stats-trend')).toContainText('100% · 1 play');
+  await page.screenshot({ path: 'test-results/stats.png', fullPage: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('level-select')).toBeVisible();
+});
+
+test('stage 2 progress (save version 2) is read: stars, personal bests and the daily unlock', async ({ page }) => {
+  await atDate(page, BASE_DATE);
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS.slice(0, LEVELS.findIndex((x) => x.id === 'move-mix') + 1)) best[l.id] = { levelVersion: l.version, stars: 3, keys: 5 };
+  const v2 = {
+    version: 2,
+    records: [{ levelId: 'move-mix', levelVersion: 1, startedAt: '2026-12-01T00:00:00.000Z', keys: [{ key: 'w', t: 1 }], totalKeys: 1, stars: 3, completed: true, hintsUsed: 0 }],
+    best,
+    personalBest: { search: { levelVersion: levelById('search')!.version, keys: ['/', 'x', '<CR>'] } },
+  };
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    [STORAGE_KEY, JSON.stringify(v2)],
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('level-move-mix').locator('[data-stars]')).toHaveAttribute('data-stars', '3');
+  await expect(page.getByTestId(`level-${LEVELS[LEVELS.findIndex((x) => x.id === 'move-mix') + 1]!.id}`)).toBeEnabled();
+  await expect(page.getByTestId('daily-beginner')).toBeEnabled();
+  // Playing something writes version 3 and keeps everything from version 2.
+  await page.getByTestId('level-move-hjkl').click();
+  await pressKeys(page, levelById('move-hjkl')!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  const save = await readSave(page);
+  expect(save.version).toBe(3);
+  expect(save.records).toHaveLength(2);
+  expect(save.personalBest).toEqual(v2.personalBest);
+  expect(save.review).toEqual({});
+});
+
+test('linewise deletes that reach the last line leave no empty line (like real Vim)', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const text = ['one', '  two', 'three', 'four'];
+  const cases: [string[], string[], { line: number; ch: number }][] = [
+    [['j', 'j', 'd', 'j'], ['one', '  two'], { line: 1, ch: 2 }],
+    [['j', 'j', '2', 'd', 'd'], ['one', '  two'], { line: 1, ch: 2 }],
+    [['j', 'd', 'G'], ['one'], { line: 0, ch: 0 }],
+    [['G', 'd', 'd'], ['one', '  two', 'three'], { line: 2, ch: 0 }],
+    [['d', 'G'], [''], { line: 0, ch: 0 }],
+    [['j', 'd', 'j'], ['one', 'four'], { line: 1, ch: 0 }],
+    [['G', 'd', 'k', 'p'], ['one', '  two', 'three', 'four'], { line: 2, ch: 0 }],
+  ];
+  for (const [keys, want, cursor] of cases) {
+    const frames = await page.evaluate(([t, k]) => (window as any).record({ text: t, start: { line: 0, ch: 0 }, editable: true }, k), [text, keys] as const);
+    expect(frames.at(-1).text, keys.join('')).toEqual(want);
+    expect(frames.at(-1).cursor, keys.join('')).toEqual(cursor);
+  }
+});

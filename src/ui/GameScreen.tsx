@@ -16,7 +16,8 @@ const t = strings.game;
 export interface GameScreenProps {
   level: Level;
   /** 1-based position in the level list, shown in the title. */
-  levelNumber: number;
+  /** Shown before the title: the level number, or the mode ("Daily"). */
+  levelLabel: string;
   onComplete: (record: PlayRecord) => void;
   /** Called when an unfinished attempt with at least one key ends. */
   onAbandon: (record: PlayRecord) => void;
@@ -32,7 +33,7 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 /** Delay before the result screen, so the player sees the last move land. */
 const FINISH_DELAY_MS = 600;
 
-export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestart, onExit, sidePanel }: GameScreenProps) {
+export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel }: GameScreenProps) {
   const [keys, setKeys] = useState<KeyStroke[]>([]);
   const [goalsDone, setGoalsDone] = useState(0);
   const [mode, setMode] = useState<EngineMode>('normal');
@@ -191,13 +192,13 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
   const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
-    <main className="game" data-testid="game">
+    <main className="game" data-testid="game" data-level={level.id}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.levels}
         </button>
         <h1 className="game-title">
-          <span className="dim">{levelNumber}.</span> {loc(level.title)}
+          <span className="dim">{levelLabel}</span> {loc(level.title)}
         </h1>
         <span className="header-actions">
           <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">

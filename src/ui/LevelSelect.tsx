@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '../core/types';
-import { exportSave, parseExport, type SaveData } from '../core/storage';
+import { emptySave, exportSave, parseExport, type SaveData } from '../core/storage';
 import { bestStars, cheatSheet, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
@@ -13,11 +13,16 @@ export interface LevelSelectProps {
   save: SaveData;
   onPlay: (id: string) => void;
   onReplaceSave: (data: SaveData) => void;
+  /** Panels shown above the chapters (daily, review). */
+  top?: ReactNode;
+  /** Panels shown after the chapters (real tasks). */
+  bottom?: ReactNode;
+  onStats?: () => void;
 }
 
 type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
 
-export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats }: LevelSelectProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -55,6 +60,7 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelect
 
   return (
     <main className="select" data-testid="level-select">
+      {top}
       {chapters.map((ch) => (
         <section key={ch} className="chapter" aria-labelledby={`ch-${ch}`}>
           <h2 id={`ch-${ch}`} className="panel-title">
@@ -102,6 +108,8 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelect
         </section>
       ))}
 
+      {bottom}
+
       <CheatSheet entries={cheatSheet(levels, save)} />
 
       <section className="panel" aria-labelledby="progress-h">
@@ -109,6 +117,11 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelect
           {t.progress}
         </h2>
         <div className="actions">
+          {onStats && (
+            <button type="button" className="btn btn-primary" onClick={onStats} data-testid="open-stats">
+              {strings.home.stats}
+            </button>
+          )}
           <button type="button" className="btn" onClick={doExport} data-testid="export">
             {t.export}
           </button>
@@ -142,7 +155,7 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelect
                 data-testid="confirm-yes"
                 onClick={() => {
                   if (confirm.kind === 'reset') {
-                    onReplaceSave({ version: 2, records: [], best: {}, personalBest: {} });
+                    onReplaceSave(emptySave());
                     setMessage(t.resetDone);
                   } else {
                     onReplaceSave(confirm.data);

@@ -1,0 +1,150 @@
+import type { DailyTier, Level, PlayMode } from '../core/types';
+import type { SaveData } from '../core/storage';
+import { dailyPuzzle, dailyResult } from '../core/daily';
+import { reviewQueue } from '../core/review';
+import { bestStars, isUnlocked } from '../core/progress';
+import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
+import { loc, strings } from '../i18n';
+import { Stars } from './Stars';
+import { CodeText } from './CodeText';
+
+const t = strings.home;
+const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
+
+/** Extras open once their `unlockAfter` level is finished. */
+export function extraOpen(level: Level, save: SaveData): boolean {
+  return !level.unlockAfter || !!save.best[level.unlockAfter];
+}
+
+function chapterName(levelId: string | undefined): string {
+  const l = levelId ? levelById(levelId) : undefined;
+  return l ? (strings.chapters[l.chapter] ?? '') : '';
+}
+
+/** Main levels the player may open (for review practice). */
+export function openLevels(save: SaveData): Level[] {
+  return LEVELS.filter((_, i) => isUnlocked(LEVELS, i, save));
+}
+
+export interface HomeProps {
+  save: SaveData;
+  today: string;
+  onPlay: (id: string, mode: PlayMode) => void;
+}
+
+/** Daily challenge and review, shown above the level list. */
+export function Home({ save, today, onPlay }: HomeProps) {
+  const queue = reviewQueue(save, openLevels(save), levelById, today);
+  return (
+    <>
+      <section className="panel" aria-labelledby="today-h" data-testid="today">
+        <h2 id="today-h" className="panel-title">
+          {t.today(today)}
+        </h2>
+        <p className="dim small">{t.todayHelp}</p>
+        <div className="extra-grid">
+          {(['beginner', 'advanced'] as const).map((tier) => {
+            const level = dailyPuzzle(POOLS[tier], tier, today);
+            const open = extraOpen(level, save);
+            const done = dailyResult(save, today, tier);
+            return (
+              <button
+                key={tier}
+                type="button"
+                className="level-card extra-card"
+                disabled={!open}
+                onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
+                data-testid={`daily-${tier}`}
+                data-level={level.id}
+              >
+                <span className="level-name">
+                  {t.tier[tier]}: {loc(level.title)}
+                  <span className="level-keys">
+                    {!open ? `🔒 ${t.dailyLocked(chapterName(level.unlockAfter))}` : done ? `✓ ${t.dailyDone(done.stars, done.totalKeys)}` : t.dailyOpen}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="review-h" data-testid="review">
+        <h2 id="review-h" className="panel-title">
+          {t.review}
+        </h2>
+        {queue.length === 0 ? (
+          <p className="dim">{t.reviewEmpty}</p>
+        ) : (
+          <ul className="review-list">
+            {queue.map((item) => {
+              const level = levelById(item.levelId)!;
+              const why =
+                item.reason.kind === 'missed'
+                  ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                  : t.reviewDue(item.reason.daysSince);
+              return (
+                <li key={item.command}>
+                  <button
+                    type="button"
+                    className="level-card extra-card"
+                    onClick={() => onPlay(level.id, { kind: 'review', command: item.command })}
+                    data-testid={`review-${item.command}`}
+                  >
+                    <span className="level-name">
+                      <span>
+                        <CodeText text={t.reviewItem(item.command)} />
+                      </span>
+                      <span className="review-why" data-testid="review-why">
+                        <CodeText text={why} />
+                      </span>
+                      <span className="level-keys">{t.reviewIn(loc(level.title))}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+    </>
+  );
+}
+
+/** Real tasks, shown after the chapters. */
+export function Tasks({ save, onPlay }: Omit<HomeProps, 'today'>) {
+  return (
+    <section className="panel" aria-labelledby="tasks-h" data-testid="tasks">
+      <h2 id="tasks-h" className="panel-title">
+        {t.tasks}
+      </h2>
+      <p className="dim small">{t.tasksHelp}</p>
+      <ol className="level-list">
+        {TASKS.map((level) => {
+          const open = extraOpen(level, save);
+          const stars = bestStars(level, save);
+          return (
+            <li key={level.id}>
+              <button
+                type="button"
+                className="level-card"
+                disabled={!open}
+                onClick={() => onPlay(level.id, { kind: 'task' })}
+                data-testid={`level-${level.id}`}
+                title={open ? undefined : t.taskLocked(chapterName(level.unlockAfter))}
+              >
+                <span className="level-num">✎</span>
+                <span className="level-name">
+                  {loc(level.title)}
+                  <span className="level-keys">{open ? loc(level.intro[0]!) : t.taskLocked(chapterName(level.unlockAfter))}</span>
+                </span>
+                <span className="level-meta">{open ? <Stars count={stars} label={strings.select.starsLabel(stars)} /> : <span className="dim">🔒</span>}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

@@ -47,6 +47,58 @@ export const en = {
     cancel: 'Cancel',
   },
 
+  home: {
+    today: (date: string) => `Today (${date}, UTC)`,
+    todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
+    tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,
+    dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
+    dailyDone: (stars: number, keys: number) => `Done today: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
+    dailyOpen: 'Not played yet today',
+    review: 'Review',
+    reviewEmpty: 'Nothing to review right now. Finish more levels and come back tomorrow.',
+    reviewItem: (cmd: string) => `Practice ${k(cmd)}`,
+    reviewMissed: (cmd: string, n: number, title: string) =>
+      `You left out ${k(cmd)} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
+    reviewDue: (days: number) =>
+      `You practiced this ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}. A quick check keeps it fresh.`,
+    reviewIn: (title: string) => `Level: ${title}`,
+    tasks: 'Real tasks',
+    tasksHelp: 'Everyday edits, like the ones you will meet at work.',
+    taskLocked: (chapter: string) => `Finish the chapter "${chapter}" first.`,
+    stats: 'Stats',
+    play: 'Play',
+  },
+
+  modeLabel: {
+    daily: (tier: string) => `Daily · ${tier} ·`,
+    review: (cmd: string) => `Review ${cmd} ·`,
+    task: 'Task ·',
+  },
+
+  stats: {
+    heading: 'Your stats',
+    back: '← Home',
+    finished: (n: number) => `Finished plays: ${n}`,
+    top: 'Most used commands',
+    topEmpty: 'No finished plays yet.',
+    uses: (n: number) => plural(n, 'time', 'times'),
+    trend: 'Last 7 days',
+    trendHelp: 'Efficiency: recommended keys divided by your keys (100% = as short as recommended).',
+    plays: (n: number) => plural(n, 'play', 'plays'),
+    noPlays: 'no plays',
+    practice: 'Practice these next',
+    practiceEmpty: 'Nothing stands out yet. Keep playing!',
+    practiceWhy: (cmd: string, what: string) => `${k(cmd)} ${what}.`,
+  },
+
+  share: {
+    heading: 'Share your result',
+    copy: 'Copy result',
+    copied: 'Copied! Paste it anywhere.',
+    copyFailed: 'Could not copy. Select the text above and copy it yourself.',
+    note: 'The text shows your keys and stars, not your path, so it does not spoil the puzzle.',
+  },
+
   cheat: {
     heading: 'Cheat sheet: commands you learned',
     empty: 'Finish a level to fill this list.',
@@ -104,6 +156,9 @@ export const en = {
     next: 'Next level (Enter)',
     levels: 'Levels (L)',
     allDone: 'You finished every level!',
+    home: 'Back to home (Enter)',
+    practiceDone: 'Practice done. It will come back later to check it stuck.',
+    practiceAgain: 'Practice saved. This one comes back tomorrow.',
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',
     nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${keysText(keys)} or fewer.`,
     replayHint: 'Highlighted keys are the part the coach talks about.',

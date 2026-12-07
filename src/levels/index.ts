@@ -3,6 +3,11 @@ import { STAGE1_LEVELS } from './stage1';
 import { CH0 } from './ch0-survival';
 import { CH1, CH2_CARET, CH3, CH4 } from './ch1-4-moves';
 import { CH5, CH6, CH7, CH8 } from './ch5-8-edits';
+import { DAILY_POOL } from './daily';
+import { TASKS } from './tasks';
+
+export { DAILY_POOL, DAILY_BEGINNER, DAILY_ADVANCED } from './daily';
+export { TASKS } from './tasks';
 
 const [hjkl, wb, e, zeroDollar, mix] = STAGE1_LEVELS as [Level, Level, Level, Level, Level];
 
@@ -24,8 +29,13 @@ export const LEVELS: readonly Level[] = [
   ...CH8,
 ];
 
+/** Every playable level: the main path, the daily pool and the real tasks. */
+export const ALL_LEVELS: readonly Level[] = [...LEVELS, ...DAILY_POOL, ...TASKS];
+
+const BY_ID = new Map(ALL_LEVELS.map((l) => [l.id, l]));
+
 export function levelById(id: string): Level | undefined {
-  return LEVELS.find((l) => l.id === id);
+  return BY_ID.get(id);
 }
 
 export function nextLevel(id: string): Level | undefined {

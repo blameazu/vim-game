@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
 import { coachWhy } from './coachText';
@@ -21,12 +21,16 @@ export interface ResultScreenProps {
   /** Best known path before this play. */
   known: { keys: Key[]; proven: boolean; mine: boolean };
   hasNext: boolean;
+  /** Text for the next button, when it does not go to the next level. */
+  nextLabel?: string;
+  /** Extra panels after the coach (share box, review note). */
+  extra?: ReactNode;
   onRetry: () => void;
   onNext: () => void;
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, known, hasNext, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, known, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(
@@ -152,6 +156,8 @@ export function ResultScreen({ level, record, learned, known, hasNext, onRetry, 
         )}
       </section>
 
+      {extra}
+
       <div className="replays">
         <Replay
           level={level}
@@ -185,7 +191,7 @@ export function ResultScreen({ level, record, learned, known, hasNext, onRetry, 
         </button>
         {hasNext ? (
           <button type="button" className="btn btn-primary" onClick={onNext} data-testid="next">
-            {t.next}
+            {nextLabel ?? t.next}
           </button>
         ) : (
           <span className="all-done">{t.allDone}</span>

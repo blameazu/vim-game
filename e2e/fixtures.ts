@@ -8,7 +8,7 @@ export const test = base.extend<{ errors: string[] }>({
     async ({ page }, use) => {
       const errors: string[] = [];
       page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text());
+        if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
       });
       page.on('pageerror', (e) => errors.push(String(e)));
       await use(errors);

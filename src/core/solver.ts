@@ -52,21 +52,23 @@ export function solveShortest(
   const keyOf = (s: CursorState, goal: number) =>
     `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${useSearch ? s.lastSearch ?? '' : ''},${goal}`;
 
-  const edges = (s: CursorState): MotionCommand[] => {
-    const out: MotionCommand[] = [];
+  // Each edge carries the state it leads to, so no motion is computed twice.
+  type Edge = { cmd: MotionCommand; ns: CursorState };
+  const edges = (s: CursorState): Edge[] => {
+    const out: Edge[] = [];
     const line = lines[s.line]!;
     for (const m of MOTIONS) {
       if (!A.has(m)) continue;
-      out.push({ motion: m });
+      let prev = applyMotion(lines, s, { motion: m });
+      out.push({ cmd: { motion: m }, ns: prev });
       if (!counts || m === '0' || m === '%') continue;
       const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' ? lines.length : 200;
-      let prev = applyMotion(lines, s, { motion: m });
       const step = REPEATABLE.has(m);
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
         // A count on these motions is the same as pressing them k times (checked in tests).
         const r = step ? applyMotion(lines, prev, { motion: m }) : applyMotion(lines, s, { motion: m, count: k });
         if (m !== 'G' && m !== 'gg' && samePos(r, prev)) break;
-        out.push({ motion: m, count: k });
+        out.push({ cmd: { motion: m, count: k }, ns: r });
         prev = r;
       }
     }
@@ -75,19 +77,24 @@ export function solveShortest(
       const chars = useFind ? docChars : [...new Set(line)];
       for (const c of chars) {
         // A find that does not move only resets ; and , which is never cheaper than finding later.
-        if (samePos(applyMotion(lines, s, { motion: f, char: c }), s)) continue;
-        out.push({ motion: f, char: c });
-        if (!counts) continue;
         let prev = applyMotion(lines, s, { motion: f, char: c });
+        if (samePos(prev, s)) continue;
+        out.push({ cmd: { motion: f, char: c }, ns: prev });
+        if (!counts) continue;
         for (let k = 2; k <= line.length; k++) {
           const r = applyMotion(lines, s, { motion: f, char: c, count: k });
           if (samePos(r, prev) || samePos(r, s)) break;
-          out.push({ motion: f, char: c, count: k });
+          out.push({ cmd: { motion: f, char: c, count: k }, ns: r });
           prev = r;
         }
       }
     }
-    if (A.has('/')) for (const p of opts.searchPatterns ?? []) out.push({ motion: '/', pattern: p });
+    if (A.has('/')) {
+      for (const p of opts.searchPatterns ?? []) {
+        const cmd: MotionCommand = { motion: '/', pattern: p };
+        out.push({ cmd, ns: applyMotion(lines, s, cmd) });
+      }
+    }
     return out;
   };
 
@@ -121,8 +128,7 @@ export function solveShortest(
         const keys = cmds.flatMap(motionKeys);
         return { keys, length: keys.length, proven: !exceeded && !A.has('/') };
       }
-      for (const cmd of edges(s)) {
-        const ns = applyMotion(lines, s, cmd);
+      for (const { cmd, ns } of edges(s)) {
         const ng = samePos(ns, goals[goal]!) ? goal + 1 : goal;
         const nk = keyOf(ns, ng);
         const nc = cost + motionKeys(cmd).length;

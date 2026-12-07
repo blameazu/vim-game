@@ -1,13 +1,12 @@
 // Prints the solver result for every move level. Usage: npx vite-node scripts/solve.ts [id]
-import { CH1, CH2_CARET, CH3, CH4 } from '../src/levels/ch1-4-moves';
-import { STAGE1_LEVELS } from '../src/levels/stage1';
+import { ALL_LEVELS } from '../src/levels';
 import { solveLevel } from '../src/core/solver';
 import { simulate } from '../src/core/motions';
 import { goalProgress } from '../src/core/goals';
 
 const only = process.argv[2];
-for (const l of [...STAGE1_LEVELS, ...CH1, CH2_CARET, ...CH3, ...CH4]) {
-  if (l.kind !== 'move' || (only && l.id !== only)) continue;
+for (const l of ALL_LEVELS) {
+  if (l.kind !== 'move' || (only && l.id !== only && !l.id.startsWith(only))) continue;
   const t0 = Date.now();
   const s = solveLevel(l);
   const frames = simulate(l.text, l.start, l.recommended.keys);

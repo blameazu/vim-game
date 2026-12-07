@@ -1,6 +1,6 @@
-import type { Key, PlayRecord } from './types';
+import type { DailyTier, Key, PlayMode, PlayRecord } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const STORAGE_KEY = 'vim-path-coach/save';
 /** Keep the newest records only, so localStorage never fills up. */
 export const MAX_RECORDS = 1000;
@@ -17,15 +17,26 @@ export interface PersonalBest {
   keys: Key[];
 }
 
+/** Spaced-repetition state for one command (a Leitner box). */
+export interface ReviewCard {
+  /** 0 = new or just failed; higher boxes wait longer. */
+  box: number;
+  /** UTC date (YYYY-MM-DD) when the command should be practiced again. */
+  due: string;
+  /** When it was last practiced (ISO time). */
+  last: string;
+}
+
 export interface SaveData {
   version: typeof SAVE_VERSION;
   records: PlayRecord[];
   best: Record<string, BestResult>;
   personalBest: Record<string, PersonalBest>;
+  review: Record<string, ReviewCard>;
 }
 
 export function emptySave(): SaveData {
-  return { version: SAVE_VERSION, records: [], best: {}, personalBest: {} };
+  return { version: SAVE_VERSION, records: [], best: {}, personalBest: {}, review: {} };
 }
 
 /** Minimal Storage interface so tests can pass a fake. */
@@ -57,7 +68,31 @@ function readRecord(x: unknown): PlayRecord | null {
     stars: r.stars,
     completed: r.completed,
     hintsUsed: typeof r.hintsUsed === 'number' ? r.hintsUsed : 0,
+    ...(readMode(r.mode) ? { mode: readMode(r.mode)! } : {}),
   };
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function readMode(x: unknown): PlayMode | null {
+  const m = obj(x);
+  if (!m) return null;
+  if (m.kind === 'daily' && typeof m.date === 'string' && DATE.test(m.date) && (m.tier === 'beginner' || m.tier === 'advanced'))
+    return { kind: 'daily', date: m.date, tier: m.tier as DailyTier };
+  if (m.kind === 'review' && typeof m.command === 'string') return { kind: 'review', command: m.command };
+  if (m.kind === 'task') return { kind: 'task' };
+  return null;
+}
+
+function readReview(x: unknown): Record<string, ReviewCard> {
+  const out: Record<string, ReviewCard> = {};
+  for (const [cmd, c] of Object.entries(obj(x) ?? {})) {
+    const v = obj(c);
+    if (v && typeof v.box === 'number' && typeof v.due === 'string' && DATE.test(v.due) && typeof v.last === 'string') {
+      out[cmd] = { box: Math.max(0, Math.min(4, Math.floor(v.box))), due: v.due, last: v.last };
+    }
+  }
+  return out;
 }
 
 function readBest(x: unknown): Record<string, BestResult> {
@@ -88,6 +123,7 @@ function readPersonal(x: unknown): Record<string, PersonalBest> {
  *
  * v1 (stage 1): records without hintsUsed, no personalBest.
  * v2 (stage 2): hintsUsed on records, personalBest.
+ * v3 (stage 3): mode on records (daily, review, task), review cards.
  */
 export function migrate(raw: unknown): SaveData {
   const data = obj(raw);
@@ -95,9 +131,17 @@ export function migrate(raw: unknown): SaveData {
   const records = (Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r);
   switch (data.version) {
     case 1:
-      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {} };
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {}, review: {} };
     case 2:
-      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: readPersonal(data.personalBest) };
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: readPersonal(data.personalBest), review: {} };
+    case 3:
+      return {
+        version: SAVE_VERSION,
+        records,
+        best: readBest(data.best),
+        personalBest: readPersonal(data.personalBest),
+        review: readReview(data.review),
+      };
     default:
       return emptySave();
   }
@@ -108,7 +152,7 @@ export function parseExport(text: string): SaveData | null {
   try {
     const raw = JSON.parse(text) as unknown;
     const v = obj(raw)?.version;
-    if (v !== 1 && v !== 2) return null;
+    if (v !== 1 && v !== 2 && v !== 3) return null;
     return migrate(raw);
   } catch {
     return null;
@@ -155,6 +199,10 @@ export function addRecord(data: SaveData, record: PlayRecord): SaveData {
     if (better) best[record.levelId] = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
   }
   return { ...data, records, best };
+}
+
+export function setReviewCard(data: SaveData, command: string, card: ReviewCard): SaveData {
+  return { ...data, review: { ...data.review, [command]: card } };
 }
 
 export function setPersonalBest(data: SaveData, levelId: string, pb: PersonalBest): SaveData {

@@ -28,6 +28,9 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   (codemirror-vim stops at the start of the last line).
  * - Undo uses the game's own per-command undo steps (src/editor/undo.ts), so
  *   `u` undoes one whole command, the same way no matter how fast you type.
+ * - A linewise delete that reaches the last line (`dj`, `2dd`, `dG` near the
+ *   end) removes those lines completely, like real Vim (codemirror-vim only
+ *   handles `dd` on the last line and leaves an empty line otherwise).
  * - `:wq` exists and tells the level it ran.
  *
  * src/core/motions.ts models the same motions for the solver.
@@ -66,6 +69,44 @@ export function patchVim(): void {
 
   V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any) {
     return paragraphMotion(cm, head, motionArgs, Pos);
+  });
+
+  V.defineOperator('delete', (cm: any, args: any, ranges: any[]) => {
+    const vim = cm.state.vim;
+    let text: string;
+    let finalHead: { line: number; ch: number };
+    if (!vim.visualBlock) {
+      let anchor = ranges[0].anchor;
+      const head = ranges[0].head;
+      const last = cm.lastLine();
+      const reachesEnd = head.line > last || (head.line === last && head.ch >= cm.getLine(last).length);
+      let tookNewline = false;
+      if (args.linewise && reachesEnd && anchor.ch === 0 && anchor.line > cm.firstLine()) {
+        // Take the newline before the first deleted line, so no empty line is left behind.
+        anchor = new Pos(anchor.line - 1, cm.getLine(anchor.line - 1).length);
+        tookNewline = true;
+      }
+      text = cm.getRange(anchor, head);
+      cm.replaceRange('', anchor, head);
+      // The register holds the lines themselves, as if the newline came after them.
+      if (tookNewline) text = text.slice(1) + '\n';
+      finalHead = anchor;
+      if (args.linewise) {
+        const line: string = cm.getLine(anchor.line);
+        const first = line.search(/\S/);
+        finalHead = new Pos(anchor.line, first === -1 ? line.length : first);
+      }
+    } else {
+      text = cm.getSelection();
+      cm.replaceSelections(ranges.map(() => ''));
+      const a = ranges[0].anchor;
+      const h = ranges[0].head;
+      finalHead = a.line < h.line || (a.line === h.line && a.ch < h.ch) ? a : h;
+    }
+    V.getRegisterController().pushText(args.registerName, 'delete', text, args.linewise, vim.visualBlock);
+    const line = Math.min(Math.max(finalHead.line, cm.firstLine()), cm.lastLine());
+    const len: number = cm.getLine(line).length;
+    return new Pos(line, Math.max(0, Math.min(finalHead.ch, len - 1)));
   });
 
   const commands = (CodeMirror as any).commands;

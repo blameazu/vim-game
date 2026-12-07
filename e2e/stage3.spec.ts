@@ -99,6 +99,7 @@ test('daily puzzles open after their chapter; the result can be shared without t
   await page.screenshot({ path: 'test-results/home.png', fullPage: true });
 
   await page.getByTestId('daily-beginner').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('game')).toContainText('Daily');
   await pressKeys(page, beginner.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -148,6 +149,7 @@ test('review explains why a command comes up and schedules it after practice', a
   await expect(item).toContainText(`"${level.title.en}"`);
   await page.screenshot({ path: 'test-results/review.png', fullPage: true });
   await item.click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('game')).toContainText('Review f');
   // Practice on a level whose recommended path uses f (3 stars, no hint).
   const played = levelById((await page.getByTestId('game').getAttribute('data-level'))!)!;
@@ -174,6 +176,7 @@ test('stats show most used commands, the trend and what to practice', async ({ p
   await page.getByTestId('stats-back').click();
   const first = LEVELS[0]!;
   await page.getByTestId(`level-${first.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await page.keyboard.press('l');
@@ -211,6 +214,7 @@ test('stage 2 progress (save version 2) is read: stars, personal bests and the d
   await expect(page.getByTestId('daily-beginner')).toBeEnabled();
   // Playing something writes version 3 and keeps everything from version 2.
   await page.getByTestId('level-move-hjkl').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, levelById('move-hjkl')!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   const save = await readSave(page);
@@ -238,4 +242,18 @@ test('linewise deletes that reach the last line leave no empty line (like real V
     expect(frames.at(-1).text, keys.join('')).toEqual(want);
     expect(frames.at(-1).cursor, keys.join('')).toEqual(cursor);
   }
+});
+
+test('home offers to start or continue the main path and counts down to the next dailies', async ({ page }) => {
+  await atDate(page, BASE_DATE);
+  await page.goto('/');
+  await expect(page.getByTestId('continue')).toHaveText(`Start: 1. ${LEVELS[0]!.title.en}`);
+  await expect(page.getByTestId('next-daily')).toHaveText('Next ones in 12 h 0 min.');
+  await page.evaluate(() => localStorage.clear());
+  await unlockLevels(page, 3);
+  await page.reload();
+  await expect(page.getByTestId('continue')).toHaveText(`Continue: 4. ${LEVELS[3]!.title.en}`);
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('game')).toHaveAttribute('data-level', LEVELS[3]!.id);
 });

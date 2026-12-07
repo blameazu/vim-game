@@ -71,6 +71,14 @@ self.addEventListener('fetch', (event) => {
 
 export default defineConfig({
   plugins: [react(), serviceWorker()],
+  build: {
+    rollupOptions: {
+      output: {
+        // The editor libraries load only when a level starts.
+        manualChunks: (id) => (/node_modules[\/](@codemirror|@replit|@lezer|style-mod|w3c-keyname|crelt)/.test(id) ? 'editor' : undefined),
+      },
+    },
+  },
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',

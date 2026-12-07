@@ -54,3 +54,10 @@ export function toPractice(save: SaveData, levelById: (id: string) => Level | un
     .slice(0, max)
     .map((w) => w.command);
 }
+
+/** Daily puzzles finished at least once (each date and tier counts once). */
+export function solvedDailies(save: SaveData): number {
+  const seen = new Set<string>();
+  for (const r of save.records) if (r.completed && r.mode?.kind === 'daily') seen.add(`${r.mode.date}/${r.mode.tier}`);
+  return seen.size;
+}

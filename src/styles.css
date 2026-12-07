@@ -633,3 +633,15 @@ kbd.kbd-new {
   background: var(--accent);
   border-radius: 2px;
 }
+.continue {
+  margin: var(--space-3) 0;
+}
+.btn-big {
+  font-size: 1.05rem;
+  padding: var(--space-2) var(--space-4);
+}
+.plain-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}

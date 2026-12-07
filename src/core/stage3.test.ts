@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, dailyPuzzle, dailyResult, dayNumber, shareText, utcDate } from './daily';
 import { applyReview, INTERVALS, reviewQueue, weaknesses } from './review';
-import { toPractice, topCommands, trend } from './stats';
+import { solvedDailies, toPractice, topCommands, trend } from './stats';
 import { addRecord, emptySave, setReviewCard, type SaveData } from './storage';
 import type { Level, PlayRecord } from './types';
 import { DAILY_ADVANCED, DAILY_BEGINNER } from '../levels';
@@ -146,6 +146,14 @@ describe('stats', () => {
       { date: '2026-12-06', plays: 1, efficiency: 100 },
       { date: '2026-12-07', plays: 2, efficiency: 50 },
     ]);
+  });
+
+  it('counts each solved daily puzzle once', () => {
+    const daily = (date: string, tier: 'beginner' | 'advanced', completed = true) =>
+      play('uses-f', ['f', 'd'], { mode: { kind: 'daily', date, tier }, completed });
+    const s = [daily('2026-12-07', 'beginner'), daily('2026-12-07', 'beginner'), daily('2026-12-07', 'advanced'), daily('2026-12-08', 'beginner', false)]
+      .reduce(addRecord, emptySave());
+    expect(solvedDailies(s)).toBe(2);
   });
 
   it('suggests the commands missed most', () => {

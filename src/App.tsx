@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
 import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay } from './core/progress';
@@ -7,8 +7,9 @@ import { applyReview } from './core/review';
 import { LEVELS, levelById, nextLevel } from './levels';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
-import { GameScreen } from './ui/GameScreen';
-import { ResultScreen } from './ui/ResultScreen';
+// The editor (CodeMirror) is only needed once a level starts: load it then.
+const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
+const ResultScreen = lazy(() => import('./ui/ResultScreen').then((m) => ({ default: m.ResultScreen })));
 import { CheatSheet } from './ui/CheatSheet';
 import { Home, Tasks } from './ui/Home';
 import { StatsScreen } from './ui/StatsScreen';
@@ -49,6 +50,12 @@ export function App() {
   const [storageOk, setStorageOk] = useState(store !== null);
   const [screen, setScreen] = useState<Screen>({ name: 'select' });
   const touchOnly = useMemo(isTouchOnly, []);
+  // Ticks every 30 s so the daily puzzles and countdown change at UTC midnight.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const saveRef = useRef(save);
   const commit = useCallback(
@@ -65,7 +72,7 @@ export function App() {
     setScreen((s) => ({ name: 'play', levelId, attempt: s.name === 'play' ? s.attempt + 1 : 0, ...(mode ? { mode } : {}) }));
   }, []);
   const toSelect = useCallback(() => setScreen({ name: 'select' }), []);
-  const today = utcDate(new Date());
+  const today = utcDate(new Date(now));
 
   let body: React.ReactNode = null;
   const level = screen.name === 'select' || screen.name === 'stats' ? undefined : levelById(screen.levelId);
@@ -78,7 +85,7 @@ export function App() {
         save={save}
         onPlay={(id) => play(id)}
         onReplaceSave={commit}
-        top={<Home save={save} today={today} onPlay={play} />}
+        top={<Home save={save} today={today} now={now} onPlay={play} />}
         bottom={<Tasks save={save} onPlay={play} />}
         onStats={() => setScreen({ name: 'stats' })}
       />
@@ -154,7 +161,7 @@ export function App() {
           ⓘ {strings.storageNotice}
         </p>
       )}
-      {body}
+      <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
     </div>
   );
 }

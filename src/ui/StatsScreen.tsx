@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { SaveData } from '../core/storage';
-import { toPractice, topCommands, trend } from '../core/stats';
-import { levelById } from '../levels';
+import { solvedDailies, toPractice, topCommands, trend } from '../core/stats';
+import { LEVELS, TASKS, levelById } from '../levels';
+import { bestStars } from '../core/progress';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 
@@ -37,7 +38,18 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
         </button>
         <h1 className="game-title">{t.heading}</h1>
       </header>
-      <p>{t.finished(finished)}</p>
+      <section className="panel" aria-labelledby="summary-h" data-testid="stats-summary">
+        <h2 id="summary-h" className="panel-title">
+          {t.summary}
+        </h2>
+        <ul className="plain-list">
+          <li>{t.levels(LEVELS.filter((l) => save.best[l.id]).length, LEVELS.length)}</li>
+          <li>{t.stars(LEVELS.reduce((n, l) => n + bestStars(l, save), 0), LEVELS.length * 3)}</li>
+          <li>{t.tasks(TASKS.filter((l) => save.best[l.id]).length, TASKS.length)}</li>
+          <li>{t.dailies(solvedDailies(save))}</li>
+          <li>{t.finished(finished)}</li>
+        </ul>
+      </section>
 
       <section className="panel" aria-labelledby="practice-h" data-testid="stats-practice">
         <h2 id="practice-h" className="panel-title">

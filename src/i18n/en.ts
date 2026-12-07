@@ -10,6 +10,7 @@ export const en = {
   appTitle: 'Vim Path Coach',
   appTagline: 'Learn Vim with fewer keys.',
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
+  loading: 'Loading…',
   storageNotice: 'Progress cannot be saved in this browser. You can still play.',
 
   chapters: {
@@ -50,6 +51,9 @@ export const en = {
   home: {
     today: (date: string) => `Today (${date}, UTC)`,
     todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
+    nextIn: (h: number, m: number) => `Next ones in ${h > 0 ? `${h} h ` : ''}${m} min.`,
+    continue: 'Continue:',
+    start: 'Start:',
     tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
     dailyDone: (stars: number, keys: number) => `Done today: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
@@ -79,6 +83,11 @@ export const en = {
     heading: 'Your stats',
     back: '← Home',
     finished: (n: number) => `Finished plays: ${n}`,
+    summary: 'Progress',
+    levels: (done: number, total: number) => `Levels finished: ${done} of ${total}`,
+    stars: (got: number, total: number) => `Stars: ${got} of ${total}`,
+    tasks: (done: number, total: number) => `Real tasks finished: ${done} of ${total}`,
+    dailies: (n: number) => `Daily puzzles solved: ${n}`,
     top: 'Most used commands',
     topEmpty: 'No finished plays yet.',
     uses: (n: number) => plural(n, 'time', 'times'),

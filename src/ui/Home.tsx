@@ -2,7 +2,7 @@ import type { DailyTier, Level, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyPuzzle, dailyResult } from '../core/daily';
 import { reviewQueue } from '../core/review';
-import { bestStars, isUnlocked } from '../core/progress';
+import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
@@ -29,19 +29,41 @@ export function openLevels(save: SaveData): Level[] {
 export interface HomeProps {
   save: SaveData;
   today: string;
-  onPlay: (id: string, mode: PlayMode) => void;
+  /** Current time (ms), for the countdown to the next daily puzzles. */
+  now: number;
+  onPlay: (id: string, mode?: PlayMode) => void;
+}
+
+/** "5 h 12 min" until the next UTC midnight. */
+export function untilNextDay(now: number): { h: number; m: number } {
+  const left = Math.max(0, 86_400_000 - (now % 86_400_000));
+  const mins = Math.ceil(left / 60_000);
+  return { h: Math.floor(mins / 60), m: mins % 60 };
 }
 
 /** Daily challenge and review, shown above the level list. */
-export function Home({ save, today, onPlay }: HomeProps) {
+export function Home({ save, today, now, onPlay }: HomeProps) {
   const queue = reviewQueue(save, openLevels(save), levelById, today);
+  const allDone = LEVELS.every((l) => save.best[l.id]);
+  const next = LEVELS[firstUnfinished(LEVELS, save)]!;
+  const started = LEVELS.some((l) => save.best[l.id]);
+  const wait = untilNextDay(now);
   return (
     <>
+      {!allDone && (
+        <div className="continue">
+          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(next.id)} data-testid="continue">
+            {started ? t.continue : t.start} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}
+          </button>
+        </div>
+      )}
       <section className="panel" aria-labelledby="today-h" data-testid="today">
         <h2 id="today-h" className="panel-title">
           {t.today(today)}
         </h2>
-        <p className="dim small">{t.todayHelp}</p>
+        <p className="dim small">
+          {t.todayHelp} <span data-testid="next-daily">{t.nextIn(wait.h, wait.m)}</span>
+        </p>
         <div className="extra-grid">
           {(['beginner', 'advanced'] as const).map((tier) => {
             const level = dailyPuzzle(POOLS[tier], tier, today);
@@ -113,7 +135,7 @@ export function Home({ save, today, onPlay }: HomeProps) {
 }
 
 /** Real tasks, shown after the chapters. */
-export function Tasks({ save, onPlay }: Omit<HomeProps, 'today'>) {
+export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
   return (
     <section className="panel" aria-labelledby="tasks-h" data-testid="tasks">
       <h2 id="tasks-h" className="panel-title">

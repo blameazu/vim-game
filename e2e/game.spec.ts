@@ -110,6 +110,7 @@ test('the game still works when localStorage is blocked', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Progress cannot be saved')).toBeVisible();
   await page.getByTestId(`level-${first.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
 });
@@ -205,6 +206,7 @@ test('beating the best known path is congratulated and saved as a personal best'
 test('export, import and reset progress (with confirmation)', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId(`level-${first.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await page.keyboard.press('l');

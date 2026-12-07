@@ -28,12 +28,14 @@ export function naiveEditPath(level: EditLevel): Key[] | null {
     while (line < i) { keys.push('j'); line++; }
     while (line > i) { keys.push('k'); line--; }
     col = clamp(line, col);
-    const append = p >= from.length && del === 0;
-    const goal = append ? from.length - 1 : p;
+    const goal = Math.min(p, Math.max(0, from.length - 1));
     while (col < goal) { keys.push('l'); col++; }
     while (col > goal) { keys.push('h'); col--; }
     for (let k = 0; k < del; k++) keys.push('x');
     let now = from.slice(0, p) + from.slice(p + del);
+    // x at the line end leaves the cursor on the new last letter: typing then means appending.
+    col = Math.min(col, Math.max(0, now.length - 1));
+    const append = p >= now.length && now.length > 0;
     if (ins) {
       if (append) {
         if (!level.allowed.includes('A')) return null;

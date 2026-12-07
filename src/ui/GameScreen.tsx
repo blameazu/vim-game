@@ -33,6 +33,9 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 /** Delay before the result screen, so the player sees the last move land. */
 const FINISH_DELAY_MS = 600;
 
+/** After this many keys without a hint, mention that hints exist. */
+export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
+
 export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel }: GameScreenProps) {
   const [keys, setKeys] = useState<KeyStroke[]>([]);
   const [goalsDone, setGoalsDone] = useState(0);
@@ -227,6 +230,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
               </li>
             ))}
           </ul>
+        )}
+        {hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
+          <p className="dim small" role="status" data-testid="stuck">
+            {t.stuck}
+          </p>
         )}
         {hintsShown > 0 && (
           <div className="hints" data-testid="hints">

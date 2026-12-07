@@ -118,3 +118,4 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜文字大小設定（小／中／大），存在獨立的 `vim-path-coach/settings`，不放進進度存檔｜設定壞掉不會影響進度；用 CSS variables 套用。
 - 2026-12｜需要使用者決定的事集中在 `docs/questions.md`｜使用者要求自主工作，決策留到醒來再問。
 
+- 2026-12｜卡關提示：沒看提示、鍵數達 max(3×推薦解, 推薦解+15) 時，顯示一行文字提醒 F4 提示和 F2 重來；不改計分｜新手卡住時常不知道有提示可用。

@@ -32,10 +32,7 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
       [setup(), keys, level.recommended.keys] as const,
     );
     // The naive path really edits the text into the target.
-    if (!textEquals(player.at(-1).text, level.target)) {
-      report.push(`${level.id}: naive path did not reach the target`);
-      continue;
-    }
+    expect.soft(textEquals(player.at(-1).text, level.target), `${level.id}: the naive path ${keys.join('')} reaches the target`).toBe(true);
     const r = coach({
       level,
       learned: learnedFor(level),

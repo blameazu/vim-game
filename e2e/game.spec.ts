@@ -317,3 +317,16 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   // Progress is a separate key: changing the size never touches it.
   expect(await page.evaluate(() => localStorage.getItem('vim-path-coach/save'))).toBeNull();
 });
+
+test('after many keys without a hint, the game mentions F4 and F2', async ({ page }) => {
+  const level = LEVELS.find((l) => l.id === 'move-w-b')!;
+  await unlockLevels(page, LEVELS.indexOf(level));
+  await openLevel(page, level.id);
+  const n = Math.max(level.recommended.keys.length * 3, level.recommended.keys.length + 15);
+  await expect(page.getByTestId('stuck')).toHaveCount(0);
+  // Wander without finishing: l then h, again and again.
+  for (let i = 0; i < n; i++) await page.keyboard.press(i % 2 ? 'h' : 'l');
+  await expect(page.getByTestId('stuck')).toContainText('F4');
+  await page.keyboard.press('F4');
+  await expect(page.getByTestId('stuck')).toHaveCount(0);
+});

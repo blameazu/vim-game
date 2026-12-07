@@ -139,6 +139,7 @@ export const en = {
     hint: 'Hint (F4)',
     hintLabel: (n: number) => (n === 1 ? 'Hint:' : 'Command:'),
     hintCap: 'Using a hint means at most 2 stars this time.',
+    stuck: 'Taking a while? F4 shows a hint (at most 2 stars this try), and F2 starts over.',
     levels: 'Levels',
     goalProgress: (done: number, total: number) => `Target ${Math.min(done + 1, total)} of ${total}`,
     stars3: (n: number) => `3 stars: ${keysText(n)} or fewer`,

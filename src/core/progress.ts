@@ -72,3 +72,15 @@ export function saveFinishedPlay(
   }
   return { save: next, known };
 }
+
+/**
+ * What a level is about, for the coach: its new commands, or for practice levels,
+ * challenges, daily puzzles and tasks, the commands its chapter introduced.
+ */
+export function topicCommands(levels: readonly Level[], level: Level): Set<string> {
+  const names = (ls: readonly Level[]) =>
+    ls.flatMap((l) => l.newCommands.flatMap((c) => c.keys.split(' '))).map((k) => (k === '1-9' ? 'count' : k));
+  const own = names([level]);
+  const list = own.length ? own : names(levels.filter((l) => l.chapter === level.chapter));
+  return new Set(list.filter((k) => level.allowed.includes(k)));
+}

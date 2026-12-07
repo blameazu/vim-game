@@ -190,5 +190,7 @@ export function missedCommands(player: readonly Key[], better: readonly Key[], m
   const used = new Set(splitCommands(player).flatMap((c) => c.parts));
   const missed: string[] = [];
   for (const c of splitCommands(better)) for (const p of c.parts) if (!used.has(p) && !missed.includes(p)) missed.push(p);
-  return [...missed.filter((p) => !STEPS.has(p)), ...missed.filter((p) => STEPS.has(p))].slice(0, max);
+  // h j k l only matter when nothing better was missed.
+  const real = missed.filter((p) => !STEPS.has(p));
+  return (real.length ? real : missed).slice(0, max);
 }

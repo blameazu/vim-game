@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coach } from './coach';
 import { simulate } from './motions';
-import { learnedCommands } from './progress';
+import { learnedCommands, topicCommands } from './progress';
 import { splitCommands } from './commands';
 import { solveShortest } from './solver';
 import { ALL_LEVELS, LEVELS } from '../levels';
@@ -32,6 +32,7 @@ describe('coach on a plain h j k l path, every movement level', () => {
         better: { keys: level.recommended.keys, frames: simulate(level.text, level.start, level.recommended.keys) },
         bestLength: level.best.keys.length,
         bestProven: level.best.proven,
+        topic: topicCommands(LEVELS, level),
       });
       const tip = report.tip;
       expect(['segment', 'habit', 'compare']).toContain(tip.kind);
@@ -48,4 +49,14 @@ describe('coach on a plain h j k l path, every movement level', () => {
       expect(text.split(/[.!](\s|$)/).filter((x) => x.trim()).length, text).toBeLessThanOrEqual(6);
     });
   }
+});
+
+describe('topicCommands', () => {
+  const byId = (id: string) => ALL_LEVELS.find((l) => l.id === id)!;
+  it("is a level's new commands, or its chapter's for practice levels, dailies and tasks", () => {
+    expect([...topicCommands(LEVELS, byId('obj-word'))]).toEqual(['iw', 'aw']);
+    expect([...topicCommands(LEVELS, byId('dot-change'))]).toEqual(['.']);
+    expect([...topicCommands(LEVELS, byId('task-rename'))]).toEqual(['.']);
+    expect(topicCommands(LEVELS, byId('daily-a07')).has('c')).toBe(true);
+  });
 });

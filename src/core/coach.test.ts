@@ -211,7 +211,11 @@ describe('coach', () => {
     while (frames.length < keys.length + 1) frames.push({ text: ['message = "Hi, Alice!"'], cursor: { line: 0, ch: 12 }, mode: 'normal' });
     const l = byId('op-till');
     const r = coach({ level: l, learned: learnedFor(l), player: { keys, frames }, better: { keys: l.recommended.keys, frames }, bestLength: 8, bestProven: false });
-    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'repeatX', suggestion: ['d', 'f', 'g'], missed: ['d'] });
-    expect(coachWhy(r.tip, '')).toBe('You did not use `d`, which deletes everything the motion after it moves over.');
+    // f was used, so it is not "missed". The level is about c + t, so the coach names those
+    // (not dfg, which teaches nothing this level is about).
+    expect(r.tip).toMatchObject({ kind: 'compare', missed: ['c', 't'] });
+    expect(coachWhy(r.tip, '')).toBe(
+      'You did not use `c` or `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
+    );
   });
 });

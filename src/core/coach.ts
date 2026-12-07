@@ -58,6 +58,12 @@ export interface CoachInput {
   /** Length of the best known (or proven shortest) path before this play. */
   bestLength: number;
   bestProven: boolean;
+  /** What the level is about (see topicCommands). Defaults to the level's new commands. */
+  topic?: ReadonlySet<string>;
+}
+
+function topicOf(input: CoachInput): ReadonlySet<string> {
+  return input.topic ?? new Set(input.level.newCommands.flatMap((c) => c.keys.split(' ')).map((k) => (k === '1-9' ? 'count' : k)));
 }
 
 /** Split keys into one range per goal (keys pressed while that goal was current). */
@@ -198,6 +204,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
       if (learned.has('d')) {
         const s0 = initialCursor(before.cursor);
         const cmds: MotionCommand[] = MOTION_NAMES.filter((m) => learned.has(m) && !'fFtT;,n'.includes(m)).map((m) => ({ motion: m }));
+        if (learned.has('count')) for (const m of ['w', 'e'] as const) if (learned.has(m)) for (let k = 2; k <= 9; k++) cmds.push({ motion: m, count: k });
         if (learned.has('f')) for (const c of new Set(line)) cmds.push({ motion: 'f', char: c });
         if (learned.has('t')) for (const c of new Set(line)) cmds.push({ motion: 't', char: c });
         for (const cmd of cmds) {
@@ -211,7 +218,12 @@ function habitCandidates(input: CoachInput): Candidate[] {
       }
       // On a tie, prefer d + motion (stable sort): it names what is deleted.
       if (learned.has('count')) options.push([...String(n), 'x']);
-      options.sort((a, b) => a.length - b.length);
+      // Prefer options made of the level's own commands (d$ over d} when the level uses $).
+      const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
+      const foreign = (o: Key[]) => splitCommands(o).flatMap((c) => c.parts).filter((p) => !own.has(p)).length;
+      options.sort((a, b) => a.length - b.length || foreign(a) - foreign(b));
+      const ownBest = options.find((o) => foreign(o) === 0);
+      if (ownBest && ownBest.length < n) options.unshift(ownBest);
       suggestion = options[0] && options[0].length < n ? options[0] : undefined;
     }
     out.push({
@@ -314,14 +326,33 @@ export function coach(input: CoachInput): CoachReport {
   if (p < r || newBest) return { tip: { kind: 'beat', player: p, recommended: r, isShortest, newBest } };
   if (p === r) return { tip: { kind: 'matched', player: p, isShortest } };
 
-  const candidates = habitCandidates(input);
+  const all = habitCandidates(input);
   const seg = segmentCandidate(input);
-  if (seg) candidates.push({ ...seg, saving: seg.saving + 0.5 }); // prefer the path comparison on ties
+  if (seg) all.push({ ...seg, saving: seg.saving + 0.5 }); // prefer the path comparison on ties
+  // Teach what the level is about: skip tips whose missed commands are all outside the
+  // recommended path (9x when the level teaches c). The whole-path comparison remains.
+  const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
+  const candidates = all.filter((c) => {
+    const missed = 'missed' in c.report.tip ? c.report.tip.missed : [];
+    return missed.length === 0 || missed.some((m) => own.has(m));
+  });
   candidates.sort((a, b) => b.saving - a.saving);
+  // Name the level's own topic first among the missed commands.
+  const allMissed = missedCommands(input.player.keys, input.better.keys, 99);
+  const topic = topicOf(input);
+  const missed = [...allMissed.filter((m) => topic.has(m)), ...allMissed.filter((m) => !topic.has(m))].slice(0, 2);
+  const compare: CoachReport = {
+    tip: { kind: 'compare', player: p, recommended: r, betterKeys: [...input.better.keys], missed },
+  };
+  // The level's topic comes first: the best tip that names it, else the whole-path comparison if that does.
+  // Only topic commands this level's recommended path really uses.
+  const fresh = new Set([...topicOf(input)].filter((m) => own.has(m)));
+  const names = (r: CoachReport) => ('missed' in r.tip ? r.tip.missed : []).some((m) => fresh.has(m));
+  const onTopic = candidates.filter((c) => names(c.report) && c.saving > 0);
+  if (onTopic.length) return onTopic[0]!.report;
+  if (names(compare)) return compare;
   const best = candidates[0];
   if (best && best.saving > 0) return best.report;
   if (best && best.report.tip.kind === 'habit') return best.report;
-  return {
-    tip: { kind: 'compare', player: p, recommended: r, betterKeys: [...input.better.keys], missed: missedCommands(input.player.keys, input.better.keys) },
-  };
+  return compare;
 }

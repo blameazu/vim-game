@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
-import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay } from './core/progress';
+import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
 import { LEVELS, TASKS, levelById, nextLevel } from './levels';
@@ -137,6 +137,7 @@ export function App() {
         level={level}
         record={screen.record}
         learned={coachSet(level)}
+        topic={topicCommands(LEVELS, level)}
         known={screen.known}
         hasNext={mode ? true : !!next}
         {...(nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}

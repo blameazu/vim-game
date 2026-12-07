@@ -105,8 +105,9 @@ describe('missedCommands', () => {
     expect(missedCommands(parseKeys('f,;;F,'), parseKeys('f,;;,'))).toEqual([',']);
     expect(missedCommands(parseKeys('llllll'), parseKeys('3w'))).toEqual(['count', 'w']);
     expect(missedCommands(parseKeys('fGi<BS><BS>Hi<Esc>'), parseKeys('fGct,Hi<Esc>'))).toEqual(['c', 't']);
-    // Single steps come last, and nothing is missed when the player used it all.
-    expect(missedCommands(parseKeys('w'), parseKeys('jw$'), 3)).toEqual(['$', 'j']);
+    // Single steps only count when nothing better was missed; nothing is missed when the player used it all.
+    expect(missedCommands(parseKeys('w'), parseKeys('jw$'), 3)).toEqual(['$']);
+    expect(missedCommands(parseKeys('w'), parseKeys('jw'), 3)).toEqual(['j']);
     expect(missedCommands(parseKeys('www'), parseKeys('w'))).toEqual([]);
   });
 });

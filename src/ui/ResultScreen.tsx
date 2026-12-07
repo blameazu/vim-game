@@ -18,6 +18,8 @@ export interface ResultScreenProps {
   level: Level;
   record: PlayRecord;
   learned: ReadonlySet<string>;
+  /** What the level is about; the coach names these first. */
+  topic?: ReadonlySet<string>;
   /** Best known path before this play. */
   known: { keys: Key[]; proven: boolean; mine: boolean };
   hasNext: boolean;
@@ -30,7 +32,7 @@ export interface ResultScreenProps {
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, known, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, topic, known, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(
@@ -53,8 +55,9 @@ export function ResultScreen({ level, record, learned, known, hasNext, nextLabel
         better: { keys: recommended, frames: recFrames },
         bestLength: known.keys.length,
         bestProven: known.proven,
+        ...(topic ? { topic } : {}),
       }),
-    [level, learned, playerKeys, playerFrames, recommended, recFrames, known],
+    [level, learned, topic, playerKeys, playerFrames, recommended, recFrames, known],
   );
   const reduced = usePrefersReducedMotion();
   const maxStep = Math.max(playerKeys.length, recommended.length);

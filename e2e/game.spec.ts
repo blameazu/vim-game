@@ -71,7 +71,7 @@ test('coach explains a wasteful path; keyboard retry and next level work', async
   await pressKeys(page, [...'lllllllllll', 'j', 'w', 'w', 'b', 'b']);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('coach-tip')).toContainText('pressed l 11 times in a row');
-  await expect(page.getByTestId('coach-why')).toContainText('jumps over a whole word');
+  await expect(page.getByTestId('coach-why')).toContainText('w jumps over a whole word at once.');
   await expect(page.locator('.score-row [data-stars]')).toHaveAttribute('data-stars', '1');
   await expect(page.getByTestId('replay-player')).toBeVisible();
   await expect(page.getByTestId('replay-recommended')).toBeVisible();

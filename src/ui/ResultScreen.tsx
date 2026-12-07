@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
+import { coachWhy } from './coachText';
 import { goalProgress } from '../core/goals';
 import { keysForStars } from '../core/scoring';
 import { recordFrames } from '../editor/engine';
@@ -98,7 +99,7 @@ export function ResultScreen({ level, record, learned, known, hasNext, onRetry, 
   });
 
   const tip = report.tip;
-  const why = tip.kind === 'segment' || tip.kind === 'habit' ? strings.coach.why[tip.why] : loc(level.recommended.reason);
+  const why = coachWhy(tip, loc(level.recommended.reason));
   const rec = recommended.length;
   const nextStar =
     record.stars < 3 && record.hintsUsed === 0

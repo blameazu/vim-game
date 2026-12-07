@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyKeyEvent, parseKeys } from './keys';
-import { CommandGate, parseNormal } from './commands';
+import { CommandGate, missedCommands, parseNormal, splitCommands } from './commands';
 
 describe('parseKeys', () => {
   it('splits single keys and named keys', () => {
@@ -83,5 +83,30 @@ describe('CommandGate', () => {
     expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: 'wq' }).ok).toBe(true);
     expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: 'q!' })).toEqual({ ok: false, reason: 'exNotAllowed', command: ':q!' });
     expect(new CommandGate(['x']).feed(':', 'normal').ok).toBe(false);
+  });
+});
+
+describe('splitCommands', () => {
+  it('splits Normal-mode commands and skips typed text', () => {
+    const parts = (k: string) => splitCommands(parseKeys(k)).map((c) => c.parts.join('+'));
+    expect(parts('f,;;F,')).toEqual(['f', ';', ';', 'F']);
+    expect(parts('3wct,Hi<Esc>dd')).toEqual(['count+w', 'c+t', 'dd']);
+    // Letters typed in Insert mode or in the prompt are not commands.
+    expect(parts('iwow<Esc>x')).toEqual(['i', 'x']);
+    expect(parts('/dd<CR>n')).toEqual(['/', 'n']);
+    expect(parts('ciwdog<Esc>daw')).toEqual(['c+iw', 'd+aw']);
+    expect(splitCommands(parseKeys('xfa')).map((c) => [c.from, c.to])).toEqual([[0, 1], [1, 3]]);
+  });
+});
+
+describe('missedCommands', () => {
+  it('lists commands the better path uses that the player did not', () => {
+    expect(missedCommands(parseKeys('F,'), parseKeys(','))).toEqual([',']);
+    expect(missedCommands(parseKeys('f,;;F,'), parseKeys('f,;;,'))).toEqual([',']);
+    expect(missedCommands(parseKeys('llllll'), parseKeys('3w'))).toEqual(['count', 'w']);
+    expect(missedCommands(parseKeys('fGi<BS><BS>Hi<Esc>'), parseKeys('fGct,Hi<Esc>'))).toEqual(['c', 't']);
+    // Single steps come last, and nothing is missed when the player used it all.
+    expect(missedCommands(parseKeys('w'), parseKeys('jw$'), 3)).toEqual(['$', 'j']);
+    expect(missedCommands(parseKeys('www'), parseKeys('w'))).toEqual([]);
   });
 });

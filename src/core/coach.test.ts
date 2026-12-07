@@ -5,6 +5,7 @@ import { simulate, type Frame } from './motions';
 import { learnedCommands } from './progress';
 import { LEVELS } from '../levels';
 import { en } from '../i18n/en';
+import { coachWhy } from '../ui/coachText';
 import type { Key, Level } from './types';
 
 const byId = (id: string) => LEVELS.find((l) => l.id === id)!;
@@ -134,20 +135,83 @@ describe('coach', () => {
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'insertBackspace', count: 6, why: 'cInstead' });
   });
 
-  it('always produces one or two short sentences', () => {
+  it('names the missed technique and explains it', () => {
     const r = run(wb, 'lllllllllll' + 'jwwbb');
-    const tip = en.coach.tip(r.tip);
-    const why = 'why' in r.tip ? en.coach.why[r.tip.why] : '';
-    expect((tip + ' ' + why).split(/[.!](\s|$)/).filter((s) => s.trim()).length).toBeLessThanOrEqual(3);
+    // The player used w later, so it is not "missed": the coach explains why w helps here.
+    expect(r.tip).toMatchObject({ missed: [] });
+    expect(coachWhy(r.tip, '')).toBe(en.coach.why.w);
+    // A player who never pressed w is told it was missing.
+    const never = coach({
+      level: wb,
+      learned: learnedFor(wb),
+      player: path(wb, parseKeys('lllllllllll' + 'jlllllllllhhhhhhhhhh')),
+      better: path(wb, wb.recommended.keys),
+      bestLength: 8,
+      bestProven: true,
+    });
+    expect(never.tip).toMatchObject({ missed: ['w'] });
+    expect(coachWhy(never.tip, '')).toBe('You did not use `w`, which jumps to the start of the next word.');
+  });
+
+  it('on edit levels names the commands the recommended path uses and the player skipped', () => {
+    const l = byId('op-till');
+    const keys = parseKeys('fGi<BS><BS><BS><BS><BS><BS><BS><BS><BS><BS><BS><BS>Hi<Esc>');
+    const frames: Frame[] = keys.map(() => ({ text: l.text, cursor: { line: 0, ch: 0 }, mode: 'normal' }));
+    frames.push({ text: l.kind === 'edit' ? l.target : l.text, cursor: { line: 0, ch: 0 }, mode: 'normal' });
+    const r = coach({
+      level: l,
+      learned: learnedFor(l),
+      player: { keys, frames },
+      better: { keys: l.recommended.keys, frames },
+      bestLength: l.best.keys.length,
+      bestProven: false,
+    });
+    expect(r.tip).toMatchObject({ kind: 'compare', missed: ['c', 't'] });
+    expect(coachWhy(r.tip, '')).toBe(
+      'You did not use `c` or `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
+    );
+  });
+
+  it('keeps the explanation short', () => {
+    for (const [lvl, keys] of [[wb, 'lllllllllll' + 'jwwbb'], [byId('repeat-find'), 'f,;;F,'], [edges, '$' + 'hj' + 'l'.repeat(30) + '0j$']] as const) {
+      const r = run(lvl, keys);
+      const text = en.coach.tip(r.tip) + ' ' + coachWhy(r.tip, '');
+      expect(text.split(/[.!](\s|$)/).filter((x) => x.trim()).length, keys).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('has a plain explanation for every command any level allows', () => {
+    const names = new Set(LEVELS.flatMap((l) => l.allowed).map((a) => (a.startsWith(':') ? ':' : a)));
+    for (const n of names) expect(en.coach.command[n], n).toBeTruthy();
   });
 
   it('explains , as the backward repeat, and does not mistake f, (find a comma) for it', () => {
     const l = byId('repeat-find');
     const r = run(l, 'f,;;F,');
-    expect(r.tip).toMatchObject({ kind: 'segment', goal: 4, betterKeys: [','], why: 'repeatFindBack' });
+    expect(r.tip).toMatchObject({ kind: 'segment', goal: 4, betterKeys: [','], why: 'repeatFindBack', missed: [','] });
+    const why = coachWhy(r.tip, '');
+    expect(why).toBe('You did not use `,`, which repeats your last `f` or `t` jump backward.');
+    expect(why).toContain('backward');
     expect(en.coach.why.repeatFindBack).toContain('backward');
     // f, on its own is a find, not a repeat.
     const f = run(byId('repeat-find'), 'f,lf,;,');
     if (f.tip.kind === 'segment') expect(f.tip.why).not.toBe('repeatFindBack');
+  });
+
+  it('does not claim a command was missed when the player used it elsewhere', () => {
+    const frames: Frame[] = [];
+    let line = 'message = "Good morning, Alice!"';
+    const keys = parseKeys('fG' + 'x'.repeat(12) + 'iHi<Esc>');
+    frames.push({ text: [line], cursor: { line: 0, ch: 0 }, mode: 'normal' }, { text: [line], cursor: { line: 0, ch: 0 }, mode: 'normal' });
+    frames.push({ text: [line], cursor: { line: 0, ch: 11 }, mode: 'normal' });
+    for (let i = 0; i < 12; i++) {
+      line = line.slice(0, 11) + line.slice(12);
+      frames.push({ text: [line], cursor: { line: 0, ch: 11 }, mode: 'normal' });
+    }
+    while (frames.length < keys.length + 1) frames.push({ text: ['message = "Hi, Alice!"'], cursor: { line: 0, ch: 12 }, mode: 'normal' });
+    const l = byId('op-till');
+    const r = coach({ level: l, learned: learnedFor(l), player: { keys, frames }, better: { keys: l.recommended.keys, frames }, bestLength: 8, bestProven: false });
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'repeatX', suggestion: ['d', 'f', 'g'], missed: ['d'] });
+    expect(coachWhy(r.tip, '')).toBe('You did not use `d`, which deletes everything the motion after it moves over.');
   });
 });

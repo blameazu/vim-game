@@ -142,3 +142,53 @@ export class CommandGate {
     this.pending = [];
   }
 }
+
+export interface CommandUse {
+  /** Names as in the allowed list: "w", "count", "c", "t", "dd", "iw", ":", "/". */
+  parts: string[];
+  from: number;
+  to: number;
+}
+
+const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C']);
+
+/**
+ * Split keys into the Normal-mode commands they form. Text typed in Insert mode
+ * or in the : and / prompt is not a command and is skipped.
+ */
+export function splitCommands(keys: readonly Key[]): CommandUse[] {
+  const out: CommandUse[] = [];
+  let mode: GateMode = 'normal';
+  let pending: Key[] = [];
+  let start = 0;
+  keys.forEach((k, i) => {
+    if (mode !== 'normal') {
+      if (k === '<Esc>' || (mode === 'prompt' && k === '<CR>')) mode = 'normal';
+      return;
+    }
+    if (pending.length === 0) start = i;
+    pending = [...pending, k];
+    const r = parseNormal(pending);
+    if (r.status === 'pending') return;
+    pending = [];
+    if (r.status === 'invalid' || r.parts[0] === '<Esc>') return;
+    out.push({ parts: r.parts, from: start, to: i + 1 });
+    const last = r.parts.at(-1)!;
+    if (last === ':' || last === '/') mode = 'prompt';
+    else if (INSERT_ENTRY.has(last) || (r.parts.includes('c') && last !== 'cc')) mode = 'insert';
+  });
+  return out;
+}
+
+const STEPS = new Set(['h', 'j', 'k', 'l']);
+
+/**
+ * Commands the better keys use that the player's keys do not, in the order they
+ * appear. Single steps (h j k l) come last: they are rarely the missing idea.
+ */
+export function missedCommands(player: readonly Key[], better: readonly Key[], max = 2): string[] {
+  const used = new Set(splitCommands(player).flatMap((c) => c.parts));
+  const missed: string[] = [];
+  for (const c of splitCommands(better)) for (const p of c.parts) if (!used.has(p) && !missed.includes(p)) missed.push(p);
+  return [...missed.filter((p) => !STEPS.has(p)), ...missed.filter((p) => STEPS.has(p))].slice(0, max);
+}

@@ -140,6 +140,66 @@ export const en = {
           return `You used ${tip.player} keys. The recommended path uses ${tip.recommended}: ${k(tip.betterKeys)}.`;
       }
     },
+    /** What each command does, as a phrase that follows the command's name. Keys match the allowed list. */
+    command: {
+      h: 'moves one letter left',
+      j: 'moves one line down',
+      k: 'moves one line up',
+      l: 'moves one letter right',
+      w: 'jumps to the start of the next word',
+      b: 'jumps back to the start of a word',
+      e: 'jumps to the end of a word',
+      '0': 'goes to the very start of the line',
+      '^': 'goes to the first letter of the line, after the spaces',
+      $: 'goes to the end of the line',
+      f: 'jumps right to the letter you type after it',
+      F: 'jumps left to the letter you type after it',
+      t: 'stops just before the letter you type after it',
+      T: 'goes left and stops just after the letter you type after it',
+      ';': 'repeats your last `f` or `t` jump in the same direction',
+      ',': 'repeats your last `f` or `t` jump backward',
+      count: 'repeats the command, so `3w` is `w` three times',
+      gg: 'goes to the first line',
+      G: 'goes to the last line',
+      '{': 'jumps up to the previous empty line',
+      '}': 'jumps down to the next empty line',
+      '%': 'jumps to the matching bracket',
+      '/': 'jumps to the text you type after it (then Enter)',
+      n: 'jumps to the next match of your last search',
+      i: 'starts typing before the cursor',
+      a: 'starts typing after the cursor',
+      A: 'starts typing at the end of the line, wherever the cursor is',
+      o: 'opens a new line below and starts typing',
+      O: 'opens a new line above and starts typing',
+      x: 'deletes the letter under the cursor',
+      r: 'replaces one letter with the one you type next, and stays in Normal mode',
+      u: 'undoes the last change',
+      dd: 'deletes the whole line',
+      d: 'deletes everything the motion after it moves over',
+      c: 'deletes what the motion after it moves over, then starts typing',
+      y: 'copies what the motion after it moves over',
+      yy: 'copies the whole line',
+      p: 'pastes after the cursor, or below for a whole line',
+      P: 'pastes before the cursor, or above for a whole line',
+      iw: 'means the word under the cursor, from any letter in it',
+      aw: 'means the word plus one space next to it',
+      'i"': 'means the text inside the quotes around the cursor',
+      'i(': 'means the text inside the brackets around the cursor',
+      ip: 'means the block of lines around the cursor',
+      '.': 'repeats your last change',
+      ':': 'opens the command line, for example `:wq` to save and quit',
+    } as Record<string, string>,
+    /** The technique the better path uses and the player did not, with what it does. */
+    missed(names: readonly string[]): string {
+      const label = (n: string) => (n === 'count' ? 'a number before a command' : k(n));
+      const what = (n: string) => en.coach.command[n] ?? '';
+      if (names.length === 1) return `You did not use ${label(names[0]!)}, which ${what(names[0]!)}.`;
+      const sentences = names.map((n) => {
+        const l = label(n);
+        return `${l[0]!.toUpperCase()}${l.slice(1)} ${what(n)}.`;
+      });
+      return `You did not use ${names.map(label).join(' or ')}. ${sentences.join(' ')}`;
+    },
     why: {
       w: '`w` jumps over a whole word at once.',
       b: '`b` jumps back over a whole word at once.',

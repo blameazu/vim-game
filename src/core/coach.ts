@@ -2,6 +2,7 @@ import { applyMotion, initialCursor, samePos, type Frame, type MotionCommand, ty
 import { motionKeys, solveShortest } from './solver';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
+import { missedCommands } from './commands';
 
 /** Why a better path works. Each code maps to one short sentence in i18n. */
 export type WhyCode =
@@ -24,9 +25,11 @@ export type CoachTip =
       playerKeys: Key[];
       betterKeys: Key[];
       why: WhyCode;
+      /** Commands in the better keys that the player never used in this attempt. */
+      missed: string[];
     }
-  | { kind: 'habit'; habit: Habit; key: Key; count: number; suggestion?: Key[]; why: WhyCode }
-  | { kind: 'compare'; player: number; recommended: number; betterKeys: Key[] };
+  | { kind: 'habit'; habit: Habit; key: Key; count: number; suggestion?: Key[]; why: WhyCode; missed: string[] }
+  | { kind: 'compare'; player: number; recommended: number; betterKeys: Key[]; missed: string[] };
 
 export interface KeyRange {
   from: number; // index of first key (inclusive)
@@ -167,6 +170,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
           count: n,
           suggestion: sol.keys,
           why: explainKeys(sol.keys),
+          missed: missedCommands(keys, sol.keys),
         },
         playerRange: { from: r.from, to: r.to },
       },
@@ -214,6 +218,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
           count: n,
           ...(suggestion ? { suggestion } : {}),
           why: suggestion ? explainKeys(suggestion) : 'oneByOne',
+          missed: suggestion ? missedCommands(keys, suggestion) : [],
         },
         playerRange: { from: r.from, to: r.to },
       },
@@ -227,7 +232,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
     const why: WhyCode = learned.has('c') ? 'cInstead' : learned.has('d') ? 'dInstead' : 'xInstead';
     out.push({
       saving: n - 3,
-      report: { tip: { kind: 'habit', habit: 'insertBackspace', key: '<BS>', count: n, why }, playerRange: { from: r.from, to: r.to } },
+      report: { tip: { kind: 'habit', habit: 'insertBackspace', key: '<BS>', count: n, why, missed: [] }, playerRange: { from: r.from, to: r.to } },
     });
   }
   return out;
@@ -285,6 +290,7 @@ function segmentCandidate(input: CoachInput): Candidate | null {
         playerKeys: segKeys,
         betterKeys,
         why: explainKeys(betterKeys, better.frames, br.from, br.from > 0 ? better.keys[br.from - 1] : undefined),
+        missed: missedCommands(player.keys, betterKeys),
       },
       playerRange: pr,
       betterRange: br,
@@ -308,5 +314,7 @@ export function coach(input: CoachInput): CoachReport {
   const best = candidates[0];
   if (best && best.saving > 0) return best.report;
   if (best && best.report.tip.kind === 'habit') return best.report;
-  return { tip: { kind: 'compare', player: p, recommended: r, betterKeys: [...input.better.keys] } };
+  return {
+    tip: { kind: 'compare', player: p, recommended: r, betterKeys: [...input.better.keys], missed: missedCommands(input.player.keys, input.better.keys) },
+  };
 }

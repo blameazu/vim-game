@@ -11,6 +11,12 @@ export const en = {
   appTagline: 'Learn Vim with fewer keys.',
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
   loading: 'Loading…',
+  error: {
+    heading: 'Something went wrong',
+    body: 'Your progress is saved. Reloading the page usually fixes this (a new version may have been installed).',
+    reload: 'Reload',
+    home: 'Back to home',
+  },
   storageNotice: 'Progress cannot be saved in this browser. You can still play.',
 
   chapters: {
@@ -166,6 +172,7 @@ export const en = {
     levels: 'Levels (L)',
     allDone: 'You finished every level!',
     home: 'Back to home (Enter)',
+    nextTask: 'Next task (Enter)',
     practiceDone: 'Practice done. It will come back later to check it stuck.',
     practiceAgain: 'Practice saved. This one comes back tomorrow.',
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',

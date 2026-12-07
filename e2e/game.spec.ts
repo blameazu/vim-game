@@ -282,3 +282,21 @@ test('targets on empty lines are drawn', async ({ page }) => {
   await expect(page.locator('.cm-goal-empty.cm-goal-done')).toHaveCount(1);
   await expect(page.locator('.cm-goal-empty.cm-goal-current')).toHaveAttribute('data-goal', '2');
 });
+
+test('if a screen cannot load (old files after an update), the game reloads once and then explains', async ({ page, errors }) => {
+  await page.route('**/src/ui/GameScreen.tsx*', (route) => route.fulfill({ status: 404, body: 'gone' }));
+  await page.goto('/');
+  const first = LEVELS[0]!;
+  // First failure: reload to pick up the new version (back on the home screen).
+  const reloaded = page.waitForEvent('load');
+  await page.getByTestId(`level-${first.id}`).click();
+  await reloaded;
+  await expect(page.getByTestId('level-select')).toBeVisible();
+  // Still failing: a calm message instead of a blank page.
+  await page.getByTestId(`level-${first.id}`).click();
+  await expect(page.getByTestId('error')).toContainText('Your progress is saved');
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await expect(page.getByTestId('level-select')).toBeVisible();
+  // The failed loads are expected here.
+  errors.length = 0;
+});

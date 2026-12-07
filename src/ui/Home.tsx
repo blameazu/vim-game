@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { DailyTier, Level, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyPuzzle, dailyResult } from '../core/daily';
@@ -43,7 +44,7 @@ export function untilNextDay(now: number): { h: number; m: number } {
 
 /** Daily challenge and review, shown above the level list. */
 export function Home({ save, today, now, onPlay }: HomeProps) {
-  const queue = reviewQueue(save, openLevels(save), levelById, today);
+  const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
   const allDone = LEVELS.every((l) => save.best[l.id]);
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
@@ -52,7 +53,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
     <>
       {!allDone && (
         <div className="continue">
-          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(next.id)} data-testid="continue">
+          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(next.id)} data-testid="continue" autoFocus>
             {started ? t.continue : t.start} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}
           </button>
         </div>

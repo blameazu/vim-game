@@ -257,3 +257,32 @@ test('home offers to start or continue the main path and counts down to the next
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('game')).toHaveAttribute('data-level', LEVELS[3]!.id);
 });
+
+test('a finished real task leads to the next one; Enter on home continues the main path', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/');
+  await page.getByTestId('level-task-json').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, levelById('task-json')!.recommended.keys);
+  await expect(page.getByTestId('next')).toHaveText('Next task (Enter)');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('game')).toHaveAttribute('data-level', TASKS[1]!.id);
+  await expect(page.getByTestId('game')).toContainText('Task');
+
+  // The last task goes home instead.
+  await page.getByRole('button', { name: /Levels/ }).click();
+  await page.getByTestId(`level-${TASKS.at(-1)!.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, TASKS.at(-1)!.recommended.keys);
+  await expect(page.getByTestId('next')).toHaveText('Back to home (Enter)');
+});
+
+test('the Continue button has focus on the home screen, so Enter starts the next level', async ({ page }) => {
+  await unlockLevels(page, 2);
+  await page.goto('/');
+  await expect(page.getByTestId('continue')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('game')).toHaveAttribute('data-level', LEVELS[2]!.id);
+});

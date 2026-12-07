@@ -3,7 +3,7 @@ import { coach, segmentByGoal, type CoachInput } from './coach';
 import { parseKeys } from './keys';
 import { simulate, type Frame } from './motions';
 import { learnedCommands } from './progress';
-import { LEVELS } from '../levels';
+import { ALL_LEVELS, LEVELS } from '../levels';
 import { en } from '../i18n/en';
 import { coachWhy } from '../ui/coachText';
 import type { Key, Level } from './types';
@@ -181,7 +181,7 @@ describe('coach', () => {
   });
 
   it('has a plain explanation for every command any level allows', () => {
-    const names = new Set(LEVELS.flatMap((l) => l.allowed).map((a) => (a.startsWith(':') ? ':' : a)));
+    const names = new Set(ALL_LEVELS.flatMap((l) => l.allowed).map((a) => (a.startsWith(':') ? ':' : a)));
     for (const n of names) expect(en.coach.command[n], n).toBeTruthy();
   });
 

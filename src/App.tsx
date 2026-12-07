@@ -1,19 +1,22 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
 import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
-import { LEVELS, levelById, nextLevel } from './levels';
+import { LEVELS, TASKS, levelById, nextLevel } from './levels';
+import { extraOpen } from './ui/Home';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // The editor (CodeMirror) is only needed once a level starts: load it then.
-const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
-const ResultScreen = lazy(() => import('./ui/ResultScreen').then((m) => ({ default: m.ResultScreen })));
+const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.GameScreen));
+const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
 import { Home, Tasks } from './ui/Home';
 import { StatsScreen } from './ui/StatsScreen';
 import { ShareBox } from './ui/ShareBox';
+import { lazyScreen } from './ui/lazyScreen';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 
 type Known = { keys: Key[]; proven: boolean; mine: boolean };
 type Screen =
@@ -113,6 +116,9 @@ export function App() {
   } else if (screen.name === 'result') {
     const mode = screen.mode;
     const next = mode ? undefined : nextLevel(level.id);
+    // After a real task, offer the next open task.
+    const taskIndex = TASKS.findIndex((l) => l.id === level.id);
+    const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
     let extra: React.ReactNode = null;
     if (mode?.kind === 'daily') {
       const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
@@ -133,10 +139,10 @@ export function App() {
         learned={coachSet(level)}
         known={screen.known}
         hasNext={mode ? true : !!next}
-        {...(mode ? { nextLabel: strings.result.home } : {})}
+        {...(nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
         extra={extra}
         onRetry={() => play(level.id, mode)}
-        onNext={() => (mode ? toSelect() : next && play(next.id))}
+        onNext={() => (nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );
@@ -161,7 +167,9 @@ export function App() {
           ⓘ {strings.storageNotice}
         </p>
       )}
-      <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
+      <ErrorBoundary onHome={toSelect}>
+        <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

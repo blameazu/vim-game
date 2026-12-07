@@ -105,3 +105,8 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜修補 codemirror-vim：碰到最後一行的整行刪除（`dj`、`2dd`、`dG`）不留空行，暫存器內容和 Vim 相同｜原本只處理最後一行的 `dd`。
 - 2026-12｜求解器的邊直接帶出移動後的狀態，不重算｜單元測試從 168 秒降到 47 秒，也避免 Vitest worker RPC 逾時。
 - 2026-12｜關卡資料檢查抽成 `checkLevel`，主線和每日／情境題分兩個測試檔｜平行執行。
+- 2026-12｜遊戲和結果畫面（含 CodeMirror）改成 lazy load；載入失敗時自動重新整理一次，再失敗就顯示錯誤畫面｜首頁 JS 從 739 kB 降到 309 kB；新版上線後舊頁面找不到舊檔案時不會白畫面。
+- 2026-12｜首頁的 Continue 按鈕自動取得焦點｜鍵盤玩家回首頁按 Enter 就能接著玩。
+- 2026-12｜service worker 和 manifest 路徑跟著 Vite `base`｜部署到子路徑（如 GitHub Pages）也能離線。
+- 2026-12｜階段 4 只寫提案（`docs/stage4-proposal.md`），等使用者選方向｜PLAN 規定先提案、不寫程式。
+

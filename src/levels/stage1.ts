@@ -1,0 +1,147 @@
+import type { Level } from '../core/types';
+import { parseKeys } from '../core/keys';
+
+const BASIC = ['h', 'j', 'k', 'l'];
+const WORDS = [...BASIC, 'w', 'b', 'e'];
+const ALL = [...WORDS, '0', '$'];
+
+export const STAGE1_LEVELS: Level[] = [
+  {
+    id: 'move-hjkl',
+    version: 1,
+    chapter: 1,
+    title: { en: 'Four directions' },
+    intro: [
+      { en: 'In Vim, your fingers stay on the home row.' },
+      { en: 'h j k l move the cursor one step at a time.' },
+      { en: 'Land on each target in order: 1, 2, 3.' },
+    ],
+    newCommands: [
+      { keys: 'h', description: { en: 'left' } },
+      { keys: 'j', description: { en: 'down' } },
+      { keys: 'k', description: { en: 'up' } },
+      { keys: 'l', description: { en: 'right' } },
+    ],
+    text: ['Vim moves with four keys.', 'h goes left, l goes right.', 'j goes down, k goes up.'],
+    start: { line: 0, ch: 0 },
+    goals: [
+      { line: 0, ch: 4 },
+      { line: 2, ch: 4 },
+      { line: 1, ch: 2 },
+    ],
+    allowed: BASIC,
+    recommended: {
+      keys: parseKeys('lllljjkhh'),
+      reason: { en: 'Go straight to each target. Never step past it and come back.' },
+    },
+  },
+  {
+    id: 'move-w-b',
+    version: 1,
+    chapter: 1,
+    title: { en: 'Jump by words' },
+    intro: [
+      { en: 'Moving one letter at a time is slow.' },
+      { en: 'w jumps forward to the start of the next word.' },
+      { en: 'b jumps back to the start of a word.' },
+    ],
+    newCommands: [
+      { keys: 'w', description: { en: 'next word' } },
+      { keys: 'b', description: { en: 'back one word' } },
+    ],
+    text: ['Press w to jump to the next word.', 'Press b to jump back one word.'],
+    start: { line: 0, ch: 0 },
+    goals: [
+      { line: 0, ch: 11 },
+      { line: 1, ch: 21 },
+      { line: 1, ch: 11 },
+    ],
+    allowed: [...BASIC, 'w', 'b'],
+    recommended: {
+      keys: parseKeys('wwwjwwbb'),
+      reason: { en: 'Each word is one key with w or b, no matter how long the word is.' },
+    },
+  },
+  {
+    id: 'move-e',
+    version: 1,
+    chapter: 1,
+    title: { en: 'Word ends' },
+    intro: [
+      { en: 'Sometimes you need the last letter of a word.' },
+      { en: 'e jumps to the end of the word.' },
+      { en: 'Press it again to reach the end of the next word.' },
+    ],
+    newCommands: [{ keys: 'e', description: { en: 'end of word' } }],
+    text: ['Jump to the end of every word.', 'It helps when fixing typos.'],
+    start: { line: 0, ch: 0 },
+    goals: [
+      { line: 0, ch: 10 },
+      { line: 0, ch: 23 },
+      { line: 1, ch: 25 },
+    ],
+    allowed: WORDS,
+    recommended: {
+      keys: parseKeys('eeeeeeje'),
+      reason: { en: 'Every target is the end of a word, so e reaches each one in a single jump.' },
+    },
+  },
+  {
+    id: 'move-0-dollar',
+    version: 1,
+    chapter: 1,
+    title: { en: 'Line edges' },
+    intro: [
+      { en: '$ jumps to the end of the line. 0 (zero) jumps to the start.' },
+      { en: 'After $, j and k keep you at the end of each line.' },
+    ],
+    newCommands: [
+      { keys: '0', description: { en: 'start of line' } },
+      { keys: '$', description: { en: 'end of line' } },
+    ],
+    text: ['Short line.', 'This line is a lot longer than that one.', 'Go back to the start with zero.'],
+    start: { line: 0, ch: 0 },
+    goals: [
+      { line: 0, ch: 10 },
+      { line: 1, ch: 39 },
+      { line: 1, ch: 0 },
+      { line: 2, ch: 30 },
+    ],
+    allowed: ALL,
+    recommended: {
+      keys: parseKeys('$j0j$'),
+      reason: { en: 'Line ends are one key away with $ and 0, however long the line is.' },
+    },
+  },
+  {
+    id: 'move-mix',
+    version: 1,
+    chapter: 1,
+    title: { en: 'Put it together' },
+    intro: [
+      { en: 'Use everything you learned.' },
+      { en: 'Tip: sometimes it is faster to jump to the end of a line and come back.' },
+    ],
+    newCommands: [],
+    text: [
+      'Good Vim users plan each move.',
+      'They jump by words, not letters.',
+      'They go to the end with $ and back with 0.',
+      'Now you can do it too!',
+    ],
+    start: { line: 0, ch: 0 },
+    goals: [
+      { line: 1, ch: 20 },
+      { line: 2, ch: 41 },
+      { line: 3, ch: 0 },
+      { line: 3, ch: 18 },
+    ],
+    allowed: ALL,
+    recommended: {
+      keys: parseKeys('j$bbj$w$b'),
+      reason: {
+        en: 'Targets near the end of a line are closer from $. And w at the end of a line goes on to the next line.',
+      },
+    },
+  },
+];

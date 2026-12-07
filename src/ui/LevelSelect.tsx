@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Level } from '../core/types';
-import type { SaveData } from '../core/storage';
-import { bestStars, isUnlocked } from '../core/progress';
+import { exportSave, parseExport, type SaveData } from '../core/storage';
+import { bestStars, cheatSheet, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
+import { CheatSheet } from './CheatSheet';
 
 const t = strings.select;
 
@@ -11,62 +12,155 @@ export interface LevelSelectProps {
   levels: readonly Level[];
   save: SaveData;
   onPlay: (id: string) => void;
+  onReplaceSave: (data: SaveData) => void;
 }
 
-export function LevelSelect({ levels, save, onPlay }: LevelSelectProps) {
-  // Number keys start a level directly.
+type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
+
+export function LevelSelect({ levels, save, onPlay, onReplaceSave }: LevelSelectProps) {
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const chapters = [...new Set(levels.map((l) => l.chapter))];
+
+  // Escape closes the confirm box.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= levels.length && isUnlocked(levels, n - 1, save)) {
-        e.preventDefault();
-        onPlay(levels[n - 1]!.id);
-      }
+      if (e.key === 'Escape') setConfirm(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [levels, save, onPlay]);
+  }, []);
+
+  const doExport = () => {
+    const blob = new Blob([exportSave(save)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vim-path-coach-progress.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setMessage(t.exported);
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    const data = parseExport(await file.text());
+    if (fileRef.current) fileRef.current.value = '';
+    if (!data) setMessage(t.importBad);
+    else setConfirm({ kind: 'import', data });
+  };
 
   return (
     <main className="select" data-testid="level-select">
-      <h2 className="panel-title">{t.heading}</h2>
-      <ol className="level-list">
-        {levels.map((level, i) => {
-          const open = isUnlocked(levels, i, save);
-          const stars = bestStars(level, save);
-          const best = save.best[level.id];
-          return (
-            <li key={level.id}>
+      {chapters.map((ch) => (
+        <section key={ch} className="chapter" aria-labelledby={`ch-${ch}`}>
+          <h2 id={`ch-${ch}`} className="panel-title">
+            {ch}. {strings.chapters[ch] ?? ''}
+          </h2>
+          <ol className="level-list">
+            {levels.map((level, i) => {
+              if (level.chapter !== ch) return null;
+              const open = isUnlocked(levels, i, save);
+              const stars = bestStars(level, save);
+              const best = save.best[level.id];
+              return (
+                <li key={level.id}>
+                  <button
+                    type="button"
+                    className="level-card"
+                    disabled={!open}
+                    onClick={() => onPlay(level.id)}
+                    data-testid={`level-${level.id}`}
+                    title={open ? undefined : t.lockedHint}
+                  >
+                    <span className="level-num">{i + 1}</span>
+                    <span className="level-name">
+                      {loc(level.title)}
+                      <span className="level-keys">
+                        {level.newCommands.map((c) => c.keys).join(' ') ||
+                          (levels[i + 1]?.chapter !== ch ? t.challenge : t.practice)}
+                      </span>
+                    </span>
+                    <span className="level-meta">
+                      {open ? (
+                        <>
+                          <Stars count={stars} label={t.starsLabel(stars)} />
+                          {best && <span className="dim small">{t.best(best.keys)}</span>}
+                        </>
+                      ) : (
+                        <span className="dim">🔒 {t.locked}</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
+
+      <CheatSheet entries={cheatSheet(levels, save)} />
+
+      <section className="panel" aria-labelledby="progress-h">
+        <h2 id="progress-h" className="panel-title">
+          {t.progress}
+        </h2>
+        <div className="actions">
+          <button type="button" className="btn" onClick={doExport} data-testid="export">
+            {t.export}
+          </button>
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()} data-testid="import">
+            {t.import}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="import-file"
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+          <button type="button" className="btn btn-danger" onClick={() => setConfirm({ kind: 'reset' })} data-testid="reset">
+            {t.reset}
+          </button>
+        </div>
+        {message && (
+          <p className="dim" role="status">
+            {message}
+          </p>
+        )}
+        {confirm && (
+          <div className="confirm" role="alertdialog" aria-labelledby="confirm-text" data-testid="confirm">
+            <p id="confirm-text">{confirm.kind === 'reset' ? t.resetConfirm : t.importConfirm}</p>
+            <div className="actions">
               <button
                 type="button"
-                className="level-card"
-                disabled={!open}
-                onClick={() => onPlay(level.id)}
-                data-testid={`level-${level.id}`}
-                title={open ? undefined : t.lockedHint}
+                className="btn btn-danger"
+                data-testid="confirm-yes"
+                onClick={() => {
+                  if (confirm.kind === 'reset') {
+                    onReplaceSave({ version: 2, records: [], best: {}, personalBest: {} });
+                    setMessage(t.resetDone);
+                  } else {
+                    onReplaceSave(confirm.data);
+                    setMessage(t.importDone);
+                  }
+                  setConfirm(null);
+                }}
               >
-                <span className="level-num">{i + 1}</span>
-                <span className="level-name">
-                  {loc(level.title)}
-                  <span className="level-keys">{level.newCommands.map((c) => c.keys).join(' ') || 'mix'}</span>
-                </span>
-                <span className="level-meta">
-                  {open ? (
-                    <>
-                      <Stars count={stars} label={t.starsLabel(stars)} />
-                      {best && <span className="dim small">{t.best(best.keys)}</span>}
-                    </>
-                  ) : (
-                    <span className="dim">🔒 {t.locked}</span>
-                  )}
-                </span>
+                {confirm.kind === 'reset' ? t.resetYes : t.importYes}
               </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="dim small">{t.keysHelp} Or press 1–{levels.length}.</p>
+              <button type="button" className="btn" onClick={() => setConfirm(null)} autoFocus>
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+      <p className="dim small">{t.keysHelp}</p>
     </main>
   );
 }

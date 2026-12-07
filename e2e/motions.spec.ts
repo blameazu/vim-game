@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
-import { applyKey, initialCursor, type CursorState } from '../src/core/motions';
+import { applyMotion, initialCursor, type CursorState, type MotionCommand, type MotionName } from '../src/core/motions';
+import { motionKeys } from '../src/core/solver';
 
 // Compare the solver's motion model with the real codemirror-vim editor.
 const TEXTS: string[][] = [
@@ -10,9 +11,12 @@ const TEXTS: string[][] = [
   ['one', 'a much longer second line', 'mid line', '', 'last line here'],
   ['x', 'y', 'z'],
   ['tabs\tand  spaces  ', '  ', '.,;', 'word'],
-  ['Good Vim users plan each move.', 'They jump by words, not letters.', 'They go to the end with $ and back with 0.', 'Now you can do it too!'],
+  ['function add(a, b) {', '  return [a, b].map((x) => x * 2);', '}', '', 'if (ok) { run(); }'],
+  ['def total(items):', '    s = 0', '    for i in items:', '        s += i', '', '    return s'],
+  ['a.b.c.d', 'aaa bbb aaa', '', 'xyz (a (b) c) [d] {e}'],
 ];
-const KEYS = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '<Esc>'];
+const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
+const FIND: MotionName[] = ['f', 'F', 't', 'T'];
 
 function rng(seed: number) {
   return () => {
@@ -21,47 +25,74 @@ function rng(seed: number) {
   };
 }
 
+function randomCommand(rand: () => number, text: string[]): MotionCommand | '<Esc>' {
+  const r = rand();
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!;
+  if (r < 0.04) return '<Esc>';
+  const count = rand() < 0.25 ? 1 + Math.floor(rand() * 5) : undefined;
+  if (r < 0.3) {
+    const line = pick(text.filter((l) => l.length > 0)) ?? 'x';
+    const c = pick([...line]);
+    return { motion: pick(FIND), char: c, ...(count ? { count } : {}) };
+  }
+  if (r < 0.37) {
+    const line = pick(text.filter((l) => l.length > 1)) ?? 'ab';
+    const at = Math.floor(rand() * (line.length - 1));
+    const pattern = line.slice(at, at + 1 + Math.floor(rand() * 3)).replace(/[^\w ]/g, '');
+    if (pattern.trim()) return { motion: '/', pattern: pattern.trimEnd(), ...(count ? { count } : {}) };
+  }
+  const m = pick(SIMPLE);
+  if (m === '%' || m === '0') return { motion: m };
+  return { motion: m, ...(count ? { count } : {}) };
+}
+
 test('motion model matches codemirror-vim', async ({ page }) => {
-  const rand = rng(42);
-  const cases: { text: string[]; start: { line: number; ch: number }; keys: string[] }[] = [];
+  test.setTimeout(120_000);
+  const rand = rng(7);
+  type Case = { text: string[]; start: { line: number; ch: number }; cmds: (MotionCommand | '<Esc>')[] };
+  const cases: Case[] = [];
   for (const text of TEXTS) {
-    // Every start position with every single key...
+    // Every start position with each simple key...
     text.forEach((line, ln) => {
       for (let ch = 0; ch < Math.max(1, line.length); ch++) {
-        for (const k of KEYS) cases.push({ text, start: { line: ln, ch }, keys: [k] });
+        for (const m of SIMPLE) cases.push({ text, start: { line: ln, ch }, cmds: [{ motion: m }] });
       }
     });
-    // ...plus random sequences, which test the remembered column for j/k.
-    for (let i = 0; i < 60; i++) {
+    // ...plus random command sequences (remembered column, f/t then ; and ,, counts, search then n).
+    for (let i = 0; i < 80; i++) {
       const ln = Math.floor(rand() * text.length);
       const ch = Math.floor(rand() * Math.max(1, text[ln]!.length));
-      const keys = Array.from({ length: 12 }, () => KEYS[Math.floor(rand() * KEYS.length)]!);
-      cases.push({ text, start: { line: ln, ch }, keys });
+      cases.push({ text, start: { line: ln, ch }, cmds: Array.from({ length: 10 }, () => randomCommand(rand, text)) });
     }
   }
+  const withKeys = cases.map((c) => ({ ...c, keys: c.cmds.flatMap((m) => (m === '<Esc>' ? ['<Esc>'] : motionKeys(m))) }));
 
   await page.goto('/harness.html');
   await expect(page).toHaveTitle('harness ready');
-  const actual = (await page.evaluate((cs) => (window as any).runCases(cs), cases)) as {
-    line: number;
-    ch: number;
-    head: { line: number; ch: number };
-  }[][];
+  const actual: { line: number; ch: number }[][] = [];
+  for (let i = 0; i < withKeys.length; i += 500) {
+    const chunk = withKeys.slice(i, i + 500).map(({ text, start, keys }) => ({ text, start, keys }));
+    actual.push(...((await page.evaluate((cs) => (window as any).runCases(cs), chunk)) as any[]));
+  }
 
   const mismatches: string[] = [];
-  cases.forEach((c, i) => {
+  withKeys.forEach((c, i) => {
     let s: CursorState = initialCursor(c.start);
-    c.keys.forEach((k, j) => {
-      s = applyKey(c.text, s, k);
-      const a = actual[i]![j]!;
-      if (a.line !== s.line || a.ch !== s.ch || a.head.line !== a.line || a.head.ch !== a.ch) {
+    let keyIndex = 0;
+    for (const m of c.cmds) {
+      if (m !== '<Esc>') s = applyMotion(c.text, s, m);
+      const n = m === '<Esc>' ? 1 : motionKeys(m).length;
+      keyIndex += n;
+      const a = actual[i]![keyIndex - 1]!;
+      if (a.line !== s.line || a.ch !== s.ch) {
         mismatches.push(
-          `${JSON.stringify(c.text)} start ${c.start.line}:${c.start.ch} keys ${c.keys.slice(0, j + 1).join('')} ` +
-            `model ${s.line}:${s.ch} editor ${a.line}:${a.ch} (selection head ${a.head.line}:${a.head.ch})`,
+          `${JSON.stringify(c.text)} start ${c.start.line}:${c.start.ch} keys ${c.keys.slice(0, keyIndex).join('')} ` +
+            `model ${s.line}:${s.ch} editor ${a.line}:${a.ch}`,
         );
+        break;
       }
-    });
+    }
   });
-  expect(cases.length).toBeGreaterThan(1000);
-  expect(mismatches.slice(0, 20)).toEqual([]);
+  expect(cases.length).toBeGreaterThan(2000);
+  expect(mismatches.slice(0, 15)).toEqual([]);
 });

@@ -18,27 +18,59 @@ export interface CommandIntro {
   description: Localized;
 }
 
-export interface Level {
+export interface KnownSolution {
+  keys: Key[];
+  /** True if the solver proved no shorter path exists with this level's commands. */
+  proven: boolean;
+}
+
+interface LevelBase {
   id: string;
   /** Bump when text, goals, allowed commands or the recommended path change. */
   version: number;
   chapter: number;
   title: Localized;
-  /** Short tutorial lines shown before and during the level. */
+  /** Short tutorial lines shown during the level. */
   intro: Localized[];
-  /** Commands introduced by this level (shown highlighted). */
+  /** Commands introduced by this level. */
   newCommands: CommandIntro[];
   text: string[];
   start: Pos;
-  /** Targets the cursor must land on, in order. */
-  goals: Pos[];
-  /** Commands the player may use. Each entry is a full command in key notation. */
+  /**
+   * Commands the player may use. Motions and actions by name ("w", "gg", "x"),
+   * operators ("d"), doubled operators ("dd"), text objects ("iw", 'i"'),
+   * "count" for number prefixes and Ex commands (":wq").
+   */
   allowed: string[];
   recommended: {
     keys: Key[];
     reason: Localized;
+    /** Required when a shorter solution is known. */
+    whyLonger?: Localized;
   };
+  /** Shortest proven (motion levels) or best known solution. */
+  best: KnownSolution;
+  /** Two-step hint: first the direction, then the command. */
+  hints: [Localized, Localized];
 }
+
+/** Move the cursor onto targets, in order. */
+export interface MoveLevel extends LevelBase {
+  kind: 'move';
+  goals: Pos[];
+}
+
+/** Change the text to match the target, and end in Normal mode. */
+export interface EditLevel extends LevelBase {
+  kind: 'edit';
+  target: string[];
+  /** The level also needs `:wq`. */
+  requireWq?: boolean;
+  /** Start with this text in the undo history (so `u` brings it back). */
+  undoFrom?: string[];
+}
+
+export type Level = MoveLevel | EditLevel;
 
 export interface KeyStroke {
   key: Key;
@@ -54,4 +86,6 @@ export interface PlayRecord {
   totalKeys: number;
   stars: number;
   completed: boolean;
+  /** 0, 1 or 2 hint steps shown. */
+  hintsUsed: number;
 }

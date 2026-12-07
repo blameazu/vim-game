@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyKey, initialCursor, simulate, type CursorState } from './motions';
+import { applyKeys, initialCursor, simulate } from './motions';
 import { parseKeys } from './keys';
 
 function run(lines: string[], line: number, ch: number, keys: string): { line: number; ch: number } {
-  let s: CursorState = initialCursor({ line, ch });
-  for (const k of parseKeys(keys)) s = applyKey(lines, s, k);
+  const s = applyKeys(lines, initialCursor({ line, ch }), parseKeys(keys));
   return { line: s.line, ch: s.ch };
 }
 
@@ -73,12 +72,39 @@ describe('w b e', () => {
 });
 
 describe('simulate', () => {
-  it('counts goals only in order', () => {
-    const frames = simulate(['abcdef'], { line: 0, ch: 0 }, [{ line: 0, ch: 3 }, { line: 0, ch: 1 }], parseKeys('lllhh'));
-    expect(frames.map((f) => f.goalsDone)).toEqual([0, 0, 0, 1, 1, 2]);
+  it('records one frame per key plus the start', () => {
+    const frames = simulate(['abcdef'], { line: 0, ch: 0 }, parseKeys('lllhh'));
+    expect(frames.map((f) => f.cursor.ch)).toEqual([0, 1, 2, 3, 2, 1]);
+    expect(frames.every((f) => f.mode === 'normal')).toBe(true);
   });
   it('ignores non-motion keys like <Esc>', () => {
-    const frames = simulate(['abc'], { line: 0, ch: 1 }, [], parseKeys('<Esc>'));
-    expect(frames[1]!.pos).toEqual({ line: 0, ch: 1 });
+    const frames = simulate(['abc'], { line: 0, ch: 1 }, parseKeys('<Esc>'));
+    expect(frames[1]!.cursor).toEqual({ line: 0, ch: 1 });
+  });
+  it('shows the / prompt while typing a search', () => {
+    const frames = simulate(['abc', 'xyz'], { line: 0, ch: 0 }, parseKeys('/yz<CR>'));
+    expect(frames[2]).toMatchObject({ mode: 'prompt', prompt: '/y' });
+    expect(frames.at(-1)!.cursor).toEqual({ line: 1, ch: 1 });
+  });
+});
+
+describe('counts, finds and jumps', () => {
+  const t = ['one two three', '', 'four (five) six', 'seven'];
+  it('apply counts', () => {
+    expect(run(t, 0, 0, '2w')).toEqual({ line: 0, ch: 8 });
+    expect(run(t, 0, 0, '3j')).toEqual({ line: 3, ch: 0 });
+  });
+  it('find, till and repeat', () => {
+    expect(run(t, 0, 0, 'fe')).toEqual({ line: 0, ch: 2 });
+    expect(run(t, 0, 0, 'fe;')).toEqual({ line: 0, ch: 11 });
+    expect(run(t, 0, 0, 'fe;,')).toEqual({ line: 0, ch: 2 });
+    expect(run(t, 0, 0, 'tw')).toEqual({ line: 0, ch: 4 });
+    expect(run(t, 0, 12, 'To')).toEqual({ line: 0, ch: 7 });
+  });
+  it('gg, G, paragraphs and %', () => {
+    expect(run(t, 2, 3, 'gg')).toEqual({ line: 0, ch: 0 });
+    expect(run(t, 0, 3, 'G')).toEqual({ line: 3, ch: 0 });
+    expect(run(t, 0, 3, '}')).toEqual({ line: 1, ch: 0 });
+    expect(run(t, 2, 0, '%')).toEqual({ line: 2, ch: 10 });
   });
 });

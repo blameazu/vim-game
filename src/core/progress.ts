@@ -1,11 +1,13 @@
-import type { Level } from './types';
+import { addRecord, setPersonalBest } from './storage';
+import type { CommandIntro, Key, Level, PlayRecord } from './types';
 import type { SaveData } from './storage';
 
-/** A level is open if it is the first one or the previous one was finished. */
+/** A level is open if it is the first one, was finished before, or the previous one was finished. */
 export function isUnlocked(levels: readonly Level[], index: number, save: SaveData): boolean {
   if (index <= 0) return true;
+  const self = levels[index];
   const prev = levels[index - 1];
-  return !!prev && !!save.best[prev.id];
+  return (!!self && !!save.best[self.id]) || (!!prev && !!save.best[prev.id]);
 }
 
 /** Best stars for a level, ignoring results from older level versions. */
@@ -17,4 +19,56 @@ export function bestStars(level: Level, save: SaveData): number {
 export function firstUnfinished(levels: readonly Level[], save: SaveData): number {
   const i = levels.findIndex((l) => !save.best[l.id]);
   return i === -1 ? levels.length - 1 : i;
+}
+
+/** Every command name the player has met up to and including this level. */
+export function learnedCommands(levels: readonly Level[], index: number): Set<string> {
+  const out = new Set<string>();
+  levels.slice(0, index + 1).forEach((l) => l.allowed.forEach((a) => out.add(a)));
+  return out;
+}
+
+/** Commands the coach may suggest in a level: learned so far and allowed there. */
+export function coachCommands(levels: readonly Level[], index: number): Set<string> {
+  const allowed = new Set(levels[index]?.allowed ?? []);
+  return new Set([...learnedCommands(levels, index)].filter((c) => allowed.has(c)));
+}
+
+export interface CheatEntry extends CommandIntro {
+  chapter: number;
+  levelId: string;
+}
+
+/** Commands introduced by finished levels (and the current one), for the cheat sheet. */
+export function cheatSheet(levels: readonly Level[], save: SaveData, currentId?: string): CheatEntry[] {
+  return levels
+    .filter((l) => save.best[l.id] || l.id === currentId)
+    .flatMap((l) => l.newCommands.map((c) => ({ ...c, chapter: l.chapter, levelId: l.id })));
+}
+
+/** The best known path: the level's own, or a shorter one the player found. */
+export function bestKnown(level: Level, save: SaveData): { keys: Key[]; proven: boolean; mine: boolean } {
+  const pb = save.personalBest[level.id];
+  if (pb && pb.levelVersion === level.version && pb.keys.length < level.best.keys.length) {
+    return { keys: pb.keys, proven: false, mine: true };
+  }
+  return { keys: level.best.keys, proven: level.best.proven, mine: false };
+}
+
+/**
+ * Save a finished play. If it beats a best known path that was never proven
+ * shortest, it becomes the player's personal best. Returns the new save and
+ * the best known path from before this play (for the result screen).
+ */
+export function saveFinishedPlay(
+  save: SaveData,
+  level: Level,
+  record: PlayRecord,
+): { save: SaveData; known: ReturnType<typeof bestKnown> } {
+  const known = bestKnown(level, save);
+  let next = addRecord(save, record);
+  if (record.completed && !known.proven && record.totalKeys < known.keys.length) {
+    next = setPersonalBest(next, level.id, { levelVersion: level.version, keys: record.keys.map((k) => k.key) });
+  }
+  return { save: next, known };
 }

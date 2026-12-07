@@ -1,6 +1,6 @@
-import type { PlayRecord } from './types';
+import type { Key, PlayRecord } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const STORAGE_KEY = 'vim-path-coach/save';
 /** Keep the newest records only, so localStorage never fills up. */
 export const MAX_RECORDS = 1000;
@@ -11,14 +11,21 @@ export interface BestResult {
   keys: number;
 }
 
+/** A path the player found that is shorter than any path the game knew. */
+export interface PersonalBest {
+  levelVersion: number;
+  keys: Key[];
+}
+
 export interface SaveData {
   version: typeof SAVE_VERSION;
   records: PlayRecord[];
   best: Record<string, BestResult>;
+  personalBest: Record<string, PersonalBest>;
 }
 
 export function emptySave(): SaveData {
-  return { version: SAVE_VERSION, records: [], best: {} };
+  return { version: SAVE_VERSION, records: [], best: {}, personalBest: {} };
 }
 
 /** Minimal Storage interface so tests can pass a fake. */
@@ -27,44 +34,89 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-function isRecord(x: unknown): x is PlayRecord {
-  if (!x || typeof x !== 'object') return false;
-  const r = x as Record<string, unknown>;
-  return (
-    typeof r.levelId === 'string' &&
-    typeof r.levelVersion === 'number' &&
-    typeof r.totalKeys === 'number' &&
-    typeof r.stars === 'number' &&
-    typeof r.completed === 'boolean' &&
-    Array.isArray(r.keys)
-  );
+const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' ? (x as Record<string, unknown>) : null);
+
+function readRecord(x: unknown): PlayRecord | null {
+  const r = obj(x);
+  if (
+    !r ||
+    typeof r.levelId !== 'string' ||
+    typeof r.levelVersion !== 'number' ||
+    typeof r.totalKeys !== 'number' ||
+    typeof r.stars !== 'number' ||
+    typeof r.completed !== 'boolean' ||
+    !Array.isArray(r.keys)
+  )
+    return null;
+  return {
+    levelId: r.levelId,
+    levelVersion: r.levelVersion,
+    startedAt: typeof r.startedAt === 'string' ? r.startedAt : '',
+    keys: r.keys.filter((k): k is { key: string; t: number } => !!obj(k) && typeof obj(k)!.key === 'string' && typeof obj(k)!.t === 'number'),
+    totalKeys: r.totalKeys,
+    stars: r.stars,
+    completed: r.completed,
+    hintsUsed: typeof r.hintsUsed === 'number' ? r.hintsUsed : 0,
+  };
+}
+
+function readBest(x: unknown): Record<string, BestResult> {
+  const out: Record<string, BestResult> = {};
+  for (const [id, b] of Object.entries(obj(x) ?? {})) {
+    const v = obj(b);
+    if (v && typeof v.stars === 'number' && typeof v.keys === 'number' && typeof v.levelVersion === 'number') {
+      out[id] = { stars: v.stars, keys: v.keys, levelVersion: v.levelVersion };
+    }
+  }
+  return out;
+}
+
+function readPersonal(x: unknown): Record<string, PersonalBest> {
+  const out: Record<string, PersonalBest> = {};
+  for (const [id, b] of Object.entries(obj(x) ?? {})) {
+    const v = obj(b);
+    if (v && typeof v.levelVersion === 'number' && Array.isArray(v.keys) && v.keys.every((k) => typeof k === 'string')) {
+      out[id] = { levelVersion: v.levelVersion, keys: v.keys as Key[] };
+    }
+  }
+  return out;
 }
 
 /**
- * Turn any stored value into the current format.
- * Add a case here for each future version (v1 -> v2 -> ...). Unknown or broken
- * data never throws: it becomes an empty save.
+ * Turn any stored value into the current format. Each old version is upgraded
+ * step by step. Unknown or broken data never throws: it becomes an empty save.
+ *
+ * v1 (stage 1): records without hintsUsed, no personalBest.
+ * v2 (stage 2): hintsUsed on records, personalBest.
  */
 export function migrate(raw: unknown): SaveData {
-  if (!raw || typeof raw !== 'object') return emptySave();
-  const data = raw as Record<string, unknown>;
+  const data = obj(raw);
+  if (!data) return emptySave();
+  const records = (Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r);
   switch (data.version) {
-    case 1: {
-      const records = Array.isArray(data.records) ? data.records.filter(isRecord) : [];
-      const best: Record<string, BestResult> = {};
-      if (data.best && typeof data.best === 'object') {
-        for (const [id, b] of Object.entries(data.best as Record<string, unknown>)) {
-          const v = b as Partial<BestResult> | null;
-          if (v && typeof v.stars === 'number' && typeof v.keys === 'number' && typeof v.levelVersion === 'number') {
-            best[id] = { stars: v.stars, keys: v.keys, levelVersion: v.levelVersion };
-          }
-        }
-      }
-      return { version: SAVE_VERSION, records, best };
-    }
+    case 1:
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {} };
+    case 2:
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: readPersonal(data.personalBest) };
     default:
       return emptySave();
   }
+}
+
+/** Parse an exported progress file. Returns null if it is not a valid save. */
+export function parseExport(text: string): SaveData | null {
+  try {
+    const raw = JSON.parse(text) as unknown;
+    const v = obj(raw)?.version;
+    if (v !== 1 && v !== 2) return null;
+    return migrate(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function exportSave(data: SaveData): string {
+  return JSON.stringify(data, null, 1);
 }
 
 export function loadSave(store: KeyValueStore | null): SaveData {
@@ -103,6 +155,10 @@ export function addRecord(data: SaveData, record: PlayRecord): SaveData {
     if (better) best[record.levelId] = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
   }
   return { ...data, records, best };
+}
+
+export function setPersonalBest(data: SaveData, levelId: string, pb: PersonalBest): SaveData {
+  return { ...data, personalBest: { ...data.personalBest, [levelId]: pb } };
 }
 
 /** Safe access to window.localStorage (it can throw when blocked). */

@@ -65,8 +65,33 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 
 ## 常用指令
 
-<!-- 階段 1 建好專案後填入：安裝、啟動、測試、build -->
+- 安裝：`npm install`，第一次跑 e2e 前 `npx playwright install chromium`
+- 開發：`npm run dev`（http://localhost:5173）
+- 型別檢查：`npm run typecheck`
+- 單元測試（含關卡資料、求解器比對）：`npm test`
+- e2e（每關實際輸入、動作比對）：`npm run test:e2e`
+- 全部：`npm run test:all`；build：`npm run build`
+- 列出所有移動關的求解結果：`npx vite-node scripts/solve.ts [關卡 id]`
 
 ## 決策紀錄
 
 <!-- 格式：日期｜決定｜原因 -->
+- 2026-12｜Vite 6、Vitest 3、plugin-react 4｜本機 Node 20.12，Vite 8 需要 Node ≥ 20.19。
+- 2026-12｜錄製器用隱藏的 CodeMirror 實體重播按鍵，產生重播畫面與教練用的每步狀態｜和遊戲用同一個引擎，重播與真實遊玩不會不一致。
+- 2026-12｜修補 codemirror-vim：`j`/`k` 在首末行不動；最後一段後的 `}` 跳到檔尾｜和真正的 Vim 一致。
+- 2026-12｜自訂 undo：每個 Normal 指令（含後續 Insert 輸入）是一步，`u` 還原到變更起點｜CodeMirror 的歷史分組不穩定，計鍵和教學需要可預期的 undo。不開放 redo。
+- 2026-12｜每次建立編輯器時重設 Vim 全域狀態（暫存器、上次搜尋、上次 f/t）｜避免上一關的狀態影響下一關。
+- 2026-12｜模型的 `/` 搜尋採 smartcase（全小寫時不分大小寫）｜codemirror-vim 預設如此，求解器要和它一致。
+- 2026-12｜關卡解鎖：第一關、自己完成過、或前一關完成過｜階段 1 的進度在插入新章節後仍然有效。
+- 2026-12｜存檔格式 v2（加 hintsUsed、personalBest），可讀 v1｜階段 2 新功能需要；舊進度不能遺失。
+- 2026-12｜提示鍵 F4，按鈕和 F4 都會顯示下一段提示｜F1 會開瀏覽器說明，F2 已是重來。
+- 2026-12｜只開放 `dd` 時，單獨的 `d` 先放行等第二鍵；`c` 後的 `i`/`a` 同理｜否則 `dd`、`ciw` 打不出來。
+- 2026-12｜沒有經過計鍵的文字輸入（貼上、拖放、輸入法、無按鍵的 input 事件）一律擋下；只有 Insert 模式下按的鍵能打字｜避免不計鍵就改文字。
+- 2026-12｜求解器：count 對 h j k l w b e { } 等同重按（測試確認）；f/t 找不到字時不展開；開放 `/` 的關卡只搜 10 萬個狀態，結果標 best known｜大關卡從數分鐘降到數十秒以內。
+- 2026-12｜`search` 與 `jump-challenge` 的推薦解比 best known 長（後者用 30w、37w 這種大數字）｜數 30 個字不實際，推薦解教搜尋；理由寫在 whyLonger。
+- 2026-12｜教練只建議「已學過且本關開放」的指令；連按 x 時 d+移動 和 數字+x 一樣短時優先建議 d+移動｜不建議玩家在本關用不了的指令；d+移動 能說明刪了什麼。
+- 2026-12｜玩家鍵數少於未證明的 best known 時，教練優先恭喜「new best known」，即使和推薦解一樣長｜規格要求恭喜並更新個人 best known。
+- 2026-12｜Playwright 最多 4 個 worker、單測 60 秒｜8 個以上平行瀏覽器時，這台 Windows 機器關閉 context 會逾時。
+- 2026-12｜編輯關的完成檢查延到 Vim 處理完該鍵之後｜`c` 會先改文字再進 Insert 模式，原本會在 Insert 模式就過關。
+- 2026-12｜空行上的目標用一格寬的方框（widget）顯示，重播也顯示｜空行沒有字元可以標記，原本看不到目標。
+- 2026-12｜教練說明 `,` 時講「往回重複」；解析時略過 f/t/r 後面的字元｜`f,` 是找逗號，不是重複。

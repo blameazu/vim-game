@@ -2,43 +2,85 @@ import type { CoachTip, WhyCode } from '../core/coach';
 import type { Key } from '../core/types';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const keysText = (n: number) => plural(n, 'key', 'keys');
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
 
 /** All interface text. Add another locale by copying this object's shape. */
 export const en = {
   appTitle: 'Vim Path Coach',
-  appTagline: 'Learn to move in Vim with fewer keys.',
+  appTagline: 'Learn Vim with fewer keys.',
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
   storageNotice: 'Progress cannot be saved in this browser. You can still play.',
 
+  chapters: {
+    0: 'Survival',
+    1: 'Basic movement',
+    2: 'Words and lines',
+    3: 'Precise jumps',
+    4: 'Big jumps',
+    5: 'Basic editing',
+    6: 'Verbs + motions',
+    7: 'Text objects',
+    8: 'Repeat',
+  } as Record<number, string>,
+
   select: {
-    heading: 'Levels',
     locked: 'Locked',
     lockedHint: 'Finish the previous level first.',
-    play: 'Play',
-    keysHelp: 'Use Tab to move between levels, Enter to start.',
-    best: (keys: number) => `best ${plural(keys, 'key', 'keys')}`,
+    challenge: 'challenge',
+    practice: 'practice',
+    keysHelp: 'Use Tab to move between levels and Enter to start.',
+    best: (n: number) => `best ${keysText(n)}`,
     starsLabel: (n: number) => `${n} of 3 stars`,
+    progress: 'Your progress',
+    export: 'Export',
+    import: 'Import',
+    reset: 'Reset',
+    exported: 'Progress saved to a file.',
+    importBad: 'That file is not a Vim Path Coach progress file.',
+    importConfirm: 'Replace your current progress with the file?',
+    importYes: 'Replace',
+    importDone: 'Progress imported.',
+    resetConfirm: 'Delete all progress? This cannot be undone.',
+    resetYes: 'Delete all',
+    resetDone: 'Progress deleted.',
+    cancel: 'Cancel',
+  },
+
+  cheat: {
+    heading: 'Cheat sheet: commands you learned',
+    empty: 'Finish a level to fill this list.',
   },
 
   game: {
     mission: 'Mission',
-    targetsLabel: 'Targets',
-    mode: 'Mode',
+    target: 'Make the text look like this',
+    thenWq: 'then save with :wq',
+    lineMatches: 'line matches',
+    lineDiffers: 'line is different',
+    extraLines: (n: number) => `${plural(n, 'line', 'lines')} too many`,
+    editGoal: 'Match the target, then go back to Normal mode',
     keys: 'Keys',
     keyLog: 'Key log',
     keyLogEmpty: 'No keys yet.',
     allowed: 'Allowed',
+    seeAllowed: 'the Allowed list below',
     newLabel: 'new',
     restart: 'Restart (F2)',
+    hint: 'Hint (F4)',
+    hintLabel: (n: number) => (n === 1 ? 'Hint:' : 'Command:'),
+    hintCap: 'Using a hint means at most 2 stars this time.',
     levels: 'Levels',
     goalProgress: (done: number, total: number) => `Target ${Math.min(done + 1, total)} of ${total}`,
-    stars3: (n: number) => `3 stars: ${plural(n, 'key', 'keys')} or fewer`,
+    stars3: (n: number) => `3 stars: ${keysText(n)} or fewer`,
     focusLost: 'Click the editor to keep playing.',
-    blocked: (key: string, allowed: readonly string[]) =>
-      `${k(key)} is not used in this level. Try: ${allowed.join(' ')}`,
-    blockedOther: (name: string, allowed: readonly string[]) =>
-      `${name} is not used in this level. Try: ${allowed.join(' ')}`,
+    blocked: (key: string, allowed: readonly string[]) => `${k(key)} is not used in this level. Try: ${allowed.join(' ')}`,
+    blockedOther: (name: string) => `${name} is not used in this game.`,
+    unknown: (key: string) => `${k(key)} does not start a command you can use here.`,
+    exBlocked: (cmd: string, allowed: readonly string[]) =>
+      allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
+    insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
+    wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
     modified: 'Shortcut keys are not used in this game.',
     ime: 'Your keyboard is in another input mode. Switch to English input to play.',
@@ -51,39 +93,51 @@ export const en = {
     you: 'You',
     recommended: 'Recommended',
     shortest: 'Shortest',
-    keys: (n: number) => plural(n, 'key', 'keys'),
+    bestKnown: 'Best known',
+    yours: 'yours',
+    keys: keysText,
     starsLabel: (n: number) => `${n} of 3 stars`,
     coach: 'Path coach',
-    why: 'Why the recommended path?',
     replay: 'Replay (Space)',
     pause: 'Pause (Space)',
     retry: 'Retry (R)',
     next: 'Next level (Enter)',
     levels: 'Levels (L)',
-    allDone: 'You finished every level in this prototype!',
-    nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${plural(keys, 'key', 'keys')} or fewer.`,
+    allDone: 'You finished every level!',
+    hintUsed: 'You used a hint, so this try counts as at most 2 stars.',
+    nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${keysText(keys)} or fewer.`,
     replayHint: 'Highlighted keys are the part the coach talks about.',
+    whyLonger: (best: readonly Key[], why: string) => `A shorter path exists: ${k(best)}. ${why}`,
   },
 
   coach: {
     tip(tip: CoachTip): string {
       switch (tip.kind) {
         case 'beat':
-          return tip.isShortest
-            ? `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. That is the shortest possible with these commands!`
-            : `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. Nice find!`;
+          if (tip.isShortest) return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. That is the shortest possible with these commands!`;
+          if (tip.newBest) return `New best known! You found a ${tip.player}-key path, shorter than any we knew.`;
+          return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. Nice find!`;
         case 'matched':
           return tip.isShortest
-            ? `Perfect! You matched the recommended path in ${plural(tip.player, 'key', 'keys')}, and no path is shorter.`
-            : `Great! You matched the recommended path in ${plural(tip.player, 'key', 'keys')}.`;
-        case 'improve': {
-          const better = `${k(tip.betterKeys)} gets there in ${plural(tip.betterKeys.length, 'key', 'keys')}.`;
+            ? `Perfect! You matched the recommended path in ${keysText(tip.player)}, and no path is shorter.`
+            : `Great! You matched the recommended path in ${keysText(tip.player)}.`;
+        case 'segment': {
+          const better = `${k(tip.betterKeys)} gets there in ${keysText(tip.betterKeys.length)}.`;
           if (tip.pattern === 'repeat' && tip.repeatKey)
             return `To reach target ${tip.goal}, you pressed ${k(tip.repeatKey)} ${tip.repeatCount} times in a row. ${better}`;
           if (tip.pattern === 'backtrack')
-            return `To reach target ${tip.goal}, you went past it and came back (${plural(tip.playerKeys.length, 'key', 'keys')}). ${better}`;
-          return `To reach target ${tip.goal}, you used ${plural(tip.playerKeys.length, 'key', 'keys')} (${k(tip.playerKeys)}). ${better}`;
+            return `To reach target ${tip.goal}, you moved away and came back (${keysText(tip.playerKeys.length)}). ${better}`;
+          return `To reach target ${tip.goal}, you used ${keysText(tip.playerKeys.length)} (${k(tip.playerKeys)}). ${better}`;
         }
+        case 'habit': {
+          if (tip.habit === 'insertBackspace') return `You pressed Backspace ${tip.count} times in Insert mode.`;
+          const did = `You pressed ${k(tip.key)} ${tip.count} times in a row.`;
+          if (!tip.suggestion) return `${did} That deletes one letter at a time.`;
+          const verb = tip.habit === 'repeatX' ? 'deletes the same text in' : 'gets there in';
+          return `${did} ${k(tip.suggestion)} ${verb} ${keysText(tip.suggestion.length)}.`;
+        }
+        case 'compare':
+          return `You used ${tip.player} keys. The recommended path uses ${tip.recommended}: ${k(tip.betterKeys)}.`;
       }
     },
     why: {
@@ -92,9 +146,27 @@ export const en = {
       e: '`e` lands right on the last letter of a word.',
       dollar: '`$` goes to the end of the line in one key, however far it is.',
       zero: '`0` goes to the start of the line in one key.',
+      caret: '`^` goes to the first letter of the line, skipping the spaces.',
       sticky: 'After `$`, `j` and `k` stay at the end of each line, even when the lines have different lengths.',
       wrapW: 'At the end of a line, `w` goes on to the first word of the next line.',
       direct: 'Each key should bring you closer. Plan the route before you move.',
+      find: '`f` plus a letter jumps straight to that letter on the line.',
+      till: '`t` plus a letter stops just before that letter.',
+      repeatFind: '`;` repeats your last `f` or `t` jump, so you do not type the letter again.',
+      repeatFindBack: '`,` repeats your last `f` or `t` jump backward, so you can go back without typing the letter again.',
+      count: 'A number before a command repeats it, so `5j` is 2 keys instead of 5.',
+      fileEdge: '`gg` and `G` jump to the first and last line in one go.',
+      paragraph: '`{` and `}` jump over a whole block of lines to the next empty line.',
+      percent: '`%` jumps to the matching bracket.',
+      search: '`/` jumps to the text you type, anywhere in the file.',
+      deleteOp: '`d` plus a motion deletes everything the motion moves over.',
+      changeOp: '`c` plus a motion deletes and starts typing in one go.',
+      textObject: 'Text objects like `iw` and `i"` work from anywhere inside, so you do not need to move first.',
+      dot: '`.` repeats your last change in one key.',
+      cInstead: 'Next time, leave Insert mode and use `c` with a motion: it deletes and starts typing in one go.',
+      dInstead: 'In Normal mode, `d` with a motion deletes a lot at once.',
+      xInstead: 'Press Esc first: in Normal mode, `x` deletes without leaving Insert mode habits behind.',
+      oneByOne: 'Each `x` deletes one letter. Look for a command that removes the whole piece.',
     } satisfies Record<WhyCode, string>,
   },
 };

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Level, PlayRecord } from '../core/types';
+import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
-import { solveLevel } from '../core/solver';
+import { goalProgress } from '../core/goals';
 import { keysForStars } from '../core/scoring';
+import { recordFrames } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { Replay } from './Replay';
 import { Stars } from './Stars';
@@ -15,19 +16,40 @@ const STEP_MS = 450;
 export interface ResultScreenProps {
   level: Level;
   record: PlayRecord;
+  learned: ReadonlySet<string>;
+  /** Best known path before this play. */
+  known: { keys: Key[]; proven: boolean; mine: boolean };
   hasNext: boolean;
   onRetry: () => void;
   onNext: () => void;
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, hasNext, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, known, hasNext, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
-  const shortest = useMemo(() => solveLevel(level), [level]);
+  const setup = useMemo(
+    () => ({
+      text: level.text,
+      start: level.start,
+      editable: level.kind === 'edit',
+      ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
+    }),
+    [level],
+  );
+  const playerFrames = useMemo(() => recordFrames(setup, playerKeys), [setup, playerKeys]);
+  const recFrames = useMemo(() => recordFrames(setup, recommended), [setup, recommended]);
   const report = useMemo(
-    () => coach(level, playerKeys, recommended, shortest?.length),
-    [level, playerKeys, recommended, shortest],
+    () =>
+      coach({
+        level,
+        learned,
+        player: { keys: playerKeys, frames: playerFrames },
+        better: { keys: recommended, frames: recFrames },
+        bestLength: known.keys.length,
+        bestProven: known.proven,
+      }),
+    [level, learned, playerKeys, playerFrames, recommended, recFrames, known],
   );
   const reduced = usePrefersReducedMotion();
   const maxStep = Math.max(playerKeys.length, recommended.length);
@@ -55,8 +77,7 @@ export function ResultScreen({ level, record, hasNext, onRetry, onNext, onLevels
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const target = e.target as HTMLElement | null;
-      const onButton = target?.tagName === 'BUTTON';
+      const onButton = (e.target as HTMLElement | null)?.tagName === 'BUTTON';
       if (e.key === 'Enter' && !onButton) {
         e.preventDefault();
         if (hasNext) onNext();
@@ -77,10 +98,10 @@ export function ResultScreen({ level, record, hasNext, onRetry, onNext, onLevels
   });
 
   const tip = report.tip;
-  const why = tip.kind === 'improve' ? strings.coach.why[tip.why] : loc(level.recommended.reason);
+  const why = tip.kind === 'segment' || tip.kind === 'habit' ? strings.coach.why[tip.why] : loc(level.recommended.reason);
   const rec = recommended.length;
   const nextStar =
-    record.stars < 3
+    record.stars < 3 && record.hintsUsed === 0
       ? t.nextStar(record.stars + 1, keysForStars((record.stars + 1) as 2 | 3, rec))
       : null;
 
@@ -101,14 +122,16 @@ export function ResultScreen({ level, record, hasNext, onRetry, onNext, onLevels
             <dt>{t.recommended}</dt>
             <dd>{t.keys(rec)}</dd>
           </div>
-          {shortest && (
-            <div>
-              <dt>{t.shortest}</dt>
-              <dd>{t.keys(shortest.length)}</dd>
-            </div>
-          )}
+          <div>
+            <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
+            <dd data-testid="best-known">
+              {t.keys(Math.min(known.keys.length, tip.kind === 'beat' && tip.newBest ? record.totalKeys : Infinity))}
+              {(known.mine || (tip.kind === 'beat' && tip.newBest)) && <span className="dim small"> ({t.yours})</span>}
+            </dd>
+          </div>
         </dl>
       </div>
+      {record.hintsUsed > 0 && <p className="dim">{t.hintUsed}</p>}
       {nextStar && <p className="dim">{nextStar}</p>}
 
       <section className="panel coach" aria-labelledby="coach-h">
@@ -121,13 +144,29 @@ export function ResultScreen({ level, record, hasNext, onRetry, onNext, onLevels
         <p className="coach-why" data-testid="coach-why">
           <CodeText text={why} />
         </p>
+        {level.recommended.whyLonger && rec > known.keys.length && (
+          <p className="dim small" data-testid="why-longer">
+            <CodeText text={t.whyLonger(known.keys, loc(level.recommended.whyLonger))} />
+          </p>
+        )}
       </section>
 
       <div className="replays">
-        <Replay level={level} keys={playerKeys} label={t.you} step={step} highlight={report.playerRange} testId="replay-player" />
+        <Replay
+          level={level}
+          keys={playerKeys}
+          frames={playerFrames}
+          progress={goalProgress(level, playerFrames)}
+          label={t.you}
+          step={step}
+          highlight={report.playerRange}
+          testId="replay-player"
+        />
         <Replay
           level={level}
           keys={recommended}
+          frames={recFrames}
+          progress={goalProgress(level, recFrames)}
           label={t.recommended}
           step={step}
           highlight={report.betterRange}

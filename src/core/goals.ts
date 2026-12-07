@@ -1,0 +1,32 @@
+import type { Level } from './types';
+import { samePos, type Frame } from './motions';
+
+export function textEquals(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((l, i) => l === b[i]);
+}
+
+/** Is an edit level finished in this frame? */
+export function editDone(level: Level & { kind: 'edit' }, frame: Frame): boolean {
+  if (!textEquals(frame.text, level.target)) return false;
+  return level.requireWq ? !!frame.wq : frame.mode === 'normal';
+}
+
+/**
+ * Goals reached after each frame. Move levels: the cursor lands on each target
+ * in order. Edit levels: one goal, the target text in Normal mode (or `:wq`).
+ */
+export function goalProgress(level: Level, frames: readonly Frame[]): number[] {
+  if (level.kind === 'edit') {
+    let done = 0;
+    return frames.map((f, i) => (done = done || (i > 0 && editDone(level, f)) ? 1 : 0));
+  }
+  let done = 0;
+  return frames.map((f, i) => {
+    if (i > 0 && done < level.goals.length && f.mode !== 'prompt' && samePos(f.cursor, level.goals[done]!)) done++;
+    return done;
+  });
+}
+
+export function goalCount(level: Level): number {
+  return level.kind === 'edit' ? 1 : level.goals.length;
+}

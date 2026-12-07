@@ -1,74 +1,164 @@
-import { applyKey, initialCursor, samePos, type CursorState } from './motions';
+import { applyMotion, initialCursor, isSticky, samePos, type CursorState, type MotionCommand, type MotionName } from './motions';
 import type { Key, Level, Pos } from './types';
 
 export interface Solution {
   keys: Key[];
   length: number;
+  /** True when the search was exhaustive, so no shorter path exists with these commands. */
+  proven: boolean;
 }
 
-const STICKY = new Set(['lines', 'eol']);
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
+const FINDS = ['f', 'F', 't', 'T'] as const;
+/** Motions where a count equals repeating the motion. */
+export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);
 
-/** lastHPos only matters right after j/k/$, so other states can share a key. */
-function stateKey(s: CursorState, goal: number): string {
-  const sticky = STICKY.has(s.lastMotion) ? String(s.lastHPos) : '-';
-  return `${s.line},${s.ch},${sticky},${goal}`;
+export function motionKeys(cmd: MotionCommand): Key[] {
+  const count = cmd.count !== undefined ? [...String(cmd.count)] : [];
+  let body: Key[];
+  if (cmd.motion === 'gg') body = ['g', 'g'];
+  else if (cmd.motion === '/') body = ['/', ...[...(cmd.pattern ?? '')].map((c) => (c === ' ' ? '<Space>' : c)), '<CR>'];
+  else if (cmd.char !== undefined) body = [cmd.motion, cmd.char === ' ' ? '<Space>' : cmd.char];
+  else body = [cmd.motion];
+  return [...count, ...body];
+}
+
+interface Options {
+  /** Extra `/` patterns to try (search is never proven shortest). */
+  searchPatterns?: readonly string[];
+  maxStates?: number;
 }
 
 /**
- * Breadth-first search over (line, ch, remembered column, goal index).
- * Every key costs 1 and only single-key motion commands are searched, so the
- * first solution found is a proven shortest solution for those commands.
+ * Dijkstra over (line, ch, remembered column, last f/t search, last / search, goal index).
+ * Edge cost = keys typed, including count digits. Commands are single motions,
+ * optionally with a count. Without `/`, the search is exhaustive.
  */
 export function solveShortest(
   lines: readonly string[],
   start: Pos,
   goals: readonly Pos[],
-  commands: readonly Key[],
-  maxStates = 500_000,
+  allowed: readonly string[],
+  opts: Options = {},
 ): Solution | null {
-  if (goals.length === 0) return { keys: [], length: 0 };
-  const startState = initialCursor(start);
-  const queue: { s: CursorState; goal: number }[] = [{ s: startState, goal: 0 }];
-  const parent = new Map<string, { prev: string; key: Key } | null>();
-  const startKey = stateKey(startState, 0);
-  parent.set(startKey, null);
-  const keyOf: string[] = [startKey];
+  if (goals.length === 0) return { keys: [], length: 0, proven: true };
+  const A = new Set(allowed);
+  const counts = A.has('count');
+  const useFind = A.has(';') || A.has(',');
+  const useSearch = A.has('n');
+  const maxStates = opts.maxStates ?? 400_000;
+  const docChars = [...new Set(lines.join(''))];
 
-  for (let head = 0; head < queue.length; head++) {
-    const { s, goal } = queue[head]!;
-    const curKey = keyOf[head]!;
-    for (const k of commands) {
-      const ns = applyKey(lines, s, k);
-      let ng = goal;
-      if (samePos(ns, goals[goal]!)) ng++;
-      const nk = stateKey(ns, ng);
-      if (parent.has(nk)) continue;
-      parent.set(nk, { prev: curKey, key: k });
-      if (ng === goals.length) {
-        const keys: Key[] = [];
-        let at: string | undefined = nk;
-        while (at !== undefined) {
-          const p = parent.get(at);
+  const keyOf = (s: CursorState, goal: number) =>
+    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${useSearch ? s.lastSearch ?? '' : ''},${goal}`;
+
+  const edges = (s: CursorState): MotionCommand[] => {
+    const out: MotionCommand[] = [];
+    const line = lines[s.line]!;
+    for (const m of MOTIONS) {
+      if (!A.has(m)) continue;
+      out.push({ motion: m });
+      if (!counts || m === '0' || m === '%') continue;
+      const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' ? lines.length : 200;
+      let prev = applyMotion(lines, s, { motion: m });
+      const step = REPEATABLE.has(m);
+      for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
+        // A count on these motions is the same as pressing them k times (checked in tests).
+        const r = step ? applyMotion(lines, prev, { motion: m }) : applyMotion(lines, s, { motion: m, count: k });
+        if (m !== 'G' && m !== 'gg' && samePos(r, prev)) break;
+        out.push({ motion: m, count: k });
+        prev = r;
+      }
+    }
+    for (const f of FINDS) {
+      if (!A.has(f)) continue;
+      const chars = useFind ? docChars : [...new Set(line)];
+      for (const c of chars) {
+        // A find that does not move only resets ; and , which is never cheaper than finding later.
+        if (samePos(applyMotion(lines, s, { motion: f, char: c }), s)) continue;
+        out.push({ motion: f, char: c });
+        if (!counts) continue;
+        let prev = applyMotion(lines, s, { motion: f, char: c });
+        for (let k = 2; k <= line.length; k++) {
+          const r = applyMotion(lines, s, { motion: f, char: c, count: k });
+          if (samePos(r, prev) || samePos(r, s)) break;
+          out.push({ motion: f, char: c, count: k });
+          prev = r;
+        }
+      }
+    }
+    if (A.has('/')) for (const p of opts.searchPatterns ?? []) out.push({ motion: '/', pattern: p });
+    return out;
+  };
+
+  // Bucket queue: costs are small integers.
+  const buckets: { s: CursorState; goal: number; key: string }[][] = [];
+  const dist = new Map<string, number>();
+  const parent = new Map<string, { prev: string; cmd: MotionCommand } | null>();
+  const s0 = initialCursor(start);
+  const k0 = keyOf(s0, 0);
+  dist.set(k0, 0);
+  parent.set(k0, null);
+  buckets[0] = [{ s: s0, goal: 0, key: k0 }];
+  let exceeded = false;
+
+  for (let cost = 0; cost < buckets.length; cost++) {
+    const bucket = buckets[cost];
+    if (!bucket) continue;
+    for (let bi = 0; bi < bucket.length; bi++) {
+      const { s, goal, key } = bucket[bi]!;
+      if (dist.get(key) !== cost) continue;
+      if (goal === goals.length) {
+        const cmds: MotionCommand[] = [];
+        let at: string | undefined = key;
+        for (;;) {
+          const p = parent.get(at!);
           if (!p) break;
-          keys.push(p.key);
+          cmds.push(p.cmd);
           at = p.prev;
         }
-        keys.reverse();
-        return { keys, length: keys.length };
+        cmds.reverse();
+        const keys = cmds.flatMap(motionKeys);
+        return { keys, length: keys.length, proven: !exceeded && !A.has('/') };
       }
-      if (parent.size > maxStates) return null;
-      queue.push({ s: ns, goal: ng });
-      keyOf.push(nk);
+      for (const cmd of edges(s)) {
+        const ns = applyMotion(lines, s, cmd);
+        const ng = samePos(ns, goals[goal]!) ? goal + 1 : goal;
+        const nk = keyOf(ns, ng);
+        const nc = cost + motionKeys(cmd).length;
+        const old = dist.get(nk);
+        if (old !== undefined && old <= nc) continue;
+        if (dist.size > maxStates) {
+          exceeded = true;
+          continue;
+        }
+        dist.set(nk, nc);
+        parent.set(nk, { prev: key, cmd });
+        (buckets[nc] ??= []).push({ s: ns, goal: ng, key: nk });
+      }
     }
   }
   return null;
 }
 
-/** Single-key motion commands in a level's allowed list (what the solver may use). */
-export function solverCommands(level: Level): Key[] {
-  return level.allowed.filter((c) => ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$'].includes(c));
+/** Search patterns worth trying for a level: short substrings starting at each goal. */
+export function goalPatterns(lines: readonly string[], goals: readonly Pos[]): string[] {
+  const out = new Set<string>();
+  for (const g of goals) {
+    const line = lines[g.line]!;
+    for (let len = 1; len <= 4 && g.ch + len <= line.length; len++) {
+      const p = line.slice(g.ch, g.ch + len);
+      if (/^[\w ]+$/.test(p) && !p.endsWith(' ')) out.add(p);
+    }
+  }
+  return [...out];
 }
 
 export function solveLevel(level: Level): Solution | null {
-  return solveShortest(level.text, level.start, level.goals, solverCommands(level));
+  if (level.kind !== 'move') return null;
+  return solveShortest(level.text, level.start, level.goals, level.allowed, {
+    searchPatterns: goalPatterns(level.text, level.goals),
+    // With / the answer is never proven, so a smaller search is enough for a "best known".
+    ...(level.allowed.includes('/') ? { maxStates: 100_000 } : {}),
+  });
 }

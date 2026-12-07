@@ -1,12 +1,15 @@
 import type { Level } from '../core/types';
 import { parseKeys } from '../core/keys';
+import { L, proven } from './helpers';
 
 const BASIC = ['h', 'j', 'k', 'l'];
 const WORDS = [...BASIC, 'w', 'b', 'e'];
 const ALL = [...WORDS, '0', '$'];
 
+/** The five prototype levels. Ids and versions stay fixed so old progress still counts. */
 export const STAGE1_LEVELS: Level[] = [
   {
+    kind: 'move',
     id: 'move-hjkl',
     version: 1,
     chapter: 1,
@@ -34,11 +37,14 @@ export const STAGE1_LEVELS: Level[] = [
       keys: parseKeys('lllljjkhh'),
       reason: { en: 'Go straight to each target. Never step past it and come back.' },
     },
+    best: proven('lllljjhhk'),
+    hints: [L('Target 2 is on the last line, below target 1.'), L('From target 1, press `jj`.')],
   },
   {
+    kind: 'move',
     id: 'move-w-b',
     version: 1,
-    chapter: 1,
+    chapter: 2,
     title: { en: 'Jump by words' },
     intro: [
       { en: 'Moving one letter at a time is slow.' },
@@ -61,11 +67,14 @@ export const STAGE1_LEVELS: Level[] = [
       keys: parseKeys('wwwjwwbb'),
       reason: { en: 'Each word is one key with w or b, no matter how long the word is.' },
     },
+    best: proven('wwwjwwbb'),
+    hints: [L('Every target is the start of a word.'), L('Press `w` three times.')],
   },
   {
+    kind: 'move',
     id: 'move-e',
     version: 1,
-    chapter: 1,
+    chapter: 2,
     title: { en: 'Word ends' },
     intro: [
       { en: 'Sometimes you need the last letter of a word.' },
@@ -85,11 +94,14 @@ export const STAGE1_LEVELS: Level[] = [
       keys: parseKeys('eeeeeeje'),
       reason: { en: 'Every target is the end of a word, so e reaches each one in a single jump.' },
     },
+    best: proven('wleeeeje'),
+    hints: [L('Every target is the last letter of a word.'), L('Press `e` until you land on it.')],
   },
   {
+    kind: 'move',
     id: 'move-0-dollar',
     version: 1,
-    chapter: 1,
+    chapter: 2,
     title: { en: 'Line edges' },
     intro: [
       { en: '$ jumps to the end of the line. 0 (zero) jumps to the start.' },
@@ -112,11 +124,14 @@ export const STAGE1_LEVELS: Level[] = [
       keys: parseKeys('$j0j$'),
       reason: { en: 'Line ends are one key away with $ and 0, however long the line is.' },
     },
+    best: proven('$j0j$'),
+    hints: [L('Target 1 is the end of the line.'), L('Press `$`.')],
   },
   {
+    kind: 'move',
     id: 'move-mix',
     version: 1,
-    chapter: 1,
+    chapter: 2,
     title: { en: 'Put it together' },
     intro: [
       { en: 'Use everything you learned.' },
@@ -143,5 +158,7 @@ export const STAGE1_LEVELS: Level[] = [
         en: 'Targets near the end of a line are closer from $. And w at the end of a line goes on to the next line.',
       },
     },
+    best: proven('j$bbj$w$b'),
+    hints: [L('Target 1 is near the end of line 2.'), L('`j`, then `$`, then `bb`.')],
   },
 ];

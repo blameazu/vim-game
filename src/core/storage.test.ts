@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addRecord, emptySave, loadSave, MAX_RECORDS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
+import { bestKnown, saveFinishedPlay } from './progress';
+import type { Level } from './types';
+import { addRecord, emptySave, exportSave, loadSave, MAX_RECORDS, migrate, parseExport, setPersonalBest, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
 import type { PlayRecord } from './types';
 
 class MemStore implements KeyValueStore {
@@ -28,6 +30,7 @@ const rec = (over: Partial<PlayRecord> = {}): PlayRecord => ({
   totalKeys: 1,
   stars: 3,
   completed: true,
+  hintsUsed: 0,
   ...over,
 });
 
@@ -41,7 +44,7 @@ describe('storage', () => {
   it('saves the format version', () => {
     const store = new MemStore();
     writeSave(store, emptySave());
-    expect(JSON.parse(store.getItem(STORAGE_KEY)!).version).toBe(1);
+    expect(JSON.parse(store.getItem(STORAGE_KEY)!).version).toBe(2);
   });
   it('never throws when storage is broken', () => {
     expect(loadSave(throwing)).toEqual(emptySave());
@@ -54,10 +57,11 @@ describe('storage', () => {
     expect(loadSave(store)).toEqual(emptySave());
     expect(migrate({ version: 999 })).toEqual(emptySave());
     expect(migrate(null)).toEqual(emptySave());
-    expect(migrate({ version: 1, records: [{ bad: true }, rec()], best: { a: { stars: 'x' } } })).toEqual({
-      version: 1,
+    expect(migrate({ version: 2, records: [{ bad: true }, rec()], best: { a: { stars: 'x' } }, personalBest: { a: { keys: 3 } } })).toEqual({
+      version: 2,
       records: [rec()],
       best: {},
+      personalBest: {},
     });
   });
   it('keeps the best result per level', () => {
@@ -81,5 +85,51 @@ describe('storage', () => {
     for (let i = 0; i < MAX_RECORDS + 5; i++) d = addRecord(d, rec({ totalKeys: i }));
     expect(d.records).toHaveLength(MAX_RECORDS);
     expect(d.records[0]!.totalKeys).toBe(5);
+  });
+  it('reads stage 1 saves (version 1) without losing progress', () => {
+    const { hintsUsed: _h, ...old } = rec({ stars: 2, totalKeys: 12 });
+    const v1 = { version: 1, records: [old], best: { a: { levelVersion: 1, stars: 2, keys: 12 } } };
+    const store = new MemStore();
+    store.setItem(STORAGE_KEY, JSON.stringify(v1));
+    const d = loadSave(store);
+    expect(d.version).toBe(2);
+    expect(d.best.a).toEqual({ levelVersion: 1, stars: 2, keys: 12 });
+    expect(d.records[0]).toMatchObject({ totalKeys: 12, hintsUsed: 0 });
+    expect(d.personalBest).toEqual({});
+  });
+  it('exports and imports progress, rejecting bad files', () => {
+    let d = addRecord(emptySave(), rec());
+    d = setPersonalBest(d, 'a', { levelVersion: 1, keys: ['l'] });
+    expect(parseExport(exportSave(d))).toEqual(d);
+    expect(parseExport('hello')).toBeNull();
+    expect(parseExport('{"version":5}')).toBeNull();
+  });
+});
+
+describe('personal best', () => {
+  const level = {
+    kind: 'move', id: 'p', version: 3, chapter: 4, title: { en: 'p' }, intro: [], newCommands: [], text: ['abc'],
+    start: { line: 0, ch: 0 }, goals: [{ line: 0, ch: 2 }], allowed: ['l', '/'], hints: [{ en: 'a' }, { en: 'b' }],
+    recommended: { keys: ['l', 'l'], reason: { en: 'r' } }, best: { keys: ['l', 'l'], proven: false },
+  } as const satisfies Level;
+  const play = (keys: string[], completed = true): PlayRecord => ({
+    levelId: 'p', levelVersion: 3, startedAt: '', keys: keys.map((key, t) => ({ key, t })), totalKeys: keys.length, stars: 3, completed, hintsUsed: 0,
+  });
+
+  it('is saved only when a finished play beats an unproven best known path', () => {
+    let r = saveFinishedPlay(emptySave(), level, play(['l', 'l']));
+    expect(r.save.personalBest).toEqual({});
+    r = saveFinishedPlay(r.save, level, play(['$']));
+    expect(r.known).toMatchObject({ keys: ['l', 'l'], mine: false });
+    expect(r.save.personalBest.p).toEqual({ levelVersion: 3, keys: ['$'] });
+    expect(bestKnown(level, r.save)).toEqual({ keys: ['$'], proven: false, mine: true });
+    // Unfinished plays and proven levels never count.
+    expect(saveFinishedPlay(emptySave(), level, play(['x'], false)).save.personalBest).toEqual({});
+    expect(saveFinishedPlay(emptySave(), { ...level, best: { keys: ['l', 'l'], proven: true } }, play(['$'])).save.personalBest).toEqual({});
+  });
+
+  it('ignores a personal best from an older level version', () => {
+    const save = { ...emptySave(), personalBest: { p: { levelVersion: 2, keys: ['$'] } } };
+    expect(bestKnown(level, save).mine).toBe(false);
   });
 });

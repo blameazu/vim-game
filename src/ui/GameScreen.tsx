@@ -3,7 +3,10 @@ import type { KeyStroke, Level, PlayRecord } from '../core/types';
 import { CommandGate } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { starsFor } from '../core/scoring';
+import { textEquals } from '../core/goals';
+import { lineDiff } from '../core/diff';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
+import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { KeyChips } from './KeyChips';
 import { CodeText } from './CodeText';
@@ -19,22 +22,31 @@ export interface GameScreenProps {
   onAbandon: (record: PlayRecord) => void;
   onRestart: () => void;
   onExit: () => void;
+  /** Rendered under the key log (the cheat sheet). */
+  sidePanel?: React.ReactNode;
 }
+
+/** Buttons next to the editor must not take focus away from it. */
+const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 /** Delay before the result screen, so the player sees the last move land. */
 const FINISH_DELAY_MS = 600;
 
-export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestart, onExit }: GameScreenProps) {
+export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestart, onExit, sidePanel }: GameScreenProps) {
   const [keys, setKeys] = useState<KeyStroke[]>([]);
   const [goalsDone, setGoalsDone] = useState(0);
-  const [mode, setMode] = useState('normal');
+  const [mode, setMode] = useState<EngineMode>('normal');
+  const [lines, setLines] = useState<string[]>(level.text);
   const [hint, setHint] = useState<string | null>(null);
+  const [hintsShown, setHintsShown] = useState(0);
   const [focused, setFocused] = useState(true);
 
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
   const startedAt = useRef({ wall: new Date().toISOString(), perf: performance.now() });
   const keysRef = useRef<KeyStroke[]>([]);
+  const hintsRef = useRef(0);
   const finished = useRef(false);
+  const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
     (completed: boolean): PlayRecord => {
@@ -45,12 +57,21 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
         startedAt: startedAt.current.wall,
         keys: keysRef.current,
         totalKeys: total,
-        stars: starsFor(completed, total, level.recommended.keys.length),
+        stars: starsFor(completed, total, level.recommended.keys.length, hintsRef.current),
         completed,
+        hintsUsed: hintsRef.current,
       };
     },
     [level],
   );
+
+  const finish = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    setGoalsDone(goalTotal);
+    const record = makeRecord(true);
+    window.setTimeout(() => onComplete(record), FINISH_DELAY_MS);
+  }, [goalTotal, makeRecord, onComplete]);
 
   // Save unfinished attempts when leaving or restarting.
   const abandonRef = useRef(onAbandon);
@@ -62,20 +83,32 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
     [makeRecord],
   );
 
-  // F2 restarts even when the editor does not have focus.
+  const showHint = useCallback(() => {
+    if (finished.current) return;
+    const n = Math.min(2, hintsRef.current + 1);
+    hintsRef.current = n;
+    setHintsShown(n);
+  }, []);
+
+  // F2 restarts and F4 shows a hint even when the editor does not have focus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();
         onRestart();
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        showHint();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onRestart]);
+  }, [onRestart, showHint]);
+
+  const allowedText = useMemo(() => (level.allowed.length > 12 ? [t.seeAllowed] : level.allowed), [level]);
 
   const filterKey = useCallback(
-    (e: KeyboardEvent): KeyDecision => {
+    (e: KeyboardEvent, engine: Engine): KeyDecision => {
       const c = classifyKeyEvent(e);
       const block = (message: string | null, preventDefault = true): KeyDecision => {
         if (preventDefault) e.preventDefault();
@@ -89,6 +122,10 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
           e.preventDefault();
           onRestart();
           return 'block';
+        case 'hint':
+          e.preventDefault();
+          showHint();
+          return 'block';
         case 'ime':
           return block(t.ime);
         case 'arrow':
@@ -98,35 +135,60 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
           return block(t.modified, false);
         case 'other':
           if (/^F\d+$/.test(c.name)) return block(null, false);
-          return block(t.blockedOther(c.name, level.allowed));
+          return block(t.blockedOther(c.name));
         case 'key': {
           if (finished.current) return block(null);
-          if (gate.feed(c.key) === 'block') return block(t.blocked(c.key, level.allowed));
+          const m = engine.mode();
+          const prompt = m === 'prompt' ? engine.prompt() ?? undefined : undefined;
+          const r = gate.feed(c.key, m, engine.idle(), prompt);
+          if (!r.ok) {
+            if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
+            if (r.reason === 'exNotAllowed') return block(t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':'))));
+            if (r.reason === 'insertKey') return block(t.insertKey);
+            return block(t.unknown(c.key));
+          }
+          if (m === 'normal') engine.beforeNormalKey();
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);
           setHint(null);
+          // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
+          window.setTimeout(() => setMode(engine.mode()));
           return 'pass';
         }
       }
     },
-    [gate, level, onRestart],
+    [gate, level, onRestart, showHint, allowedText],
   );
 
   const onGoalsDone = useCallback(
     (done: number) => {
       setGoalsDone(done);
-      if (done >= level.goals.length && !finished.current) {
-        finished.current = true;
-        const record = makeRecord(true);
-        window.setTimeout(() => onComplete(record), FINISH_DELAY_MS);
-      }
+      if (done >= goalTotal) finish();
     },
-    [level, makeRecord, onComplete],
+    [goalTotal, finish],
   );
 
-  const complete = goalsDone >= level.goals.length;
-  const newKeys = new Set(level.newCommands.map((c) => c.keys));
+  const onState = useCallback(
+    (current: string[], m: EngineMode) => {
+      setLines(current);
+      setMode(m);
+      if (level.kind === 'edit' && !level.requireWq && m === 'normal' && textEquals(current, level.target)) finish();
+    },
+    [level, finish],
+  );
+
+  const onWq = useCallback(
+    (current: string[]) => {
+      if (level.kind !== 'edit') return;
+      if (textEquals(current, level.target)) finish();
+      else setHint(t.wqNotYet);
+    },
+    [level, finish],
+  );
+
+  const complete = goalsDone >= goalTotal;
+  const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
     <main className="game" data-testid="game">
@@ -137,9 +199,14 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
         <h1 className="game-title">
           <span className="dim">{levelNumber}.</span> {loc(level.title)}
         </h1>
-        <button type="button" className="btn" onClick={onRestart} data-testid="restart">
-          {t.restart}
-        </button>
+        <span className="header-actions">
+          <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
+            {t.hint}
+          </button>
+          <button type="button" className="btn" onMouseDown={keepFocus} onClick={onRestart} data-testid="restart">
+            {t.restart}
+          </button>
+        </span>
       </header>
 
       <section className="panel mission" aria-labelledby="mission-h">
@@ -147,7 +214,9 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
           {t.mission}
         </h2>
         {level.intro.map((line, i) => (
-          <p key={i}>{loc(line)}</p>
+          <p key={i}>
+            <CodeText text={loc(line)} />
+          </p>
         ))}
         {level.newCommands.length > 0 && (
           <ul className="new-commands">
@@ -158,16 +227,61 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
             ))}
           </ul>
         )}
+        {hintsShown > 0 && (
+          <div className="hints" data-testid="hints">
+            {level.hints.slice(0, hintsShown).map((h, i) => (
+              <p key={i}>
+                <span className="dim">{t.hintLabel(i + 1)}</span> <CodeText text={loc(h)} />
+              </p>
+            ))}
+            <p className="dim small">{t.hintCap}</p>
+          </div>
+        )}
       </section>
+
+      {level.kind === 'edit' && (
+        <section className="panel target" aria-labelledby="target-h" data-testid="target">
+          <h2 id="target-h" className="panel-title">
+            {t.target}
+            {level.requireWq && <span className="dim"> · {t.thenWq}</span>}
+          </h2>
+          <pre className="target-text">
+            {level.target.map((line, i) => {
+              const d = lineDiff(lines[i], line);
+              return (
+                <div key={i} className={d ? 'target-line target-line-diff' : 'target-line'}>
+                  <span className="target-mark" aria-label={d ? t.lineDiffers : t.lineMatches}>
+                    {d ? '✗' : '✓'}
+                  </span>
+                  {d ? (
+                    <>
+                      {line.slice(0, d.from)}
+                      <mark>{line.slice(d.from, d.to) || ' '}</mark>
+                      {line.slice(d.to)}
+                    </>
+                  ) : (
+                    line || ' '
+                  )}
+                </div>
+              );
+            })}
+            {lines.length > level.target.length && (
+              <div className="target-line target-line-diff">
+                <span className="target-mark">✗</span>
+                <span className="dim">{t.extraLines(lines.length - level.target.length)}</span>
+              </div>
+            )}
+          </pre>
+        </section>
+      )}
 
       <div className="editor-wrap">
         <VimEditor
-          text={level.text}
-          start={level.start}
-          goals={level.goals}
+          level={level}
           filterKey={filterKey}
           onGoalsDone={onGoalsDone}
-          onModeChange={setMode}
+          onState={onState}
+          onWq={onWq}
           onFocusChange={setFocused}
           onMouse={() => setHint(t.mouse)}
           onComposition={() => setHint(t.ime)}
@@ -181,9 +295,11 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
 
       <div className="status-bar" role="status">
         <span className="mode" data-testid="mode">
-          -- {mode.toUpperCase()} --
+          {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
         </span>
-        <span data-testid="goal-progress">{complete ? t.done : t.goalProgress(goalsDone, level.goals.length)}</span>
+        <span data-testid="goal-progress">
+          {complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : t.editGoal}
+        </span>
         <span>
           {t.keys}: <strong data-testid="key-count">{keys.length}</strong>
           <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>
@@ -213,12 +329,13 @@ export function GameScreen({ level, levelNumber, onComplete, onAbandon, onRestar
           <span className="dim">{t.allowed}:</span>{' '}
           {level.allowed.map((a) => (
             <kbd key={a} className={newKeys.has(a) ? 'kbd-new' : undefined}>
-              {a}
+              {a === 'count' ? '1-9' : a}
               {newKeys.has(a) && <span className="sr-only"> ({t.newLabel})</span>}
             </kbd>
           ))}
         </p>
       </section>
+      {sidePanel}
     </main>
   );
 }

@@ -29,6 +29,7 @@ export type KeyEventClass =
   | { kind: 'ime' }
   | { kind: 'arrow' }
   | { kind: 'restart' }
+  | { kind: 'hint' }
   | { kind: 'modified' } // Ctrl/Alt/Meta combos
   | { kind: 'other'; name: string };
 
@@ -52,6 +53,8 @@ export function classifyKeyEvent(e: KeyEventLike): KeyEventClass {
   if (e.key.startsWith('Arrow')) return { kind: 'arrow' };
   if (e.key === 'Escape') return { kind: 'key', key: '<Esc>' };
   if (e.key === 'Enter') return { kind: 'key', key: '<CR>' };
+  if (e.key === 'Backspace') return { kind: 'key', key: '<BS>' };
+  if (e.key === 'F4') return { kind: 'hint' };
   if (e.key.length === 1) return { kind: 'key', key: e.key === ' ' ? '<Space>' : e.key };
   return { kind: 'other', name: e.key };
 }

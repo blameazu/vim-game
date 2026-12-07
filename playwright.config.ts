@@ -5,6 +5,9 @@ const PORT = 5199;
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // More parallel browsers made context teardown time out on a 16-thread Windows machine.
+  workers: 4,
+  timeout: 60_000,
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,

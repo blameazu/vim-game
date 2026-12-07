@@ -3,15 +3,24 @@ import type { Key, Pos } from './types';
 /**
  * A pure model of the Normal-mode motions used by the game.
  *
- * It is a faithful port of @replit/codemirror-vim-core (moveByCharacters,
- * moveByLines, moveToWord/findWord, moveToStartOfLine, moveToEol and
- * clipCursorToContent), plus the game's patch that makes `j`/`k` stop at the
- * last/first line like real Vim (see src/editor/vimSetup.ts).
+ * It is a port of @replit/codemirror-vim-core (moveByCharacters, moveByLines,
+ * moveToWord/findWord, moveToCharacter/repeatLastCharacterSearch,
+ * moveToFirstNonWhiteSpaceCharacter, moveToLineOrEdgeOfDocument,
+ * findParagraph, moveToMatchedSymbol, findNext, moveToEol and
+ * clipCursorToContent), plus the game's patches that make `j`/`k` and `}`
+ * behave like real Vim at the edges of the document (src/editor/vimSetup.ts).
  *
- * Playwright compares this model against the real editor (e2e/motions.spec.ts).
+ * Playwright compares this model with the real editor (e2e/motions.spec.ts).
  */
 
 export type LastMotion = 'none' | 'chars' | 'lines' | 'words' | 'startOfLine' | 'eol' | 'other';
+
+export interface CharSearch {
+  forward: boolean;
+  /** 0 for f/F, -1 for t, 1 for T (codemirror-vim's lastCharacterSearch.increment). */
+  increment: number;
+  char: string;
+}
 
 export interface CursorState {
   line: number;
@@ -19,12 +28,29 @@ export interface CursorState {
   /** vim.lastHPos: the remembered column for j/k. Infinity after `$`. */
   lastHPos: number;
   lastMotion: LastMotion;
+  lastFind: CharSearch;
+  /** Last `/` search pattern, or null. */
+  lastSearch: string | null;
 }
 
-export const MOTION_KEYS = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$'] as const;
+export type MotionName =
+  | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | '0' | '^' | '$'
+  | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n';
+
+export interface MotionCommand {
+  motion: MotionName;
+  /** Explicit count, if one was typed. */
+  count?: number;
+  /** Character for f/F/t/T. */
+  char?: string;
+  /** Pattern for `/`. */
+  pattern?: string;
+}
+
+export const NO_FIND: CharSearch = { forward: true, increment: 0, char: '' };
 
 export function initialCursor(pos: Pos): CursorState {
-  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none' };
+  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none', lastFind: NO_FIND, lastSearch: null };
 }
 
 // Same definition codemirror-vim uses for CodeMirror.isWordChar.
@@ -68,8 +94,7 @@ function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLin
           wordEnd = pos;
           foundWord = wordStart !== wordEnd;
           if (wordStart === cur.ch && lineNum === cur.line && wordEnd === wordStart + dir) {
-            // Started at the end of a word. Find the next one.
-            continue;
+            continue; // Started at the end of a word. Find the next one.
           }
           return { from: Math.min(wordStart, wordEnd + 1), to: Math.max(wordStart, wordEnd), line: lineNum };
         }
@@ -83,8 +108,8 @@ function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLin
   }
 }
 
-function moveToWord(lines: readonly string[], start: Pos, forward: boolean, wordEnd: boolean): Pos | null {
-  let repeat = 1;
+function moveToWord(lines: readonly string[], start: Pos, repeatIn: number, forward: boolean, wordEnd: boolean): Pos | null {
+  let repeat = repeatIn;
   if ((forward && !wordEnd) || (!forward && wordEnd)) repeat++;
   const emptyLineIsWord = !(forward && wordEnd);
   const words: Word[] = [];
@@ -104,36 +129,150 @@ function moveToWord(lines: readonly string[], start: Pos, forward: boolean, word
   const firstWord = words[0]!;
   let lastWord = words.pop();
   if (forward && !wordEnd) {
-    if (!shortCircuit && (firstWord.from !== start.ch || firstWord.line !== start.line)) {
-      lastWord = words.pop();
-    }
+    if (!shortCircuit && (firstWord.from !== start.ch || firstWord.line !== start.line)) lastWord = words.pop();
     return lastWord ? { line: lastWord.line, ch: lastWord.from } : null;
   }
   if (forward && wordEnd) return lastWord ? { line: lastWord.line, ch: lastWord.to - 1 } : null;
   return lastWord ? { line: lastWord.line, ch: lastWord.from } : null;
 }
 
+function firstNonBlank(text: string): number {
+  if (!text) return 0;
+  const i = text.search(/\S/);
+  return i === -1 ? text.length : i;
+}
+
+/** codemirror-vim's moveToCharacter: repeat times, same line, including the char. */
+function moveToCharacter(line: string, pos: Pos, repeat: number, forward: boolean, char: string): Pos | null {
+  if (!char) return null;
+  let start = pos.ch;
+  let idx = -1;
+  for (let i = 0; i < repeat; i++) {
+    idx = forward ? line.indexOf(char, start + 1) : line.lastIndexOf(char, start - 1);
+    if (idx === -1) return null;
+    start = idx;
+  }
+  return { line: pos.line, ch: idx };
+}
+
+/** Forward paragraph motion, patched like real Vim: past the last paragraph goes to the end of the document. */
+function paragraph(lines: readonly string[], head: Pos, repeatIn: number, dir: 1 | -1): Pos {
+  const isEmpty = (i: number) => !lines[i];
+  const isBoundary = (i: number) => !isEmpty(i) && isEmpty(i + dir);
+  let repeat = repeatIn;
+  let i = head.line;
+  const max = lines.length - 1;
+  while (i >= 0 && i <= max && repeat > 0) {
+    if (isBoundary(i)) repeat--;
+    i += dir;
+  }
+  if (dir > 0 && i > max) return { line: max, ch: lines[max]!.length };
+  return { line: i, ch: 0 };
+}
+
+/** CodeMirror 6 matchBrackets without a language: plain scan, any bracket type counts for depth. */
+function matchBracket(doc: string, offset: number): number | null {
+  const brackets = '()[]{}';
+  const scan = (pos: number, dir: 1 | -1): number | null => {
+    const startCh = dir < 0 ? doc.charAt(pos - 1) : doc.charAt(pos);
+    const bracket = brackets.indexOf(startCh);
+    if (bracket < 0 || (bracket % 2 === 0) !== dir > 0) return null;
+    let depth = 0;
+    for (let p = dir > 0 ? pos : pos - 1; dir > 0 ? p < doc.length : p >= 0; p += dir) {
+      const found = brackets.indexOf(doc.charAt(p));
+      if (found < 0) continue;
+      if ((found % 2 === 0) === dir > 0) depth++;
+      else if (depth === 1) return p;
+      else depth--;
+    }
+    return null;
+  };
+  return scan(offset + 1, -1) ?? scan(offset, 1);
+}
+
+function toOffset(lines: readonly string[], p: Pos): number {
+  let o = 0;
+  for (let i = 0; i < p.line; i++) o += lines[i]!.length + 1;
+  return o + p.ch;
+}
+
+function fromOffset(lines: readonly string[], offset: number): Pos {
+  let o = offset;
+  for (let i = 0; i < lines.length; i++) {
+    const len = lines[i]!.length;
+    if (o <= len) return { line: i, ch: o };
+    o -= len + 1;
+  }
+  const last = lines.length - 1;
+  return { line: last, ch: lines[last]!.length };
+}
+
+/** codemirror-vim uses smartcase: a pattern with no capital letters ignores case. */
+function makeRegExp(pattern: string): RegExp | null {
+  try {
+    return new RegExp(pattern, /^[^A-Z]*$/.test(pattern) ? 'gim' : 'gm');
+  } catch {
+    return null;
+  }
+}
+
+/** First match starting at or after `from`, as [start, end]. */
+function matchFrom(doc: string, re: RegExp, from: number): [number, number] | null {
+  for (let at = from; at <= doc.length; ) {
+    re.lastIndex = at;
+    const m = re.exec(doc);
+    if (!m) return null;
+    if (m[0].length > 0 || m.index >= from) return [m.index, m.index + m[0].length];
+    at = m.index + 1;
+  }
+  return null;
+}
+
+/** codemirror-vim's findNext, forward only. */
+function searchForward(lines: readonly string[], head: Pos, pattern: string, repeat: number): Pos | null {
+  const re = makeRegExp(pattern);
+  if (!re) return null;
+  const doc = lines.join('\n');
+  const pos = toOffset(lines, head);
+  let at = pos;
+  let found: [number, number] | null = null;
+  for (let i = 0; i < repeat; i++) {
+    found = matchFrom(doc, re, at);
+    if (i === 0 && found && found[0] === pos) found = matchFrom(doc, re, Math.max(found[1], found[0] + 1));
+    if (!found) {
+      found = matchFrom(doc, re, 0);
+      if (!found) return null;
+    }
+    at = Math.max(found[1], found[0] + 1);
+  }
+  return found ? fromOffset(lines, found[0]) : null;
+}
+
 function clip(lines: readonly string[], p: Pos): Pos {
   const line = Math.min(Math.max(0, p.line), lines.length - 1);
-  const text = lines[line]!;
-  const maxCh = text.length - 1;
+  const maxCh = lines[line]!.length - 1;
   const ch = Math.min(Math.max(0, p.ch), maxCh);
   return { line, ch: Math.max(ch, 0) };
 }
 
 const STICKY: ReadonlySet<LastMotion> = new Set(['lines', 'eol']);
+export function isSticky(s: CursorState): boolean {
+  return STICKY.has(s.lastMotion);
+}
 
-/** Apply one key in Normal mode. Keys that are not motions leave the state unchanged. */
-export function applyKey(lines: readonly string[], s: CursorState, key: Key): CursorState {
+/** Apply one motion command in Normal mode. */
+export function applyMotion(lines: readonly string[], s: CursorState, cmd: MotionCommand): CursorState {
   const head: Pos = { line: s.line, ch: s.ch };
-  let lastHPos = s.lastHPos;
-  let lastMotion: LastMotion;
+  const repeat = cmd.count ?? 1;
+  let { lastHPos, lastFind, lastSearch } = s;
+  let lastMotion: LastMotion = 'other';
   let next: Pos | null;
+  const text = lines[head.line]!;
 
-  switch (key) {
+  switch (cmd.motion) {
     case 'h':
     case 'l':
-      next = { line: head.line, ch: head.ch + (key === 'l' ? 1 : -1) };
+      next = { line: head.line, ch: head.ch + (cmd.motion === 'l' ? repeat : -repeat) };
       lastMotion = 'chars';
       break;
     case 'j':
@@ -141,63 +280,187 @@ export function applyKey(lines: readonly string[], s: CursorState, key: Key): Cu
       let endCh = head.ch;
       if (STICKY.has(s.lastMotion)) endCh = lastHPos;
       else lastHPos = endCh;
-      const line = head.line + (key === 'j' ? 1 : -1);
+      let line = head.line + (cmd.motion === 'j' ? repeat : -repeat);
+      line = Math.min(Math.max(line, 0), lines.length - 1);
       lastMotion = 'lines';
-      // Game patch: like real Vim, j/k do nothing at the last/first line.
-      next = line < 0 || line >= lines.length ? head : { line, ch: endCh };
+      next = line === head.line ? head : { line, ch: endCh };
       break;
     }
     case 'w':
     case 'b':
     case 'e':
-      next = moveToWord(lines, head, key !== 'b', key === 'e');
+      next = moveToWord(lines, head, repeat, cmd.motion !== 'b', cmd.motion === 'e');
       lastMotion = 'words';
       break;
     case '0':
       next = { line: head.line, ch: 0 };
       lastMotion = 'startOfLine';
       break;
+    case '^':
+      next = { line: head.line, ch: firstNonBlank(text) };
+      break;
     case '$':
-      next = { line: head.line, ch: Infinity };
+      next = { line: head.line + repeat - 1, ch: Infinity };
       lastHPos = Infinity;
       lastMotion = 'eol';
       break;
-    default:
-      return s;
+    case 'gg':
+    case 'G': {
+      let line = cmd.motion === 'G' ? lines.length - 1 : 0;
+      if (cmd.count !== undefined) line = cmd.count - 1;
+      line = Math.min(Math.max(line, 0), lines.length - 1);
+      next = { line, ch: firstNonBlank(lines[line]!) };
+      break;
+    }
+    case '{':
+    case '}':
+      next = paragraph(lines, head, repeat, cmd.motion === '}' ? 1 : -1);
+      break;
+    case '%': {
+      let ch = head.ch;
+      while (ch < text.length && !'()[]{}'.includes(text.charAt(ch))) ch++;
+      if (ch >= text.length) next = head;
+      else {
+        const m = matchBracket(lines.join('\n'), toOffset(lines, { line: head.line, ch }));
+        next = m === null ? null : fromOffset(lines, m);
+      }
+      break;
+    }
+    case 'f':
+    case 'F': {
+      const forward = cmd.motion === 'f';
+      lastFind = { forward, increment: 0, char: cmd.char ?? '' };
+      next = moveToCharacter(text, head, repeat, forward, cmd.char ?? '') ?? head;
+      break;
+    }
+    case 't':
+    case 'T': {
+      const forward = cmd.motion === 't';
+      const increment = forward ? -1 : 1;
+      lastFind = { forward, increment, char: cmd.char ?? '' };
+      const end = moveToCharacter(text, head, repeat, forward, cmd.char ?? '');
+      next = end ? { line: end.line, ch: end.ch + increment } : null;
+      break;
+    }
+    case ';':
+    case ',': {
+      const forward = (cmd.motion === ';') === lastFind.forward;
+      const increment = (lastFind.increment ? 1 : 0) * (forward ? -1 : 1);
+      const end = moveToCharacter(text, { line: head.line, ch: head.ch - increment }, repeat, forward, lastFind.char);
+      next = end ? { line: end.line, ch: end.ch + increment } : head;
+      break;
+    }
+    case '/':
+    case 'n': {
+      const pattern = cmd.motion === '/' ? cmd.pattern ?? '' : lastSearch;
+      if (cmd.motion === '/') lastSearch = pattern || lastSearch;
+      next = pattern ? searchForward(lines, head, pattern, repeat) : null;
+      break;
+    }
   }
-  if (!next) return { ...s, lastHPos, lastMotion };
+  if (!next) return { ...s, lastHPos, lastMotion, lastFind, lastSearch };
   const p = clip(lines, next);
-  return { line: p.line, ch: p.ch, lastHPos, lastMotion };
+  return { line: p.line, ch: p.ch, lastHPos, lastMotion, lastFind, lastSearch };
+}
+
+/** Result of feeding keys to the motion parser. */
+export type ParseResult =
+  | { status: 'pending' }
+  | { status: 'motion'; cmd: MotionCommand }
+  | { status: 'other' }; // a complete key that is not a motion (e.g. <Esc>)
+
+const SINGLE: Record<string, MotionName> = {
+  h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', '0': '0', '^': '^', $: '$',
+  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n',
+};
+
+/** Parse a (partial) motion command: [count] motion. */
+export function parseMotion(keys: readonly Key[]): ParseResult {
+  let i = 0;
+  let digits = '';
+  while (i < keys.length && /^[0-9]$/.test(keys[i]!) && !(digits === '' && keys[i] === '0')) digits += keys[i++];
+  const count = digits ? Number(digits) : undefined;
+  const withCount = (cmd: MotionCommand): MotionCommand => (count === undefined ? cmd : { ...cmd, count });
+  if (i >= keys.length) return { status: 'pending' };
+  const k = keys[i]!;
+  const rest = keys.slice(i + 1);
+  if (k === 'g') {
+    if (rest.length === 0) return { status: 'pending' };
+    return rest[0] === 'g' ? { status: 'motion', cmd: withCount({ motion: 'gg' }) } : { status: 'other' };
+  }
+  if (k === 'f' || k === 'F' || k === 't' || k === 'T') {
+    if (rest.length === 0) return { status: 'pending' };
+    const c = rest[0] === '<Space>' ? ' ' : rest[0]!;
+    return c.length === 1 ? { status: 'motion', cmd: withCount({ motion: k, char: c }) } : { status: 'other' };
+  }
+  if (k === '/') {
+    const end = rest.indexOf('<CR>');
+    if (rest.includes('<Esc>')) return { status: 'other' };
+    if (end === -1) return { status: 'pending' };
+    const pattern = rest
+      .slice(0, end)
+      .map((x) => (x === '<Space>' ? ' ' : x))
+      .join('');
+    return { status: 'motion', cmd: withCount({ motion: '/', pattern }) };
+  }
+  const m = SINGLE[k];
+  return m ? { status: 'motion', cmd: withCount({ motion: m }) } : { status: 'other' };
 }
 
 export function samePos(a: Pos, b: Pos): boolean {
   return a.line === b.line && a.ch === b.ch;
 }
 
+/** One step of a replay or simulation: the state after a key. */
 export interface Frame {
-  pos: Pos;
-  /** Number of goals reached after this frame. */
-  goalsDone: number;
+  text: readonly string[];
+  cursor: Pos;
+  mode: 'normal' | 'insert' | 'prompt';
+  /** Text typed into the `:` or `/` prompt, when it is open. */
+  prompt?: string;
+  /** True if `:wq` ran on this key. */
+  wq?: boolean;
 }
 
 /**
- * Simulate a key sequence on a level. Frame 0 is the start; frame i is after key i.
- * A goal counts only when the cursor lands on it while it is the current goal.
+ * Simulate motion-only keys. Frame 0 is the start; frame i is after key i.
+ * Keys that are part of an unfinished command leave the cursor where it is.
  */
-export function simulate(
-  lines: readonly string[],
-  start: Pos,
-  goals: readonly Pos[],
-  keys: readonly Key[],
-): Frame[] {
+export function simulate(lines: readonly string[], start: Pos, keys: readonly Key[]): Frame[] {
   let s = initialCursor(start);
-  let done = 0;
-  const frames: Frame[] = [{ pos: start, goalsDone: 0 }];
+  let pending: Key[] = [];
+  const frames: Frame[] = [{ text: lines, cursor: start, mode: 'normal' }];
   for (const k of keys) {
-    s = applyKey(lines, s, k);
-    const pos = { line: s.line, ch: s.ch };
-    if (done < goals.length && samePos(pos, goals[done]!)) done++;
-    frames.push({ pos, goalsDone: done });
+    pending = [...pending, k];
+    const r = parseMotion(pending);
+    let prompt: string | undefined;
+    if (r.status === 'motion') {
+      s = applyMotion(lines, s, r.cmd);
+      pending = [];
+    } else if (r.status === 'other') pending = [];
+    else {
+      const slash = pending.indexOf('/');
+      if (slash !== -1) prompt = '/' + pending.slice(slash + 1).join('');
+    }
+    frames.push({
+      text: lines,
+      cursor: { line: s.line, ch: s.ch },
+      mode: prompt !== undefined ? 'prompt' : 'normal',
+      ...(prompt !== undefined ? { prompt } : {}),
+    });
   }
   return frames;
+}
+
+/** Convenience for tests: apply keys and return the final state. */
+export function applyKeys(lines: readonly string[], s0: CursorState, keys: readonly Key[]): CursorState {
+  let s = s0;
+  let pending: Key[] = [];
+  for (const k of keys) {
+    pending = [...pending, k];
+    const r = parseMotion(pending);
+    if (r.status === 'motion') s = applyMotion(lines, s, r.cmd);
+    if (r.status !== 'pending') pending = [];
+  }
+  return s;
 }

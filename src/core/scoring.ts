@@ -1,9 +1,13 @@
-/** Stars for a finished level. 0 means not finished. */
-export function starsFor(completed: boolean, keyCount: number, recommendedCount: number): number {
+/** Using a hint caps the result at this many stars. */
+export const HINT_STAR_CAP = 2;
+
+/** Stars for a level. 0 means not finished. */
+export function starsFor(completed: boolean, keyCount: number, recommendedCount: number, hintsUsed = 0): number {
   if (!completed) return 0;
-  if (keyCount <= recommendedCount) return 3;
-  if (keyCount <= recommendedCount * 1.5) return 2;
-  return 1;
+  let stars = 1;
+  if (keyCount <= recommendedCount) stars = 3;
+  else if (keyCount <= recommendedCount * 1.5) stars = 2;
+  return hintsUsed > 0 ? Math.min(stars, HINT_STAR_CAP) : stars;
 }
 
 /** Highest key count that still earns the given stars (for "next star" hints). */

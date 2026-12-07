@@ -1,14 +1,21 @@
-import { applyKey, initialCursor, samePos, type CursorState } from './motions';
-import type { Key, Level, Pos } from './types';
+import { applyMotion, initialCursor, samePos, type Frame, type MotionCommand, type MotionName } from './motions';
+import { motionKeys, solveShortest } from './solver';
+import { goalProgress } from './goals';
+import type { Key, Level } from './types';
 
-/** Why the better path works. Each code maps to one short sentence in i18n. */
-export type WhyCode = 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'sticky' | 'wrapW' | 'direct';
+/** Why a better path works. Each code maps to one short sentence in i18n. */
+export type WhyCode =
+  | 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'caret' | 'sticky' | 'wrapW' | 'direct'
+  | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
+  | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne';
+
+export type Habit = 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace';
 
 export type CoachTip =
-  | { kind: 'beat'; player: number; recommended: number; isShortest: boolean }
+  | { kind: 'beat'; player: number; recommended: number; isShortest: boolean; newBest: boolean }
   | { kind: 'matched'; player: number; isShortest: boolean }
   | {
-      kind: 'improve';
+      kind: 'segment';
       /** 1-based target number. */
       goal: number;
       pattern: 'repeat' | 'backtrack' | 'generic';
@@ -17,7 +24,9 @@ export type CoachTip =
       playerKeys: Key[];
       betterKeys: Key[];
       why: WhyCode;
-    };
+    }
+  | { kind: 'habit'; habit: Habit; key: Key; count: number; suggestion?: Key[]; why: WhyCode }
+  | { kind: 'compare'; player: number; recommended: number; betterKeys: Key[] };
 
 export interface KeyRange {
   from: number; // index of first key (inclusive)
@@ -26,101 +35,214 @@ export interface KeyRange {
 
 export interface CoachReport {
   tip: CoachTip;
-  /** Key ranges to highlight in the replays, when the tip is about one target. */
+  /** Key ranges to highlight in the replays. */
   playerRange?: KeyRange;
   betterRange?: KeyRange;
 }
 
-interface Step {
-  key: Key;
-  before: CursorState;
-  after: Pos;
+export interface PathData {
+  keys: readonly Key[];
+  /** frames[i] is the state after i keys (frames.length === keys.length + 1). */
+  frames: readonly Frame[];
 }
 
-/** Split a key sequence into one segment per goal (keys pressed while that goal was current). */
-export function segmentByGoal(level: Level, keys: readonly Key[]): { ranges: KeyRange[]; steps: Step[] } {
-  let s = initialCursor(level.start);
-  let goal = 0;
-  let segStart = 0;
+export interface CoachInput {
+  level: Level;
+  /** Commands the player has learned so far, including this level's. */
+  learned: ReadonlySet<string>;
+  player: PathData;
+  better: PathData;
+  /** Length of the best known (or proven shortest) path before this play. */
+  bestLength: number;
+  bestProven: boolean;
+}
+
+/** Split keys into one range per goal (keys pressed while that goal was current). */
+export function segmentByGoal(level: Level, frames: readonly Frame[]): KeyRange[] {
+  const progress = goalProgress(level, frames);
   const ranges: KeyRange[] = [];
-  const steps: Step[] = [];
-  keys.forEach((key, i) => {
-    const before = s;
-    s = applyKey(level.text, s, key);
-    const after = { line: s.line, ch: s.ch };
-    steps.push({ key, before, after });
-    if (goal < level.goals.length && samePos(after, level.goals[goal]!)) {
-      ranges.push({ from: segStart, to: i + 1 });
-      segStart = i + 1;
-      goal++;
+  let segStart = 0;
+  for (let i = 1; i < progress.length; i++) {
+    if (progress[i]! > progress[i - 1]!) {
+      ranges.push({ from: segStart, to: i });
+      segStart = i;
     }
-  });
-  return { ranges, steps };
+  }
+  return ranges;
 }
 
-const STEP_KEYS = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e']);
-
-function longestRun(keys: readonly Key[]): { key: Key; count: number } | null {
-  let best: { key: Key; count: number } | null = null;
+function runs(keys: readonly Key[], pred: (k: Key, i: number) => boolean): { key: Key; from: number; to: number }[] {
+  const out: { key: Key; from: number; to: number }[] = [];
   let i = 0;
   while (i < keys.length) {
+    if (!pred(keys[i]!, i)) {
+      i++;
+      continue;
+    }
     let j = i;
-    while (j < keys.length && keys[j] === keys[i]) j++;
-    const key = keys[i]!;
-    if (STEP_KEYS.has(key) && (!best || j - i > best.count)) best = { key, count: j - i };
+    while (j < keys.length && keys[j] === keys[i] && pred(keys[j]!, j)) j++;
+    out.push({ key: keys[i]!, from: i, to: j });
     i = j;
   }
-  return best;
+  return out;
 }
 
-function hasBacktrack(start: Pos, steps: readonly Step[]): boolean {
-  const seen = new Set([`${start.line},${start.ch}`]);
-  let prev = `${start.line},${start.ch}`;
-  for (const st of steps) {
-    const k = `${st.after.line},${st.after.ch}`;
-    if (k !== prev && seen.has(k)) return true;
-    seen.add(k);
-    prev = k;
+const MOTION_NAMES: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', 'f', 'F', 't', 'T', ';', ',', 'n'];
+
+/** Explain a key sequence by its most useful command. */
+export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], offset = 0, prevKey?: Key): WhyCode {
+  // The letter after f, F, t, T or r is an argument, not a command (f, finds a comma).
+  const commands: Key[] = [];
+  for (let i = 0; i < keys.length; i++) {
+    commands.push(keys[i]!);
+    if (['f', 'F', 't', 'T', 'r'].includes(keys[i]!)) i++;
   }
-  return false;
-}
-
-function explain(steps: readonly Step[]): WhyCode {
-  const has = (k: Key) => steps.some((s) => s.key === k);
-  if (steps.some((s) => (s.key === 'j' || s.key === 'k') && s.before.lastMotion === 'eol')) return 'sticky';
-  if (steps.some((s) => s.key === 'w' && s.after.line !== s.before.line)) return 'wrapW';
+  const has = (k: Key) => commands.includes(k);
+  const joined = keys.join('');
+  if (has('.')) return 'dot';
+  if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
+  if (has('c')) return 'changeOp';
+  if (has('d')) return 'deleteOp';
+  if (has('/')) return 'search';
+  if (has('%')) return 'percent';
+  if (has('{') || has('}')) return 'paragraph';
+  if (has('G') || joined.includes('gg')) return 'fileEdge';
+  if (has(',') && !has(';')) return 'repeatFindBack';
+  if (has(';') || has(',')) return 'repeatFind';
+  if (has('f') || has('F')) return 'find';
+  if (has('t') || has('T')) return 'till';
+  if (keys.some((k) => /^[1-9]$/.test(k))) return 'count';
+  const jk = keys.findIndex((k) => k === 'j' || k === 'k');
+  if (jk !== -1 && (keys.slice(0, jk).includes('$') || (jk === 0 && prevKey === '$'))) return 'sticky';
+  if (frames) {
+    for (let i = 0; i < keys.length; i++) {
+      const a = frames[offset + i];
+      const b = frames[offset + i + 1];
+      if (keys[i] === 'w' && a && b && a.cursor.line !== b.cursor.line) return 'wrapW';
+    }
+  }
   if (has('$')) return 'dollar';
   if (has('0')) return 'zero';
+  if (has('^')) return 'caret';
   if (has('e')) return 'e';
   if (has('w')) return 'w';
   if (has('b')) return 'b';
   return 'direct';
 }
 
-/**
- * Compare the player's keys with a better path and pick the single most useful tip.
- * `better` is normally the recommended path; `shortestLength` is the proven
- * shortest length, when known.
- */
-export function coach(
-  level: Level,
-  playerKeys: readonly Key[],
-  better: readonly Key[],
-  shortestLength?: number,
-): CoachReport {
-  const p = playerKeys.length;
-  const r = better.length;
-  const isShortest = shortestLength !== undefined && p <= shortestLength;
-  if (p < r) return { tip: { kind: 'beat', player: p, recommended: r, isShortest } };
-  if (p === r) return { tip: { kind: 'matched', player: p, isShortest } };
+function learnedMotions(learned: ReadonlySet<string>): string[] {
+  return [...MOTION_NAMES.filter((m) => learned.has(m)), ...(learned.has('count') ? ['count'] : [])];
+}
 
-  const mine = segmentByGoal(level, playerKeys);
-  const ref = segmentByGoal(level, better);
-  let focus = 0;
+interface Candidate {
+  saving: number;
+  report: CoachReport;
+}
+
+function habitCandidates(input: CoachInput): Candidate[] {
+  const { player, learned } = input;
+  const keys = player.keys;
+  const frames = player.frames;
+  const modeBefore = (i: number) => frames[i]?.mode ?? 'normal';
+  const out: Candidate[] = [];
+  const motions = learnedMotions(learned);
+
+  // Repeated single steps or word steps: ask the solver for a better learned motion.
+  for (const r of runs(keys, (k, i) => modeBefore(i) === 'normal' && 'hjklwbe'.includes(k) && k.length === 1)) {
+    const n = r.to - r.from;
+    const isStep = 'hjkl'.includes(r.key);
+    if (n < 4) continue;
+    const from = frames[r.from]!.cursor;
+    const to = frames[r.to]!.cursor;
+    if (samePos(from, to)) continue;
+    const sol = solveShortest(frames[r.from]!.text, from, [to], motions, { maxStates: 20_000 });
+    if (!sol || sol.length > n - 2) continue;
+    out.push({
+      saving: n - sol.length,
+      report: {
+        tip: {
+          kind: 'habit',
+          habit: isStep ? 'repeatMove' : 'wordCrawl',
+          key: r.key,
+          count: n,
+          suggestion: sol.keys,
+          why: explainKeys(sol.keys),
+        },
+        playerRange: { from: r.from, to: r.to },
+      },
+    });
+  }
+
+  // Repeated x: same text in fewer keys with a count or d + motion.
+  for (const r of runs(keys, (k, i) => k === 'x' && modeBefore(i) === 'normal')) {
+    const n = r.to - r.from;
+    if (n < 3) continue;
+    const before = frames[r.from]!;
+    const after = frames[r.to]!;
+    const line = before.text[before.cursor.line]!;
+    const ch = before.cursor.ch;
+    const expected = line.slice(0, ch) + line.slice(ch + n);
+    let suggestion: Key[] | undefined;
+    if (ch + n <= line.length && after.text[before.cursor.line] === expected) {
+      const options: Key[][] = [];
+      if (learned.has('d')) {
+        const s0 = initialCursor(before.cursor);
+        const cmds: MotionCommand[] = MOTION_NAMES.filter((m) => learned.has(m) && !'fFtT;,n'.includes(m)).map((m) => ({ motion: m }));
+        if (learned.has('f')) for (const c of new Set(line)) cmds.push({ motion: 'f', char: c });
+        if (learned.has('t')) for (const c of new Set(line)) cmds.push({ motion: 't', char: c });
+        for (const cmd of cmds) {
+          const s = applyMotion(before.text, s0, cmd);
+          if (s.line !== before.cursor.line) continue;
+          const inclusive = ['e', '$', 'f', 't'].includes(cmd.motion);
+          const end = inclusive ? s.ch + 1 : s.ch;
+          const exclusiveAtEol = cmd.motion === 'w' && end === ch; // dw on the last word stops at the line end
+          if (end - ch === n || (exclusiveAtEol && ch + n === line.length)) options.push(['d', ...motionKeys(cmd)]);
+        }
+      }
+      // On a tie, prefer d + motion (stable sort): it names what is deleted.
+      if (learned.has('count')) options.push([...String(n), 'x']);
+      options.sort((a, b) => a.length - b.length);
+      suggestion = options[0] && options[0].length < n ? options[0] : undefined;
+    }
+    out.push({
+      saving: suggestion ? n - suggestion.length : 0,
+      report: {
+        tip: {
+          kind: 'habit',
+          habit: 'repeatX',
+          key: 'x',
+          count: n,
+          ...(suggestion ? { suggestion } : {}),
+          why: suggestion ? explainKeys(suggestion) : 'oneByOne',
+        },
+        playerRange: { from: r.from, to: r.to },
+      },
+    });
+  }
+
+  // Deleting a lot with Backspace in Insert mode.
+  for (const r of runs(keys, (k, i) => k === '<BS>' && modeBefore(i) === 'insert')) {
+    const n = r.to - r.from;
+    if (n < 5) continue;
+    const why: WhyCode = learned.has('c') ? 'cInstead' : learned.has('d') ? 'dInstead' : 'xInstead';
+    out.push({
+      saving: n - 3,
+      report: { tip: { kind: 'habit', habit: 'insertBackspace', key: '<BS>', count: n, why }, playerRange: { from: r.from, to: r.to } },
+    });
+  }
+  return out;
+}
+
+function segmentCandidate(input: CoachInput): Candidate | null {
+  const { level, player, better } = input;
+  if (level.kind !== 'move') return null;
+  const mine = segmentByGoal(level, player.frames);
+  const ref = segmentByGoal(level, better.frames);
+  let focus = -1;
   let bestDiff = -Infinity;
   for (let g = 0; g < level.goals.length; g++) {
-    const a = mine.ranges[g];
-    const b = ref.ranges[g];
+    const a = mine[g];
+    const b = ref[g];
     if (!a || !b) continue;
     const diff = a.to - a.from - (b.to - b.from);
     if (diff > bestDiff) {
@@ -128,43 +250,63 @@ export function coach(
       focus = g;
     }
   }
-  const playerRange = mine.ranges[focus];
-  const betterRange = ref.ranges[focus];
-  if (!playerRange || !betterRange) {
-    // Should not happen for finished levels; fall back to a whole-path tip.
-    return {
-      tip: {
-        kind: 'improve',
-        goal: 1,
-        pattern: 'generic',
-        playerKeys: [...playerKeys],
-        betterKeys: [...better],
-        why: explain(ref.steps),
-      },
-    };
+  if (focus < 0 || bestDiff <= 0) return null;
+  const pr = mine[focus]!;
+  const br = ref[focus]!;
+  const segKeys = player.keys.slice(pr.from, pr.to);
+  const stepRuns = runs(segKeys, (k) => 'hjklwbe'.includes(k) && k.length === 1);
+  const run = stepRuns.reduce<{ key: Key; count: number } | null>(
+    (best, r) => (!best || r.to - r.from > best.count ? { key: r.key, count: r.to - r.from } : best),
+    null,
+  );
+  const seen = new Set<string>();
+  let backtrack = false;
+  let prev = '';
+  for (let i = pr.from; i <= pr.to; i++) {
+    const c = player.frames[i]!.cursor;
+    const key = `${c.line},${c.ch}`;
+    if (key !== prev && seen.has(key)) backtrack = true;
+    seen.add(key);
+    prev = key;
   }
-
-  const segKeys = playerKeys.slice(playerRange.from, playerRange.to);
-  const segSteps = mine.steps.slice(playerRange.from, playerRange.to);
-  const segStart = playerRange.from === 0 ? level.start : mine.steps[playerRange.from - 1]!.after;
-  const run = longestRun(segKeys);
-  const backtrack = hasBacktrack(segStart, segSteps);
   let pattern: 'repeat' | 'backtrack' | 'generic' = 'generic';
   if (run && run.count >= 4) pattern = 'repeat';
   else if (backtrack) pattern = 'backtrack';
   else if (run && run.count >= 3) pattern = 'repeat';
-
+  const betterKeys = better.keys.slice(br.from, br.to);
   return {
-    tip: {
-      kind: 'improve',
-      goal: focus + 1,
-      pattern,
-      ...(pattern === 'repeat' && run ? { repeatKey: run.key, repeatCount: run.count } : {}),
-      playerKeys: segKeys,
-      betterKeys: better.slice(betterRange.from, betterRange.to),
-      why: explain(ref.steps.slice(betterRange.from, betterRange.to)),
+    saving: bestDiff,
+    report: {
+      tip: {
+        kind: 'segment',
+        goal: focus + 1,
+        pattern,
+        ...(pattern === 'repeat' && run ? { repeatKey: run.key, repeatCount: run.count } : {}),
+        playerKeys: segKeys,
+        betterKeys,
+        why: explainKeys(betterKeys, better.frames, br.from, br.from > 0 ? better.keys[br.from - 1] : undefined),
+      },
+      playerRange: pr,
+      betterRange: br,
     },
-    playerRange,
-    betterRange,
   };
+}
+
+/** Pick the single most useful tip for a finished level. */
+export function coach(input: CoachInput): CoachReport {
+  const p = input.player.keys.length;
+  const r = input.better.keys.length;
+  const isShortest = input.bestProven && p <= input.bestLength;
+  const newBest = !input.bestProven && p < input.bestLength;
+  if (p < r || newBest) return { tip: { kind: 'beat', player: p, recommended: r, isShortest, newBest } };
+  if (p === r) return { tip: { kind: 'matched', player: p, isShortest } };
+
+  const candidates = habitCandidates(input);
+  const seg = segmentCandidate(input);
+  if (seg) candidates.push({ ...seg, saving: seg.saving + 0.5 }); // prefer the path comparison on ties
+  candidates.sort((a, b) => b.saving - a.saving);
+  const best = candidates[0];
+  if (best && best.saving > 0) return best.report;
+  if (best && best.report.tip.kind === 'habit') return best.report;
+  return { tip: { kind: 'compare', player: p, recommended: r, betterKeys: [...input.better.keys] } };
 }

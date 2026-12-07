@@ -19,7 +19,7 @@ export const test = base.extend<{ errors: string[] }>({
 });
 export { expect };
 
-const PLAYWRIGHT_KEY: Record<string, string> = { '<Esc>': 'Escape', '<CR>': 'Enter' };
+const PLAYWRIGHT_KEY: Record<string, string> = { '<Esc>': 'Escape', '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace' };
 
 export async function pressKeys(page: Page, keys: readonly string[]): Promise<void> {
   for (const k of keys) await page.keyboard.press(PLAYWRIGHT_KEY[k] ?? k);

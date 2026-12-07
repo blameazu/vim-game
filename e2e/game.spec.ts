@@ -1,10 +1,18 @@
 import { test, expect, pressKeys, unlockLevels, openLevel, readSave } from './fixtures';
 import { LEVELS } from '../src/levels';
 
+const idx = (id: string) => LEVELS.findIndex((l) => l.id === id);
+const hjkl = LEVELS[idx('move-hjkl')]!;
 const first = LEVELS[0]!;
 
+/** Open the h j k l level (unlocking everything before it). */
+async function openHjkl(page: import('@playwright/test').Page) {
+  await unlockLevels(page, idx('move-hjkl'));
+  await openLevel(page, hjkl.id);
+}
+
 test('blocked keys are not counted and show a gentle hint', async ({ page }) => {
-  await openLevel(page, first.id);
+  await openHjkl(page);
   await page.keyboard.press('w');
   await expect(page.getByTestId('key-count')).toHaveText('0');
   await expect(page.getByTestId('hint')).toContainText('not used in this level');
@@ -22,7 +30,7 @@ test('blocked keys are not counted and show a gentle hint', async ({ page }) => 
 });
 
 test('IME input is detected and not counted', async ({ page }) => {
-  await openLevel(page, first.id);
+  await openHjkl(page);
   await page.locator('.cm-content').evaluate((el) => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true, cancelable: true }));
   });
@@ -31,7 +39,7 @@ test('IME input is detected and not counted', async ({ page }) => {
 });
 
 test('mouse clicks do not move the cursor', async ({ page }) => {
-  await openLevel(page, first.id);
+  await openHjkl(page);
   const line = page.locator('.cm-line').nth(2);
   await line.click({ position: { x: 60, y: 5 } });
   const head = await page.evaluate(() => (window as any).__gameView.state.selection.main.head);
@@ -40,7 +48,7 @@ test('mouse clicks do not move the cursor', async ({ page }) => {
 });
 
 test('F2 and the button restart the level and save the unfinished try', async ({ page }) => {
-  await openLevel(page, first.id);
+  await openHjkl(page);
   await pressKeys(page, ['l', 'l']);
   await expect(page.getByTestId('key-count')).toHaveText('2');
   await page.keyboard.press('F2');
@@ -57,8 +65,8 @@ test('F2 and the button restart the level and save the unfinished try', async ({
 });
 
 test('coach explains a wasteful path; keyboard retry and next level work', async ({ page }) => {
-  const level = LEVELS[1]!; // w and b
-  await unlockLevels(page, 1);
+  const level = LEVELS[idx('move-w-b')]!;
+  await unlockLevels(page, idx('move-w-b'));
   await openLevel(page, level.id);
   await pressKeys(page, [...'lllllllllll', 'j', 'w', 'w', 'b', 'b']);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -76,13 +84,13 @@ test('coach explains a wasteful path; keyboard retry and next level work', async
   await expect(page.getByTestId('coach-tip')).toContainText('matched the recommended path');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('game')).toBeVisible();
-  await expect(page.locator('.game-title')).toContainText(LEVELS[2]!.title.en);
+  await expect(page.locator('.game-title')).toContainText(LEVELS[idx('move-w-b') + 1]!.title.en);
 });
 
 test('progress is saved and unlocks the next level after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeDisabled();
-  await page.keyboard.press('1');
+  await page.getByTestId(`level-${first.id}`).click();
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -104,4 +112,171 @@ test('the game still works when localStorage is blocked', async ({ page }) => {
   await page.getByTestId(`level-${first.id}`).click();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
+});
+
+test('hints come in two steps and cap the stars at 2', async ({ page }) => {
+  await openHjkl(page);
+  await page.keyboard.press('F4');
+  await expect(page.getByTestId('hints')).toContainText(hjkl.hints[0].en.replace(/`/g, ''));
+  await page.getByTestId('hint-button').click();
+  await expect(page.getByTestId('hints').locator('p')).toHaveCount(3);
+  await expect(page.getByTestId('hint-button')).toBeDisabled();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await pressKeys(page, hjkl.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.locator('.score-row [data-stars]')).toHaveAttribute('data-stars', '2');
+  await expect(page.getByTestId('result')).toContainText('You used a hint');
+  const save = await readSave(page);
+  expect(save.records.at(-1)).toMatchObject({ hintsUsed: 2, stars: 2 });
+});
+
+test('edit levels show the target with differences and end in Normal mode', async ({ page }) => {
+  await openLevel(page, first.id);
+  await expect(page.getByTestId('target')).toContainText('I like Vim.');
+  await expect(page.getByTestId('target').locator('mark')).toHaveCount(1);
+  await pressKeys(page, ['i', 'V', 'i', 'm']);
+  await expect(page.getByTestId('mode')).toHaveText('-- INSERT --');
+  await expect(page.getByTestId('target').locator('mark')).toHaveCount(0);
+  // Text matches, but the level waits for Normal mode.
+  await expect(page.getByTestId('result')).toHaveCount(0);
+  await pressKeys(page, ['<Esc>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.screenshot({ path: 'test-results/edit-result.png', fullPage: true });
+});
+
+test(':wq only finishes when the text matches', async ({ page }) => {
+  const i = idx('survive-wq');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  await pressKeys(page, [':', 'w', 'q', '<CR>']);
+  await expect(page.getByTestId('hint')).toContainText('Not yet');
+  await expect(page.getByTestId('result')).toHaveCount(0);
+  await pressKeys(page, [':', 'q', '<CR>']);
+  await expect(page.getByTestId('hint')).toContainText('not used here');
+  await pressKeys(page, ['<Esc>', 'x', ':', 'w', 'q', '<CR>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+});
+
+test('stage 1 progress (save version 1) is read and keeps levels unlocked', async ({ page }) => {
+  await page.addInitScript((key) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const best = { 'move-hjkl': { levelVersion: 1, stars: 3, keys: 9 }, 'move-w-b': { levelVersion: 1, stars: 2, keys: 10 } };
+    localStorage.setItem(key, JSON.stringify({ version: 1, records: [], best }));
+  }, 'vim-path-coach/save');
+  await page.goto('/');
+  await expect(page.getByTestId('level-move-hjkl').locator('[data-stars]')).toHaveAttribute('data-stars', '3');
+  await expect(page.getByTestId('level-move-w-b').locator('[data-stars]')).toHaveAttribute('data-stars', '2');
+  await expect(page.getByTestId('level-move-e')).toBeEnabled();
+  await expect(page.getByTestId('level-hjkl-route')).toBeEnabled();
+  await expect(page.getByTestId('level-move-0-dollar')).toBeDisabled();
+  await expect(page.getByTestId('cheat-sheet')).toContainText('next word');
+  await page.screenshot({ path: 'test-results/level-select.png', fullPage: true });
+});
+
+test('beating the best known path is congratulated and saved as a personal best', async ({ page }) => {
+  const i = idx('open-o');
+  const level = LEVELS[i]!;
+  // Serve the level data with an older, longer "best known" path, so the real best one beats it.
+  await page.route('**/src/levels/ch5-8-edits.ts*', async (route) => {
+    const res = await route.fetch();
+    const src = await res.text();
+    const body = src.replace(/best: known\(['"]Oeggs<Esc>Goapples<Esc>['"]\)/, 'best: known("Oeggs<Esc>jjoapples<Esc>")');
+    expect(body).not.toBe(src);
+    await route.fulfill({ response: res, body });
+  });
+  await unlockLevels(page, i);
+  await openLevel(page, level.id);
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('coach-tip')).toContainText('New best known');
+  await expect(page.getByTestId('best-known')).toContainText('(yours)');
+  await page.screenshot({ path: 'test-results/personal-best.png', fullPage: true });
+  const save = await readSave(page);
+  expect(save.personalBest[level.id]).toEqual({ levelVersion: level.version, keys: level.recommended.keys });
+
+  // Next time the stored personal best is shown as the best known path.
+  await page.keyboard.press('r');
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('best-known')).toContainText('(yours)');
+});
+
+test('export, import and reset progress (with confirmation)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId(`level-${first.id}`).click();
+  await pressKeys(page, first.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('level-select')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByTestId('export').click();
+  const file = await (await download).path();
+  const fs = await import('node:fs');
+  const exported = JSON.parse(fs.readFileSync(file!, 'utf8'));
+  expect(exported.version).toBe(2);
+  expect(exported.best[first.id].stars).toBe(3);
+
+  // Reset asks first; Cancel keeps progress.
+  await page.getByTestId('reset').click();
+  await expect(page.getByTestId('confirm')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('confirm')).toHaveCount(0);
+  expect((await readSave(page)).best[first.id]).toBeTruthy();
+  await page.getByTestId('reset').click();
+  await page.getByTestId('confirm-yes').click();
+  expect((await readSave(page)).best).toEqual({});
+  await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeDisabled();
+
+  // A bad file is rejected; the exported file comes back after confirming.
+  await page.getByTestId('import-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
+  await expect(page.getByRole('status')).toContainText('not a Vim Path Coach progress file');
+  await page.getByTestId('import-file').setInputFiles(file!);
+  await page.getByTestId('confirm-yes').click();
+  expect((await readSave(page)).best[first.id].stars).toBe(3);
+  await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeEnabled();
+});
+
+test('text that arrives without a key press (paste, input events) is ignored', async ({ page }) => {
+  await openLevel(page, first.id);
+  const doc = () => page.evaluate(() => (window as any).__gameView.state.doc.toString());
+  await page.keyboard.insertText('xyz');
+  expect(await doc()).toBe(first.text.join(String.fromCharCode(10)));
+  await page.keyboard.press('i');
+  await page.keyboard.insertText('xyz');
+  expect(await doc()).toBe(first.text.join(String.fromCharCode(10)));
+  await page.keyboard.press('V');
+  await expect(page.locator('.cm-content')).toHaveText('I like V.');
+  await expect(page.getByTestId('key-count')).toHaveText('2');
+});
+
+test('an edit level does not finish while still in Insert mode', async ({ page }) => {
+  const i = idx('obj-word');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  // caw deletes the same text as daw, but leaves Insert mode on.
+  await pressKeys(page, ['c', 'i', 'w', 'd', 'o', 'g', '<Esc>', 'f', 'b', 'c', 'a', 'w']);
+  await expect(page.getByTestId('mode')).toHaveText('-- INSERT --');
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId('result')).toHaveCount(0);
+  await pressKeys(page, ['<Esc>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('result-keys')).toHaveText('13 keys');
+});
+
+test('targets on empty lines are drawn', async ({ page }) => {
+  const i = idx('paragraphs');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  const marks = page.locator('.cm-goal-empty');
+  await expect(marks).toHaveCount(3);
+  const first = page.locator('.cm-goal-empty.cm-goal-current[data-goal="1"]');
+  await expect(first).toBeVisible();
+  const box = await first.boundingBox();
+  expect(box!.width).toBeGreaterThan(4);
+  await page.screenshot({ path: 'test-results/empty-line-targets.png' });
+  await pressKeys(page, ['}', '}']);
+  await expect(page.locator('.cm-goal-empty.cm-goal-done')).toHaveCount(1);
+  await expect(page.locator('.cm-goal-empty.cm-goal-current')).toHaveAttribute('data-goal', '2');
 });

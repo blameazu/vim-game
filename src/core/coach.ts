@@ -2,7 +2,7 @@ import { applyMotion, initialCursor, samePos, type Frame, type MotionCommand, ty
 import { motionKeys, solveShortest } from './solver';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
-import { missedCommands } from './commands';
+import { missedCommands, splitCommands } from './commands';
 
 /** Why a better path works. Each code maps to one short sentence in i18n. */
 export type WhyCode =
@@ -158,7 +158,13 @@ function habitCandidates(input: CoachInput): Candidate[] {
     const from = frames[r.from]!.cursor;
     const to = frames[r.to]!.cursor;
     if (samePos(from, to)) continue;
-    const sol = solveShortest(frames[r.from]!.text, from, [to], motions, { maxStates: 20_000 });
+    // Prefer a suggestion built from the level's own commands (what the level teaches);
+    // fall back to anything learned.
+    const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
+    const ownMotions = motions.filter((m) => own.has(m) || 'hjkl'.includes(m) || (m === 'count' && own.has('count')));
+    const solve = (ms: string[]) => solveShortest(frames[r.from]!.text, from, [to], ms, { maxStates: 20_000 });
+    const preferred = ownMotions.some((m) => !'hjkl'.includes(m)) ? solve(ownMotions) : null;
+    const sol = preferred && preferred.length <= n - 2 ? preferred : solve(motions);
     if (!sol || sol.length > n - 2) continue;
     out.push({
       saving: n - sol.length,
@@ -290,7 +296,8 @@ function segmentCandidate(input: CoachInput): Candidate | null {
         playerKeys: segKeys,
         betterKeys,
         why: explainKeys(betterKeys, better.frames, br.from, br.from > 0 ? better.keys[br.from - 1] : undefined),
-        missed: missedCommands(player.keys, betterKeys),
+        // A segment can depend on earlier keys (j after $): then name what the better path used up to here.
+        missed: missedCommands(player.keys, betterKeys).length ? missedCommands(player.keys, betterKeys) : missedCommands(player.keys, better.keys.slice(0, br.to)),
       },
       playerRange: pr,
       betterRange: br,

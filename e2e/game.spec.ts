@@ -300,3 +300,20 @@ test('if a screen cannot load (old files after an update), the game reloads once
   // The failed loads are expected here.
   errors.length = 0;
 });
+
+test('text size can be changed and is kept after a reload', async ({ page }) => {
+  await page.goto('/');
+  const size = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-size-editor').trim());
+  await expect(page.getByTestId('text-size-m')).toHaveAttribute('aria-pressed', 'true');
+  expect(await size()).toBe('20px');
+  await page.getByTestId('text-size-l').click();
+  await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
+  expect(await size()).toBe('24px');
+  await page.reload();
+  expect(await size()).toBe('24px');
+  await page.getByTestId(`level-${LEVELS[0]!.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  expect(await page.locator('.cm-content').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');
+  // Progress is a separate key: changing the size never touches it.
+  expect(await page.evaluate(() => localStorage.getItem('vim-path-coach/save'))).toBeNull();
+});

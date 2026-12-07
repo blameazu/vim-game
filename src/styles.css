@@ -645,3 +645,24 @@ kbd.kbd-new {
   padding: 0;
   margin: 0;
 }
+
+/* Text size setting (S / M / L). M is the default above. */
+:root[data-text-size='s'] {
+  --font-size: 14px;
+  --font-size-editor: 17px;
+}
+:root[data-text-size='l'] {
+  --font-size: 18px;
+  --font-size-editor: 24px;
+  --max-width: 1080px;
+}
+.segmented {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.segmented .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 700;
+}

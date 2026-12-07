@@ -52,6 +52,8 @@ export const en = {
     resetYes: 'Delete all',
     resetDone: 'Progress deleted.',
     cancel: 'Cancel',
+    textSize: 'Text size',
+    sizes: { s: 'Small', m: 'Medium', l: 'Large' } as Record<'s' | 'm' | 'l', string>,
   },
 
   home: {

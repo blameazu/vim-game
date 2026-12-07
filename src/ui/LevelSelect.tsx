@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '../core/types';
 import { emptySave, exportSave, parseExport, type SaveData } from '../core/storage';
+import type { TextSize } from '../core/settings';
 import { bestStars, cheatSheet, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
@@ -18,11 +19,13 @@ export interface LevelSelectProps {
   /** Panels shown after the chapters (real tasks). */
   bottom?: ReactNode;
   onStats?: () => void;
+  textSize?: TextSize;
+  onTextSize?: (size: TextSize) => void;
 }
 
 type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
 
-export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats, textSize, onTextSize }: LevelSelectProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -140,6 +143,25 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, 
             {t.reset}
           </button>
         </div>
+        {textSize && onTextSize && (
+          <div className="actions" role="group" aria-labelledby="text-size-label">
+            <span id="text-size-label">{t.textSize}:</span>
+            <span className="segmented">
+              {(['s', 'm', 'l'] as const).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className="btn"
+                  aria-pressed={textSize === size}
+                  onClick={() => onTextSize(size)}
+                  data-testid={`text-size-${size}`}
+                >
+                  {t.sizes[size]}
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
         {message && (
           <p className="dim" role="status">
             {message}

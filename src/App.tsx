@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
+import { loadSettings, saveSettings, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
@@ -53,6 +54,18 @@ export function App() {
   const [storageOk, setStorageOk] = useState(store !== null);
   const [screen, setScreen] = useState<Screen>({ name: 'select' });
   const touchOnly = useMemo(isTouchOnly, []);
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
+  useEffect(() => {
+    document.documentElement.dataset.textSize = settings.textSize;
+  }, [settings.textSize]);
+  const setTextSize = useCallback(
+    (textSize: TextSize) => {
+      const next: Settings = { ...settings, textSize };
+      setSettings(next);
+      saveSettings(store, next);
+    },
+    [settings, store],
+  );
   // Ticks every 30 s so the daily puzzles and countdown change at UTC midnight.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -91,6 +104,8 @@ export function App() {
         top={<Home save={save} today={today} now={now} onPlay={play} />}
         bottom={<Tasks save={save} onPlay={play} />}
         onStats={() => setScreen({ name: 'stats' })}
+        textSize={settings.textSize}
+        onTextSize={setTextSize}
       />
     );
   } else if (screen.name === 'play') {

@@ -85,6 +85,8 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      // Typing in a form (the feedback box) is not a shortcut.
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
       const onButton = (e.target as HTMLElement | null)?.tagName === 'BUTTON';
       if (e.key === 'Enter' && !onButton) {
         e.preventDefault();

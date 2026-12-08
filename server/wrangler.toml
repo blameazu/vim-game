@@ -1,0 +1,17 @@
+# Cloudflare Worker for accounts, cloud saves and feedback (stage 7).
+# Setup steps: docs/backend-setup.md
+name = "vim-game-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Sites allowed to call the API: the game and local development.
+ORIGINS = "https://blameazu.github.io,http://localhost:5173"
+# PBKDF2 rounds; 100000 is the most Workers allow.
+ITERATIONS = "100000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vim-game"
+# Filled in after `npx wrangler d1 create vim-game` (step 3 of the setup).
+database_id = "REPLACE_WITH_DATABASE_ID"

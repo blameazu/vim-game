@@ -1,0 +1,76 @@
+# 架設帳號與回饋伺服器（Cloudflare 免費方案）
+
+伺服器程式在 `server/`，已經寫好並測試過。下面的步驟需要你的 Cloudflare 帳號，只要做一次。全程免費，不用綁信用卡。
+
+## 1. 註冊 Cloudflare
+
+到 <https://dash.cloudflare.com/sign-up> 註冊（只要 email 和密碼）。
+
+## 2. 在這台電腦登入
+
+在專案資料夾執行。第一次會下載 wrangler（Cloudflare 的工具），並開瀏覽器讓你按「允許」：
+
+```powershell
+cd server; npx wrangler login
+```
+
+## 3. 建立資料庫
+
+```powershell
+npx wrangler d1 create vim-game
+```
+
+把輸出裡的 `database_id` 貼到 `server/wrangler.toml` 的 `REPLACE_WITH_DATABASE_ID`。然後建立資料表：
+
+```powershell
+npx wrangler d1 execute vim-game --remote --file=schema.sql
+```
+
+## 4. 設定讀取回饋用的密鑰
+
+自己想一串長的亂碼（例如用密碼管理器產生），輸入：
+
+```powershell
+npx wrangler secret put ADMIN_TOKEN
+```
+
+這串密鑰只有你知道，用來讀取玩家的回饋。不要放進 repo。
+
+## 5. 部署
+
+```powershell
+npx wrangler deploy
+```
+
+會印出網址，例如 `https://vim-game-api.<你的子網域>.workers.dev`。打開它應該看到 `{"ok":true}`。
+
+## 6. 讓遊戲使用這個伺服器
+
+GitHub repo → Settings → Secrets and variables → Actions → **Variables** → New repository variable：
+
+- Name：`API_URL`
+- Value：上一步的網址（結尾不要加 `/`）
+
+然後到 Actions 重新執行最新一次的「Test and deploy」，或 push 任何一個 commit。之後遊戲首頁會出現「帳號」和「回饋」。
+
+## 讀取回饋
+
+```powershell
+$h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
+(Invoke-RestMethod -Uri "https://vim-game-api.<你的子網域>.workers.dev/feedback" -Headers $h).feedback | Format-List
+```
+
+最新的在最前面，一次最多 200 則。每則有時間（毫秒）、類型、內容、當時的關卡、語言和瀏覽器。
+
+## 更新伺服器
+
+改了 `server/` 之後，在 `server/` 執行 `npx wrangler deploy`。資料表有變動時，先執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表）。
+
+## 存了哪些資料
+
+- 帳號：使用者名稱、密碼的雜湊、復原碼的雜湊、登入工作階段的雜湊。沒有 email。
+- 進度：和遊戲「匯出進度」的檔案相同的 JSON。
+- 回饋：內容、類型、時間、關卡、語言、瀏覽器；登入時會連到帳號。
+- 防濫用：IP 和時間，只保留一天。
+
+玩家刪除帳號時，帳號、進度和工作階段都會刪除。回饋不會刪除，但不再連到任何帳號。

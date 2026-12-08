@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { handle, LIMITS, type Config } from './app';
+import { MemoryStore } from './store';
+import { verifySecret, hashSecret, normalizeCode } from './crypto';
+
+const ORIGIN = 'https://blameazu.github.io';
+
+function setup() {
+  let now = Date.UTC(2026, 11, 8);
+  const store = new MemoryStore();
+  const config: Config = { origins: [ORIGIN], iterations: 1000, adminToken: 'admin-secret', now: () => now };
+  const call = async (method: string, path: string, opts: { body?: unknown; token?: string; ifMatch?: string | number; ip?: string; origin?: string | null; raw?: string } = {}) => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'CF-Connecting-IP': opts.ip ?? '1.2.3.4' };
+    if (opts.origin !== null) headers.Origin = opts.origin ?? ORIGIN;
+    if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+    if (opts.ifMatch !== undefined) headers['If-Match'] = `"${opts.ifMatch}"`;
+    const res = await handle(
+      new Request(`https://api.example${path}`, { method, headers, ...(opts.raw !== undefined ? { body: opts.raw } : opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}) }),
+      store,
+      config,
+    );
+    return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, any>, headers: res.headers };
+  };
+  const signup = async (username = 'ada', password = 'correct horse', ip?: string) => (await call('POST', '/signup', { body: { username, password }, ...(ip ? { ip } : {}) })).body;
+  return { store, call, signup, tick: (ms: number) => (now += ms) };
+}
+
+describe('crypto', () => {
+  it('hashes with a salt and checks without storing the secret', async () => {
+    const a = await hashSecret('pw', 1000);
+    const b = await hashSecret('pw', 1000);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain('pw$');
+    expect(await verifySecret('pw', a)).toBe(true);
+    expect(await verifySecret('pw2', a)).toBe(false);
+    expect(await verifySecret('pw', 'junk')).toBe(false);
+    expect(normalizeCode('ab12-cd34 ef')).toBe('AB12CD34EF');
+  });
+});
+
+describe('accounts', () => {
+  it('signs up, logs in and out', async () => {
+    const { call, signup } = setup();
+    const s = await signup('Ada_1');
+    expect(s.username).toBe('ada_1');
+    expect(s.recovery).toMatch(/^([A-Z0-9]{4}-){4}[A-Z0-9]{4}$/);
+    expect((await call('GET', '/save', { token: s.token })).status).toBe(200);
+    expect((await call('POST', '/signup', { body: { username: 'ADA_1', password: 'another one' }, ip: '9.9.9.9' })).body.error).toBe('usernameTaken');
+    const l = await call('POST', '/login', { body: { username: 'ada_1', password: 'correct horse' } });
+    expect(l.status).toBe(200);
+    expect((await call('POST', '/logout', { token: l.body.token })).status).toBe(200);
+    expect((await call('GET', '/save', { token: l.body.token })).status).toBe(401);
+    // The first session still works.
+    expect((await call('GET', '/save', { token: s.token })).status).toBe(200);
+  });
+
+  it('rejects bad names and short passwords', async () => {
+    const { call } = setup();
+    expect((await call('POST', '/signup', { body: { username: 'a', password: 'long enough' } })).body.error).toBe('badUsername');
+    expect((await call('POST', '/signup', { body: { username: 'no spaces', password: 'long enough' } })).body.error).toBe('badUsername');
+    expect((await call('POST', '/signup', { body: { username: 'bob', password: 'short' } })).body.error).toBe('weakPassword');
+    expect((await call('POST', '/signup', { raw: 'not json' })).status).toBe(400);
+  });
+
+  it('locks a username for a while after many wrong passwords', async () => {
+    const { call, signup, tick } = setup();
+    await signup();
+    for (let i = 0; i < LIMITS.loginFails; i++) {
+      expect((await call('POST', '/login', { body: { username: 'ada', password: 'wrong' }, ip: `10.0.0.${i}` })).body.error).toBe('badLogin');
+    }
+    const locked = await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' }, ip: '10.0.1.1' });
+    expect(locked.body.error).toBe('locked');
+    tick(LIMITS.lockMs + 1);
+    expect((await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' }, ip: '10.0.1.2' })).status).toBe(200);
+  });
+
+  it('limits sign-ups and logins per IP', async () => {
+    const { call, signup } = setup();
+    for (let i = 0; i < LIMITS.signupsPerHour; i++) expect((await signup(`user${i}`)).token).toBeTruthy();
+    expect((await call('POST', '/signup', { body: { username: 'one_more', password: 'long enough' } })).body.error).toBe('rateLimited');
+    for (let i = 0; i < LIMITS.loginsPer15Min; i++) await call('POST', '/login', { body: { username: 'user0', password: 'correct horse' }, ip: '5.5.5.5' });
+    expect((await call('POST', '/login', { body: { username: 'user0', password: 'correct horse' }, ip: '5.5.5.5' })).body.error).toBe('rateLimited');
+  });
+
+  it('changes the password and logs out other devices', async () => {
+    const { call, signup, store } = setup();
+    const s = await signup();
+    const other = (await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } })).body.token;
+    expect((await call('POST', '/password', { token: s.token, body: { password: 'wrong', newPassword: 'new password' } })).status).toBe(401);
+    expect((await call('POST', '/password', { token: s.token, body: { password: 'correct horse', newPassword: 'new password' } })).status).toBe(200);
+    expect((await call('GET', '/save', { token: other })).status).toBe(401);
+    expect((await call('GET', '/save', { token: s.token })).status).toBe(200);
+    expect(store.sessionCount(1)).toBe(1);
+    expect((await call('POST', '/login', { body: { username: 'ada', password: 'new password' } })).status).toBe(200);
+  });
+
+  it('resets a forgotten password with the recovery code, which then changes', async () => {
+    const { call, signup } = setup();
+    const s = await signup();
+    const code = s.recovery.toLowerCase().replace(/-/g, ' ');
+    expect((await call('POST', '/password', { body: { username: 'ada', recovery: 'AAAA-BBBB', newPassword: 'new password' } })).body.error).toBe('badRecovery');
+    const r = await call('POST', '/password', { body: { username: 'ada', recovery: code, newPassword: 'new password' } });
+    expect(r.status).toBe(200);
+    expect(r.body.recovery).not.toBe(s.recovery);
+    expect((await call('GET', '/save', { token: s.token })).status).toBe(401);
+    expect((await call('GET', '/save', { token: r.body.token })).status).toBe(200);
+    // The old code is used up.
+    expect((await call('POST', '/password', { body: { username: 'ada', recovery: s.recovery, newPassword: 'again pass' } })).body.error).toBe('badRecovery');
+  });
+
+  it('deletes the account and its save with the password', async () => {
+    const { call, signup, store } = setup();
+    const s = await signup();
+    await call('PUT', '/save', { token: s.token, ifMatch: 0, body: { version: 4 } });
+    await call('POST', '/feedback', { token: s.token, body: { kind: 'idea', message: 'hi' } });
+    expect((await call('DELETE', '/account', { token: s.token, body: { password: 'nope' } })).status).toBe(401);
+    expect((await call('DELETE', '/account', { token: s.token, body: { password: 'correct horse' } })).status).toBe(200);
+    expect(await store.userByName('ada')).toBeNull();
+    expect(await store.getSave(1)).toBeNull();
+    expect(store.feedback[0]!.userId).toBeNull();
+    expect((await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } })).body.error).toBe('badLogin');
+  });
+});
+
+describe('saves', () => {
+  it('stores a save with a version and refuses stale writes', async () => {
+    const { call, signup } = setup();
+    const { token } = await signup();
+    expect((await call('GET', '/save', { token })).body).toEqual({ version: 0, save: null });
+    expect((await call('PUT', '/save', { token, body: { a: 1 } })).status).toBe(428);
+    const put = await call('PUT', '/save', { token, ifMatch: 0, body: { a: 1 } });
+    expect(put.body.version).toBe(1);
+    expect(put.headers.get('ETag')).toBe('"1"');
+    // Another device still thinks the version is 0.
+    const stale = await call('PUT', '/save', { token, ifMatch: 0, body: { a: 2 } });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual({ error: 'conflict', version: 1 });
+    expect((await call('PUT', '/save', { token, ifMatch: 1, body: { a: 2 } })).body.version).toBe(2);
+    expect((await call('GET', '/save', { token })).body).toEqual({ version: 2, save: { a: 2 } });
+  });
+
+  it('refuses saves that are too large or not an object', async () => {
+    const { call, signup } = setup();
+    const { token } = await signup();
+    expect((await call('PUT', '/save', { token, ifMatch: 0, raw: '[1,2]' })).status).toBe(400);
+    expect((await call('PUT', '/save', { token, ifMatch: 0, raw: JSON.stringify({ x: 'y'.repeat(LIMITS.saveBytes) }) })).status).toBe(413);
+  });
+
+  it('keeps sessions alive while the game is used, and ends them after 180 days without use', async () => {
+    const { call, signup, tick } = setup();
+    const { token } = await signup();
+    tick(170 * 86_400_000);
+    expect((await call('GET', '/save', { token })).status).toBe(200);
+    tick(170 * 86_400_000);
+    expect((await call('GET', '/save', { token })).status).toBe(200);
+    tick(181 * 86_400_000);
+    expect((await call('GET', '/save', { token })).status).toBe(401);
+  });
+});
+
+describe('feedback', () => {
+  it('takes feedback without an account, links a signed-in player, and only the admin can read it', async () => {
+    const { call, signup, store } = setup();
+    expect((await call('POST', '/feedback', { body: { kind: 'bug', message: '  letters vanish in Firefox ', level: 'append-a', lang: 'zh-TW' } })).status).toBe(200);
+    const { token } = await signup();
+    expect((await call('POST', '/feedback', { token, body: { kind: 'idea', message: 'more levels' } })).status).toBe(200);
+    expect(store.feedback.map((f) => [f.kind, f.message, f.level, f.userId])).toEqual([
+      ['bug', 'letters vanish in Firefox', 'append-a', null],
+      ['idea', 'more levels', null, 1],
+    ]);
+    expect((await call('GET', '/feedback', { token })).status).toBe(401);
+    const list = await call('GET', '/feedback', { token: 'admin-secret', origin: null });
+    expect(list.body.feedback.map((f: { message: string }) => f.message)).toEqual(['more levels', 'letters vanish in Firefox']);
+  });
+
+  it('checks the message and limits how often one IP sends', async () => {
+    const { call } = setup();
+    expect((await call('POST', '/feedback', { body: { kind: 'spam', message: 'x' } })).status).toBe(400);
+    expect((await call('POST', '/feedback', { body: { kind: 'bug', message: '   ' } })).status).toBe(400);
+    expect((await call('POST', '/feedback', { body: { kind: 'bug', message: 'x'.repeat(LIMITS.feedbackChars + 1) } })).body.error).toBe('tooLong');
+    for (let i = 0; i < LIMITS.feedbackPerHour - 0; i++) await call('POST', '/feedback', { body: { kind: 'other', message: `hi ${i}` }, ip: '7.7.7.7' });
+    expect((await call('POST', '/feedback', { body: { kind: 'other', message: 'one more' }, ip: '7.7.7.7' })).body.error).toBe('rateLimited');
+  });
+});
+
+describe('CORS', () => {
+  it('answers the game and refuses other sites', async () => {
+    const { call } = setup();
+    const pre = await call('OPTIONS', '/save');
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+    expect((await call('GET', '/', { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await call('GET', '/nope')).status).toBe(404);
+  });
+});

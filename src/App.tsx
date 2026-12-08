@@ -26,6 +26,9 @@ import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
 import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { useCloud } from './ui/useCloud';
+import { AccountPanel } from './ui/AccountPanel';
+import { FeedbackForm } from './ui/FeedbackForm';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
@@ -133,6 +136,7 @@ export function App() {
     },
     [store],
   );
+  const cloud = useCloud(store, saveRef, (next) => commit(grow(next, todayNow())));
   const withMode = (r: PlayRecord, mode: PlayMode | undefined): PlayRecord => (mode ? { ...r, mode } : r);
 
   const play = useCallback((levelId: string, mode?: PlayMode) => {
@@ -168,7 +172,12 @@ export function App() {
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
-        onReplaceSave={(next) => commit(grow(next, today))}
+        onReplaceSave={(next) => {
+          const saved = grow(next, today);
+          commit(saved);
+          // A reset or an import replaces the cloud copy too; a merge would bring the old progress back.
+          cloud.replace(saved);
+        }}
         lead={<ContinueBar save={save} onPlay={play} />}
         side={
           <>
@@ -179,6 +188,14 @@ export function App() {
           </>
         }
         bottom={<Tasks save={save} onPlay={play} />}
+        settings={
+          cloud.enabled && (
+            <>
+              <AccountPanel cloud={cloud} />
+              <FeedbackForm cloud={cloud} />
+            </>
+          )
+        }
         onStats={() => setScreen({ name: 'stats' })}
         textSize={settings.textSize}
         onTextSize={setTextSize}
@@ -200,6 +217,7 @@ export function App() {
           next = applyReview(next, r, new Date());
           next = grow(next, todayNow());
           commit(next);
+          cloud.sync();
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
@@ -249,6 +267,7 @@ export function App() {
           <>
             {growthNote}
             {extra}
+            <FeedbackForm cloud={cloud} level={level.id} />
           </>
         }
         onRetry={() => play(level.id, mode)}

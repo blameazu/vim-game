@@ -1277,3 +1277,63 @@ html[data-terminal='true'] .xp-gain {
   padding-top: 6px;
   padding-bottom: 6px;
 }
+
+/* Account and feedback forms (stage 7). */
+.account-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 28rem;
+  margin-top: var(--space-3);
+}
+.account-form label {
+  display: grid;
+  gap: var(--space-1);
+}
+.account-form input:not([type='radio']),
+.account-form textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: var(--space-2);
+}
+.account-form textarea {
+  resize: vertical;
+}
+.account-form input:focus-visible,
+.account-form textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.account-form .feedback-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.feedback-kinds legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+.form-error {
+  color: var(--warn);
+}
+.recovery {
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+}
+.recovery-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  user-select: all;
+}

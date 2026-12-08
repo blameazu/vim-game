@@ -20,6 +20,8 @@ export interface LevelSelectProps {
   side?: ReactNode;
   /** Panels shown after the chapters (real tasks). */
   bottom?: ReactNode;
+  /** After the progress panel: the account and feedback forms. */
+  settings?: ReactNode;
   onStats?: () => void;
   textSize?: TextSize;
   onTextSize?: (size: TextSize) => void;
@@ -29,7 +31,7 @@ export interface LevelSelectProps {
 
 type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
 
-export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, bottom, onStats, textSize, onTextSize, language, onLanguage }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, bottom, settings, onStats, textSize, onTextSize, language, onLanguage }: LevelSelectProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -232,6 +234,7 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, b
           </div>
         )}
       </section>
+      {settings}
       <p className="dim small">{t.keysHelp}</p>
         </div>
         {side && (

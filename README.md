@@ -5,7 +5,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 
 **Play it:** https://blameazu.github.io/vim-game/ (desktop browser with a keyboard)
 
-- 42 levels in 9 chapters, from surviving Insert mode to `.` repeat
+- 58 levels in 13 chapters, from surviving Insert mode to `:s` and macros
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
 - Review of commands you tend to leave out, with simple spaced repetition
 - 10 real tasks (fix JSON, rename a variable, sort imports, ...)
@@ -13,6 +13,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - A Modal monk who grows with you: XP and rank from your plays, command mastery on a dojo map, cosmetic rewards, and a pure terminal mode
 - English and Traditional Chinese (follows the browser; switch on the home screen)
 - Works offline and can be installed (PWA). Progress stays in your browser (localStorage).
+- Optional account to sync progress between devices, and an in-game feedback form (when the build has an API address)
 
 ## Run
 
@@ -33,7 +34,8 @@ npm run build
 
 ## Deploy
 
-`npm run build` writes a static site to `dist/`. Any static host works; no backend is needed.
+`npm run build` writes a static site to `dist/`. Any static host works. The game needs no backend;
+accounts and feedback appear only when the build sets `VITE_API_URL` to the server below.
 For a sub-path (for example GitHub Pages at `/vim-path-coach/`), build with
 `npx vite build --base=/vim-path-coach/`.
 
@@ -45,6 +47,17 @@ then builds with `--base=/<repository name>/` and deploys `main` (or `master`) t
 1. Create a GitHub repository and push this project.
 2. In the repository settings, under Pages, set Source to "GitHub Actions".
 3. The site appears at `https://<user>.github.io/<repository name>/`.
+
+### Accounts and feedback server
+
+`server/` is a Cloudflare Worker with a D1 database (free plan): sign-up with a username and password
+(no email; a recovery code instead), cloud saves that the game merges, and feedback. Setup steps, in
+Traditional Chinese: `docs/backend-setup.md`. The GitHub Pages build reads the address from the
+repository variable `API_URL`.
+
+Stored: usernames, salted hashes of passwords, recovery codes and sessions, the progress JSON, feedback
+(message, level, language, browser), and IP addresses for rate limits for a day. Deleting an account
+deletes its progress and sessions.
 
 ## Notes
 

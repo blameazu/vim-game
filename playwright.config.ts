@@ -27,6 +27,8 @@ export default defineConfig({
     {
       command: `npx vite --port ${PORT} --strictPort`,
       url: `http://localhost:${PORT}`,
+      // Accounts and feedback talk to this address; e2e/cloud.spec answers it with the real server code.
+      env: { VITE_API_URL: 'http://api.test' },
       reuseExistingServer: !process.env.CI,
     },
     {

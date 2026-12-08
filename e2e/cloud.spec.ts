@@ -1,0 +1,152 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { LEVELS } from '../src/levels';
+import { handle } from '../server/src/app';
+import { MemoryStore } from '../server/src/store';
+
+const API = 'http://api.test';
+
+/** Answer the game's API calls with the real server code and an in-memory store. */
+async function serve(target: Page | BrowserContext, store: MemoryStore, state = { down: false }) {
+  await target.route(`${API}/**`, async (route) => {
+    if (state.down) return route.abort('internetdisconnected');
+    const req = route.request();
+    const res = await handle(
+      new Request(req.url(), { method: req.method(), headers: req.headers(), ...(req.postData() ? { body: req.postData()! } : {}) }),
+      store,
+      { origins: ['http://localhost:5199'], iterations: 1000 },
+    );
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: res.status === 204 ? '' : await res.text() });
+  });
+}
+
+async function account(page: Page, form: 'in' | 'up' | 'forgot', username: string, password: string, code?: string) {
+  await page.getByTestId(`account-tab-${form}`).click();
+  await page.getByTestId('account-username').fill(username);
+  if (code) await page.getByTestId('account-code').fill(code);
+  await page.getByTestId('account-password').fill(password);
+  await page.getByTestId('account-submit').click();
+}
+
+async function finishFirstLevel(page: Page) {
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[0]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+}
+
+test('two devices share progress through an account', async ({ page, browser }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/');
+  await account(page, 'up', 'ada', 'correct horse');
+  const code = await page.getByTestId('recovery-code').textContent();
+  expect(code).toMatch(/^([A-Z0-9]{4}-){4}[A-Z0-9]{4}$/);
+  await page.getByTestId('account').screenshot({ path: 'test-results/account-recovery.png' });
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('account').screenshot({ path: 'test-results/account-signed-in.png' });
+  await expect(page.getByTestId('signed-in')).toContainText('ada');
+  await finishFirstLevel(page);
+  await expect.poll(async () => JSON.parse((await store.getSave(1))?.data ?? '{}').best?.[LEVELS[0]!.id]?.stars).toBe(3);
+
+  // A second device: its own progress on level 2, then it signs in.
+  const other: BrowserContext = await browser.newContext();
+  const page2 = await other.newPage();
+  await serve(page2, store);
+  await page2.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    ['vim-path-coach/save', JSON.stringify({ version: 1, records: [], best: { [LEVELS[1]!.id]: { levelVersion: LEVELS[1]!.version, stars: 2, keys: 99 } } })],
+  );
+  await page2.goto('/');
+  await account(page2, 'in', 'ADA', 'correct horse');
+  await expect(page2.getByTestId('sync-status')).toHaveText(/synced/);
+  const merged = await readSave(page2);
+  expect(merged.best[LEVELS[0]!.id]?.stars).toBe(3);
+  expect(merged.best[LEVELS[1]!.id]?.stars).toBe(2);
+  // The first device gets level 2 when it syncs again.
+  await page.getByTestId('result').getByRole('button', { name: /Levels|L\)/ }).first().click();
+  await page.getByTestId('sync-now').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  expect((await readSave(page)).best[LEVELS[1]!.id]?.stars).toBe(2);
+  await other.close();
+});
+
+test('the game keeps working when the server cannot be reached', async ({ page, errors }) => {
+  const store = new MemoryStore();
+  const state = { down: false };
+  await serve(page, store, state);
+  await page.goto('/');
+  await account(page, 'up', 'bob', 'long password');
+  await page.getByTestId('recovery-done').click();
+  state.down = true;
+  await finishFirstLevel(page);
+  expect((await readSave(page)).best[LEVELS[0]!.id]?.stars).toBe(3);
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('sync-status')).toContainText('Cannot reach the server');
+  state.down = false;
+  await page.getByTestId('sync-now').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  expect(JSON.parse((await store.getSave(1))!.data).best[LEVELS[0]!.id].stars).toBe(3);
+  // The browser logs each request that could not connect; nothing else may fail.
+  const other = errors.filter((e) => !e.includes('ERR_INTERNET_DISCONNECTED'));
+  errors.length = 0;
+  expect(other).toEqual([]);
+});
+
+test('wrong passwords, a forgotten password, and deleting the account', async ({ page, errors }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/');
+  await page.getByTestId('account-tab-up').click();
+  await page.getByTestId('account').screenshot({ path: 'test-results/account-signup.png' });
+  await account(page, 'up', 'cyd', 'first password');
+  const code = (await page.getByTestId('recovery-code').textContent())!;
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('sign-out').click();
+  await expect(page.getByTestId('account-notice')).toContainText('Signed out');
+  await account(page, 'in', 'cyd', 'not it at all');
+  await expect(page.getByTestId('account-error')).toHaveText('Wrong username or password.');
+  // Forgot the password: the recovery code sets a new one and gives a new code.
+  await account(page, 'forgot', 'cyd', 'second password', code.toLowerCase());
+  const code2 = await page.getByTestId('recovery-code').textContent();
+  expect(code2).not.toBe(code);
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('signed-in')).toContainText('cyd');
+  // Delete: needs the password; the progress on this device stays.
+  await finishFirstLevel(page);
+  await page.keyboard.press('l');
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('confirm-password').fill('second password');
+  await page.getByTestId('account-confirm').click();
+  await expect(page.getByTestId('account-notice')).toContainText('Account deleted');
+  expect(await store.userByName('cyd')).toBeNull();
+  expect((await readSave(page)).best[LEVELS[0]!.id]?.stars).toBe(3);
+  // The browser logs the wrong-password answer (401); nothing else may fail.
+  const other = errors.filter((e) => !e.includes('status of 401 (Unauthorized) http://api.test/login'));
+  errors.length = 0;
+  expect(other).toEqual([]);
+});
+
+test('feedback from the result screen, without an account', async ({ page }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await unlockLevels(page, 0);
+  await page.goto('/');
+  await finishFirstLevel(page);
+  await page.getByTestId('feedback').locator('summary').click();
+  await page.getByTestId('feedback-kind-idea').check();
+  // Letters like r and l are shortcuts on this screen, but not while typing here.
+  await page.getByTestId('feedback-message').pressSequentially('more levels please, really');
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.getByTestId('feedback').screenshot({ path: 'test-results/feedback.png' });
+  await page.getByTestId('feedback-send').click();
+  await expect(page.getByTestId('feedback-sent')).toBeVisible();
+  expect(store.feedback).toHaveLength(1);
+  expect(store.feedback[0]).toMatchObject({ kind: 'idea', message: 'more levels please, really', level: LEVELS[0]!.id, lang: 'en', userId: null });
+  expect(store.feedback[0]!.agent).toContain('Chrome');
+});

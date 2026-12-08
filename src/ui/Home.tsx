@@ -42,23 +42,45 @@ export function untilNextDay(now: number): { h: number; m: number } {
   return { h: Math.floor(mins / 60), m: mins % 60 };
 }
 
-/** Daily challenge and review, shown above the level list. */
-export function Home({ save, today, now, onPlay }: HomeProps) {
-  const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
+/** Across the top of the home screen: where to go next, and how far the player is. */
+export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
-  const wait = untilNextDay(now);
-  const counts = dailyCounts(save, today);
+  const done = LEVELS.filter((l) => save.best[l.id]).length;
+  const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   return (
-    <>
-      {!allDone && (
+    <div className="home-lead">
+      {allDone ? (
+        <p className="all-done">{t.allDone}</p>
+      ) : (
         <div className="continue">
           <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(next.id)} data-testid="continue" autoFocus>
             {started ? t.continue : t.start} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}
           </button>
         </div>
       )}
+      <p className="lead-stats" data-testid="lead-stats">
+        <span>
+          <strong>{done}</strong>
+          {t.leadLevels(LEVELS.length)}
+        </span>
+        <span>
+          <strong>{stars}</strong>
+          {t.leadStars(LEVELS.length * 3)}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** Daily challenge and review, in the side column. */
+export function Home({ save, today, now, onPlay }: HomeProps) {
+  const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
+  const wait = untilNextDay(now);
+  const counts = dailyCounts(save, today);
+  return (
+    <>
       <section className="panel" aria-labelledby="today-h" data-testid="today">
         <h2 id="today-h" className="panel-title">
           {t.today(today)}
@@ -69,31 +91,32 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
         <p className="small" data-testid="daily-counts">
           {counts.week > 0 ? t.dailyCounts(counts.week, counts.run) : <span className="dim">{t.dailyCountsNone}</span>}
         </p>
-        <div className="extra-grid">
+        <ul className="rows">
           {(['beginner', 'advanced'] as const).map((tier) => {
             const level = dailyPuzzle(POOLS[tier], tier, today);
             const open = extraOpen(level, save);
             const done = dailyResult(save, today, tier);
             return (
-              <button
-                key={tier}
-                type="button"
-                className="level-card extra-card"
-                disabled={!open}
-                onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
-                data-testid={`daily-${tier}`}
-                data-level={level.id}
-              >
-                <span className="level-name">
-                  {t.tier[tier]}: {loc(level.title)}
-                  <span className="level-keys">
-                    {!open ? `🔒 ${t.dailyLocked(chapterName(level.unlockAfter))}` : done ? `✓ ${t.dailyDone(done.stars, done.totalKeys)}` : t.dailyOpen}
+              <li key={tier}>
+                <button
+                  type="button"
+                  className="row-btn"
+                  disabled={!open}
+                  onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
+                  data-testid={`daily-${tier}`}
+                  data-level={level.id}
+                >
+                  <span>
+                    {t.tier[tier]}: {loc(level.title)}
                   </span>
-                </span>
-              </button>
+                  <span className="row-sub">
+                    {!open ? t.dailyLocked(chapterName(level.unlockAfter)) : done ? `✓ ${t.dailyDone(done.stars, done.totalKeys)}` : t.dailyOpen}
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
         <details className="earlier" data-testid="earlier">
           <summary>{t.earlier}</summary>
           <p className="dim small">{t.earlierHelp}</p>
@@ -120,7 +143,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                           title={open ? undefined : t.dailyLocked(chapterName(level.unlockAfter))}
                         >
                           {t.tier[tier]}: {loc(level.title)}
-                          <span className="level-keys">{!open ? '🔒' : done ? `✓ ${t.dailyPastDone(done.stars, done.totalKeys)}` : t.dailyPastOpen}</span>
+                          <span className="level-keys">{!open ? t.lockedShort : done ? `✓ ${t.dailyPastDone(done.stars, done.totalKeys)}` : t.dailyPastOpen}</span>
                         </button>
                       </td>
                     );
@@ -132,14 +155,14 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
         </details>
       </section>
 
-      <section className="panel" aria-labelledby="review-h" data-testid="review">
+      <section className="side-block" aria-labelledby="review-h" data-testid="review">
         <h2 id="review-h" className="panel-title">
           {t.review}
         </h2>
         {queue.length === 0 ? (
           <p className="dim">{t.reviewEmpty}</p>
         ) : (
-          <ul className="review-list">
+          <ul className="rows review-list">
             {queue.map((item) => {
               const level = levelById(item.levelId)!;
               const why =
@@ -150,18 +173,15 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                 <li key={item.command}>
                   <button
                     type="button"
-                    className="level-card extra-card"
+                    className="row-btn"
                     onClick={() => onPlay(level.id, { kind: 'review', command: item.command })}
                     data-testid={`review-${item.command}`}
                   >
-                    <span className="level-name">
-                      <span>
-                        <CodeText text={t.reviewItem(item.command)} />
-                      </span>
-                      <span className="review-why" data-testid="review-why">
-                        <CodeText text={why} />
-                      </span>
-                      <span className="level-keys">{t.reviewIn(loc(level.title))}</span>
+                    <span>
+                      <CodeText text={t.reviewItem(item.command)} />
+                    </span>
+                    <span className="row-sub review-why" data-testid="review-why">
+                      <CodeText text={why} /> {t.reviewIn(loc(level.title))}
                     </span>
                   </button>
                 </li>
@@ -178,12 +198,14 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
 /** Real tasks, shown after the chapters. */
 export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
   return (
-    <section className="panel" aria-labelledby="tasks-h" data-testid="tasks">
-      <h2 id="tasks-h" className="panel-title">
-        {t.tasks}
-      </h2>
-      <p className="dim small">{t.tasksHelp}</p>
-      <ol className="level-list">
+    <section className="chapter" aria-labelledby="tasks-h" data-testid="tasks">
+      <div className="chapter-head">
+        <h2 id="tasks-h" className="panel-title">
+          {t.tasks}
+        </h2>
+        <span className="chapter-meta">{t.tasksHelp}</span>
+      </div>
+      <ol className="rows level-list">
         {TASKS.map((level) => {
           const open = extraOpen(level, save);
           const stars = bestStars(level, save);
@@ -191,18 +213,19 @@ export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
             <li key={level.id}>
               <button
                 type="button"
-                className="level-card"
+                className="row-btn level-row task-row"
                 disabled={!open}
                 onClick={() => onPlay(level.id, { kind: 'task' })}
                 data-testid={`level-${level.id}`}
                 title={open ? undefined : t.taskLocked(chapterName(level.unlockAfter))}
               >
-                <span className="level-num">✎</span>
-                <span className="level-name">
-                  {loc(level.title)}
-                  <span className="level-keys">{open ? loc(level.intro[0]!) : t.taskLocked(chapterName(level.unlockAfter))}</span>
+                <span className="level-num" aria-hidden="true">
+                  ·
                 </span>
-                <span className="level-meta">{open ? <Stars count={stars} label={strings.select.starsLabel(stars)} /> : <span className="dim">🔒</span>}</span>
+                <span className="level-title">{loc(level.title)}</span>
+                {open ? <Stars count={stars} label={strings.select.starsLabel(stars)} /> : <span className="level-locked">{t.taskLocked(chapterName(level.unlockAfter))}</span>}
+                {open && <span className="level-best" />}
+                {open && <span className="row-sub">{loc(level.intro[0]!)}</span>}
               </button>
             </li>
           );

@@ -5,14 +5,17 @@
   --border: #2a313c;
   --text: #d7dde5;
   --text-dim: #8b95a3;
+  /* One main color (actions, progress) and one accent (targets, stars). Everything else is neutral. */
   --accent: #7ee787; /* terminal green */
   --accent-strong: #a5f3a8;
-  --warn: #f2cc60;
-  --danger: #ff7b72;
-  --goal: #f2cc60;
+  --warn: #f2cc60; /* amber */
+  --danger: #ff7b72; /* destructive buttons only */
+  --goal: var(--warn);
   --goal-done: #6e7681;
-  --ghost: #a5d6ff; /* the ghost of your best finish */
-  --focus: #79c0ff;
+  --ghost: #c9d1d9; /* the ghost of your best finish: neutral, shape does the work */
+  --focus: #e6edf3;
+  --rule: #222833; /* hairlines inside a frame */
+  --bg-hover: #1c222b;
   --cursor-bg: #d7dde5;
   --cursor-fg: #0b0e12;
 
@@ -28,8 +31,18 @@
   --space-5: 24px;
   --space-6: 32px;
   --radius: 6px;
+  --radius-small: 3px;
   --max-width: 920px;
-  --anim: 160ms;
+  --max-width-home: 1160px;
+  --anim: 150ms;
+
+  /* Type scale: labels, small, body, lead, title. */
+  --fs-label: 0.75rem;
+  --fs-small: 0.85rem;
+  --fs-lead: 1.125rem;
+  --fs-title: 1.375rem;
+  --lh-body: 1.55;
+  --lh-tight: 1.25;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -49,7 +62,8 @@ body {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: var(--font-size);
-  line-height: 1.5;
+  line-height: var(--lh-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .app {
@@ -117,7 +131,8 @@ h2 {
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 0.8rem;
+  font-size: var(--fs-label);
+  line-height: var(--lh-tight);
   margin-bottom: var(--space-2);
 }
 
@@ -146,10 +161,11 @@ kbd.kbd-new {
   border-radius: var(--radius);
   padding: var(--space-1) var(--space-3);
   cursor: pointer;
-  transition: border-color var(--anim);
+  transition: border-color var(--anim), background-color var(--anim);
 }
-.btn:hover {
+.btn:hover:not(:disabled) {
   border-color: var(--text-dim);
+  background-color: var(--bg-hover);
 }
 .btn-primary {
   border-color: var(--accent);
@@ -187,6 +203,9 @@ kbd.kbd-new {
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
   cursor: pointer;
+}
+.level-card {
+  transition: border-color var(--anim), background-color var(--anim);
 }
 .level-card:hover:not(:disabled) {
   border-color: var(--accent);
@@ -744,16 +763,6 @@ html[data-cursor='ember'] {
 .monk {
   display: block;
   image-rendering: pixelated;
-  animation: monk-breathe 1.6s steps(1, end) infinite;
-}
-@keyframes monk-breathe {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(2px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .monk {
-    animation: none;
-  }
 }
 
 .monk-summary {
@@ -979,17 +988,17 @@ html[data-cursor='ember'] {
 /* Stage 5: a little celebration on the result screen. Off with reduced motion and in pure terminal mode. */
 .stars-large .star {
   display: inline-block;
-  animation: star-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation: star-pop 200ms ease-out both;
 }
 .stars-large .star:nth-child(2) {
-  animation-delay: 160ms;
+  animation-delay: 80ms;
 }
 .stars-large .star:nth-child(3) {
-  animation-delay: 320ms;
+  animation-delay: 160ms;
 }
 @keyframes star-pop {
   from {
-    transform: scale(0.2);
+    transform: scale(0.7);
     opacity: 0;
   }
   to {
@@ -998,27 +1007,22 @@ html[data-cursor='ember'] {
   }
 }
 .celebrate {
-  animation: celebrate-in 600ms ease-out both;
-  animation-delay: 450ms;
+  animation: celebrate-in 200ms ease-out both;
+  animation-delay: 250ms;
 }
 @keyframes celebrate-in {
   from {
-    transform: translateY(6px);
+    transform: translateY(4px);
     opacity: 0;
-    text-shadow: 0 0 0 transparent;
-  }
-  60% {
-    text-shadow: 0 0 10px var(--warn);
   }
   to {
     transform: none;
     opacity: 1;
-    text-shadow: 0 0 0 transparent;
   }
 }
 .monk-cheer {
-  animation: monk-cheer 360ms steps(2, end) 3 both;
-  animation-delay: 500ms;
+  animation: monk-cheer 240ms steps(2, end) 1 both;
+  animation-delay: 250ms;
 }
 @keyframes monk-cheer {
   0% { transform: translateY(0); }
@@ -1026,11 +1030,11 @@ html[data-cursor='ember'] {
 }
 .xp-gain {
   display: inline-block;
-  animation: xp-rise 700ms ease-out both;
+  animation: xp-rise 250ms ease-out both;
 }
 @keyframes xp-rise {
   from {
-    transform: translateY(8px);
+    transform: translateY(4px);
     opacity: 0;
   }
   to {
@@ -1050,4 +1054,226 @@ html[data-terminal='true'] .stars-large .star,
 html[data-terminal='true'] .celebrate,
 html[data-terminal='true'] .xp-gain {
   animation: none;
+}
+
+/* ---------- Home: the path on the left, today on the right ---------- */
+.home {
+  max-width: var(--max-width-home);
+  margin: 0 auto;
+}
+/* The app column is narrow for reading; the home page may use more width. */
+.app:has(.home) {
+  max-width: var(--max-width-home);
+}
+.home-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-2) 0 var(--space-5);
+}
+.home-lead .continue {
+  margin: 0;
+}
+.btn-big {
+  font-size: var(--fs-lead);
+  line-height: var(--lh-tight);
+  padding: var(--space-3) var(--space-5);
+}
+.lead-stats {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.lead-stats strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-title);
+  line-height: var(--lh-tight);
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+@media (min-width: 1040px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
+    gap: var(--space-6) 48px;
+    align-items: start;
+  }
+}
+/* On one column, today's blocks come first, then the path. */
+@media (max-width: 1039px) {
+  .home-side {
+    order: -1;
+  }
+}
+
+/* Side blocks: a rule and a label, no box. Only the daily puzzles keep a frame. */
+.side-block {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+.side-block .panel-title {
+  margin-bottom: var(--space-2);
+}
+.side-block p {
+  margin: var(--space-1) 0;
+}
+.home-side > .panel {
+  margin-top: 0;
+  margin-bottom: var(--space-5);
+}
+.home-side .monk-summary {
+  gap: var(--space-3);
+}
+.home-side .dojo-stage {
+  padding: var(--space-2) var(--space-3) 10px;
+}
+
+/* Framed lists of one-line rows (levels, daily puzzles, kata sets). */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-panel);
+}
+.rows > li + li {
+  border-top: 1px solid var(--rule);
+}
+.row-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  transition: background-color var(--anim);
+}
+.row-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.row-btn:disabled {
+  cursor: not-allowed;
+  color: var(--text-dim);
+}
+.row-btn:focus-visible {
+  outline-offset: -2px;
+}
+.row-sub {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+}
+.row-side {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+/* Level rows: number, title and commands, stars, best keys. */
+.chapter {
+  margin: 0 0 var(--space-5);
+}
+.chapter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.chapter-head .panel-title {
+  margin: 0;
+}
+.chapter-meta {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.level-row {
+  grid-template-columns: 3ch minmax(0, 1fr) auto 8ch;
+  align-items: center;
+  min-height: 40px;
+}
+.level-row .level-num {
+  color: var(--text-dim);
+  font-weight: 400;
+  text-align: right;
+}
+.level-row .level-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.level-row .level-keys {
+  margin-left: var(--space-2);
+}
+.level-row .level-best {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  text-align: right;
+}
+.level-row .level-locked {
+  grid-column: 3 / -1;
+  font-size: var(--fs-small);
+  text-align: right;
+}
+/* The next level to play: a bar and a marker, not only a color. */
+.level-row[aria-current='step'] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.level-row[aria-current='step'] .level-num {
+  color: var(--accent);
+  font-weight: 700;
+}
+.level-row[aria-current='step'] .level-num::before {
+  content: '›';
+  margin-right: 2px;
+}
+.home .stars {
+  letter-spacing: 0.05em;
+}
+.level-row .row-sub {
+  grid-column: 2 / -1;
+  white-space: normal;
+}
+.ach-mark {
+  display: inline-block;
+  width: 1ch;
+  color: var(--text-dim);
+}
+.ach.got .ach-mark {
+  color: var(--accent);
+}
+/* Side blocks read as secondary: body text one step smaller, no bold sentences. */
+.home-side .side-block,
+.home-side .panel {
+  font-size: var(--fs-small);
+}
+.home-side .quest-text {
+  font-weight: 400;
+}
+.home-side .row-btn {
+  font-size: 1rem;
+}
+.home-side .row-sub {
+  font-size: var(--fs-small);
+}
+.level-row {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }

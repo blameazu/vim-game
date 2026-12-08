@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '../core/types';
 import { emptySave, exportSave, parseExport, type SaveData } from '../core/storage';
 import type { LanguagePref, TextSize } from '../core/settings';
-import { bestStars, cheatSheet, isUnlocked } from '../core/progress';
+import { bestStars, cheatSheet, firstUnfinished, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { CheatSheet } from './CheatSheet';
@@ -14,8 +14,10 @@ export interface LevelSelectProps {
   save: SaveData;
   onPlay: (id: string) => void;
   onReplaceSave: (data: SaveData) => void;
-  /** Panels shown above the chapters (daily, review). */
-  top?: ReactNode;
+  /** Across the top: the Continue button and overall progress. */
+  lead?: ReactNode;
+  /** The side column: daily puzzles, review, quests, kata, dojo. */
+  side?: ReactNode;
   /** Panels shown after the chapters (real tasks). */
   bottom?: ReactNode;
   onStats?: () => void;
@@ -27,11 +29,13 @@ export interface LevelSelectProps {
 
 type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
 
-export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats, textSize, onTextSize, language, onLanguage }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, bottom, onStats, textSize, onTextSize, language, onLanguage }: LevelSelectProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const chapters = [...new Set(levels.map((l) => l.chapter))];
+  const allDone = levels.every((l) => save.best[l.id]);
+  const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
 
   // Escape closes the confirm box.
   useEffect(() => {
@@ -64,14 +68,25 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, 
   };
 
   return (
-    <main className="select" data-testid="level-select">
-      {top}
-      {chapters.map((ch) => (
+    <main className="select home" data-testid="level-select">
+      {lead}
+      <div className="home-grid">
+        <div className="home-path">
+      {chapters.map((ch) => {
+        const inChapter = levels.filter((l) => l.chapter === ch);
+        const done = inChapter.filter((l) => save.best[l.id]).length;
+        const stars = inChapter.reduce((n, l) => n + bestStars(l, save), 0);
+        return (
         <section key={ch} className="chapter" aria-labelledby={`ch-${ch}`}>
-          <h2 id={`ch-${ch}`} className="panel-title">
-            {ch}. {strings.chapters[ch] ?? ''}
-          </h2>
-          <ol className="level-list">
+          <div className="chapter-head">
+            <h2 id={`ch-${ch}`} className="panel-title">
+              {ch}. {strings.chapters[ch] ?? ''}
+            </h2>
+            <span className="chapter-meta" data-testid={`chapter-meta-${ch}`}>
+              {t.chapterMeta(done, inChapter.length, stars, inChapter.length * 3)}
+            </span>
+          </div>
+          <ol className="rows level-list">
             {levels.map((level, i) => {
               if (level.chapter !== ch) return null;
               const open = isUnlocked(levels, i, save);
@@ -81,37 +96,37 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, 
                 <li key={level.id}>
                   <button
                     type="button"
-                    className="level-card"
+                    className="row-btn level-row"
                     disabled={!open}
                     onClick={() => onPlay(level.id)}
                     data-testid={`level-${level.id}`}
                     title={open ? undefined : t.lockedHint}
+                    aria-current={i === nextIndex ? 'step' : undefined}
                   >
                     <span className="level-num">{i + 1}</span>
-                    <span className="level-name">
+                    <span className="level-title">
                       {loc(level.title)}
                       <span className="level-keys">
                         {level.newCommands.map((c) => c.keys).join(' ') ||
                           (levels[i + 1]?.chapter !== ch ? t.challenge : t.practice)}
                       </span>
                     </span>
-                    <span className="level-meta">
-                      {open ? (
-                        <>
-                          <Stars count={stars} label={t.starsLabel(stars)} />
-                          {best && <span className="dim small">{t.best(best.keys)}</span>}
-                        </>
-                      ) : (
-                        <span className="dim">🔒 {t.locked}</span>
-                      )}
-                    </span>
+                    {open ? (
+                      <>
+                        <Stars count={stars} label={t.starsLabel(stars)} />
+                        <span className="level-best">{best ? t.best(best.keys) : ''}</span>
+                      </>
+                    ) : (
+                      <span className="level-locked">{t.locked}</span>
+                    )}
                   </button>
                 </li>
               );
             })}
           </ol>
         </section>
-      ))}
+        );
+      })}
 
       {bottom}
 
@@ -218,6 +233,13 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, 
         )}
       </section>
       <p className="dim small">{t.keysHelp}</p>
+        </div>
+        {side && (
+          <aside className="home-side" aria-label={t.sideLabel}>
+            {side}
+          </aside>
+        )}
+      </div>
     </main>
   );
 }

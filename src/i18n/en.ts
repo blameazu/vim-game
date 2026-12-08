@@ -39,6 +39,8 @@ export const en = {
     keysHelp: 'Use Tab to move between levels and Enter to start.',
     best: (n: number) => `best ${keysText(n)}`,
     starsLabel: (n: number) => `${n} of 3 stars`,
+    chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
+    sideLabel: 'Today',
     progress: 'Your progress',
     export: 'Export',
     import: 'Import',
@@ -61,9 +63,13 @@ export const en = {
 
   home: {
     today: (date: string) => `Today (${date}, UTC)`,
-    todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
+    todayHelp: 'Two new puzzles at 00:00 UTC, the same for everyone.',
     nextIn: (h: number, m: number) => `Next ones in ${h > 0 ? `${h} h ` : ''}${m} min.`,
     continue: 'Continue:',
+    allDone: 'Every level done.',
+    leadLevels: (n: number) => `of ${n} levels`,
+    leadStars: (n: number) => `of ${n} stars`,
+    lockedShort: 'locked',
     start: 'Start:',
     tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
@@ -75,9 +81,9 @@ export const en = {
       `Days done this week: ${week} of 7.${run >= 2 ? ` ${run} days in a row. Nice!` : ''}`,
     dailyCountsNone: 'Solve a daily puzzle on its day to count it here.',
     earlier: 'Earlier puzzles',
-    earlierHelp: 'Missed a day? Play it here. Replays do not add to the days done, and shared results say "replay".',
+    earlierHelp: 'Missed a day? Replays do not count toward days done.',
     review: 'Review',
-    reviewEmpty: 'Nothing to review right now. Finish more levels and come back tomorrow.',
+    reviewEmpty: 'Nothing to review. Check back tomorrow.',
     reviewItem: (cmd: string) => `Practice ${k(cmd)}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
       `You left out ${k(cmd)} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
@@ -85,7 +91,7 @@ export const en = {
       `You practiced this ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}. A quick check keeps it fresh.`,
     reviewIn: (title: string) => `Level: ${title}`,
     tasks: 'Real tasks',
-    tasksHelp: 'Everyday edits, like the ones you will meet at work.',
+    tasksHelp: 'everyday edits',
     taskLocked: (chapter: string) => `Finish the chapter "${chapter}" first.`,
     stats: 'Stats',
     play: 'Play',
@@ -211,7 +217,7 @@ export const en = {
 
   quests: {
     heading: 'This week',
-    help: 'Three goals, new every Monday (UTC). Each one gives 30 XP. Unfinished ones simply go away.',
+    help: 'New every Monday (UTC). 30 XP each.',
     kinds: {
       levels: (n: number) => `Finish ${n} different levels with 2 stars or more.`,
       daily: (n: number) => `Solve ${n} daily puzzles.`,
@@ -227,7 +233,7 @@ export const en = {
 
   kata: {
     heading: 'Kata',
-    help: 'Endless practice: four random targets on a random text. The solver knows the shortest path; try to match it. The first 3 rounds each day give 10 XP each.',
+    help: 'Four random targets. Match the solver’s shortest path. The first 3 rounds a day give 10 XP each.',
     sets: { lines: 'Words and lines', finds: 'Precise jumps', jumps: 'Big jumps' } as Record<string, string>,
     commands: (list: string) => `Commands: ${list}`,
     locked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,

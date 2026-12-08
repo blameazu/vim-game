@@ -22,7 +22,7 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
   const week = save.growth.week;
   if (!week) return null;
   return (
-    <section className="panel" aria-labelledby="quests-h" data-testid="quests">
+    <section className="side-block" aria-labelledby="quests-h" data-testid="quests">
       <h2 id="quests-h" className="panel-title">
         {t.heading}
       </h2>

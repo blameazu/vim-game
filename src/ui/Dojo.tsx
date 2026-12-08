@@ -154,7 +154,7 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
                 const [name, how] = a.list[x.id] ?? [x.id, ''];
                 return (
                   <li key={x.id} className={got ? 'ach got' : 'ach dim'} data-testid={`ach-${x.id}`} data-earned={got}>
-                    <span aria-hidden="true">{got ? '🏅' : '🔒'}</span> <strong>{name}</strong>
+                    <span aria-hidden="true" className="ach-mark">{got ? '✓' : '·'}</span> <strong>{name}</strong>
                     {!got && <span className="visually-hidden"> ({a.locked})</span>}
                     <span className="small ach-how">
                       <CodeText text={how} />
@@ -211,11 +211,11 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
 /** The dojo on the home screen: rank, XP and a way in. */
 export function DojoCard({ save, look, terminal, onOpen }: { save: SaveData; look: Look; terminal: boolean; onOpen: () => void }) {
   return (
-    <section className="panel" aria-labelledby="dojo-card-h" data-testid="dojo-card">
+    <section className="side-block" aria-labelledby="dojo-card-h" data-testid="dojo-card">
       <h2 id="dojo-card-h" className="panel-title">
         {t.heading}
       </h2>
-      <MonkSummary save={save} look={look} terminal={terminal} scale={4} />
+      <MonkSummary save={save} look={look} terminal={terminal} scale={3} />
       <div className="actions">
         <button type="button" className="btn" onClick={onOpen} data-testid="open-dojo">
           {t.open} →
@@ -268,7 +268,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
           const [name, how] = a.list[id] ?? [id, ''];
           return (
             <p key={id} className="achievement-new celebrate" data-testid="achievement-new">
-              🏅 <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
+              <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
             </p>
           );
         })}

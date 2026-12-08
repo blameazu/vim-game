@@ -18,7 +18,7 @@ import { LevelSelect } from './ui/LevelSelect';
 const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.GameScreen));
 const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
-import { Home, Tasks } from './ui/Home';
+import { ContinueBar, Home, Tasks } from './ui/Home';
 import { WeekQuests } from './ui/WeekQuests';
 import { KataPanel } from './ui/KataPanel';
 import { StatsScreen } from './ui/StatsScreen';
@@ -169,7 +169,8 @@ export function App() {
         save={save}
         onPlay={(id) => play(id)}
         onReplaceSave={(next) => commit(grow(next, today))}
-        top={
+        lead={<ContinueBar save={save} onPlay={play} />}
+        side={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
             <WeekQuests save={save} onPlay={play} />

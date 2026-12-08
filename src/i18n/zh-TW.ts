@@ -34,6 +34,8 @@ export const zhTW: Strings = {
   select: {
     locked: '未解鎖',
     lockedHint: '先完成前一關。',
+    chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
+    sideLabel: '今天',
     challenge: '挑戰',
     practice: '練習',
     keysHelp: '用 Tab 在關卡之間移動，按 Enter 開始。',
@@ -60,9 +62,13 @@ export const zhTW: Strings = {
 
   home: {
     today: (date: string) => `今天（${date}，UTC）`,
-    todayHelp: '每天 UTC 00:00（台灣時間早上 8 點）出兩題新題目，所有人都一樣。',
+    todayHelp: '每天 UTC 00:00（台灣早上 8 點）出兩題，所有人相同。',
     nextIn: (h: number, m: number) => `下一題還有 ${h > 0 ? `${h} 小時 ` : ''}${m} 分鐘。`,
     continue: '繼續：',
+    allDone: '所有關卡都完成了。',
+    leadLevels: (n: number) => `/ ${n} 關`,
+    leadStars: (n: number) => `/ ${n} 顆星`,
+    lockedShort: '未開放',
     start: '開始：',
     tier: { beginner: '初學', advanced: '進階' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `完成「${chapter}」這一章後開放。`,
@@ -73,9 +79,9 @@ export const zhTW: Strings = {
     dailyCounts: (week: number, run: number) => `這週完成了 ${week} / 7 天。${run >= 2 ? `已經連續 ${run} 天，很棒！` : ''}`,
     dailyCountsNone: '在當天解開每日題，就會記在這裡。',
     earlier: '之前的題目',
-    earlierHelp: '錯過了哪一天？可以在這裡補玩。補玩不會算進完成天數，分享時會標明「replay」。',
+    earlierHelp: '錯過的日子可以補玩，補玩不算進完成天數。',
     review: '複習',
-    reviewEmpty: '目前沒有要複習的。多完成幾關，明天再來看看。',
+    reviewEmpty: '目前沒有要複習的，明天再來看看。',
     reviewItem: (cmd: string) => `練習 ${k(cmd)}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
       `有 ${n} 次用 ${k(cmd)} 會更好，但你沒用。最近一次是在「${title}」。`,
@@ -83,7 +89,7 @@ export const zhTW: Strings = {
       `你${days === 0 ? '今天' : days === 1 ? '昨天' : ` ${days} 天前`}練習過這個。快速確認一下，記得更牢。`,
     reviewIn: (title: string) => `關卡：${title}`,
     tasks: '實際情境',
-    tasksHelp: '日常會遇到的編輯，就像工作時會碰到的那些。',
+    tasksHelp: '日常編輯',
     taskLocked: (chapter: string) => `先完成「${chapter}」這一章。`,
     stats: '統計',
     play: '開始',
@@ -209,7 +215,7 @@ export const zhTW: Strings = {
 
   quests: {
     heading: '本週任務',
-    help: '三個目標，每週一（UTC）更新。每完成一個得到 30 XP。沒完成的就讓它過去，沒有懲罰。',
+    help: '每週一（UTC）更新，每個 30 XP。',
     kinds: {
       levels: (n: number) => `用 2 顆星以上完成 ${n} 個不同的關卡。`,
       daily: (n: number) => `解開 ${n} 題每日題。`,
@@ -225,7 +231,7 @@ export const zhTW: Strings = {
 
   kata: {
     heading: '型',
-    help: '無限練習：隨機的文字上有四個隨機目標。求解器知道最短的走法，試著追上它。每天前 3 回合各得 10 XP。',
+    help: '四個隨機目標，追上求解器的最短走法。每天前 3 回合各 10 XP。',
     sets: { lines: '字與行', finds: '精準跳躍', jumps: '大範圍跳躍' } as Record<string, string>,
     commands: (list: string) => `指令：${list}`,
     locked: (chapter: string) => `完成「${chapter}」這一章後開放。`,

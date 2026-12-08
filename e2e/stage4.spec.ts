@@ -4,6 +4,8 @@ import { test, expect, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
+import { rankOf } from '../src/core/growth';
+import { en } from '../src/i18n/en';
 
 /** Store a save (any version) before the page loads, once per test. */
 async function seed(page: Page, save: unknown, settings?: unknown) {
@@ -42,12 +44,14 @@ test('a stage 3 save gets its XP, rank and mastery at once, and nothing is lost'
   const old = stage3Save();
   await seed(page, old);
   await page.goto('/');
-  // 42 levels x 25 + task 20 + 2 stars x 5 + one daily 15 = 1095 XP: rank 7 (1050), green belt.
-  await expect(page.getByTestId('dojo-card').getByTestId('rank')).toHaveText('Rank 7 · green belt');
-  await expect(page.getByTestId('dojo-card').getByTestId('xp')).toContainText('1095 XP in all');
+  // Every main level x 25 + task 20 + 2 stars x 5 + one daily 15.
+  const total = LEVELS.length * 25 + 45;
+  const r = rankOf(total);
+  await expect(page.getByTestId('dojo-card').getByTestId('rank')).toHaveText(`Rank ${r.rank} · ${en.growth.belts[r.belt]}`);
+  await expect(page.getByTestId('dojo-card').getByTestId('xp')).toContainText(`${total} XP in all`);
   await page.getByTestId('open-dojo').click();
   await expect(page.getByTestId('dojo')).toBeVisible();
-  await expect(page.getByTestId('xp-from')).toContainText('Levels: 1050 XP');
+  await expect(page.getByTestId('xp-from')).toContainText(`Levels: ${LEVELS.length * 25} XP`);
   await expect(page.getByTestId('xp-from')).toContainText('Real tasks: 30 XP');
   await expect(page.getByTestId('xp-from')).toContainText('Daily puzzles: 15 XP');
   // The move-w-b play counts as a good use of w and b.

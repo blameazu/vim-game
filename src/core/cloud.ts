@@ -106,8 +106,8 @@ export class Api {
   feedback(token: string | undefined, f: { kind: string; message: string; level?: string; lang?: string }) {
     return this.request('POST', '/feedback', { token, body: f });
   }
-  submitScores(token: string, scores: readonly ScorePlay[]) {
-    return this.request('POST', '/scores', { token, body: { scores } }) as Promise<{ verified: string[]; unverified: string[]; rejected: string[]; old: string[] }>;
+  submitScores(token: string, scores: readonly ScorePlay[], done?: readonly string[]) {
+    return this.request('POST', '/scores', { token, body: done ? { scores, done } : { scores } }) as Promise<{ verified: string[]; unverified: string[]; rejected: string[]; old: string[] }>;
   }
   levelBoard(level: string, token?: string) {
     return this.request('GET', `/leaderboard/${encodeURIComponent(level)}`, { token }) as Promise<LevelBoard>;

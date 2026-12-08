@@ -43,6 +43,18 @@ function readSent(store: KeyValueStore | null): Sent {
 }
 
 const tag = (p: ScorePlay) => `${p.version}:${p.keys.length}`;
+/** Where the sent finished-levels list is kept, next to the plays (level ids never start with #). */
+const DONE = '#done';
+
+/** Every main level finished in any version: the same count as the home screen. */
+export function finishedLevels(save: SaveData, levels: readonly Level[]): string[] {
+  return levels.filter((l) => save.best[l.id]).map((l) => l.id);
+}
+
+/** True when this finished-levels list differs from the one last sent for this account. */
+export function doneChanged(store: KeyValueStore | null, username: string, done: readonly string[]): boolean {
+  return (readSent(store)[username] ?? {})[DONE] !== done.join(',');
+}
 
 /** Plays this account has not sent yet (a new level, a new version, or fewer keys). */
 export function unsentPlays(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[]): ScorePlay[] {
@@ -50,11 +62,12 @@ export function unsentPlays(store: KeyValueStore | null, username: string, plays
   return plays.filter((p) => mine[p.level] !== tag(p));
 }
 
-export function markSent(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[]): void {
+export function markSent(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[], done?: readonly string[]): void {
   try {
     const all = readSent(store);
     const mine = { ...(all[username] ?? {}) };
     for (const p of plays) mine[p.level] = tag(p);
+    if (done) mine[DONE] = done.join(',');
     store?.setItem(SENT_KEY, JSON.stringify({ ...all, [username]: mine }));
   } catch {
     // Sent again next time; the server keeps the best anyway.

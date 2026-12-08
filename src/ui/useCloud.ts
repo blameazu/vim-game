@@ -4,7 +4,7 @@ import { mergeSaves } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
-import { bestPlays, markSent, unsentPlays } from '../core/scores';
+import { bestPlays, doneChanged, finishedLevels, markSent, unsentPlays } from '../core/scores';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
@@ -92,10 +92,14 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       const a = accountRef.current;
       if (a) {
         const plays = unsentPlays(store, a.username, bestPlays(saveRef.current, LEVELS));
-        for (let i = 0; i < plays.length; i += 100) {
-          const part = plays.slice(i, i + 100);
-          await api.submitScores(a.token, part);
-          markSent(store, a.username, part);
+        // Also the finished-levels list, for the progress board (old versions count there too).
+        const done = finishedLevels(saveRef.current, LEVELS);
+        if (plays.length > 0 || doneChanged(store, a.username, done)) {
+          for (let i = 0; i === 0 || i < plays.length; i += 100) {
+            const part = plays.slice(i, i + 100);
+            await api.submitScores(a.token, part, done);
+            markSent(store, a.username, part, done);
+          }
         }
       }
       setStatus('ok');

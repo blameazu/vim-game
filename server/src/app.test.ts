@@ -231,6 +231,23 @@ describe('leaderboard', () => {
     expect(progress.body.rows[0].furthest).toBe(LEVELS.indexOf(edit) > LEVELS.indexOf(move) ? edit.id : move.id);
   });
 
+  it('counts levels the game lists as finished (any version) on the progress board only', async () => {
+    const { call, signup } = setup();
+    const a = await signup('ada');
+    const done = [LEVELS[0]!.id, LEVELS[1]!.id, LEVELS[5]!.id, 'not-a-level'];
+    const r = await call('POST', '/scores', { token: a.token, body: { scores: [play(move, move.recommended.keys)], done } });
+    expect(r.status).toBe(200);
+    const progress = await call('GET', '/leaderboard');
+    const expected = new Set([move.id, ...done.slice(0, 3)]);
+    expect(progress.body.rows[0]).toMatchObject({ username: 'ada', done: expected.size });
+    expect(progress.body.rows[0].furthest).toBe(LEVELS[Math.max(5, LEVELS.indexOf(move))]!.id);
+    // The list alone ranks nothing on the fewest-keys boards.
+    expect((await call('GET', `/leaderboard/${LEVELS[5]!.id}`)).body.rows).toEqual(LEVELS[5]!.id === move.id ? expect.any(Array) : []);
+    // A list without plays is fine; a bad list is not.
+    expect((await call('POST', '/scores', { token: a.token, body: { scores: [], done: [LEVELS[0]!.id] } })).status).toBe(200);
+    expect((await call('POST', '/scores', { token: a.token, body: { scores: [], done: 'x' } })).status).toBe(400);
+  });
+
   it('rejects forged movement plays and plays of other levels', async () => {
     const { call, signup } = setup();
     const a = await signup('ada');

@@ -294,9 +294,11 @@ class Api {
   }
 
   /**
-   * Finished plays of main levels: `{ scores: [{ level, version, keys: string[] }] }`.
+   * Finished plays of main levels: `{ scores: [{ level, version, keys: string[] }], done?: string[] }`.
    * Movement levels are replayed here; editing levels are kept as unverified.
    * Each player keeps their best play per level.
+   * `done` lists every main level the player has finished in any version (the game's own count). Old
+   * versions cannot be replayed, so this list is taken on trust and only feeds the progress board.
    */
   async postScores(req: Request) {
     const { userId } = await this.auth(req);
@@ -311,6 +313,7 @@ class Api {
     }
     const list = b && Array.isArray(b.scores) ? (b.scores as unknown[]) : fail(400, 'badRequest');
     if (list.length > LIMITS.scoresPerRequest) fail(400, 'tooMany');
+    const claimed = b.done === undefined ? [] : Array.isArray(b.done) && b.done.length <= MAIN.size && b.done.every((d) => typeof d === 'string') ? (b.done as string[]) : fail(400, 'badRequest');
     const result = { verified: [] as string[], unverified: [] as string[], rejected: [] as string[], old: [] as string[] };
     for (const item of list) {
       const x = (item && typeof item === 'object' ? item : {}) as Json;
@@ -334,10 +337,10 @@ class Api {
       await this.store.putScore(userId, { level: id, version: main.level.version, keys: keys.length, verified: check === 'verified', at: this.now });
       result[check].push(id);
     }
-    // Progress counts every finished main level, whatever its version.
-    const mine = (await this.store.scores(userId)).filter((s) => MAIN.has(s.level));
-    const furthest = Math.max(-1, ...mine.map((s) => MAIN.get(s.level)!.index));
-    await this.store.setProgress(userId, mine.length, furthest, this.now);
+    // Progress counts every finished main level, whatever its version: ranked plays plus the game's own list.
+    const finished = new Set([...(await this.store.scores(userId)).map((s) => s.level), ...claimed].filter((id) => MAIN.has(id)));
+    const furthest = Math.max(-1, ...[...finished].map((id) => MAIN.get(id)!.index));
+    await this.store.setProgress(userId, finished.size, furthest, this.now);
     return result;
   }
 

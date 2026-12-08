@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { simulate, samePos } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { solveLevel } from '../core/solver';
-import { CommandGate, parseNormal } from '../core/commands';
+import { CommandGate, modeAfter, parseNormal, type GateMode } from '../core/commands';
 import type { Key, Level } from '../core/types';
 
 /** Feed keys through the gate, tracking the mode the way the editor would (approximately). */
 export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
   const gate = new CommandGate(level.allowed);
-  let mode: 'normal' | 'insert' | 'prompt' = 'normal';
+  let mode: GateMode = 'normal';
   let pending: Key[] = [];
   let promptText = '';
   let promptKind: ':' | '/' = ':';
@@ -27,17 +27,17 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
       continue;
     }
     pending = [...pending, k];
-    const p = parseNormal(pending, recording);
+    const p = parseNormal(pending, recording, mode === 'visual' || mode === 'visual line');
     if (p.status === 'pending') continue;
     pending = [];
     if (p.status === 'invalid') return `${k}: invalid`;
     const last = p.parts.at(-1)!;
     if (last === 'q') recording = !recording;
+    mode = modeAfter(mode, p.parts);
     if (last === ':' || last === '/') {
-      mode = 'prompt';
       promptKind = last;
       promptText = '';
-    } else if (['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C'].includes(last) || (p.parts.includes('c') && last !== 'cc')) mode = 'insert';
+    }
   }
   return null;
 }

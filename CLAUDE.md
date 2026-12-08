@@ -163,3 +163,6 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜沒設定 `VITE_API_URL` 時不顯示帳號和回饋；GitHub Pages 從 repo 變數 `API_URL` 讀｜伺服器還沒部署前，網站和現在完全一樣。
 - 2026-12｜重設或匯入進度時，登入中的帳號直接用新的存檔覆蓋雲端（不合併）｜合併會把舊進度加回來。
 - 2026-12｜結果畫面的快捷鍵（R、L、Enter、空白）在輸入框裡不作用｜回饋表單打字時不會重來或離開。
+- 2026-12｜Visual 模式：指令檢查、教練、關卡檢查共用 `modeAfter`；Visual 中移動和文字物件擴大選取，`d` `c` `y` 等立即作用。編輯器加上 `drawSelection`（原本瀏覽器選取被隱藏，Visual 看不到範圍），顏色用 `--selection`｜和真正的 Vim 一樣的心智模型；看得到選取才學得會。
+- 2026-12｜第 13 章入門關不開放數字、`/`、`{ }`、`dd`、`yy`｜開放時 `d2j`、`3yy` 一定比 Visual 短，教練會一直建議數字，學不到 Visual。
+- 2026-12｜關卡避開 `v$`：codemirror-vim 的 `v$d` 會留下空行，真正的 Vim 會接上下一行｜教的東西要和真正的 Vim 一致。

@@ -33,6 +33,8 @@ export const en = {
     10: 'Line shortcuts',
     11: 'Substitute',
     12: 'Macros',
+    13: 'Visual mode',
+    14: 'Search the word',
   } as Record<number, string>,
 
   select: {
@@ -473,6 +475,8 @@ export const en = {
       q: 'records keys into a register: `qa` starts, `q` stops',
       '@': 'plays the keys recorded in a register, for example `@a`; a number before it plays them that many times',
       '@@': 'plays the last macro again',
+      v: 'starts selecting characters at the cursor; move to grow the selection, then `d`, `c` or `y` acts on it',
+      V: 'selects whole lines; move up or down to add lines, then `d`, `c` or `y`',
       ':wq': 'saves and quits (press Enter after it)',
       ':s': 'replaces text on the cursor line, `:s/old/new/`, or every match with g at the end',
       ':%s': 'replaces text on every line of the file, `:%s/old/new/g`',

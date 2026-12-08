@@ -424,7 +424,7 @@ export function samePos(a: Pos, b: Pos): boolean {
 export interface Frame {
   text: readonly string[];
   cursor: Pos;
-  mode: 'normal' | 'insert' | 'prompt';
+  mode: 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
   /** Text typed into the `:` or `/` prompt, when it is open. */
   prompt?: string;
   /** True if `:wq` ran on this key. */

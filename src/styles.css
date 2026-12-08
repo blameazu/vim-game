@@ -16,6 +16,7 @@
   --focus: #e6edf3;
   --rule: #222833; /* hairlines inside a frame */
   --bg-hover: #1c222b;
+  --selection: #34404f; /* Visual mode selection */
   --cursor-bg: #d7dde5;
   --cursor-fg: #0b0e12;
 
@@ -292,6 +293,10 @@ kbd.kbd-new {
 .editor-host .cm-vimMode .cm-line ::selection,
 .editor-host .cm-vimMode .cm-line::selection {
   background: transparent !important;
+}
+.editor-host .cm-selectionBackground,
+.editor-host .cm-focused .cm-selectionBackground {
+  background: var(--selection) !important;
 }
 
 /* Targets: number label + outline, not color alone. */

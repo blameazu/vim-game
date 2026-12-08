@@ -84,6 +84,22 @@ describe('CommandGate', () => {
     expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: 'q!' })).toEqual({ ok: false, reason: 'exNotAllowed', command: ':q!' });
     expect(new CommandGate(['x']).feed(':', 'normal').ok).toBe(false);
   });
+  it('checks Visual mode keys: motions and objects grow the selection, d c y act at once', () => {
+    const g = new CommandGate(['v', 'V', 'j', 'b', 'd', 'iw']);
+    expect(g.feed('v', 'normal').ok).toBe(true);
+    expect(g.feed('j', 'visual').ok).toBe(true);
+    expect(g.feed('i', 'visual').ok).toBe(true);
+    expect(g.feed('w', 'visual', false).ok).toBe(true);
+    // e is not open here.
+    expect(g.feed('e', 'visual')).toEqual({ ok: false, reason: 'notAllowed', command: 'e' });
+    // y is not open, d is.
+    expect(g.feed('y', 'visual')).toEqual({ ok: false, reason: 'notAllowed', command: 'y' });
+    expect(g.feed('d', 'visual').ok).toBe(true);
+    expect(g.feed('V', 'normal').ok).toBe(true);
+    expect(g.feed('d', 'visual line').ok).toBe(true);
+    expect(parseNormal(['d'], false, true)).toEqual({ status: 'complete', parts: ['d'] });
+    expect(parseNormal(['d'], false, false)).toEqual({ status: 'pending', parts: ['d'] });
+  });
   it('knows when a lone q stops a recording', () => {
     const g = new CommandGate(['x', 'j', 'q', '@']);
     expect(g.feed('q', 'normal', true).ok).toBe(true);
@@ -122,6 +138,10 @@ describe('splitCommands', () => {
     // Macros: qa starts, a lone q stops; @a, @@ and a count.
     expect(parts('qaA;<Esc>jq3@a@@')).toEqual(['q', 'A', 'j', 'q', 'count+@', '@@']);
     expect(parts('qaxq@a')).toEqual(['q', 'x', 'q', '@']);
+    // Visual mode: the selection commands, then Normal again (c starts typing).
+    expect(parts('vjbhdx')).toEqual(['v', 'j', 'b', 'h', 'd', 'x']);
+    expect(parts('viwecwide<Esc>x')).toEqual(['v', 'iw', 'e', 'c', 'x']);
+    expect(parts('Vjy<Esc>vv$')).toEqual(['V', 'j', 'y', 'v', 'v', '$']);
     expect(parts('/dd<CR>n')).toEqual(['/', 'n']);
     expect(parts('ciwdog<Esc>daw')).toEqual(['c+iw', 'd+aw']);
     expect(splitCommands(parseKeys('xfa')).map((c) => [c.from, c.to])).toEqual([[0, 1], [1, 3]]);

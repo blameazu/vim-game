@@ -368,3 +368,27 @@ test('recording a macro shows under the editor until q stops it', async ({ page 
   await pressKeys(page, ['@', 'a', '@', '@']);
   await expect(page.getByTestId('result')).toBeVisible();
 });
+
+test('Visual mode: the status bar says so, closed keys are blocked, and u undoes the whole change', async ({ page }) => {
+  const i = idx('visual-v');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  await pressKeys(page, ['v']);
+  await expect(page.getByTestId('mode')).toHaveText('-- VISUAL --');
+  // A selection is drawn.
+  await pressKeys(page, ['e']);
+  await expect(page.locator('.cm-selectionBackground').first()).toBeVisible();
+  // `}` is not open in this level.
+  await pressKeys(page, ['}']);
+  await expect(page.getByTestId('hint')).toContainText('}');
+  await pressKeys(page, ['j', 'd']);
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+  await expect(page.locator('.cm-line')).toHaveCount(1);
+  await pressKeys(page, ['u']);
+  await expect(page.locator('.cm-line')).toHaveCount(2);
+  await expect(page.locator('.cm-line').first()).toHaveText('Keep this part, remove from here');
+  await pressKeys(page, ['V']);
+  await expect(page.getByTestId('mode')).toHaveText('-- VISUAL LINE --');
+  await pressKeys(page, ['<Esc>', ...'vjbhd']);
+  await expect(page.getByTestId('result')).toBeVisible();
+});

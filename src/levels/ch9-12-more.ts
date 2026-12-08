@@ -1,5 +1,5 @@
 import type { EditLevel, MoveLevel } from '../core/types';
-import { ALL, BASIC_EDIT, LINE, L, at, cmd, keys, known, proven } from './helpers';
+import { ALL, BASIC_EDIT, FIND, LINE, L, at, cmd, keys, known, proven } from './helpers';
 
 // ---------- Chapter 9: WORDs (W B E) ----------
 
@@ -346,5 +346,96 @@ export const CH12: EditLevel[] = [
     },
     best: known('qa0dwA<Space><Esc>pxjq4@a'),
     hints: [L('Record line 1: delete the first word, paste it at the end.'), L('`qa0dwA<Space><Esc>pxjq`, then `4@a`.')],
+  },
+];
+
+// ---------- Chapter 13: Visual mode (v, V) ----------
+
+// No counts, search, { }, dd or yy: here selecting really is the shortest way.
+const VIS_BASE = [...FIND, 'gg', 'G', 'i', 'a', 'A', 'x', 'u', 'v', 'V', 'd', 'c', 'y', 'p', 'P'];
+const v1 = ['Keep this part, remove from here', 'until here, and keep the rest.'];
+const v2 = ['[dev]', 'host = localhost', 'port = 8080', ''];
+const v3 = ['<p class="note big red">Hello</p>'];
+const v4 = ['const colors = ["red", "green",', '  "blue", "teal"];', 'const sizes = ["s"];'];
+
+export const CH13: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'visual-v',
+    version: 1,
+    chapter: 13,
+    title: L('Select, then act'),
+    intro: [
+      L('`v` starts selecting at the cursor. Move, and the selection grows with you.'),
+      L('Then `d` deletes what is selected. Esc stops selecting without changing anything.'),
+    ],
+    newCommands: [cmd('v', 'select from the cursor; move to grow it, then d, c or y')],
+    text: v1,
+    start: at(v1, 0, 'remove'),
+    target: ['Keep this part, and keep the rest.'],
+    allowed: VIS_BASE,
+    recommended: {
+      keys: keys('vjbhd'),
+      reason: L('The part to delete starts on one line and ends on the next. With v you can see it, and fix the end with b and h before you press d.'),
+    },
+    best: known('vjbhd'),
+    hints: [L('Select from "remove" to the space before "and", then delete.'), L('`vj`, then `bh`, then `d`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'visual-line',
+    version: 1,
+    chapter: 13,
+    title: L('Whole lines'),
+    intro: [L('`V` selects whole lines. `Vjj` is three lines, wherever the cursor is in them.'), L('`y` copies the selection; `p` pastes lines below the cursor line.')],
+    newCommands: [cmd('V', 'select whole lines')],
+    text: v2,
+    start: { line: 0, ch: 0 },
+    target: ['[dev]', 'host = localhost', 'port = 8080', '', '[test]', 'host = localhost', 'port = 8080'],
+    allowed: VIS_BASE,
+    recommended: {
+      keys: keys('VjjyGplcetest<Esc>'),
+      reason: L('V copies the three lines in one go. After p the cursor is on the copy, ready to rename it.'),
+    },
+    best: known('VjjyGplcetest<Esc>'),
+    hints: [L('Copy the three lines, paste them at the end, then rename dev to test.'), L('`Vjjy`, `G`, `p`. Then `l` and `ce`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'visual-iw',
+    version: 1,
+    chapter: 13,
+    title: L('Start from a word'),
+    intro: [L('In Visual mode a text object selects at once: `viw` is the word under the cursor, from any letter in it.'), L('Then keep moving: `e` grows the selection to the end of the next word.')],
+    newCommands: [],
+    text: v3,
+    start: at(v3, 0, 'big', 0, 1),
+    target: ['<p class="note wide">Hello</p>'],
+    allowed: [...VIS_BASE, 'iw'],
+    recommended: {
+      keys: keys('viwecwide<Esc>'),
+      reason: L('viw starts at the beginning of "big" from the middle of it, e takes "red" too, and c replaces both.'),
+    },
+    best: known('viwecwide<Esc>'),
+    hints: [L('Replace "big red" with "wide".'), L('`viw`, `e`, then `c`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'visual-challenge',
+    version: 1,
+    chapter: 13,
+    title: L('Trim the list'),
+    intro: [L('Challenge: remove "green" and "blue" (the line break too), then copy the sizes line.')],
+    newCommands: [],
+    text: v4,
+    start: { line: 0, ch: 0 },
+    target: ['const colors = ["red", "teal"];', 'const sizes = ["s"];', 'const sizes = ["s"];'],
+    allowed: [...VIS_BASE, 'iw'],
+    recommended: {
+      keys: keys('f";;vjbbbhdjVyp'),
+      reason: L('The part to remove crosses a line break, so select it with v and adjust the end. V then copies the whole sizes line.'),
+    },
+    best: known('f";;vjbbbhdjVyp'),
+    hints: [L('Select from the quote before green to the space before "teal".'), L('`f";;` then `vjbbbhd`. Then `jVyp`.')],
   },
 ];

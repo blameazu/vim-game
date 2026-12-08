@@ -1,5 +1,5 @@
 import { EditorState, Prec, type Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, drawSelection } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
@@ -81,7 +81,7 @@ function dispatchInternal(view: EditorView, spec: Parameters<EditorView['dispatc
   }
 }
 
-export type EngineMode = 'normal' | 'insert' | 'prompt';
+export type EngineMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
 
 export interface Engine {
   view: EditorView;
@@ -131,6 +131,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       selection: { anchor: startOffset },
       extensions: [
         vim({ status: false }),
+        // Visual mode needs a drawn selection: the browser's own one is hidden.
+        drawSelection({ cursorBlinkRate: 0 }),
         setup.editable ? [] : EditorState.readOnly.of(true),
         // Text changes that do not come from Vim itself only get in while editing in Insert
         // mode, once per key press that reached the editor (so it was counted). Paste, drop and
@@ -185,7 +187,13 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
 
   return {
     view,
-    mode: () => (dialogInput() ? 'prompt' : state()?.insertMode ? 'insert' : 'normal'),
+    mode: () => {
+      if (dialogInput()) return 'prompt';
+      const v = state();
+      if (v?.insertMode) return 'insert';
+      if (v?.visualMode) return v.visualLine ? 'visual line' : 'visual';
+      return 'normal';
+    },
     idle: () => {
       const s = state()?.inputState;
       return !s || (!s.operator && !s.motion && s.keyBuffer.length === 0 && s.prefixRepeat.length === 0 && s.motionRepeat.length === 0);

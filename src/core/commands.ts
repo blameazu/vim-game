@@ -1,6 +1,8 @@
 import type { Key } from './types';
 
-export type GateMode = 'normal' | 'insert' | 'prompt';
+export type GateMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
+
+const isVisual = (m: string) => m === 'visual' || m === 'visual line';
 
 export type GateResult =
   | { ok: true }
@@ -11,7 +13,11 @@ export type GateResult =
 
 const OPERATORS = new Set(['d', 'c', 'y']);
 const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n']);
-const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~']);
+const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V']);
+/** Keys that act on a Visual selection at once (no motion after them). */
+const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
+/** Visual keys that start typing. */
+export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
 const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(' };
 
 /**
@@ -55,7 +61,7 @@ const isRegister = (k: Key) => /^[a-z]$/.test(k);
  * Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)).
  * While a macro is being recorded, a lone `q` stops it; otherwise `q` needs a register (`qa`).
  */
-export function parseNormal(keys: readonly Key[], recording = false): NormalParse {
+export function parseNormal(keys: readonly Key[], recording = false, visual = false): NormalParse {
   let i = 0;
   const parts: string[] = [];
   const readCount = () => {
@@ -71,6 +77,21 @@ export function parseNormal(keys: readonly Key[], recording = false): NormalPars
   const k = keys[i]!;
   const counted = parts.length > 0;
   if (k === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
+  if (visual) {
+    // In Visual mode motions and text objects grow the selection; d c y act on it at once.
+    if (k === 'i' || k === 'a') {
+      if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, k] };
+      const obj = OBJECT_ALIASES[keys[i + 1]!];
+      return obj ? { status: 'complete', parts: [...parts, k + obj] } : { status: 'invalid' };
+    }
+    if (k === 'r') {
+      if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'r'] };
+      return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
+    }
+    if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, k] };
+    if (k === ':') return { status: 'invalid' };
+    return parseMotionTail(keys, i, parts);
+  }
   if (OPERATORS.has(k)) {
     parts.push(k);
     i++;
@@ -154,7 +175,7 @@ export class CommandGate {
       return { ok: true };
     }
     const next = [...this.pending, key];
-    const r = parseNormal(next, this.recording);
+    const r = parseNormal(next, this.recording, isVisual(mode));
     if (r.status === 'invalid') return { ok: false, reason: 'unknown' };
     // A lone operator may still become a doubled one (d -> dd), so it can wait.
     // Likewise c + i may still become ciw.
@@ -184,6 +205,26 @@ export interface CommandUse {
 
 const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C']);
 
+/** The mode after a complete command (from parseNormal) in a mode. Prompt and Insert end on <CR> or <Esc>. */
+export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
+  const last = parts.at(-1)!;
+  if (isVisual(mode)) {
+    if (last === '<Esc>') return 'normal';
+    if (last === 'v') return mode === 'visual' ? 'normal' : 'visual';
+    if (last === 'V') return mode === 'visual line' ? 'normal' : 'visual line';
+    if (VISUAL_TO_INSERT.has(last)) return 'insert';
+    if (last === 'o' || last === 'O') return mode;
+    if (VISUAL_ACTIONS.has(last) || last === 'r') return 'normal';
+    return mode;
+  }
+  if (last === '<Esc>') return 'normal';
+  if (last === ':' || last === '/') return 'prompt';
+  if (last === 'v') return 'visual';
+  if (last === 'V') return 'visual line';
+  if (INSERT_ENTRY.has(last) || (parts.includes('c') && last !== 'cc')) return 'insert';
+  return 'normal';
+}
+
 /**
  * Split keys into the Normal-mode commands they form. Text typed in Insert mode
  * or in the : and / prompt is not a command and is skipped.
@@ -196,7 +237,7 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
   let exText: string | null = null;
   let recording = false;
   keys.forEach((k, i) => {
-    if (mode !== 'normal') {
+    if (mode === 'insert' || mode === 'prompt') {
       if (exText !== null && mode === 'prompt') {
         if (k === '<CR>') {
           // Name the `:` command by what was typed: `:s/a/b/` is ":s".
@@ -214,17 +255,16 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
     }
     if (pending.length === 0) start = i;
     pending = [...pending, k];
-    const r = parseNormal(pending, recording);
+    const r = parseNormal(pending, recording, isVisual(mode));
     if (r.status === 'pending') return;
     pending = [];
-    if (r.status === 'invalid' || r.parts[0] === '<Esc>') return;
+    if (r.status === 'invalid') return;
+    mode = modeAfter(mode, r.parts);
+    if (r.parts[0] === '<Esc>') return;
     out.push({ parts: r.parts, from: start, to: i + 1 });
     const last = r.parts.at(-1)!;
     if (last === 'q') recording = !recording;
-    if (last === ':' || last === '/') {
-      mode = 'prompt';
-      if (last === ':') exText = '';
-    } else if (INSERT_ENTRY.has(last) || (r.parts.includes('c') && last !== 'cc')) mode = 'insert';
+    if (last === ':') exText = '';
   });
   return out;
 }

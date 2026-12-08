@@ -156,7 +156,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             if (r.reason === 'insertKey') return block(t.insertKey);
             return block(t.unknown(c.key));
           }
-          if (m === 'normal') engine.beforeNormalKey();
+          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey();
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);

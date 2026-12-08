@@ -2,11 +2,13 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay, topicCommands } from './core/progress';
+import { cheatSheet, coachCommands, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf, type GrowthChange } from './core/growth';
-import { LEVELS, TASKS, levelById, nextLevel } from './levels';
+import { newAchievements, syncAchievements } from './core/achievements';
+import { ensureWeek, syncQuests } from './core/quests';
+import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
 import { extraOpen } from './ui/Home';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
@@ -15,11 +17,21 @@ const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.Game
 const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
 import { Home, Tasks } from './ui/Home';
+import { WeekQuests } from './ui/WeekQuests';
 import { StatsScreen } from './ui/StatsScreen';
 import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
 import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+
+/** Copy growth evidence and newly earned achievements into the save. */
+function grow(save: SaveData, today: string): SaveData {
+  let s = syncGrowth(save, levelById);
+  s = ensureWeek({ save: s, main: LEVELS, levelById, dailiesOpen: extraOpen(DAILY_BEGINNER[0]!, s), learned: learnedSoFar(LEVELS, s) }, today);
+  s = syncQuests(s, levelById);
+  return syncAchievements({ save: s, main: LEVELS, tasks: TASKS, levelById });
+}
+const todayNow = () => utcDate(new Date());
 
 type Known = { keys: Key[]; proven: boolean; mine: boolean };
 type Screen =
@@ -27,7 +39,7 @@ type Screen =
   | { name: 'stats' }
   | { name: 'dojo' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode; growth: GrowthChange };
+  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[] };
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
 function coachSet(level: Level): Set<string> {
@@ -54,7 +66,7 @@ function isTouchOnly(): boolean {
 export function App() {
   const store = useMemo(() => browserStore(), []);
   // Older saves get their growth evidence from their records at once.
-  const [save, setSave] = useState<SaveData>(() => syncGrowth(loadSave(store), levelById));
+  const [save, setSave] = useState<SaveData>(() => grow(loadSave(store), todayNow()));
   const [storageOk, setStorageOk] = useState(store !== null);
   const [screen, setScreen] = useState<Screen>({ name: 'select' });
   const touchOnly = useMemo(isTouchOnly, []);
@@ -120,6 +132,11 @@ export function App() {
   }, []);
   const toSelect = useCallback(() => setScreen({ name: 'select' }), []);
   const today = utcDate(new Date(now));
+  // A new week brings new quests, even while the game stays open.
+  useEffect(() => {
+    const next = grow(saveRef.current, today);
+    if (next !== saveRef.current) commit(next);
+  }, [today, commit]);
 
   let body: React.ReactNode = null;
   const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : levelById(screen.levelId);
@@ -143,10 +160,11 @@ export function App() {
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
-        onReplaceSave={(next) => commit(syncGrowth(next, levelById))}
+        onReplaceSave={(next) => commit(grow(next, today))}
         top={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
+            <WeekQuests save={save} onPlay={play} />
             <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => setScreen({ name: 'dojo' })} />
           </>
         }
@@ -170,10 +188,12 @@ export function App() {
           const before = saveRef.current;
           let { save: next, known } = saveFinishedPlay(before, level, r);
           next = applyReview(next, r, new Date());
-          next = syncGrowth(next, levelById);
+          next = grow(next, todayNow());
           commit(next);
           const growth = growthChange(before, next, LEVELS, TASKS);
-          setScreen({ name: 'result', levelId: level.id, record: r, known, growth, ...(mode ? { mode } : {}) });
+          const earned = newAchievements(before, next);
+          const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
+          setScreen({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(mode ? { mode } : {}) });
         }}
         onAbandon={(r) => commit(addRecord(saveRef.current, withMode(r, mode)))}
         onRestart={() => play(level.id, mode)}
@@ -187,7 +207,7 @@ export function App() {
     // After a real task, offer the next open task.
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
     const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
-    const growthNote = <GrowthNote change={screen.growth} save={save} look={look} terminal={settings.terminal} />;
+    const growthNote = <GrowthNote change={screen.growth} earned={screen.earned} quests={screen.quests} save={save} look={look} terminal={settings.terminal} />;
     let extra: React.ReactNode = null;
     if (mode?.kind === 'daily') {
       const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;

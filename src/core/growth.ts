@@ -16,6 +16,7 @@ export const XP = {
   perStar: 5,
   daily: 15,
   review: 10,
+  quest: 30,
 } as const;
 
 /** Good uses needed for mastery 1 to 5. */
@@ -61,7 +62,7 @@ export function syncGrowth(save: SaveData, levelById: (id: string) => Level | un
     for (const c of goodUses(r, level)) uses.set(c, [...(uses.get(c) ?? []), `${r.levelId}|${dayOf(r)}`]);
   }
   const g = save.growth;
-  const next: Growth = { dailies: union(g.dailies, dailies), reviews: union(g.reviews, reviews), uses: { ...g.uses } };
+  const next: Growth = { ...g, dailies: union(g.dailies, dailies), reviews: union(g.reviews, reviews), uses: { ...g.uses } };
   let changed = next.dailies !== g.dailies || next.reviews !== g.reviews;
   for (const [c, list] of uses) {
     const before = g.uses[c] ?? [];
@@ -80,6 +81,7 @@ export interface XpBreakdown {
   tasks: number;
   dailies: number;
   reviews: number;
+  quests: number;
   total: number;
 }
 
@@ -99,7 +101,8 @@ export function xpOf(save: SaveData, main: readonly Level[], tasks: readonly Lev
   const t = fromBest(tasks, XP.taskBase);
   const dailies = save.growth.dailies.length * XP.daily;
   const reviews = save.growth.reviews.length * XP.review;
-  return { levels, tasks: t, dailies, reviews, total: levels + t + dailies + reviews };
+  const quests = save.growth.quests.length * XP.quest;
+  return { levels, tasks: t, dailies, reviews, quests, total: levels + t + dailies + reviews + quests };
 }
 
 /** XP needed to reach a rank: 0, 50, 150, 300, 500, ... (each rank needs 50 more than the last). */

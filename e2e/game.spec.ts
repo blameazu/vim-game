@@ -310,12 +310,16 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
   await page.reload();
+  // The app starts after the language loads: wait for the home screen.
+  await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
   await page.getByTestId(`level-${LEVELS[0]!.id}`).click();
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await page.locator('.cm-content').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');
   // Progress is a separate key: changing the size never touches it.
-  expect(await page.evaluate(() => localStorage.getItem('vim-path-coach/save'))).toBeNull();
+  const progress = (await page.evaluate(() => localStorage.getItem('vim-path-coach/save'))) ?? '';
+  expect(progress).not.toContain('textSize');
+  expect(JSON.parse(progress || '{"records":[]}').records).toEqual([]);
 });
 
 test('after many keys without a hint, the game mentions F4 and F2', async ({ page }) => {

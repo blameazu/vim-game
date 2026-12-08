@@ -905,3 +905,63 @@ html[data-cursor='ember'] {
   color: var(--accent);
   font-weight: bold;
 }
+
+/* Achievements */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ach-group + .ach-group {
+  margin-top: var(--space-3);
+}
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-2);
+}
+.ach {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+.ach.got {
+  border-color: var(--warn);
+}
+.ach-how {
+  display: block;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.achievement-new strong {
+  color: var(--warn);
+}
+
+/* Weekly quests */
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.quest {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.quest-text {
+  flex: 1;
+}
+.quest-mark {
+  color: var(--text-dim);
+}
+.quest.done .quest-mark {
+  color: var(--accent);
+}

@@ -38,9 +38,27 @@ export interface Growth {
   reviews: string[];
   /** Per command, "levelId|YYYY-MM-DD" for each good use: one per level per day. */
   uses: Record<string, string[]>;
+  /** Achievement ids, in the order they were earned (stage 5; missing in early v4 saves). */
+  achieved: string[];
+  /** "YYYY-Www|questId" for each weekly quest done (stage 5). */
+  quests: string[];
+  /** This week's quests, chosen when the week is first seen, so they do not change mid-week. */
+  week?: QuestWeek;
 }
 
-export const emptyGrowth = (): Growth => ({ dailies: [], reviews: [], uses: {} });
+export interface Quest {
+  /** "levels", "daily:3", "stars", "skill:f", "under". */
+  id: string;
+  target: number;
+}
+
+export interface QuestWeek {
+  /** ISO week, "2026-W50". */
+  id: string;
+  quests: Quest[];
+}
+
+export const emptyGrowth = (): Growth => ({ dailies: [], reviews: [], uses: {}, achieved: [], quests: [] });
 
 export interface SaveData {
   version: typeof SAVE_VERSION;
@@ -143,7 +161,16 @@ function readGrowth(x: unknown): Growth {
     const l = strings(list);
     if (l.length) uses[cmd] = l;
   }
-  return { dailies: strings(g.dailies), reviews: strings(g.reviews), uses };
+  const out: Growth = { dailies: strings(g.dailies), reviews: strings(g.reviews), uses, achieved: strings(g.achieved), quests: strings(g.quests) };
+  const w = obj(g.week);
+  if (w && typeof w.id === 'string' && Array.isArray(w.quests)) {
+    const quests = w.quests
+      .map(obj)
+      .filter((q): q is Record<string, unknown> => !!q && typeof q.id === 'string' && typeof q.target === 'number' && q.target > 0)
+      .map((q) => ({ id: q.id as string, target: Math.floor(q.target as number) }));
+    if (quests.length) out.week = { id: w.id, quests };
+  }
+  return out;
 }
 
 /**

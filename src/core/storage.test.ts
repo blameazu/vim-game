@@ -63,7 +63,7 @@ describe('storage', () => {
       best: {},
       personalBest: {},
       review: {},
-      growth: { dailies: [], reviews: [], uses: {} },
+      growth: { dailies: [], reviews: [], uses: {}, achieved: [], quests: [] },
     });
   });
   it('keeps the best result per level', () => {
@@ -109,7 +109,7 @@ describe('storage', () => {
     const store = new MemStore();
     store.setItem(STORAGE_KEY, JSON.stringify(v2));
     const d = loadSave(store);
-    expect(d).toEqual({ ...v2, version: 4, review: {}, growth: { dailies: [], reviews: [], uses: {} } });
+    expect(d).toEqual({ ...v2, version: 4, review: {}, growth: { dailies: [], reviews: [], uses: {}, achieved: [], quests: [] } });
   });
   it('keeps play modes and review cards, and drops broken ones', () => {
     const daily = rec({ mode: { kind: 'daily', date: '2026-12-07', tier: 'beginner' } });
@@ -133,8 +133,8 @@ describe('storage', () => {
       review: {},
       growth: { dailies: ['2026-12-07|beginner', 3, '2026-12-07|beginner'], reviews: 'x', uses: { w: ['a|2026-12-07'], f: [], b: 'no' } },
     });
-    expect(d.growth).toEqual({ dailies: ['2026-12-07|beginner'], reviews: [], uses: { w: ['a|2026-12-07'] } });
-    expect(migrate({ version: 3, records: [], best: {}, personalBest: {}, review: {} }).growth).toEqual({ dailies: [], reviews: [], uses: {} });
+    expect(d.growth).toEqual({ dailies: ['2026-12-07|beginner'], reviews: [], uses: { w: ['a|2026-12-07'] }, achieved: [], quests: [] });
+    expect(migrate({ version: 3, records: [], best: {}, personalBest: {}, review: {} }).growth).toEqual({ dailies: [], reviews: [], uses: {}, achieved: [], quests: [] });
   });
   it('exports and imports progress, rejecting bad files', () => {
     let d = addRecord(emptySave(), rec());

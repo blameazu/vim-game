@@ -2,25 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SaveData } from '../core/storage';
 import type { Look } from '../core/settings';
 import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, rankOf, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
-import { learnedCommands } from '../core/progress';
+import { learnedSoFar } from '../core/progress';
+import { ACHIEVEMENTS } from '../core/achievements';
 import { reviewQueue } from '../core/review';
 import { LEVELS, TASKS, levelById } from '../levels';
 import { strings } from '../i18n';
 import { Monk } from './Monk';
 import { openLevels } from './Home';
 import { CodeText } from './CodeText';
+import { questText } from './WeekQuests';
 
 const t = strings.growth;
+const a = strings.achievements;
 const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY - level);
 
-/** Commands from every finished main level (and everything before it). */
-function learned(save: SaveData): Set<string> {
-  let last = -1;
-  LEVELS.forEach((l, i) => {
-    if (save.best[l.id]) last = i;
-  });
-  return last < 0 ? new Set() : learnedCommands(LEVELS, last);
-}
 
 /** Rank, belt and XP toward the next rank, with the monk unless pure terminal mode is on. */
 export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5 }: { save: SaveData; look: Look; terminal: boolean; pose?: 'normal' | 'insert'; scale?: number }) {
@@ -63,7 +58,7 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
   const [pose, setPose] = useState<'normal' | 'insert'>('normal');
   const xp = xpOf(save, LEVELS, TASKS);
   const r = rankOf(xp.total);
-  const known = useMemo(() => learned(save), [save]);
+  const known = useMemo(() => learnedSoFar(LEVELS, save), [save]);
   const review = useMemo(() => new Set(reviewQueue(save, openLevels(save), levelById, today).map((i) => i.command)), [save, today]);
 
   // Vim keys on the dojo page: i for the Insert stance, Esc back to Normal, then home.
@@ -103,7 +98,7 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
         <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={8} />
         {!terminal && <p className="dim small">{t.stance}</p>}
         <ul className="plain-list small" data-testid="xp-from">
-          {(['levels', 'tasks', 'dailies', 'reviews'] as const).map((k) => (
+          {(['levels', 'tasks', 'dailies', 'reviews', 'quests'] as const).map((k) => (
             <li key={k}>
               {t.from[k]}: {xp[k]} XP
             </li>
@@ -143,6 +138,33 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
             </section>
           ))}
         </div>
+      </section>
+
+      <section className="panel" aria-labelledby="ach-h" data-testid="achievements">
+        <h2 id="ach-h" className="panel-title">
+          {a.heading} <span className="dim small">{a.count(save.growth.achieved.length, ACHIEVEMENTS.length)}</span>
+        </h2>
+        <p className="dim small">{a.help}</p>
+        {(['path', 'chapters', 'daily', 'dojo'] as const).map((group) => (
+          <div key={group} className="ach-group">
+            <h3 className="area-title">{a.groups[group]}</h3>
+            <ul className="ach-list">
+              {ACHIEVEMENTS.filter((x) => x.group === group).map((x) => {
+                const got = save.growth.achieved.includes(x.id);
+                const [name, how] = a.list[x.id] ?? [x.id, ''];
+                return (
+                  <li key={x.id} className={got ? 'ach got' : 'ach dim'} data-testid={`ach-${x.id}`} data-earned={got}>
+                    <span aria-hidden="true">{got ? '🏅' : '🔒'}</span> <strong>{name}</strong>
+                    {!got && <span className="visually-hidden"> ({a.locked})</span>}
+                    <span className="small ach-how">
+                      <CodeText text={how} />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section className="panel" aria-labelledby="rewards-h" data-testid="rewards">
@@ -204,7 +226,7 @@ export function DojoCard({ save, look, terminal, onOpen }: { save: SaveData; loo
 }
 
 /** What this play gave: XP, a new rank or belt, and commands whose mastery went up. */
-export function GrowthNote({ change, save, look, terminal }: { change: GrowthChange; save: SaveData; look: Look; terminal: boolean }) {
+export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
   const r = rankOf(xpOf(save, LEVELS, TASKS).total);
   const belt = t.belts[r.belt] ?? r.belt;
   return (
@@ -230,6 +252,23 @@ export function GrowthNote({ change, save, look, terminal }: { change: GrowthCha
             <strong>{t.rankUp(change.rankAfter, change.beltChanged ? belt : null)}</strong>
           </p>
         )}
+        {quests.map((key) => {
+          const id = key.slice(key.indexOf('|') + 1);
+          const q = save.growth.week?.quests.find((x) => x.id === id);
+          return (
+            <p key={key} className="small" data-testid="quest-finished">
+              ✓ <CodeText text={strings.quests.finished(q ? questText(q) : id)} />
+            </p>
+          );
+        })}
+        {earned.map((id) => {
+          const [name, how] = a.list[id] ?? [id, ''];
+          return (
+            <p key={id} className="achievement-new" data-testid="achievement-new">
+              🏅 <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
+            </p>
+          );
+        })}
         {change.mastery.map((m) => (
           <p key={m.command} className="small" data-testid="mastery-up">
             <CodeText text={t.masteryUp(m.command, m.level)} />

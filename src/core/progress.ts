@@ -28,6 +28,15 @@ export function learnedCommands(levels: readonly Level[], index: number): Set<st
   return out;
 }
 
+/** Commands from every main level up to the last one the player finished. */
+export function learnedSoFar(levels: readonly Level[], save: SaveData): Set<string> {
+  let last = -1;
+  levels.forEach((l, i) => {
+    if (save.best[l.id]) last = i;
+  });
+  return last < 0 ? new Set() : learnedCommands(levels, last);
+}
+
 /** Commands the coach may suggest in a level: learned so far and allowed there. */
 export function coachCommands(levels: readonly Level[], index: number): Set<string> {
   const allowed = new Set(levels[index]?.allowed ?? []);

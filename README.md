@@ -3,6 +3,8 @@
 A browser game that teaches Vim beginners to move and edit with fewer keys.
 After each level, the path coach shows which keys were wasted, a better path, and why.
 
+**Play it:** https://blameazu.github.io/vim-game/ (desktop browser with a keyboard)
+
 - 42 levels in 9 chapters, from surviving Insert mode to `.` repeat
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
 - Review of commands you tend to leave out, with simple spaced repetition

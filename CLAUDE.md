@@ -8,7 +8,7 @@
 - 一次只做一個階段。完成後停下來等使用者試玩，不要自動開始下一階段。
 - 小決定自行判斷，並記在本檔最後的「決策紀錄」。會改變產品方向的決定先問使用者。
 - 驗收項目真的通過後，才在 `PLAN.md` 打勾。沒做到的要直接說明。
-- 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit 到本機，不要 push。
+- 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit 到本機。已部署到 GitHub Pages（`blameazu/vim-game`），push 會直接上線，所以 push 前先問使用者。
 - 用繁體中文和使用者溝通。程式碼、註解和 commit 訊息用英文。
 
 ## 產品
@@ -148,3 +148,4 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜色彩只留主色綠（動作、進度）和強調色琥珀（目標、星星），影子和焦點框改成中性淺灰；紅色只用在重設按鈕｜減少色相，形狀負責區分。
 - 2026-12｜動畫：只有可按的東西有 150ms 轉場；星星 200ms 淡入不回彈、文字不發光、修行者升級時只跳一下；拿掉修行者待機的呼吸動畫；目前目標的閃爍保留｜回饋保留，裝飾性動態拿掉。
 - 2026-12｜拿掉介面裡的表情符號圖示（🔒 🏅 ✎），改成文字或 ✓；首頁說明文字縮短，測試會檢查的句子不變｜文字已經說清楚，圖示只是裝飾。
+- 2026-12｜使用者要求部署：公開 repo `blameazu/vim-game`，GitHub Pages 用 Actions 部署（https://blameazu.github.io/vim-game/）；歷史和本專案的 commit 作者信箱改成 GitHub noreply｜免費方案的 Pages 需要公開 repo；公開後個人信箱不外流。

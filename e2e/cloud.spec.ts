@@ -3,6 +3,8 @@ import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { handle } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
+import { golfForDate } from '../src/levels/golf';
+import { utcDate } from '../src/core/daily';
 
 const API = 'http://api.test';
 
@@ -195,4 +197,34 @@ test('the leaderboard ranks synced plays; the map shows where other players are'
   await page.goto('/map');
   await expect(page).toHaveURL(/\/leaderboard$/);
   await expect(page.getByTestId('map')).toBeVisible();
+});
+
+test('a daily shortest finish goes to today’s board, checked on the server', async ({ page }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 1, keys: 99 };
+  await page.addInitScript((save) => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('vim-path-coach/save', save);
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, JSON.stringify({ version: 4, records: [], best, personalBest: {}, review: {}, growth: {} }));
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  const level = golfForDate(utcDate(new Date()));
+  await page.getByTestId('nav-select').click();
+  await page.getByTestId('golf').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, level.best.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect.poll(async () => (await store.scores(1)).map((s) => [s.level, s.keys, s.verified])).toContainEqual([level.id, level.best.keys.length, true]);
+  await page.goto('/leaderboard');
+  const board = page.getByTestId('board-golf');
+  await expect(board.locator('tbody tr')).toHaveCount(1);
+  await expect(board.locator('tbody tr').first()).toContainText('ada');
+  await expect(board.locator('tbody tr').first()).toContainText(String(level.best.keys.length));
+  await expect(page.getByTestId('board-golf-section')).toContainText(`proven shortest is ${level.best.keys.length} keys`);
+  await page.screenshot({ path: 'test-results/leaderboard-golf.png', fullPage: true });
 });

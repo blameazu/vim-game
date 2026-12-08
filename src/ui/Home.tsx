@@ -9,6 +9,8 @@ import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
 import { WeekQuests } from './WeekQuests';
+import { golfResult } from '../core/golf';
+import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
 const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
@@ -75,6 +77,31 @@ export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>
   );
 }
 
+/** The daily shortest: one puzzle, the proven shortest shown up front. */
+function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'onPlay'>) {
+  const open = !!save.best[GOLF_AFTER];
+  const level = golfForDate(today);
+  const { best, tries } = golfResult(save, today);
+  const shortest = level.best.keys.length;
+  return (
+    <li>
+      <button
+        type="button"
+        className="row-btn"
+        disabled={!open}
+        onClick={() => onPlay(level.id, { kind: 'golf', date: today })}
+        data-testid="golf"
+        data-level={level.id}
+      >
+        <span>{t.golf}</span>
+        <span className="row-sub">
+          {!open ? t.dailyLocked(chapterName(GOLF_AFTER)) : best ? t.golfDone(best.totalKeys, shortest, tries) : t.golfOpen(shortest)}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
 export function Home({ save, today, now, onPlay }: HomeProps) {
   const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
@@ -108,12 +135,13 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                     {t.tier[tier]}: {loc(level.title)}
                   </span>
                   <span className="row-sub">
-                    {!open ? t.dailyLocked(chapterName(level.unlockAfter)) : done ? `✓ ${t.dailyDone(done.stars, done.totalKeys)}` : t.dailyOpen}
+                    {!open ? t.dailyLocked(chapterName(level.unlockAfter)) : done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen}
                   </span>
                 </button>
               </li>
             );
           })}
+          <GolfRow save={save} today={today} onPlay={onPlay} />
         </ul>
         {counts.week > 0 && (
           <p className="small dim" data-testid="daily-counts">

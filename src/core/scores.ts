@@ -31,6 +31,17 @@ export function bestPlays(save: SaveData, levels: readonly Level[]): ScorePlay[]
   });
 }
 
+/** The fewest-keys finish of the daily shortest on each of these dates (the server takes today and yesterday). */
+export function golfPlays(save: SaveData, dates: readonly string[]): ScorePlay[] {
+  const best = new Map<string, ScorePlay>();
+  for (const r of save.records) {
+    if (!r.completed || r.mode?.kind !== 'golf' || !dates.includes(r.mode.date)) continue;
+    const cur = best.get(r.levelId);
+    if (!cur || r.keys.length < cur.keys.length) best.set(r.levelId, { level: r.levelId, version: r.levelVersion, keys: r.keys.map((k) => k.key) });
+  }
+  return [...best.values()];
+}
+
 type Sent = Record<string, Record<string, string>>;
 
 function readSent(store: KeyValueStore | null): Sent {
@@ -67,6 +78,9 @@ export function markSent(store: KeyValueStore | null, username: string, plays: r
     const all = readSent(store);
     const mine = { ...(all[username] ?? {}) };
     for (const p of plays) mine[p.level] = tag(p);
+    // Daily shortest entries are only useful for two days.
+    const old = `golf-${new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)}`;
+    for (const k of Object.keys(mine)) if (k.startsWith('golf-') && k < old) delete mine[k];
     if (done) mine[DONE] = done.join(',');
     store?.setItem(SENT_KEY, JSON.stringify({ ...all, [username]: mine }));
   } catch {

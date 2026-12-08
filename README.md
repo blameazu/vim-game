@@ -8,11 +8,12 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - 66 levels in 15 chapters (0 to 14), from surviving Insert mode to `:s`, macros, Visual mode and `*`
 - Free practice: sample text with every command you have learned, no goal and no score
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
+- Daily shortest: one puzzle a day with a proven shortest path, unlimited tries, and a server-checked board
 - Review of commands you tend to leave out, with simple spaced repetition
 - 10 real tasks (fix JSON, rename a variable, sort imports, ...)
 - Stats, settings and the account on one page (Me)
 - A Modal monk who grows with you: XP and rank from your plays, command mastery on a dojo map, cosmetic rewards, and a pure terminal mode
-- English and Traditional Chinese (follows the browser; switch on the home screen)
+- English and Traditional Chinese (follows the browser; switch under Me > Settings)
 - Works offline and can be installed (PWA). Progress stays in your browser (localStorage).
 - Optional account to sync progress between devices, and an in-game feedback form (when the build has an API address)
 

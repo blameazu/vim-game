@@ -4,7 +4,8 @@ import { mergeSaves } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
-import { bestPlays, doneChanged, finishedLevels, markSent, unsentPlays } from '../core/scores';
+import { bestPlays, doneChanged, finishedLevels, golfPlays, markSent, unsentPlays } from '../core/scores';
+import { addDays, utcDate } from '../core/daily';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
@@ -91,7 +92,10 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       // Then the leaderboard: best plays not sent yet (all of them the first time).
       const a = accountRef.current;
       if (a) {
-        const plays = unsentPlays(store, a.username, bestPlays(saveRef.current, LEVELS));
+        const plays = unsentPlays(store, a.username, [
+          ...bestPlays(saveRef.current, LEVELS),
+          ...golfPlays(saveRef.current, [utcDate(new Date()), addDays(utcDate(new Date()), -1)]),
+        ]);
         // Also the finished-levels list, for the progress board (old versions count there too).
         const done = finishedLevels(saveRef.current, LEVELS);
         if (plays.length > 0 || doneChanged(store, a.username, done)) {

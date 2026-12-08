@@ -79,6 +79,10 @@ export const zhTW: Strings = {
     dailyLocked: (chapter: string) => `完成「${chapter}」這一章後開放。`,
     dailyDone: (stars: number, keys: number) => `✓ ${starText(stars)} ${keysText(keys)}`,
     dailyOpen: '還沒玩',
+    golf: '每日最短',
+    golfOpen: (shortest: number) => `最短 ${keysText(shortest)}`,
+    golfDone: (keys: number, shortest: number, tries: number) =>
+      `${keys <= shortest ? '✓ ' : ''}最佳 ${keysText(keys)}／最短 ${shortest} · 試了 ${tries} 次`,
     dailyPastDone: (stars: number, keys: number) => `已完成：${starText(stars)} ${keysText(keys)}`,
     dailyPastOpen: '還沒玩',
     dailyCounts: (week: number, run: number) => `本週 ${week}/7 天${run >= 2 ? `，連續 ${run} 天` : ''}`,
@@ -253,6 +257,8 @@ export const zhTW: Strings = {
   board: {
     heading: '排行榜',
     signInToJoin: '到「我的 › 設定」登入後，就會出現在這裡。',
+    golf: '今天的最短',
+    golfNote: (shortest: number) => `今天的每日最短。證明過的最短是 ${shortest} 鍵，每筆成績都在伺服器重播檢查。`,
     fewestKeys: '最少鍵數',
     pickLevel: '關卡：',
     choose: '選一關',

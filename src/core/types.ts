@@ -101,6 +101,8 @@ export type PlayMode =
   | { kind: 'daily'; date: string; tier: DailyTier }
   | { kind: 'review'; command: string }
   | { kind: 'task' }
-  | { kind: 'kata'; set: string };
+  | { kind: 'kata'; set: string }
+  /** The daily shortest puzzle of a UTC date. */
+  | { kind: 'golf'; date: string };
 
 export type DailyTier = 'beginner' | 'advanced';

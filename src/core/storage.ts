@@ -118,6 +118,7 @@ function readMode(x: unknown): PlayMode | null {
   if (m.kind === 'review' && typeof m.command === 'string') return { kind: 'review', command: m.command };
   if (m.kind === 'task') return { kind: 'task' };
   if (m.kind === 'kata' && typeof m.set === 'string') return { kind: 'kata', set: m.set };
+  if (m.kind === 'golf' && typeof m.date === 'string' && DATE.test(m.date)) return { kind: 'golf', date: m.date };
   return null;
 }
 
@@ -237,8 +238,8 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
 export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const records = [...data.records, record].slice(-MAX_RECORDS);
   const best = { ...data.best };
-  // Kata rounds are random and never repeat, so they keep no best result.
-  if (record.completed && record.mode?.kind !== 'kata') {
+  // Kata rounds and daily shortest puzzles are one-offs, so they keep no best result.
+  if (record.completed && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
     const prev = best[record.levelId];
     const better =
       !prev ||

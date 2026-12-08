@@ -4,7 +4,9 @@ import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './c
 import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
-import { dailyResult, shareText, utcDate } from './core/daily';
+import { addDays, dailyResult, shareText, utcDate } from './core/daily';
+import { golfResult, golfShareText } from './core/golf';
+import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
 import { applyReview } from './core/review';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
@@ -44,7 +46,7 @@ function grow(save: SaveData, today: string): SaveData {
 }
 const todayNow = () => utcDate(new Date());
 /** Any playable level: main, extra, or a kata round. */
-const findLevel = (id: string): Level | undefined => levelById(id) ?? kataFromId(id)?.level;
+const findLevel = (id: string): Level | undefined => levelById(id) ?? kataFromId(id)?.level ?? golfFromId(id);
 
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
@@ -63,6 +65,8 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
   if (mode?.kind === 'task') return m.task;
   // The title already names the set; the label gives the round number.
   if (mode?.kind === 'kata') return strings.kata.label(kataFromId(level.id)?.seed ?? 0);
+  // The title already has the date.
+  if (mode?.kind === 'golf') return '';
   return `${LEVELS.indexOf(level) + 1}.`;
 }
 
@@ -170,9 +174,12 @@ export function App() {
   const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId)) : undefined;
   // An address for a level that does not exist, or one that is still locked, goes home.
   const mainIndex = found ? LEVELS.indexOf(found) : -1;
+  // The daily shortest opens after chapter 4, for today (and yesterday, for a play across midnight).
+  const golfDay = found ? golfDate(found.id) : null;
+  const golfClosed = golfDay !== null && (!save.best[GOLF_AFTER] || (golfDay !== today && golfDay !== addDays(today, -1)));
   const badAddress =
     (screen.name === 'play' || screen.name === 'result') &&
-    (!found || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0));
+    (!found || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0) || golfClosed);
   // Without a server there is no leaderboard.
   const noBoard = screen.name === 'leaderboard' && !cloud.enabled;
   useEffect(() => {
@@ -272,6 +279,10 @@ export function App() {
       const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
       const url = siteUrl();
       extra = <ShareBox text={shareText({ date: mode.date, tier: mode.tier, record: best, level, url })} />;
+    } else if (mode?.kind === 'golf') {
+      const { best, tries } = golfResult(save, mode.date);
+      const keys = best?.totalKeys ?? screen.record.totalKeys;
+      extra = <ShareBox text={golfShareText({ date: mode.date, keys, shortest: level.best.keys.length, tries: Math.max(1, tries), url: siteUrl() })} />;
     } else if (mode?.kind === 'review') {
       const good = screen.record.stars === 3 && screen.record.hintsUsed === 0;
       extra = (
@@ -291,7 +302,8 @@ export function App() {
         {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
         extra={
           <>
-            {growthNote}
+            {/* The daily shortest gives no XP: no growth note. */}
+            {mode?.kind !== 'golf' && growthNote}
             {extra}
             <FeedbackForm cloud={cloud} level={level.id} />
           </>

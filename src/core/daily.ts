@@ -33,14 +33,19 @@ function shuffled(n: number, seed: number): number[] {
 
 const SEEDS: Record<DailyTier, number> = { beginner: 20261207, advanced: 7121026 };
 
+/** One item a day from a pool, walked in a fixed shuffled order: an item repeats only after the whole pool. */
+export function pickForDay<T>(pool: readonly T[], seed: number, date: string): T {
+  const order = shuffled(pool.length, seed);
+  const day = dayNumber(date);
+  return pool[order[((day % pool.length) + pool.length) % pool.length]!]!;
+}
+
 /**
  * The puzzle for a tier on a UTC date. The pool is walked in a fixed shuffled
  * order, one puzzle per day, so a puzzle repeats only after the whole pool.
  */
 export function dailyPuzzle<T>(pool: readonly T[], tier: DailyTier, date: string): T {
-  const order = shuffled(pool.length, SEEDS[tier]);
-  const day = dayNumber(date);
-  return pool[order[((day % pool.length) + pool.length) % pool.length]!]!;
+  return pickForDay(pool, SEEDS[tier], date);
 }
 
 /** The best finished play of a daily puzzle on that date, if any. */

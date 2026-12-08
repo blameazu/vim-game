@@ -3,6 +3,7 @@ import { handle, LIMITS, type Config } from './app';
 import { MemoryStore } from './store';
 import { verifySecret, hashSecret, normalizeCode } from './crypto';
 import { LEVELS } from '../../src/levels';
+import { golfForDate } from '../../src/levels/golf';
 
 const ORIGIN = 'https://blameazu.github.io';
 
@@ -275,5 +276,39 @@ describe('leaderboard', () => {
     await call('DELETE', '/account', { token: a.token, body: { password: 'correct horse' } });
     expect((await call('GET', `/leaderboard/${move.id}`)).body.rows).toEqual([]);
     expect((await call('GET', '/leaderboard')).body.rows).toEqual([]);
+  });
+});
+
+describe('daily shortest', () => {
+  const play = (id: string, keys: readonly string[]) => ({ level: id, version: 1, keys });
+
+  it('ranks replayed plays of today and yesterday, and refuses older days and forged plays', async () => {
+    const { call, signup, tick } = setup();
+    const a = await signup('ada');
+    const today = golfForDate('2026-12-08');
+    const yesterday = golfForDate('2026-12-07');
+    const old = golfForDate('2026-12-06');
+    const r = await call('POST', '/scores', {
+      token: a.token,
+      body: {
+        scores: [
+          play(today.id, today.best.keys),
+          play(yesterday.id, yesterday.best.keys),
+          play(old.id, old.best.keys),
+          play(today.id, today.best.keys.slice(0, -1)),
+          play('golf-nope', ['j']),
+        ],
+      },
+    });
+    expect(r.body.verified).toEqual([today.id, yesterday.id]);
+    expect(r.body.rejected).toEqual([old.id, today.id, 'golf-nope']);
+    const board = await call('GET', `/leaderboard/${today.id}`, { token: a.token });
+    expect(board.body.rows).toEqual([expect.objectContaining({ username: 'ada', keys: today.best.keys.length, verified: true })]);
+    expect((await call('GET', `/leaderboard/${old.id}`)).status).toBe(404);
+    // The daily shortest is not a main level: it never counts on the progress board.
+    expect((await call('GET', '/leaderboard')).body.rows).toEqual([]);
+    // Two days later the puzzle is closed.
+    tick(2 * 86_400_000);
+    expect((await call('GET', `/leaderboard/${today.id}`)).status).toBe(404);
   });
 });

@@ -36,7 +36,8 @@ function modeQuery(mode: PlayMode | undefined): string {
     q.set('tier', mode.tier);
   } else if (mode.kind === 'review') q.set('review', mode.command);
   else if (mode.kind === 'task') q.set('task', '1');
-  else q.set('kata', mode.set);
+  else if (mode.kind === 'kata') q.set('kata', mode.set);
+  else return '';
   return `?${q.toString()}`;
 }
 
@@ -54,6 +55,8 @@ function modeFrom(search: string): PlayMode | undefined {
 }
 
 const SANDBOX = /^sandbox-(\d+)$/;
+const GOLF = /^golf-(\d{4}-\d{2}-\d{2})$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The address of a screen, relative to the base (no leading slash). */
 export function pathOf(s: Screen): string {
@@ -67,9 +70,12 @@ export function pathOf(s: Screen): string {
     case 'play': {
       const sandbox = SANDBOX.exec(s.levelId);
       if (sandbox) return `practice/${sandbox[1]}`;
+      const golf = GOLF.exec(s.levelId);
+      if (golf) return `shortest/${golf[1]}`;
       return `levels/${encodeURIComponent(s.levelId)}${modeQuery(s.mode)}`;
     }
     case 'result':
+      if (GOLF.test(s.levelId)) return `shortest/${GOLF.exec(s.levelId)![1]}/result`;
       return `levels/${encodeURIComponent(s.levelId)}/result${modeQuery(s.mode)}`;
   }
 }
@@ -88,6 +94,8 @@ export function screenOf(path: string, search: string): Screen {
     if ((PROFILE_TABS as readonly string[]).includes(id) && id !== 'growth') return { name: 'profile', tab: id as ProfileTab };
   }
   if (head === 'leaderboard' && parts.length <= 2) return id ? { name: 'leaderboard', levelId: id } : { name: 'leaderboard' };
+  if (head === 'shortest' && id && DATE.test(id) && (parts.length === 2 || (parts.length === 3 && tail === 'result')))
+    return { name: 'play', levelId: `golf-${id}`, attempt: 0, mode: { kind: 'golf', date: id } };
   if (head === 'practice') return { name: 'play', levelId: `sandbox-${Number(id) || 0}`, attempt: 0 };
   if (head === 'levels' && id && (parts.length === 2 || (parts.length === 3 && tail === 'result'))) {
     const mode = modeFrom(search);

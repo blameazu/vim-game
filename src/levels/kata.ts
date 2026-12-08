@@ -41,7 +41,7 @@ export const KATA_TEXTS: readonly (readonly string[])[] = [
 ];
 
 /** A small seeded random generator (mulberry32). */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -76,8 +76,8 @@ export const kataSeeds = (set: KataSetId): number[] => Object.keys(KATA_POOL[set
  * The kata for a set and seed: the same seed always gives the same kata.
  * Pool seeds use the stored proven path; `solve` runs the solver instead (slow).
  */
-export function makeKata(set: KataSetId, seed: number, opts: { solve?: boolean } = {}): Kata {
-  const def = KATA_SETS.find((s) => s.id === set)!;
+/** A text, a start and `count` targets for a seed: the same seed always gives the same ones. */
+export function pickTargets(seed: number, count: number): { text: readonly string[]; start: Pos; goals: Pos[] } {
   const r = rng(seed);
   const text = KATA_TEXTS[Math.floor(r() * KATA_TEXTS.length)]!;
   const all = spots(text);
@@ -85,7 +85,7 @@ export function makeKata(set: KataSetId, seed: number, opts: { solve?: boolean }
   const start = pick();
   const goals: Pos[] = [];
   let at = start;
-  for (let tries = 0; goals.length < KATA_TARGETS && tries < 500; tries++) {
+  for (let tries = 0; goals.length < count && tries < 500; tries++) {
     const p = pick();
     // Each target a few steps away from the last one, so every move is a real choice.
     if (far(at, p) && !goals.some((g) => g.line === p.line && g.ch === p.ch)) {
@@ -93,6 +93,12 @@ export function makeKata(set: KataSetId, seed: number, opts: { solve?: boolean }
       at = p;
     }
   }
+  return { text, start, goals };
+}
+
+export function makeKata(set: KataSetId, seed: number, opts: { solve?: boolean } = {}): Kata {
+  const def = KATA_SETS.find((s) => s.id === set)!;
+  const { text, start, goals } = pickTargets(seed, KATA_TARGETS);
   const allowed = [...def.allowed];
   const stored = opts.solve ? undefined : KATA_POOL[set]?.[seed];
   const best = stored !== undefined ? { keys: stored.split(' '), proven: true } : solveShortest(text, start, goals, allowed)!;

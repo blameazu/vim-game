@@ -1,6 +1,7 @@
 import type { Score, Store } from './store';
 import { LEVELS } from '../../src/levels';
 import { checkScore } from '../../src/core/verify';
+import { golfDate, golfForDate } from '../../src/levels/golf';
 import type { Level } from '../../src/core/types';
 import { hashSecret, newRecoveryCode, newToken, normalizeCode, sha256, verifySecret } from './crypto';
 
@@ -318,7 +319,8 @@ class Api {
     for (const item of list) {
       const x = (item && typeof item === 'object' ? item : {}) as Json;
       const id = typeof x.level === 'string' ? x.level : '';
-      const main = MAIN.get(id);
+      const golf = this.golfLevel(id);
+      const main = MAIN.get(id) ?? (golf ? { level: golf } : undefined);
       const keys = Array.isArray(x.keys) && x.keys.every((k) => typeof k === 'string') ? (x.keys as string[]) : null;
       if (!main || !keys) {
         result.rejected.push(id);
@@ -330,7 +332,8 @@ class Api {
         continue;
       }
       const check = checkScore(main.level, keys);
-      if (check === 'rejected') {
+      // The daily shortest is a movement puzzle: only a replayed finish counts.
+      if (check === 'rejected' || (golf && check !== 'verified')) {
         result.rejected.push(id);
         continue;
       }
@@ -344,9 +347,19 @@ class Api {
     return result;
   }
 
-  /** The fewest-keys board of one main level, and the player's own place. */
+  /** The daily shortest of today or yesterday (UTC), so a play across midnight still counts. Older days are closed. */
+  private golfLevel(id: string): Level | undefined {
+    const date = golfDate(id);
+    if (!date) return undefined;
+    const today = new Date(this.now).toISOString().slice(0, 10);
+    const yesterday = new Date(this.now - DAY).toISOString().slice(0, 10);
+    return date === today || date === yesterday ? golfForDate(date) : undefined;
+  }
+
+  /** The fewest-keys board of one main level or daily shortest, and the player's own place. */
   async levelBoard(req: Request, id: string) {
-    const main = MAIN.get(id) ?? fail(404, 'notFound');
+    const golf = this.golfLevel(id);
+    const main = MAIN.get(id) ?? (golf ? { level: golf } : fail(404, 'notFound'));
     const version = main.level.version;
     const rows = await this.store.levelBoard(id, version, LIMITS.boardSize);
     const userId = await this.maybeUser(req);

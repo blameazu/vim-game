@@ -27,7 +27,7 @@ export const MASTERY_STEPS = [1, 3, 6, 10, 15] as const;
 export const MAX_MASTERY = MASTERY_STEPS.length;
 
 /** Typing commands, not a technique to master. */
-const NOT_A_SKILL = new Set([':']);
+const NOT_A_SKILL = new Set([':', ':wq']);
 
 const dayOf = (r: PlayRecord) => utcDate(new Date(r.startedAt || 0));
 
@@ -156,7 +156,7 @@ export function masteryOf(save: SaveData, command: string): { level: number; use
 export const AREAS = [
   { id: 'garden', commands: ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$'] },
   { id: 'bridge', commands: ['f', 'F', 't', 'T', ';', ',', 'count', 'gg', 'G', '{', '}', '%', '/', 'n'] },
-  { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~'] },
+  { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~', ':s', ':%s', 'q', '@'] },
   { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'ip'] },
 ] as const;
 export type AreaId = (typeof AREAS)[number]['id'];

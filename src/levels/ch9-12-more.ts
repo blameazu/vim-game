@@ -1,5 +1,5 @@
 import type { EditLevel, MoveLevel } from '../core/types';
-import { ALL, LINE, L, at, cmd, keys, known, proven } from './helpers';
+import { ALL, BASIC_EDIT, LINE, L, at, cmd, keys, known, proven } from './helpers';
 
 // ---------- Chapter 9: WORDs (W B E) ----------
 
@@ -191,5 +191,160 @@ export const CH10: EditLevel[] = [
     },
     best: known('Iexport<Space><Esc>jJjF;C<Space>name;<Esc>'),
     hints: [L('Three changes: "export " in front, line 2 and 3 joined, and "return name;".'), L('`I` first. Then `jJ`.')],
+  },
+];
+
+// ---------- Chapter 11: substitute (:s, the g flag, :%s) ----------
+
+const SUB_BASIC = [...LINE, ...BASIC_EDIT, ':s'];
+const s1 = ['# server', 'host = "localhost"; port = 3000; debug = true; workers = 4'];
+const s2 = ['let area = w * h; let half = w / 2; log(w, h, w * h);'];
+const s3 = ['function sum(arr) {', '  let tot = 0;', '  for (const n of arr) tot = tot + n;', '  return tot;', '}'];
+const s4 = ['const usr = getUsr(id);', 'if (!usr) return null;', 'console.log(usr.name);', 'return usr;'];
+
+export const CH11: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'sub-s',
+    version: 1,
+    chapter: 11,
+    title: L('Substitute'),
+    intro: [
+      L('`:s/old/new/` then Enter replaces the first "old" on the cursor line with "new".'),
+      L('The cursor can be anywhere on the line. You do not have to walk to the word.'),
+    ],
+    newCommands: [cmd(':s', 'replace text on this line: :s/old/new/ then Enter')],
+    text: s1,
+    start: { line: 1, ch: 0 },
+    target: ['# server', 'host = "localhost"; port = 3000; debug = off; workers = 4'],
+    allowed: SUB_BASIC,
+    recommended: {
+      keys: keys(':s/true/off/<CR>'),
+      reason: L('The word is far along the line. :s changes it from where you are, without moving.'),
+      whyLonger: L('The last / is optional, but with it you can see where "off" ends, and you need it before a flag like g.'),
+    },
+    best: known(':s/true/off<CR>'),
+    hints: [L('Change "true" to "off" without moving.'), L('Type `:s/true/off/` and press Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'sub-g',
+    version: 1,
+    chapter: 11,
+    title: L('Every one on the line'),
+    intro: [L(':s only changes the first match. Add g at the end, `:s/old/new/g`, to change every match on the line.')],
+    newCommands: [],
+    text: s2,
+    start: { line: 0, ch: 0 },
+    target: ['let area = width * h; let half = width / 2; log(width, h, width * h);'],
+    allowed: SUB_BASIC,
+    recommended: { keys: keys(':s/w/width/g<CR>'), reason: L('Four w on one line: with g, one :s renames them all.') },
+    best: known(':s/w/width/g<CR>'),
+    hints: [L('Rename every w to width.'), L('`:s/w/width/g` and Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'sub-all',
+    version: 1,
+    chapter: 11,
+    title: L('The whole file'),
+    intro: [L('Put % before s to work on every line: `:%s/old/new/g` replaces every match in the file.')],
+    newCommands: [cmd(':%s', 'replace on every line: :%s/old/new/g then Enter')],
+    text: s3,
+    start: { line: 0, ch: 0 },
+    target: ['function sum(arr) {', '  let total = 0;', '  for (const n of arr) total = total + n;', '  return total;', '}'],
+    allowed: [...SUB_BASIC, ':%s'],
+    recommended: { keys: keys(':%s/tot/total/g<CR>'), reason: L('tot is on three lines, twice on one of them. :%s with g renames all four at once.') },
+    best: known(':%s/tot/total/g<CR>'),
+    hints: [L('Rename tot to total everywhere.'), L('`:%s/tot/total/g` and Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'sub-challenge',
+    version: 1,
+    chapter: 11,
+    title: L('Rename and tidy'),
+    intro: [L('Challenge: rename usr to user everywhere (getUsr too) and return nothing on line 2.')],
+    newCommands: [],
+    text: s4,
+    start: { line: 0, ch: 0 },
+    target: ['const user = getUser(id);', 'if (!user) return;', 'console.log(user.name);', 'return user;'],
+    allowed: [...SHORT, ':s', ':%s'],
+    recommended: {
+      keys: keys('j$F<Space>dt;:%s/sr/ser/g<CR>'),
+      reason: L('"sr" is in both usr and Usr, so one :%s fixes every name. dt; removes " null" and keeps the ;.'),
+    },
+    best: known('j$F<Space>dt;:%s/sr/ser/g<CR>'),
+    hints: [L('Look for letters that usr and Usr share.'), L('`:%s/sr/ser/g` renames them all.')],
+  },
+];
+
+// ---------- Chapter 12: macros (q, @, @@, counts) ----------
+
+const MACRO = ['q', '@', '@@'];
+const m1 = ['red', 'green', 'blue'];
+const m2 = ['name=Ada', 'role=admin', 'team=core', 'city=Paris', 'lang=en', 'plan=pro'];
+const m3 = ['Lovelace Ada', 'Hopper Grace', 'Turing Alan', 'Ritchie Dennis', 'Liskov Barbara'];
+
+export const CH12: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'macro-q',
+    version: 1,
+    chapter: 12,
+    title: L('Record a macro'),
+    intro: [
+      L('`qa` starts recording your keys into a. Do the edit once, end on the next line, then press `q` to stop.'),
+      L('`@a` plays the keys again. `@@` plays the last macro once more.'),
+    ],
+    newCommands: [cmd('q', 'qa starts recording into a; q again stops'), cmd('@', 'play a macro: @a'), cmd('@@', 'play the last macro again')],
+    text: m1,
+    start: { line: 0, ch: 0 },
+    target: ['"red",', '"green",', '"blue",'],
+    allowed: [...SHORT, ...MACRO],
+    recommended: {
+      keys: keys('qaI"<Esc>A",<Esc>jq@a@@'),
+      reason: L('Both ends of every line change. Record it once with the j to the next line inside, and each replay is two keys.'),
+    },
+    best: known('qaI"<Esc>A",<Esc>jq@a@@'),
+    hints: [L('Record: `qa`, quote both ends, `j`, then `q`.'), L('`qaI"<Esc>A",<Esc>jq`, then `@a` and `@@`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'macro-count',
+    version: 1,
+    chapter: 12,
+    title: L('Play it many times'),
+    intro: [L('A number before @ plays the macro that many times: `5@a`.'), L('Start the macro with `0`, so it works wherever the last one left the cursor.')],
+    newCommands: [],
+    text: m2,
+    start: { line: 0, ch: 0 },
+    target: ['name: "Ada",', 'role: "admin",', 'team: "core",', 'city: "Paris",', 'lang: "en",', 'plan: "pro",'],
+    allowed: [...SHORT, ...MACRO],
+    recommended: {
+      keys: keys('qa0f=r:a<Space>"<Esc>A",<Esc>jq5@a'),
+      reason: L('Record the first line, then 5@a does the other five in three keys.'),
+    },
+    best: known('qa0f=r:a<Space>"<Esc>A",<Esc>jq5@a'),
+    hints: [L('Record line 1: `0`, `f=`, `r:`, add the quotes, `j`, `q`.'), L('Then `5@a`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'macro-challenge',
+    version: 1,
+    chapter: 12,
+    title: L('Swap the names'),
+    intro: [L('Challenge: put the first name before the last name on every line. :s cannot move words around, but a macro can.')],
+    newCommands: [],
+    text: m3,
+    start: { line: 0, ch: 0 },
+    target: ['Ada Lovelace', 'Grace Hopper', 'Alan Turing', 'Dennis Ritchie', 'Barbara Liskov'],
+    allowed: [...SHORT, ':s', ':%s', ...MACRO],
+    recommended: {
+      keys: keys('qa0dwA<Space><Esc>pxjq4@a'),
+      reason: L('dw takes the last name with its space, A<Space> and p put it at the end, and x drops the extra space. One recording, then 4@a.'),
+    },
+    best: known('qa0dwA<Space><Esc>pxjq4@a'),
+    hints: [L('Record line 1: delete the first word, paste it at the end.'), L('`qa0dwA<Space><Esc>pxjq`, then `4@a`.')],
   },
 ];

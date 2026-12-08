@@ -151,3 +151,8 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜使用者要求部署：公開 repo `blameazu/vim-game`，GitHub Pages 用 Actions 部署（https://blameazu.github.io/vim-game/）；歷史和本專案的 commit 作者信箱改成 GitHub noreply｜免費方案的 Pages 需要公開 repo；公開後個人信箱不外流。
 - 2026-12｜Insert 模式的輸入檢查改成「按鍵額度」：每個 Insert 按鍵給一次文字變更額度，1 秒內有效；不再用 `setTimeout(0)` 清掉旗標｜玩家回報 Firefox 打字快會掉字：文字比按鍵晚到時旗標已被清掉。`e2e/typing.spec.ts` 在 Chromium 和 Firefox 都跑，CI 也裝 Firefox。
 - 2026-12｜第 9 章 W B E 的挑戰關不開放 f/t｜求解器在平行測試時超過 2 分鐘；拿掉後最佳解不變，0.5 秒解完。
+- 2026-12｜`:` 指令依輸入內容命名：`s/a/b/`（含 `g`）是 `:s`、`%s/...` 是 `:%s`，其餘照原樣（`:wq`）。開放清單、教練和熟練度都用這個名字；`g` 旗標不單獨開放｜`:s` 和 `:%s` 能分開教；只開放 `:wq` 的關卡照舊。
+- 2026-12｜巨集：`q` 後面要接 a–z；錄製中單獨的 `q` 是停止，指令檢查和教練都追蹤錄製狀態。「recording @a」用 codemirror-vim 自己在編輯器下方的顯示，不另外做｜和真正的 Vim 顯示位置相同，不重複。
+- 2026-12｜每週任務 id 只在第一個冒號切開（`skill::s`）｜指令本身可能以冒號開頭。
+- 2026-12｜主線加到 58 關後，主線＋實際情境全三星會到藍帶（原本綠帶）；紫、棕、黑帶仍要靠每日題和複習｜關卡變多，等級門檻不改，舊玩家等級不會下降。
+- 2026-12｜第 11 章入門關限制只開放 h j k l w b e 0 ^ $、i x u 和 `:s`｜開放全部指令時 `fbciw` 之類的走法比 `:s` 短，學不到取代。

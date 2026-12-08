@@ -181,7 +181,7 @@ describe('coach', () => {
   });
 
   it('has a plain explanation for every command any level allows', () => {
-    const names = new Set(ALL_LEVELS.flatMap((l) => l.allowed).map((a) => (a.startsWith(':') ? ':' : a)));
+    const names = new Set(ALL_LEVELS.flatMap((l) => [...l.allowed, ...(l.allowed.some((a) => a.startsWith(':')) ? [':'] : [])]));
     for (const n of names) expect(en.coach.command[n], n).toBeTruthy();
   });
 

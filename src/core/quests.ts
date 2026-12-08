@@ -10,7 +10,7 @@ import { weaknesses } from './review';
  * mid-week. A quest that is not done simply goes away: no penalty.
  */
 
-const STEPS = new Set(['h', 'j', 'k', 'l', 'i', ':']);
+const STEPS = new Set(['h', 'j', 'k', 'l', 'i', ':', ':wq']);
 
 /** ISO week id ("2026-W50") and its Monday for a UTC date. */
 export function isoWeek(date: string): { id: string; monday: string } {
@@ -71,10 +71,16 @@ function weekPlays(save: SaveData, weekId: string): PlayRecord[] {
   return save.records.filter((r) => r.completed && r.mode?.kind !== 'kata' && r.startedAt && isoWeek(r.startedAt.slice(0, 10)).id === weekId);
 }
 
+/** A quest id's kind and argument. Splits at the first colon only: a skill can start with one (`skill::s`). */
+export function questParts(id: string): [string, string | undefined] {
+  const i = id.indexOf(':');
+  return i < 0 ? [id, undefined] : [id.slice(0, i), id.slice(i + 1)];
+}
+
 /** How far a quest is: count toward its target. */
 export function questProgress(save: SaveData, weekId: string, quest: Quest, levelById: (id: string) => Level | undefined): number {
   const plays = weekPlays(save, weekId);
-  const [kind, arg] = quest.id.split(':');
+  const [kind, arg] = questParts(quest.id);
   const distinct = (rs: PlayRecord[]) => new Set(rs.map((r) => r.levelId)).size;
   let n = 0;
   switch (kind) {

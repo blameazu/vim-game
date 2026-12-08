@@ -14,6 +14,17 @@ const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E',
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~']);
 const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(' };
 
+/**
+ * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,
+ * `%s/a/b/` is `:%s`; anything else is itself (`wq` is `:wq`).
+ */
+export function exName(text: string): string {
+  const t = text.trim();
+  if (/^%s(ubstitute)?\//.test(t)) return ':%s';
+  if (/^s(ubstitute)?\//.test(t)) return ':s';
+  return ':' + t;
+}
+
 /** A command parsed from Normal-mode keys. `parts` are the names checked against the allowed list. */
 export type NormalParse =
   | { status: 'pending'; parts: string[] }
@@ -38,8 +49,13 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
   return { status: 'invalid' };
 }
 
-/** Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)). */
-export function parseNormal(keys: readonly Key[]): NormalParse {
+const isRegister = (k: Key) => /^[a-z]$/.test(k);
+
+/**
+ * Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)).
+ * While a macro is being recorded, a lone `q` stops it; otherwise `q` needs a register (`qa`).
+ */
+export function parseNormal(keys: readonly Key[], recording = false): NormalParse {
   let i = 0;
   const parts: string[] = [];
   const readCount = () => {
@@ -74,6 +90,18 @@ export function parseNormal(keys: readonly Key[]): NormalParse {
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
   }
   if (k === ':') return counted ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
+  if (k === 'q') {
+    if (counted) return { status: 'invalid' };
+    if (recording) return { status: 'complete', parts: ['q'] };
+    if (i + 1 >= keys.length) return { status: 'pending', parts: ['q'] };
+    return isRegister(keys[i + 1]!) ? { status: 'complete', parts: ['q'] } : { status: 'invalid' };
+  }
+  if (k === '@') {
+    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, '@'] };
+    const n = keys[i + 1]!;
+    if (n === '@') return { status: 'complete', parts: [...parts, '@@'] };
+    return isRegister(n) ? { status: 'complete', parts: [...parts, '@'] } : { status: 'invalid' };
+  }
   if (ACTIONS.has(k)) return { status: 'complete', parts: [...parts, k] };
   if (k === '%' && counted) return { status: 'invalid' };
   return parseMotionTail(keys, i, parts);
@@ -87,6 +115,8 @@ export class CommandGate {
   private readonly allowed: Set<string>;
   private readonly exCommands: string[];
   private pending: Key[] = [];
+  /** A macro is being recorded (`qa` ... `q`). */
+  private recording = false;
 
   constructor(allowed: readonly string[]) {
     this.allowed = new Set(allowed);
@@ -112,8 +142,8 @@ export class CommandGate {
     if (mode === 'prompt') {
       this.pending = [];
       if (key === '<CR>' && prompt?.kind === ':') {
-        const cmd = prompt.text.trim();
-        return this.exCommands.includes(cmd) ? { ok: true } : { ok: false, reason: 'exNotAllowed', command: ':' + cmd };
+        const name = exName(prompt.text);
+        return this.allowed.has(name) ? { ok: true } : { ok: false, reason: 'exNotAllowed', command: ':' + prompt.text.trim() };
       }
       if (isChar(key) || key === '<BS>' || key === '<CR>' || key === '<Esc>') return { ok: true };
       return { ok: false, reason: 'insertKey' };
@@ -124,7 +154,7 @@ export class CommandGate {
       return { ok: true };
     }
     const next = [...this.pending, key];
-    const r = parseNormal(next);
+    const r = parseNormal(next, this.recording);
     if (r.status === 'invalid') return { ok: false, reason: 'unknown' };
     // A lone operator may still become a doubled one (d -> dd), so it can wait.
     // Likewise c + i may still become ciw.
@@ -135,16 +165,18 @@ export class CommandGate {
     const bad = r.parts.find((p) => !this.isAllowed(p) && !waitsForDouble(p));
     if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' ? key : bad };
     this.pending = r.status === 'complete' ? [] : next;
+    if (r.status === 'complete' && r.parts.at(-1) === 'q') this.recording = !this.recording;
     return { ok: true };
   }
 
   reset(): void {
     this.pending = [];
+    this.recording = false;
   }
 }
 
 export interface CommandUse {
-  /** Names as in the allowed list: "w", "count", "c", "t", "dd", "iw", ":", "/". */
+  /** Names as in the allowed list: "w", "count", "c", "t", "dd", "iw", ":s", ":wq", "/". A `:` left open is ":". */
   parts: string[];
   from: number;
   to: number;
@@ -161,21 +193,38 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
   let mode: GateMode = 'normal';
   let pending: Key[] = [];
   let start = 0;
+  let exText: string | null = null;
+  let recording = false;
   keys.forEach((k, i) => {
     if (mode !== 'normal') {
-      if (k === '<Esc>' || (mode === 'prompt' && k === '<CR>')) mode = 'normal';
+      if (exText !== null && mode === 'prompt') {
+        if (k === '<CR>') {
+          // Name the `:` command by what was typed: `:s/a/b/` is ":s".
+          const use = out.at(-1)!;
+          use.parts = [...use.parts.slice(0, -1), exName(exText)];
+          use.to = i + 1;
+        } else if (k === '<BS>') exText = exText.slice(0, -1);
+        else if (k !== '<Esc>') exText += k === '<Space>' ? ' ' : k;
+      }
+      if (k === '<Esc>' || (mode === 'prompt' && k === '<CR>')) {
+        mode = 'normal';
+        exText = null;
+      }
       return;
     }
     if (pending.length === 0) start = i;
     pending = [...pending, k];
-    const r = parseNormal(pending);
+    const r = parseNormal(pending, recording);
     if (r.status === 'pending') return;
     pending = [];
     if (r.status === 'invalid' || r.parts[0] === '<Esc>') return;
     out.push({ parts: r.parts, from: start, to: i + 1 });
     const last = r.parts.at(-1)!;
-    if (last === ':' || last === '/') mode = 'prompt';
-    else if (INSERT_ENTRY.has(last) || (r.parts.includes('c') && last !== 'cc')) mode = 'insert';
+    if (last === 'q') recording = !recording;
+    if (last === ':' || last === '/') {
+      mode = 'prompt';
+      if (last === ':') exText = '';
+    } else if (INSERT_ENTRY.has(last) || (r.parts.includes('c') && last !== 'cc')) mode = 'insert';
   });
   return out;
 }

@@ -404,6 +404,12 @@ export const en = {
       'i(': 'means the text inside the brackets around the cursor',
       ip: 'means the block of lines around the cursor',
       '.': 'repeats your last change',
+      q: 'records keys into a register: `qa` starts, `q` stops',
+      '@': 'plays the keys recorded in a register, for example `@a`; a number before it plays them that many times',
+      '@@': 'plays the last macro again',
+      ':wq': 'saves and quits (press Enter after it)',
+      ':s': 'replaces text on the cursor line, `:s/old/new/`, or every match with g at the end',
+      ':%s': 'replaces text on every line of the file, `:%s/old/new/g`',
       ':': 'opens the command line, for example `:wq` to save and quit',
     } as Record<string, string>,
     /** The technique the better path uses and the player did not, with what it does. */

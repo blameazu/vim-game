@@ -8,7 +8,7 @@ export const INTERVALS = [1, 3, 7, 14, 30] as const;
 export const MAX_BOX = INTERVALS.length - 1;
 
 /** Commands never worth a review card: too basic, or typing rather than a technique. */
-const SKIP = new Set(['h', 'j', 'k', 'l', 'i', ':']);
+const SKIP = new Set(['h', 'j', 'k', 'l', 'i', ':', ':wq']);
 
 export interface Weakness {
   command: string;

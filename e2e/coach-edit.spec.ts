@@ -48,6 +48,7 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
     const own = new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts));
     checked++;
     report.push(`${level.id} [${keys.length} vs ${level.recommended.keys.length}] ${text}`);
+    if (process.env.COACH_LOG) console.log(report.at(-1));
     expect.soft(['segment', 'habit', 'compare'], level.id).toContain(tip.kind);
     expect.soft(missed.length, `${level.id} names a missed command: ${text}`).toBeGreaterThan(0);
     for (const m of missed) expect.soft(own.has(m), `${level.id}: ${m} is in the recommended path`).toBe(true);

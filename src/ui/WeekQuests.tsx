@@ -1,6 +1,6 @@
 import type { SaveData, Quest } from '../core/storage';
 import type { PlayMode } from '../core/types';
-import { questDone, questProgress } from '../core/quests';
+import { questDone, questParts, questProgress } from '../core/quests';
 import { practiceLevels } from '../core/review';
 import { levelById } from '../levels';
 import { strings } from '../i18n';
@@ -11,7 +11,7 @@ const t = strings.quests;
 
 /** A quest as one sentence. */
 export function questText(q: Quest): string {
-  const [kind, arg] = q.id.split(':');
+  const [kind, arg] = questParts(q.id);
   if (kind === 'skill' && arg) return t.skill(arg, q.target);
   const f = (t.kinds as Record<string, ((n: number) => string) | undefined>)[kind ?? ''];
   return f ? f(q.target) : q.id;
@@ -31,7 +31,7 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
         {week.quests.map((q) => {
           const n = questProgress(save, week.id, q, levelById);
           const done = questDone(save, week.id, q);
-          const [kind, arg] = q.id.split(':');
+          const [kind, arg] = questParts(q.id);
           // For a skill quest, the shortest open level that needs the command.
           const practice = kind === 'skill' && arg && !done ? practiceLevels(openLevels(save), arg)[0] : undefined;
           return (

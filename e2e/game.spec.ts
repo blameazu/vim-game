@@ -335,3 +335,36 @@ test('after many keys without a hint, the game mentions F4 and F2', async ({ pag
   await expect(page.getByTestId('stuck')).toHaveCount(0);
 });
 
+
+test(':s is checked by its form, counts every key, and u undoes it', async ({ page }) => {
+  const i = idx('sub-s');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  const line = page.locator('.cm-line').nth(1);
+  // :%s is not open in this level: the change is blocked with a hint.
+  await pressKeys(page, [...':%s/true/off/', '<CR>']);
+  await expect(page.getByTestId('hint')).toContainText('not used here');
+  await expect(line).toContainText('debug = true');
+  await pressKeys(page, ['<Esc>', ...':s/4/8/', '<CR>']);
+  await expect(line).toContainText('workers = 8');
+  await pressKeys(page, ['u']);
+  await expect(line).toContainText('workers = 4');
+  await pressKeys(page, [...':s/true/off/', '<CR>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+});
+
+test('recording a macro shows under the editor until q stops it', async ({ page }) => {
+  const i = idx('macro-q');
+  await unlockLevels(page, i);
+  await openLevel(page, LEVELS[i]!.id);
+  await pressKeys(page, ['q', 'a']);
+  // codemirror-vim shows it where Vim does, below the text.
+  const panel = page.locator('.cm-panels');
+  await expect(panel).toContainText('recording @a');
+  await pressKeys(page, [...'I"', '<Esc>', ...'A",', '<Esc>', 'j']);
+  await expect(panel).toContainText('recording @a');
+  await pressKeys(page, ['q']);
+  await expect(page.getByText('recording @a')).toHaveCount(0);
+  await pressKeys(page, ['@', 'a', '@', '@']);
+  await expect(page.getByTestId('result')).toBeVisible();
+});

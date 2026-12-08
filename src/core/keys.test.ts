@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyKeyEvent, parseKeys } from './keys';
-import { CommandGate, missedCommands, parseNormal, splitCommands } from './commands';
+import { CommandGate, exName, missedCommands, parseNormal, splitCommands } from './commands';
 
 describe('parseKeys', () => {
   it('splits single keys and named keys', () => {
@@ -84,6 +84,29 @@ describe('CommandGate', () => {
     expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: 'q!' })).toEqual({ ok: false, reason: 'exNotAllowed', command: ':q!' });
     expect(new CommandGate(['x']).feed(':', 'normal').ok).toBe(false);
   });
+  it('knows when a lone q stops a recording', () => {
+    const g = new CommandGate(['x', 'j', 'q', '@']);
+    expect(g.feed('q', 'normal', true).ok).toBe(true);
+    expect(g.feed('a', 'normal', false).ok).toBe(true);
+    expect(g.feed('x', 'normal', true).ok).toBe(true);
+    expect(g.feed('q', 'normal', true).ok).toBe(true);
+    expect(g.feed('@', 'normal', true).ok).toBe(true);
+    expect(g.feed('a', 'normal', false).ok).toBe(true);
+    // @@ is not open here.
+    expect(g.feed('@', 'normal', true).ok).toBe(true);
+    expect(g.feed('@', 'normal', false)).toEqual({ ok: false, reason: 'notAllowed', command: '@@' });
+    expect(parseNormal(['q', '1'])).toEqual({ status: 'invalid' });
+  });
+  it('names substitute commands by their form', () => {
+    expect(exName('s/a/b/')).toBe(':s');
+    expect(exName(' s/a b/c/g ')).toBe(':s');
+    expect(exName('substitute/a/b')).toBe(':s');
+    expect(exName('%s/a/b/g')).toBe(':%s');
+    expect(exName('wq')).toBe(':wq');
+    const g = new CommandGate(['x', ':s']);
+    expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: 's/x/y/g' }).ok).toBe(true);
+    expect(g.feed('<CR>', 'prompt', true, { kind: ':', text: '%s/x/y/g' })).toEqual({ ok: false, reason: 'exNotAllowed', command: ':%s/x/y/g' });
+  });
 });
 
 describe('splitCommands', () => {
@@ -93,6 +116,12 @@ describe('splitCommands', () => {
     expect(parts('3wct,Hi<Esc>dd')).toEqual(['count+w', 'c+t', 'dd']);
     // Letters typed in Insert mode or in the prompt are not commands.
     expect(parts('iwow<Esc>x')).toEqual(['i', 'x']);
+    // A `:` command is named by what was typed.
+    expect(parts(':%s/a<BS>b/c/g<CR>x:wq<CR>')).toEqual([':%s', 'x', ':wq']);
+    expect(parts(':s/a/b/<Esc>x')).toEqual([':', 'x']);
+    // Macros: qa starts, a lone q stops; @a, @@ and a count.
+    expect(parts('qaA;<Esc>jq3@a@@')).toEqual(['q', 'A', 'j', 'q', 'count+@', '@@']);
+    expect(parts('qaxq@a')).toEqual(['q', 'x', 'q', '@']);
     expect(parts('/dd<CR>n')).toEqual(['/', 'n']);
     expect(parts('ciwdog<Esc>daw')).toEqual(['c+iw', 'd+aw']);
     expect(splitCommands(parseKeys('xfa')).map((c) => [c.from, c.to])).toEqual([[0, 1], [1, 3]]);

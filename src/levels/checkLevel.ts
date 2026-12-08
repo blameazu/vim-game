@@ -12,6 +12,7 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
   let pending: Key[] = [];
   let promptText = '';
   let promptKind: ':' | '/' = ':';
+  let recording = false;
   for (const k of keys) {
     const r = gate.feed(k, mode, pending.length === 0, mode === 'prompt' ? { kind: promptKind, text: promptText } : undefined);
     if (!r.ok) return `${k}: ${r.reason}`;
@@ -21,15 +22,17 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
     }
     if (mode === 'prompt') {
       if (k === '<CR>' || k === '<Esc>') mode = 'normal';
-      else promptText += k;
+      else if (k === '<BS>') promptText = promptText.slice(0, -1);
+      else promptText += k === '<Space>' ? ' ' : k;
       continue;
     }
     pending = [...pending, k];
-    const p = parseNormal(pending);
+    const p = parseNormal(pending, recording);
     if (p.status === 'pending') continue;
     pending = [];
     if (p.status === 'invalid') return `${k}: invalid`;
     const last = p.parts.at(-1)!;
+    if (last === 'q') recording = !recording;
     if (last === ':' || last === '/') {
       mode = 'prompt';
       promptKind = last;

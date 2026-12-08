@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_LEVELS } from '../levels';
 import { en } from './en';
 import { zhTW } from './zh-TW';
-import { locIn, pickLocale } from './index';
+import { loc, pickLocale, setLocale } from './index';
 import { levelTexts } from './levelTexts';
 import { ZH_LEVELS } from './zh-TW-levels';
 
@@ -21,11 +21,13 @@ describe('locale', () => {
     expect(pickLocale('auto', [])).toBe('en');
   });
 
-  it('falls back to English for level text without a translation', () => {
-    expect(locIn({ en: 'not translated' }, 'zh-TW')).toBe('not translated');
-    expect(locIn({ en: 'Type some text' }, 'zh-TW')).toBe('輸入一些文字');
-    expect(locIn({ en: 'Type some text', 'zh-TW': 'inline wins' }, 'zh-TW')).toBe('inline wins');
-    expect(locIn({ en: 'Type some text' }, 'en')).toBe('Type some text');
+  it('falls back to English for level text without a translation', async () => {
+    await setLocale('zh-TW');
+    expect(loc({ en: 'not translated' })).toBe('not translated');
+    expect(loc({ en: 'Type some text' })).toBe('輸入一些文字');
+    expect(loc({ en: 'Type some text', 'zh-TW': 'inline wins' })).toBe('inline wins');
+    await setLocale('en');
+    expect(loc({ en: 'Type some text' })).toBe('Type some text');
   });
 });
 

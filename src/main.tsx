@@ -1,16 +1,31 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { locale } from './i18n';
+import { loadLocale, strings } from './i18n';
+import { reloadOnceForUpdate } from './ui/reloadOnce';
 import './styles.css';
 
-document.documentElement.lang = locale === 'zh-TW' ? 'zh-Hant-TW' : 'en';
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// The language is loaded first: screens read their text when their module loads.
+void loadLocale()
+  .then((locale) => {
+    document.documentElement.lang = locale === 'zh-TW' ? 'zh-Hant-TW' : 'en';
+    return import('./App');
+  })
+  .then(({ App }) => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  })
+  .catch(() => {
+    // The app files could not load (usually an update): reload once, then explain.
+    if (reloadOnceForUpdate()) return;
+    const p = document.createElement('p');
+    p.className = 'notice';
+    p.setAttribute('role', 'alert');
+    p.textContent = `${strings.error.heading}. ${strings.error.body}`;
+    document.getElementById('root')!.replaceChildren(p);
+  });
 
 // Offline play: the service worker exists only in production builds.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

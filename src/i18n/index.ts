@@ -1,8 +1,6 @@
 import type { Localized } from '../core/types';
 import { loadSettings, type LanguagePref } from '../core/settings';
 import { en, type Strings } from './en';
-import { zhTW } from './zh-TW';
-import { ZH_LEVELS } from './zh-TW-levels';
 
 export type Locale = 'en' | 'zh-TW';
 
@@ -29,21 +27,39 @@ function startLocale(): Locale {
 }
 
 /**
- * Chosen once at startup: screens read `strings` when their module loads, so a
- * language change saves the setting and reloads the page.
+ * Chosen once at startup, before the screens load: they read `strings` when
+ * their module loads, so a language change saves the setting and reloads the
+ * page. Chinese text is a separate chunk, loaded only when needed.
  */
-export const locale: Locale = startLocale();
-export const strings: Strings = locale === 'zh-TW' ? zhTW : en;
+export let locale: Locale = 'en';
+export let strings: Strings = en;
+let levelTable: Record<string, string> = {};
 
-const zhLevels = ZH_LEVELS;
-
-/** Level text in a locale. Missing translations fall back to English. */
-export function locIn(text: Localized, l: Locale): string {
-  if (l === 'en') return text.en;
-  return text[l] ?? zhLevels[text.en] ?? text.en;
+/** Switch the locale (loads its text). Call before any screen module is imported. */
+export async function setLocale(l: Locale): Promise<void> {
+  if (l === 'zh-TW') {
+    const [ui, table] = await Promise.all([import('./zh-TW'), import('./zh-TW-levels')]);
+    strings = ui.zhTW;
+    levelTable = table.ZH_LEVELS;
+  } else {
+    strings = en;
+    levelTable = {};
+  }
+  locale = l;
 }
 
-/** Pick the current locale's text from level data. */
+/** Pick the locale from the settings and browser, and load it. Falls back to English if loading fails. */
+export async function loadLocale(): Promise<Locale> {
+  try {
+    await setLocale(startLocale());
+  } catch {
+    await setLocale('en');
+  }
+  return locale;
+}
+
+/** Level text in the current locale. Missing translations fall back to English. */
 export function loc(text: Localized): string {
-  return locIn(text, locale);
+  if (locale === 'en') return text.en;
+  return text[locale] ?? levelTable[text.en] ?? text.en;
 }

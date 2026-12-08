@@ -19,6 +19,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /offline\.spec/ },
+    // Firefox delivers typed text differently; the typing test runs there too.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /typing\.spec/ },
     { name: 'offline', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PREVIEW_PORT}` }, testMatch: /offline\.spec/ },
   ],
   webServer: [

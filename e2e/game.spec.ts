@@ -334,3 +334,4 @@ test('after many keys without a hint, the game mentions F4 and F2', async ({ pag
   await page.keyboard.press('F4');
   await expect(page.getByTestId('stuck')).toHaveCount(0);
 });
+

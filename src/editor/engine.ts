@@ -115,7 +115,12 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   let wq = 0;
   let promptKind: ':' | '/' = ':';
   const wqListeners: (() => void)[] = [];
-  let keyPending = false;
+  // Text changes allowed by key presses in Insert mode that have not reached the text yet.
+  // Firefox (and a busy page) can deliver the text of several fast keys later than the next
+  // tick, or in one change, so this is a budget rather than a one-tick flag.
+  let typedKeys = 0;
+  let lastTypedAt = 0;
+  const TYPED_KEY_WINDOW_MS = 1000;
   let cmRef: any = null;
   let viewRef: EditorView | null = null;
 
@@ -134,9 +139,15 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           EditorView.domEventHandlers({
             keydown(e) {
               // Only keys pressed while already in Insert mode may type (not the i that enters it).
-              keyPending = !e.isComposing && e.key !== 'Process' && e.keyCode !== 229 && !!cmRef?.state?.vim?.insertMode;
-              // The text a key types arrives in the same task; anything later did not come from this key.
-              window.setTimeout(() => (keyPending = false));
+              if (!e.isComposing && e.key !== 'Process' && e.keyCode !== 229 && !!cmRef?.state?.vim?.insertMode) {
+                const now = performance.now();
+                if (now - lastTypedAt > TYPED_KEY_WINDOW_MS) typedKeys = 0;
+                typedKeys++;
+                lastTypedAt = now;
+              } else if (!cmRef?.state?.vim?.insertMode) {
+                // A key outside Insert mode ends the typing: no budget is carried over.
+                typedKeys = 0;
+              }
               return false;
             },
             paste: () => true,
@@ -145,8 +156,9 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
         ),
         EditorState.transactionFilter.of((tr) => {
           if (!tr.docChanged || internal > 0 || !cmRef || cmRef.curOp) return tr;
-          const ok = setup.editable && keyPending && !!cmRef.state?.vim?.insertMode && !viewRef?.composing;
-          keyPending = false;
+          const fresh = typedKeys > 0 && performance.now() - lastTypedAt <= TYPED_KEY_WINDOW_MS;
+          const ok = setup.editable && fresh && !!cmRef.state?.vim?.insertMode && !viewRef?.composing;
+          if (ok) typedKeys--;
           return ok ? tr : [];
         }),
         EditorView.updateListener.of((u) => {

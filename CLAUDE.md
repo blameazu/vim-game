@@ -149,3 +149,5 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜動畫：只有可按的東西有 150ms 轉場；星星 200ms 淡入不回彈、文字不發光、修行者升級時只跳一下；拿掉修行者待機的呼吸動畫；目前目標的閃爍保留｜回饋保留，裝飾性動態拿掉。
 - 2026-12｜拿掉介面裡的表情符號圖示（🔒 🏅 ✎），改成文字或 ✓；首頁說明文字縮短，測試會檢查的句子不變｜文字已經說清楚，圖示只是裝飾。
 - 2026-12｜使用者要求部署：公開 repo `blameazu/vim-game`，GitHub Pages 用 Actions 部署（https://blameazu.github.io/vim-game/）；歷史和本專案的 commit 作者信箱改成 GitHub noreply｜免費方案的 Pages 需要公開 repo；公開後個人信箱不外流。
+- 2026-12｜Insert 模式的輸入檢查改成「按鍵額度」：每個 Insert 按鍵給一次文字變更額度，1 秒內有效；不再用 `setTimeout(0)` 清掉旗標｜玩家回報 Firefox 打字快會掉字：文字比按鍵晚到時旗標已被清掉。`e2e/typing.spec.ts` 在 Chromium 和 Firefox 都跑，CI 也裝 Firefox。
+- 2026-12｜第 9 章 W B E 的挑戰關不開放 f/t｜求解器在平行測試時超過 2 分鐘；拿掉後最佳解不變，0.5 秒解完。

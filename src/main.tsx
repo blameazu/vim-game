@@ -17,8 +17,9 @@ void loadLocale()
       </StrictMode>,
     );
   })
-  .catch(() => {
+  .catch((err: unknown) => {
     // The app files could not load (usually an update): reload once, then explain.
+    console.error('Vim Path Coach could not start:', err);
     if (reloadOnceForUpdate()) return;
     const p = document.createElement('p');
     p.className = 'notice';

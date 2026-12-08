@@ -14,4 +14,4 @@ ITERATIONS = "100000"
 binding = "DB"
 database_name = "vim-game"
 # Filled in after `npx wrangler d1 create vim-game` (step 3 of the setup).
-database_id = "REPLACE_WITH_DATABASE_ID"
+database_id = "18de36a6-5115-4111-b56d-380c4782e7c3"

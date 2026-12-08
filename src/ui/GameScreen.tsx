@@ -30,6 +30,8 @@ export interface GameScreenProps {
   ghost?: Ghost | null;
   ghostOn?: boolean;
   onGhost?: (on: boolean) => void;
+  /** Free practice only: swap in another sample text. */
+  onAnotherText?: () => void;
 }
 
 /** Buttons next to the editor must not take focus away from it. */
@@ -41,7 +43,9 @@ const FINISH_DELAY_MS = 600;
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
 
-export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost }: GameScreenProps) {
+export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText }: GameScreenProps) {
+  // Free practice: no goal, hints, stars or records.
+  const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
   const [goalsDone, setGoalsDone] = useState(0);
   const [mode, setMode] = useState<EngineMode>('normal');
@@ -87,17 +91,17 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   abandonRef.current = onAbandon;
   useEffect(
     () => () => {
-      if (!finished.current && keysRef.current.length > 0) abandonRef.current(makeRecord(false));
+      if (!finished.current && keysRef.current.length > 0 && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
     },
-    [makeRecord],
+    [makeRecord, level],
   );
 
   const showHint = useCallback(() => {
-    if (finished.current) return;
+    if (finished.current || (level.kind === 'edit' && level.practice)) return;
     const n = Math.min(2, hintsRef.current + 1);
     hintsRef.current = n;
     setHintsShown(n);
-  }, []);
+  }, [level]);
 
   // F2 restarts and F4 shows a hint even when the editor does not have focus.
   useEffect(() => {
@@ -182,7 +186,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     (current: string[], m: EngineMode) => {
       setLines(current);
       setMode(m);
-      if (level.kind === 'edit' && !level.requireWq && m === 'normal' && textEquals(current, level.target)) finish();
+      if (level.kind === 'edit' && !level.practice && !level.requireWq && m === 'normal' && textEquals(current, level.target)) finish();
     },
     [level, finish],
   );
@@ -222,9 +226,17 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
               {ghostOn ? '◆' : '◇'} {t.ghost}
             </button>
           )}
-          <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
-            {t.hint}
-          </button>
+          {practice ? (
+            onAnotherText && (
+              <button type="button" className="btn" onMouseDown={keepFocus} onClick={onAnotherText} data-testid="another-text">
+                {strings.sandbox.another}
+              </button>
+            )
+          ) : (
+            <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
+              {t.hint}
+            </button>
+          )}
           <button type="button" className="btn" onMouseDown={keepFocus} onClick={onRestart} data-testid="restart">
             {t.restart}
           </button>
@@ -249,7 +261,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             ))}
           </ul>
         )}
-        {hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
+        {!practice && hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
           <p className="dim small" role="status" data-testid="stuck">
             {t.stuck}
           </p>
@@ -266,7 +278,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         )}
       </section>
 
-      {level.kind === 'edit' && (
+      {level.kind === 'edit' && !practice && (
         <section className="panel target" aria-labelledby="target-h" data-testid="target">
           <h2 id="target-h" className="panel-title">
             {t.target}
@@ -326,11 +338,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
         </span>
         <span data-testid="goal-progress">
-          {complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : t.editGoal}
+          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : t.editGoal}
         </span>
         <span>
           {t.keys}: <strong data-testid="key-count">{keys.length}</strong>
-          <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>
+          {!practice && <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>}
           {ghost && ghostOn && (
             <span className="dim ghost-label" data-testid="ghost-keys">
               {' '}

@@ -21,6 +21,8 @@ import { CheatSheet } from './ui/CheatSheet';
 import { ContinueBar, Home, Tasks } from './ui/Home';
 import { WeekQuests } from './ui/WeekQuests';
 import { KataPanel } from './ui/KataPanel';
+import { SandboxCard } from './ui/SandboxCard';
+import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { StatsScreen } from './ui/StatsScreen';
 import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
 import { ShareBox } from './ui/ShareBox';
@@ -150,8 +152,20 @@ export function App() {
     if (next !== saveRef.current) commit(next);
   }, [today, commit]);
 
+  // Free practice uses every command learned so far. Built once per text and command set:
+  // the game screen treats a new level object as a new level.
+  const learned = useMemo(() => [...learnedSoFar(LEVELS, save)].join(' '), [save]);
+  const practiceIndex = screen.name === 'play' ? sandboxIndex(screen.levelId) : null;
+  const practiceLevel = useMemo(
+    () =>
+      practiceIndex === null
+        ? undefined
+        : sandboxLevel(practiceIndex, learned ? learned.split(' ') : [], { en: strings.sandbox.title }, strings.sandbox.intro.map((en) => ({ en }))),
+    [practiceIndex, learned],
+  );
+
   let body: React.ReactNode = null;
-  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : findLevel(screen.levelId);
+  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : (practiceLevel ?? findLevel(screen.levelId));
   if (screen.name === 'stats') {
     body = <StatsScreen save={save} today={today} onBack={toSelect} />;
   } else if (screen.name === 'dojo') {
@@ -184,6 +198,7 @@ export function App() {
             <Home save={save} today={today} now={now} onPlay={play} />
             <WeekQuests save={save} onPlay={play} />
             <KataPanel save={save} today={today} onPlay={play} />
+            <SandboxCard open={Object.keys(save.best).length > 0} onOpen={() => play(sandboxId(0))} />
             <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => setScreen({ name: 'dojo' })} />
           </>
         }
@@ -209,7 +224,8 @@ export function App() {
       <GameScreen
         key={`${level.id}:${screen.attempt}`}
         level={level}
-        levelLabel={modeLabel(level, mode, today)}
+        levelLabel={practiceIndex === null ? modeLabel(level, mode, today) : ''}
+        {...(practiceIndex === null ? {} : { onAnotherText: () => play(sandboxId(practiceIndex + 1)) })}
         onComplete={(raw) => {
           const r = withMode(raw, mode);
           const before = saveRef.current;

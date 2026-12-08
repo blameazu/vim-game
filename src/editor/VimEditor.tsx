@@ -135,7 +135,7 @@ export function VimEditor(props: VimEditorProps) {
     if (level.kind === 'move') {
       field = goalField(level.goals);
       extensions.push(field, goalDecorations(level.goals, field));
-    } else {
+    } else if (!level.practice) {
       extensions.push(diffDecorations(level.target));
     }
     let engine: Engine | null = null;

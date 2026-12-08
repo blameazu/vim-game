@@ -70,6 +70,8 @@ export interface EditLevel extends LevelBase {
   requireWq?: boolean;
   /** Start with this text in the undo history (so `u` brings it back). */
   undoFrom?: string[];
+  /** Free practice: no goal, no score, nothing saved. */
+  practice?: boolean;
 }
 
 export type Level = MoveLevel | EditLevel;

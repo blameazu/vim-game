@@ -32,6 +32,8 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   end) removes those lines completely, like real Vim (codemirror-vim only
  *   handles `dd` on the last line and leaves an empty line otherwise).
  * - `:wq` exists and tells the level it ran.
+ * - `*` on a symbol run with a dash (`->`) searches for it instead of throwing:
+ *   codemirror-vim escapes `-` as `\-`, which unicode regexes reject.
  *
  * src/core/motions.ts models the same motions for the solver.
  */
@@ -113,7 +115,33 @@ export function patchVim(): void {
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
   commands.redo = () => {};
 
+  const proto = (CodeMirror as any).prototype;
+  const getSearchCursor = proto.getSearchCursor;
+  proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
+    const source = unescapeDashes(query.source);
+    return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
+  };
+
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());
+}
+
+/** `\-` outside a character class becomes `-` (the same match, valid with the `u` flag). */
+export function unescapeDashes(source: string): string {
+  let out = '';
+  let inClass = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    if (c === '\\') {
+      const next = source[i + 1] ?? '';
+      out += next === '-' && !inClass ? '-' : c + next;
+      i++;
+    } else {
+      if (c === '[') inClass = true;
+      else if (c === ']') inClass = false;
+      out += c;
+    }
+  }
+  return out;
 }
 
 function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: number, c: number) => unknown) {

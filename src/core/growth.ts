@@ -155,9 +155,9 @@ export function masteryOf(save: SaveData, command: string): { level: number; use
 /** Dojo areas: the skill tree, by command family. */
 export const AREAS = [
   { id: 'garden', commands: ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$'] },
-  { id: 'bridge', commands: ['f', 'F', 't', 'T', ';', ',', 'count', 'gg', 'G', '{', '}', '%', '/', 'n'] },
+  { id: 'bridge', commands: ['f', 'F', 't', 'T', ';', ',', 'count', 'gg', 'G', '{', '}', '%', '/', 'n', '*', '#'] },
   { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~', ':s', ':%s', 'q', '@', 'v', 'V'] },
-  { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'ip'] },
+  { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'i{', 'i[', 'ip'] },
 ] as const;
 export type AreaId = (typeof AREAS)[number]['id'];
 

@@ -15,8 +15,10 @@ const TEXTS: string[][] = [
   ['def total(items):', '    s = 0', '    for i in items:', '        s += i', '', '    return s'],
   ['a.b.c.d', 'aaa bbb aaa', '', 'xyz (a (b) c) [d] {e}'],
   ['user.name = "Ada";', '', 'x.y(z) a-b  c', '   ...', 'end();'],
+  ['let total = sum(items);', 'total += 1; Total -= 2;', '', 'return total; // totals', '  ... -> ...'],
+  ['foo.bar(foo, foobar)', '  foo_bar = bar.foo', '', 'x x  xx x'],
 ];
-const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
+const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#'];
 const FIND: MotionName[] = ['f', 'F', 't', 'T'];
 
 function rng(seed: number) {

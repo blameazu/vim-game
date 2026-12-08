@@ -1,0 +1,59 @@
+import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { LEVELS } from '../src/levels';
+import { SANDBOX_TEXTS } from '../src/levels/sandbox';
+
+const editorText = (page: import('@playwright/test').Page) =>
+  page.locator('.cm-line').evaluateAll((ls) => ls.map((l) => l.textContent ?? ''));
+
+test('free practice is closed for a new player', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('sandbox-open')).toBeDisabled();
+});
+
+test('free practice: learned commands only, no goal, no hints, nothing saved', async ({ page }) => {
+  // Chapters 0 and 1 only: h j k l, i, x and u are learned; w is not.
+  const upTo = LEVELS.findIndex((l) => l.chapter === 2);
+  await unlockLevels(page, upTo);
+  await page.goto('/');
+  await page.getByTestId('sandbox-open').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('hint-button')).toHaveCount(0);
+  await expect(page.getByTestId('target')).toHaveCount(0);
+  await expect(page.getByTestId('goal-progress')).toHaveText('No goal, no score');
+
+  await pressKeys(page, ['j', 'l', 'l']);
+  await expect(page.getByTestId('key-count')).toHaveText('3');
+  // Not learned yet: blocked, with the usual hint, and not counted.
+  await pressKeys(page, ['w']);
+  await expect(page.getByTestId('hint')).toContainText('w');
+  await expect(page.getByTestId('key-count')).toHaveText('3');
+  expect(await editorText(page)).toEqual(SANDBOX_TEXTS[0]);
+  // F4 shows no hints here.
+  await page.keyboard.press('F4');
+  await expect(page.getByTestId('hints')).toHaveCount(0);
+
+  await page.getByTestId('another-text').click();
+  await expect(page.locator('.cm-line').first()).toHaveText(SANDBOX_TEXTS[1]![0]!);
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+
+  await page.getByRole('button', { name: /Levels/ }).click();
+  const save = await readSave(page);
+  expect(save.records ?? []).toEqual([]);
+});
+
+test('free practice with every chapter: * # and the new text objects work', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/');
+  await page.getByTestId('sandbox-open').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  // "message" on the const line: * goes to its next use and # back. After #, n keeps going backward (and wraps).
+  await pressKeys(page, ['5', 'j', 'w', 'w', '*', '#', 'c', 'i', 'w', 'm', 's', 'g', '<Esc>', 'n', '.', 'n', '.']);
+  const text = await editorText(page);
+  expect(text.slice(5, 8)).toEqual(['  const msg = "Hello, " + name + "!";', '  console.log(msg);', '  return msg;']);
+  await pressKeys(page, ['k', 'k', 'f', '{', 'k', 'f', '(', 'c', 'i', '(', 'w', 'h', 'o', '<Esc>']);
+  expect((await editorText(page))[4]).toBe('function greet(who) {');
+  await pressKeys(page, ['j', 'j', 'j', 'j', 'd', 'i', '{']);
+  // Six keys after the last change, all counted; nothing finished the "level".
+  await expect(page.getByTestId('game')).toBeVisible();
+  await expect(page.getByTestId('result')).toHaveCount(0);
+});

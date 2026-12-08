@@ -250,6 +250,20 @@ export const en = {
     label: (round: number) => `#${round}`,
   },
 
+  sandbox: {
+    heading: 'Free practice',
+    help: 'Sample text and every command you have learned. No goal, no score, nothing saved.',
+    open: 'Practice freely',
+    locked: 'Finish the first level to open this.',
+    title: 'Free practice',
+    intro: [
+      'Try anything you have learned on this text. There is no goal and no score, and nothing is saved.',
+      '`u` undoes, F2 starts over, and "Another text" gives you a new sample.',
+    ],
+    status: 'No goal, no score',
+    another: 'Another text',
+  },
+
   account: {
     heading: 'Account',
     intro: 'Sign in to keep the same progress on every device. You can play without an account.',
@@ -446,6 +460,8 @@ export const en = {
       '%': 'jumps to the matching bracket',
       '/': 'jumps to the text you type after it (then Enter)',
       n: 'jumps to the next match of your last search',
+      '*': 'searches for the word under the cursor and jumps to its next use',
+      '#': 'searches for the word under the cursor and jumps back to its previous use',
       i: 'starts typing before the cursor',
       a: 'starts typing after the cursor',
       A: 'starts typing at the end of the line, wherever the cursor is',
@@ -470,6 +486,8 @@ export const en = {
       aw: 'means the word plus one space next to it',
       'i"': 'means the text inside the quotes around the cursor',
       'i(': 'means the text inside the brackets around the cursor',
+      'i{': 'means the text inside the curly braces around the cursor',
+      'i[': 'means the text inside the square brackets around the cursor',
       ip: 'means the block of lines around the cursor',
       '.': 'repeats your last change',
       q: 'records keys into a register: `qa` starts, `q` stops',

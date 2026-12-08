@@ -12,13 +12,13 @@ export type GateResult =
   | { ok: false; reason: 'insertKey' };
 
 const OPERATORS = new Set(['d', 'c', 'y']);
-const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n']);
+const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', '*', '#']);
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V']);
 /** Keys that act on a Visual selection at once (no motion after them). */
 const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
 /** Visual keys that start typing. */
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
-const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(' };
+const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[' };
 
 /**
  * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,

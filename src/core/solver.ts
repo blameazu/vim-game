@@ -8,7 +8,7 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);
@@ -46,11 +46,12 @@ export function solveShortest(
   const counts = A.has('count');
   const useFind = A.has(';') || A.has(',');
   const useSearch = A.has('n');
+  const searchKey = (s: CursorState) => (useSearch ? `${s.lastSearch ?? ''}${s.searchBack ? '<' : '>'}${s.searchIgnoreCase ? 'i' : ''}` : '');
   const maxStates = opts.maxStates ?? 400_000;
   const docChars = [...new Set(lines.join(''))];
 
   const keyOf = (s: CursorState, goal: number) =>
-    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${useSearch ? s.lastSearch ?? '' : ''},${goal}`;
+    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${searchKey(s)},${goal}`;
 
   // Each edge carries the state it leads to, so no motion is computed twice.
   type Edge = { cmd: MotionCommand; ns: CursorState };

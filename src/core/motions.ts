@@ -29,13 +29,17 @@ export interface CursorState {
   lastHPos: number;
   lastMotion: LastMotion;
   lastFind: CharSearch;
-  /** Last `/` search pattern, or null. */
+  /** Last search pattern (`/`, `*` or `#`), or null. */
   lastSearch: string | null;
+  /** `#` searches backward, and `n` then keeps going backward. */
+  searchBack: boolean;
+  /** `*` and `#` ignore case; `/` uses smartcase. */
+  searchIgnoreCase: boolean;
 }
 
 export type MotionName =
   | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '0' | '^' | '$'
-  | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n';
+  | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n' | '*' | '#';
 
 export interface MotionCommand {
   motion: MotionName;
@@ -50,7 +54,7 @@ export interface MotionCommand {
 export const NO_FIND: CharSearch = { forward: true, increment: 0, char: '' };
 
 export function initialCursor(pos: Pos): CursorState {
-  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none', lastFind: NO_FIND, lastSearch: null };
+  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none', lastFind: NO_FIND, lastSearch: null, searchBack: false, searchIgnoreCase: false };
 }
 
 // Same definition codemirror-vim uses for CodeMirror.isWordChar.
@@ -210,10 +214,10 @@ function fromOffset(lines: readonly string[], offset: number): Pos {
   return { line: last, ch: lines[last]!.length };
 }
 
-/** codemirror-vim uses smartcase: a pattern with no capital letters ignores case. */
-function makeRegExp(pattern: string): RegExp | null {
+/** codemirror-vim uses smartcase for `/`: a pattern with no capital letters ignores case. `*` and `#` always ignore case. */
+function makeRegExp(pattern: string, ignoreCase = false): RegExp | null {
   try {
-    return new RegExp(pattern, /^[^A-Z]*$/.test(pattern) ? 'gim' : 'gm');
+    return new RegExp(pattern, ignoreCase || /^[^A-Z]*$/.test(pattern) ? 'gim' : 'gm');
   } catch {
     return null;
   }
@@ -231,9 +235,60 @@ function matchFrom(doc: string, re: RegExp, from: number): [number, number] | nu
   return null;
 }
 
-/** codemirror-vim's findNext, forward only. */
-function searchForward(lines: readonly string[], head: Pos, pattern: string, repeat: number): Pos | null {
-  const re = makeRegExp(pattern);
+/** The word `*` and `#` search for (codemirror-vim's expandWordUnderCursor): the keyword at or after the cursor on its line, else the non-blank run there. */
+export function wordUnderCursor(text: string, ch: number): { start: number; word: string; keyword: boolean } | null {
+  for (const keyword of [true, false]) {
+    const seek = keyword ? isWordChar : (c: string) => c !== '' && !/\s/.test(c);
+    let idx = ch;
+    while (!seek(text.charAt(idx))) {
+      idx++;
+      if (idx >= text.length) break;
+    }
+    if (idx >= text.length) continue;
+    const test = keyword ? isWordChar : isWordChar(text.charAt(idx)) ? isWordChar : isPunct;
+    let start = idx;
+    let end = idx;
+    while (start >= 0 && test(text.charAt(start))) start--;
+    start++;
+    while (end < text.length && test(text.charAt(end))) end++;
+    return { start, word: text.slice(start, end), keyword };
+  }
+  return null;
+}
+
+// codemirror-vim's escapeRegex (it leaves `^` alone; its `\-` is undone in src/editor/vimSetup.ts).
+const escapeRegex = (s: string) => s.replace(/[.?*+$[\]/\\(){}|]/g, '\\$&');
+
+/** codemirror-vim's findNext backward: the last match starting before the cursor, wrapping to the end. */
+function searchBackward(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase: boolean): Pos | null {
+  const re = makeRegExp(pattern, ignoreCase);
+  if (!re) return null;
+  const doc = lines.join('\n');
+  // codemirror-vim searches the text cut off at the cursor: a match must end
+  // before it, and the cut counts as the end of the text (for \b and $).
+  const lastBefore = (limit: number): number | null => {
+    const part = doc.slice(0, limit);
+    let last: number | null = null;
+    for (let at = 0; at <= part.length; ) {
+      const m = matchFrom(part, re, at);
+      if (!m) break;
+      last = m[0];
+      at = Math.max(m[1], m[0] + 1);
+    }
+    return last;
+  };
+  let pos = toOffset(lines, head);
+  for (let i = 0; i < repeat; i++) {
+    const found = lastBefore(pos) ?? lastBefore(doc.length);
+    if (found === null) return null;
+    pos = found;
+  }
+  return fromOffset(lines, pos);
+}
+
+/** codemirror-vim's findNext, forward. */
+function searchForward(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase = false): Pos | null {
+  const re = makeRegExp(pattern, ignoreCase);
   if (!re) return null;
   const doc = lines.join('\n');
   const pos = toOffset(lines, head);
@@ -267,7 +322,7 @@ export function isSticky(s: CursorState): boolean {
 export function applyMotion(lines: readonly string[], s: CursorState, cmd: MotionCommand): CursorState {
   const head: Pos = { line: s.line, ch: s.ch };
   const repeat = cmd.count ?? 1;
-  let { lastHPos, lastFind, lastSearch } = s;
+  let { lastHPos, lastFind, lastSearch, searchBack, searchIgnoreCase } = s;
   let lastMotion: LastMotion = 'other';
   let next: Pos | null;
   const text = lines[head.line]!;
@@ -361,15 +416,34 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
     }
     case '/':
     case 'n': {
-      const pattern = cmd.motion === '/' ? cmd.pattern ?? '' : lastSearch;
-      if (cmd.motion === '/') lastSearch = pattern || lastSearch;
-      next = pattern ? searchForward(lines, head, pattern, repeat) : null;
+      if (cmd.motion === '/' && cmd.pattern) {
+        lastSearch = cmd.pattern;
+        searchBack = false;
+        searchIgnoreCase = false;
+      }
+      const pattern = cmd.motion === '/' ? cmd.pattern || lastSearch : lastSearch;
+      next = !pattern ? null : searchBack ? searchBackward(lines, head, pattern, repeat, searchIgnoreCase) : searchForward(lines, head, pattern, repeat, searchIgnoreCase);
+      break;
+    }
+    case '*':
+    case '#': {
+      // Search the word under (or after) the cursor, as a whole word, ignoring case.
+      const w = wordUnderCursor(text, head.ch);
+      if (!w) {
+        next = null;
+        break;
+      }
+      lastSearch = w.keyword ? `\\b${w.word}\\b` : escapeRegex(w.word);
+      searchBack = cmd.motion === '#';
+      searchIgnoreCase = true;
+      const from = { line: head.line, ch: w.start };
+      next = searchBack ? searchBackward(lines, from, lastSearch, repeat, true) : searchForward(lines, from, lastSearch, repeat, true);
       break;
     }
   }
-  if (!next) return { ...s, lastHPos, lastMotion, lastFind, lastSearch };
+  if (!next) return { ...s, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase };
   const p = clip(lines, next);
-  return { line: p.line, ch: p.ch, lastHPos, lastMotion, lastFind, lastSearch };
+  return { line: p.line, ch: p.ch, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase };
 }
 
 /** Result of feeding keys to the motion parser. */
@@ -380,7 +454,7 @@ export type ParseResult =
 
 const SINGLE: Record<string, MotionName> = {
   h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', W: 'W', B: 'B', E: 'E', '0': '0', '^': '^', $: '$',
-  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n',
+  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#',
 };
 
 /** Parse a (partial) motion command: [count] motion. */

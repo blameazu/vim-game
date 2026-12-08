@@ -439,3 +439,128 @@ export const CH13: EditLevel[] = [
     hints: [L('Select from the quote before green to the space before "teal".'), L('`f";;` then `vjbbbhd`. Then `jVyp`.')],
   },
 ];
+
+// ---------- Chapter 14: search the word under the cursor (* #), more brackets (i{ i[) ----------
+
+const STAR = [...FIND, 'gg', 'G', '*', '#', 'n'];
+const st1 = [
+  'function report(items) {',
+  '  let total = 0;',
+  '  for (const item of items) {',
+  '    if (!item.ok) continue;',
+  '    total += item.price;',
+  '  }',
+  '  const totals = [total];',
+  '  log("sum", totals);',
+  '  return total;',
+  '}',
+];
+const st2 = [
+  '# The app config is read from app.json.',
+  'import json',
+  'import os',
+  '',
+  'HOME = os.path.expanduser("~")',
+  '',
+  'def load(path):',
+  '    with open(path) as f:',
+  '        return json.load(f)',
+  '',
+  'def save(path, data):',
+  '    with open(path, "w") as f:',
+  '        json.dump(data, f)',
+  '',
+  'config = load(HOME + "/app.json")',
+  'config["debug"] = False',
+  'save(HOME + "/app.json", config)',
+];
+const st3 = ['const config = { debug: true, level: 3 };', 'const ports = [8080, 8081, 8082];'];
+const st4 = ['let count = 0;', 'for (const x of list) {', '  if (x.ok) count += 1;', '}', 'print(count, counter);'];
+
+export const CH14_MOVES: MoveLevel[] = [
+  {
+    kind: 'move',
+    id: 'star',
+    version: 1,
+    chapter: 14,
+    title: L('Find the next use'),
+    intro: [
+      L('`*` searches for the word under the cursor and jumps to the next place it is used.'),
+      L('It matches whole words only: on "total" it skips "totals". Then `n` keeps going.'),
+    ],
+    newCommands: [cmd('*', 'search for the word under the cursor, forward')],
+    text: st1,
+    start: at(st1, 1, 'total'),
+    goals: [at(st1, 4, 'total'), at(st1, 6, '[total', 0, 1), at(st1, 8, 'total')],
+    allowed: STAR,
+    recommended: { keys: keys('*nn'), reason: L('You never type the word: * takes it from under the cursor, and n visits every use in order.') },
+    best: proven('*nn'),
+    hints: [L('Every target is the word "total", the one under the cursor.'), L('Press `*`, then `n`.')],
+  },
+  {
+    kind: 'move',
+    id: 'hash',
+    version: 1,
+    chapter: 14,
+    title: L('Where was it used before?'),
+    intro: [
+      L('`#` is `*` backward: it jumps to the previous use of the word under the cursor.'),
+      L('After `#`, `n` keeps going backward too.'),
+    ],
+    newCommands: [cmd('#', 'search for the word under the cursor, backward')],
+    text: st2,
+    start: at(st2, 16, 'config'),
+    goals: [at(st2, 14, 'config'), at(st2, 4, 'HOME')],
+    allowed: STAR,
+    recommended: {
+      keys: keys('#nfH#'),
+      reason: L('# and n walk back through the uses of config without scrolling. On HOME, # jumps straight to where it was set.'),
+    },
+    best: proven('*nfH#'),
+    hints: [L('The first target is two uses of config back.'), L('`#` then `n`. Then `fH` and `#` again.')],
+  },
+];
+
+export const CH14_EDITS: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'inner-brackets',
+    version: 1,
+    chapter: 14,
+    title: L('Inside any brackets'),
+    intro: [
+      L('`i{` is the text inside curly braces, and `i[` the text inside square brackets.'),
+      L('Like `i(`, they work from anywhere between the brackets: `di{` empties an object, `ci[` replaces a list.'),
+    ],
+    newCommands: [cmd('i{', 'inside { }, after d, c, y or v'), cmd('i[', 'inside [ ], after d, c, y or v')],
+    text: st3,
+    start: { line: 0, ch: 0 },
+    target: ['const config = {};', 'const ports = [3000];'],
+    allowed: [...FIND, 'gg', 'G', 'i', 'x', 'u', 'd', 'c', 'iw', 'i(', 'i{', 'i['],
+    recommended: {
+      keys: keys('fddi{jci[3000<Esc>'),
+      reason: L('You do not have to find where the brackets start or end: from any place inside, i{ and i[ take everything between them.'),
+    },
+    best: known('fddi{jci[3000<Esc>'),
+    hints: [L('Get inside the braces, empty them, then go down into the list.'), L('`fd` then `di{`. Then `j` and `ci[`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'rename-challenge',
+    version: 1,
+    chapter: 14,
+    title: L('Rename it everywhere'),
+    intro: [L('Challenge: rename the variable count to done. Leave "counter" alone.')],
+    newCommands: [],
+    text: st4,
+    start: at(st4, 0, 'count'),
+    target: ['let done = 0;', 'for (const x of list) {', '  if (x.ok) done += 1;', '}', 'print(done, counter);'],
+    allowed: [...STAR, 'i', 'a', 'x', 'u', 'd', 'c', 'iw', '.'],
+    recommended: {
+      keys: keys('*ciwdone<Esc>n.n.'),
+      reason: L('* searches for count as a whole word, so counter is never a match. Change one, then n and . for each of the others: n even wraps around to the first line.'),
+    },
+    best: known('*ciwdone<Esc>n.n.'),
+    hints: [L('Search for count first, then change it, then repeat.'), L('`*`, `ciwdone` and Esc. Then `n.` twice.')],
+  },
+];

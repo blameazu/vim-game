@@ -51,7 +51,7 @@ GitHub repo → Settings → Secrets and variables → Actions → **Variables**
 - Name：`API_URL`
 - Value：上一步的網址（結尾不要加 `/`）
 
-然後到 Actions 重新執行最新一次的「Test and deploy」，或 push 任何一個 commit。之後遊戲首頁會出現「帳號」和「回饋」。
+然後到 Actions 重新執行最新一次的「Test and deploy」，或 push 任何一個 commit。之後遊戲上方會出現「排行榜」，「個人」頁會有帳號和回饋。
 
 ## 讀取回饋
 
@@ -66,11 +66,14 @@ $h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
 
 改了 `server/` 之後，在 `server/` 執行 `npx wrangler deploy`。資料表有變動時，先執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表）。
 
+階段 9 加了排行榜的 `scores` 和 `progress` 兩張表，所以這次更新要先跑 `d1 execute` 再 `wrangler deploy`。
+
 ## 存了哪些資料
 
 - 帳號：使用者名稱、密碼的雜湊、復原碼的雜湊、登入工作階段的雜湊。沒有 email。
 - 進度：和遊戲「匯出進度」的檔案相同的 JSON。
 - 回饋：內容、類型、時間、關卡、語言、瀏覽器；登入時會連到帳號。
+- 排行榜：每關最佳成績（鍵數、是否驗證、時間）和破關進度，連同使用者名稱公開顯示。
 - 防濫用：IP 和時間，只保留一天。
 
-玩家刪除帳號時，帳號、進度和工作階段都會刪除。回饋不會刪除，但不再連到任何帳號。
+玩家刪除帳號時，帳號、進度、排行榜成績和工作階段都會刪除。回饋不會刪除，但不再連到任何帳號。

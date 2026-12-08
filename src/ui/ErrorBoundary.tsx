@@ -6,11 +6,16 @@ interface State {
 }
 
 /** Shows a calm message with a reload button instead of a blank page. Progress is safe in localStorage. */
-export class ErrorBoundary extends Component<{ children: ReactNode; onHome: () => void }, State> {
+export class ErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; page: string }, State> {
   state: State = { failed: false };
 
   static getDerivedStateFromError(): State {
     return { failed: true };
+  }
+
+  // Going home may happen later (history.back is async), so try again only once the page has changed.
+  componentDidUpdate(prev: { page: string }) {
+    if (this.state.failed && prev.page !== this.props.page) this.setState({ failed: false });
   }
 
   render() {
@@ -27,10 +32,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onHome: () =
           <button
             type="button"
             className="btn"
-            onClick={() => {
-              this.setState({ failed: false });
-              this.props.onHome();
-            }}
+            onClick={() => this.props.onHome()}
           >
             {t.home}
           </button>

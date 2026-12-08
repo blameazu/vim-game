@@ -250,6 +250,52 @@ export const en = {
     label: (round: number) => `#${round}`,
   },
 
+  nav: {
+    label: 'Pages',
+    levels: 'Levels',
+    map: 'Map',
+    leaderboard: 'Leaderboard',
+    profile: 'Profile',
+  },
+
+  profile: {
+    heading: 'Profile',
+    noServer: 'Accounts are not available in this version of the game. Your progress is saved in this browser.',
+  },
+
+  map: {
+    heading: 'Map',
+    help: 'One stop per chapter. Pick a stop to play its next level.',
+    allDone: 'You finished the whole path. Daily puzzles, kata and review keep going.',
+    progress: (done: number, total: number, stars: number, maxStars: number) => `${done}/${total} levels · ${stars}/${maxStars} stars`,
+    locked: 'locked',
+    you: 'You are here',
+    more: (n: number) => `and ${n} more`,
+  },
+
+  board: {
+    heading: 'Leaderboard',
+    public: 'Your username is shown here. Plays are sent when you sync.',
+    signInToJoin: 'Sign in on the Profile page to appear here.',
+    fewestKeys: 'Fewest keys',
+    pickLevel: 'Level:',
+    choose: 'Choose a level',
+    player: 'Player',
+    keys: 'Keys',
+    check: 'Check',
+    verified: 'checked',
+    unverified: 'not checked',
+    editNote: 'Editing levels cannot be replayed on the server yet, so their results are not checked.',
+    myPlace: (rank: number, keys: number) => `Your place: #${rank} with ${keys} keys.`,
+    furthest: 'Furthest along',
+    done: 'Levels',
+    furthestLevel: 'Furthest level',
+    empty: 'Nobody here yet.',
+    loading: 'Loading…',
+    offline: 'You are offline. The leaderboard needs a connection.',
+    error: 'Could not load the leaderboard. Try again later.',
+  },
+
   sandbox: {
     heading: 'Free practice',
     help: 'Sample text and every command you have learned. No goal, no score, nothing saved.',
@@ -271,7 +317,7 @@ export const en = {
     signUp: 'Create account',
     forgot: 'Forgot password',
     username: 'Username',
-    usernameHelp: '3 to 20 letters, digits or _',
+    usernameHelp: '3 to 20 letters, digits or _. Shown on the public leaderboard.',
     password: 'Password',
     passwordHelp: 'At least 8 characters. Do not reuse a password from another site.',
     newPassword: 'New password',

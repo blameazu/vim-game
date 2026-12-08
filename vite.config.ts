@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { copyFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -69,8 +70,26 @@ self.addEventListener('fetch', (event) => {
 `;
 }
 
+/**
+ * GitHub Pages has no server to send every page address to the game. It does
+ * serve 404.html for addresses it does not know, so that file is the game too.
+ */
+function notFoundPage(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'not-found-page',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      copyFileSync(join(outDir, 'index.html'), join(outDir, '404.html'));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), notFoundPage()],
   build: {
     rollupOptions: {
       output: {

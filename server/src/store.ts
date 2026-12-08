@@ -20,6 +20,40 @@ export interface Feedback {
   userId: number | null;
 }
 
+export interface Score {
+  level: string;
+  version: number;
+  keys: number;
+  verified: boolean;
+  at: number;
+}
+
+export interface BoardRow {
+  username: string;
+  keys: number;
+  verified: boolean;
+  at: number;
+}
+
+export interface ProgressRow {
+  username: string;
+  done: number;
+  furthest: number;
+}
+
+/** Is `a` a better play than `b`: a newer level version, fewer keys, or the same keys and verified. */
+export function better(a: Score, b: Score | undefined): boolean {
+  if (!b) return true;
+  if (a.version !== b.version) return a.version > b.version;
+  if (a.keys !== b.keys) return a.keys < b.keys;
+  return a.verified && !b.verified;
+}
+
+/** Board order: fewer keys, then verified first, then earlier. */
+export function boardOrder(a: Score, b: Score): number {
+  return a.keys - b.keys || Number(b.verified) - Number(a.verified) || a.at - b.at;
+}
+
 export interface Store {
   /** Returns null when the username is taken. */
   createUser(username: string, pass: string, recovery: string, now: number): Promise<number | null>;
@@ -47,6 +81,18 @@ export interface Store {
 
   /** Count a hit for a rate limit and return how many there were since `from` (this one included). */
   hit(key: string, now: number, from: number): Promise<number>;
+
+  /** A player's best plays, one per level. */
+  scores(userId: number): Promise<Score[]>;
+  /** Store a play if it is better than the player's current one (see `better`). */
+  putScore(userId: number, s: Score): Promise<boolean>;
+  /** The best plays of one level version, in board order. */
+  levelBoard(level: string, version: number, limit: number): Promise<BoardRow[]>;
+  /** How many plays of this level version rank before this one. */
+  rankBefore(level: string, version: number, s: Score): Promise<number>;
+  setProgress(userId: number, done: number, furthest: number, now: number): Promise<void>;
+  /** Most levels first, then furthest, then whoever got there first. */
+  progressBoard(limit: number): Promise<ProgressRow[]>;
 }
 
 export class MemoryStore implements Store {
@@ -54,6 +100,8 @@ export class MemoryStore implements Store {
   private sessions = new Map<string, { userId: number; expires: number }>();
   private saves = new Map<number, { data: string; version: number }>();
   private hits: { key: string; at: number }[] = [];
+  private scoreRows = new Map<number, Map<string, Score>>();
+  private progress = new Map<number, { done: number; furthest: number; updated: number }>();
   readonly feedback: (Feedback & { id: number })[] = [];
   private nextId = 1;
 
@@ -80,6 +128,8 @@ export class MemoryStore implements Store {
   async deleteUser(id: number) {
     this.users.delete(id);
     this.saves.delete(id);
+    this.scoreRows.delete(id);
+    this.progress.delete(id);
     // Feedback stays, but no longer points to the player.
     for (const f of this.feedback) if (f.userId === id) f.userId = null;
     for (const [t, s] of this.sessions) if (s.userId === id) this.sessions.delete(t);
@@ -121,6 +171,42 @@ export class MemoryStore implements Store {
     this.hits.push({ key, at: now });
     return this.hits.filter((h) => h.key === key && h.at >= from).length;
   }
+  async scores(userId: number) {
+    return [...(this.scoreRows.get(userId)?.values() ?? [])];
+  }
+  async putScore(userId: number, s: Score) {
+    const mine = this.scoreRows.get(userId) ?? new Map<string, Score>();
+    this.scoreRows.set(userId, mine);
+    if (!better(s, mine.get(s.level))) return false;
+    mine.set(s.level, s);
+    return true;
+  }
+  private ranked(level: string, version: number) {
+    return [...this.scoreRows.entries()]
+      .flatMap(([userId, m]) => {
+        const s = m.get(level);
+        return s && s.version === version ? [{ userId, ...s }] : [];
+      })
+      .sort(boardOrder);
+  }
+  async levelBoard(level: string, version: number, limit: number) {
+    return this.ranked(level, version)
+      .slice(0, limit)
+      .map((s) => ({ username: this.users.get(s.userId)?.username ?? '?', keys: s.keys, verified: s.verified, at: s.at }));
+  }
+  async rankBefore(level: string, version: number, s: Score) {
+    return this.ranked(level, version).filter((o) => boardOrder(o, s) < 0).length;
+  }
+  async setProgress(userId: number, done: number, furthest: number, now: number) {
+    this.progress.set(userId, { done, furthest, updated: now });
+  }
+  async progressBoard(limit: number) {
+    return [...this.progress.entries()]
+      .filter(([id, p]) => this.users.has(id) && p.done > 0)
+      .sort(([, a], [, b]) => b.done - a.done || b.furthest - a.furthest || a.updated - b.updated)
+      .slice(0, limit)
+      .map(([id, p]) => ({ username: this.users.get(id)!.username, done: p.done, furthest: p.furthest }));
+  }
   /** For tests: how many sessions a user has. */
   sessionCount(userId: number) {
     return [...this.sessions.values()].filter((s) => s.userId === userId).length;
@@ -149,6 +235,15 @@ interface FeedbackRow {
   agent: string | null;
   user_id: number | null;
 }
+
+interface ScoreRow {
+  level: string;
+  version: number;
+  keys: number;
+  verified: number;
+  at: number;
+}
+const toScore = (r: ScoreRow): Score => ({ level: r.level, version: r.version, keys: r.keys, verified: r.verified === 1, at: r.at });
 
 interface UserRow {
   id: number;
@@ -189,6 +284,8 @@ export class D1Store implements Store {
     await this.db.batch([
       this.db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
       this.db.prepare('DELETE FROM saves WHERE user_id = ?').bind(id),
+      this.db.prepare('DELETE FROM scores WHERE user_id = ?').bind(id),
+      this.db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
       this.db.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').bind(id),
       this.db.prepare('DELETE FROM users WHERE id = ?').bind(id),
     ]);
@@ -232,6 +329,65 @@ export class D1Store implements Store {
   async listFeedback(limit: number) {
     const r = await this.db.prepare('SELECT * FROM feedback ORDER BY id DESC LIMIT ?').bind(limit).all<FeedbackRow>();
     return r.results.map((x) => ({ id: x.id, at: x.at, kind: x.kind, message: x.message, level: x.level, lang: x.lang, agent: x.agent, userId: x.user_id }));
+  }
+  async scores(userId: number) {
+    const r = await this.db.prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ?').bind(userId).all<ScoreRow>();
+    return r.results.map(toScore);
+  }
+  async putScore(userId: number, s: Score) {
+    const cur = await this.db
+      .prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ? AND level = ?')
+      .bind(userId, s.level)
+      .first<ScoreRow>();
+    if (!better(s, cur ? toScore(cur) : undefined)) return false;
+    await this.db
+      .prepare(
+        'INSERT INTO scores (user_id, level, version, keys, verified, at) VALUES (?, ?, ?, ?, ?, ?) ' +
+          'ON CONFLICT(user_id, level) DO UPDATE SET version = excluded.version, keys = excluded.keys, verified = excluded.verified, at = excluded.at',
+      )
+      .bind(userId, s.level, s.version, s.keys, s.verified ? 1 : 0, s.at)
+      .run();
+    return true;
+  }
+  async levelBoard(level: string, version: number, limit: number) {
+    const r = await this.db
+      .prepare(
+        'SELECT u.username, s.keys, s.verified, s.at FROM scores s JOIN users u ON u.id = s.user_id ' +
+          'WHERE s.level = ? AND s.version = ? ORDER BY s.keys, s.verified DESC, s.at LIMIT ?',
+      )
+      .bind(level, version, limit)
+      .all<{ username: string; keys: number; verified: number; at: number }>();
+    return r.results.map((x) => ({ username: x.username, keys: x.keys, verified: x.verified === 1, at: x.at }));
+  }
+  async rankBefore(level: string, version: number, s: Score) {
+    const v = s.verified ? 1 : 0;
+    const r = await this.db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM scores WHERE level = ? AND version = ? AND ' +
+          '(keys < ? OR (keys = ? AND verified > ?) OR (keys = ? AND verified = ? AND at < ?))',
+      )
+      .bind(level, version, s.keys, s.keys, v, s.keys, v, s.at)
+      .first<{ n: number }>();
+    return r?.n ?? 0;
+  }
+  async setProgress(userId: number, done: number, furthest: number, now: number) {
+    await this.db
+      .prepare(
+        'INSERT INTO progress (user_id, done, furthest, updated) VALUES (?, ?, ?, ?) ' +
+          'ON CONFLICT(user_id) DO UPDATE SET done = excluded.done, furthest = excluded.furthest, updated = excluded.updated',
+      )
+      .bind(userId, done, furthest, now)
+      .run();
+  }
+  async progressBoard(limit: number) {
+    const r = await this.db
+      .prepare(
+        'SELECT u.username, p.done, p.furthest FROM progress p JOIN users u ON u.id = p.user_id ' +
+          'WHERE p.done > 0 ORDER BY p.done DESC, p.furthest DESC, p.updated LIMIT ?',
+      )
+      .bind(limit)
+      .all<ProgressRow>();
+    return r.results;
   }
   async hit(key: string, now: number, from: number) {
     // Now and then, forget old hits of every key.

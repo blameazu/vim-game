@@ -1,4 +1,4 @@
-import { test, expect, pressKeys, readSave } from './fixtures';
+import { test, expect, clickLevel, pressKeys, readSave } from './fixtures';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../src/levels';
 
@@ -22,18 +22,21 @@ test('installs as an app and keeps working offline, with progress kept', async (
 
   // Play the first level online.
   const first = LEVELS[0]!;
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
 
   // Offline: reload, the game still loads, progress is there, and a level can be played.
   await context.setOffline(true);
+  // A reload keeps the result page, from the cache.
   await page.reload();
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.getByTestId('nav-select').click();
   await expect(page.getByTestId('level-select')).toBeVisible();
   await expect(page.getByTestId(`level-${first.id}`).locator('[data-stars]')).toHaveAttribute('data-stars', '3');
   const second = LEVELS[1]!;
-  await page.getByTestId(`level-${second.id}`).click();
+  await clickLevel(page, `level-${second.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, second.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -49,7 +52,7 @@ test('a new version replaces the old cache and keeps progress', async ({ page })
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   const first = LEVELS[0]!;
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -67,7 +70,18 @@ test('a new version replaces the old cache and keeps progress', async ({ page })
     writeFileSync(swPath, original);
   }
 
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByTestId(`level-${first.id}`).locator('[data-stars]')).toHaveAttribute('data-stars', '3');
   expect((await readSave(page)).records).toHaveLength(1);
+});
+
+test('without a server address there is no leaderboard and no other players', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('nav-map')).toBeVisible();
+  await expect(page.getByTestId('nav-leaderboard')).toHaveCount(0);
+  await page.goto('/leaderboard');
+  await expect(page.getByTestId('leaderboard')).toContainText('Accounts are not available');
+  await page.goto('/map');
+  await expect(page.getByTestId('map')).toBeVisible();
+  await expect(page.locator('[data-testid^="map-players-"]')).toHaveCount(0);
 });

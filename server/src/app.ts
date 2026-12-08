@@ -1,4 +1,7 @@
-import type { Store } from './store';
+import type { Score, Store } from './store';
+import { LEVELS } from '../../src/levels';
+import { checkScore } from '../../src/core/verify';
+import type { Level } from '../../src/core/types';
 import { hashSecret, newRecoveryCode, newToken, normalizeCode, sha256, verifySecret } from './crypto';
 
 /**
@@ -30,7 +33,16 @@ export const LIMITS = {
   loginsPer15Min: 30,
   feedbackPerHour: 5,
   feedbackChars: 2000,
+  /** Score uploads per player per hour, plays per upload, and upload size. */
+  scoresPerHour: 60,
+  scoresPerRequest: 100,
+  scoreBytes: 200_000,
+  boardSize: 20,
+  progressSize: 100,
 } as const;
+
+/** Only the main path is ranked: everyone plays the same levels in the same order. */
+const MAIN = new Map<string, { level: Level; index: number }>(LEVELS.map((level, index) => [level.id, { level, index }]));
 
 const DAY = 86_400_000;
 export const USERNAME = /^[a-z0-9_]{3,20}$/;
@@ -106,7 +118,12 @@ export async function handle(req: Request, store: Store, config: Config): Promis
         const s = await api.putSave(req);
         return json(200, s, { ETag: `"${s.version}"` });
       }
+      case 'POST /scores':
+        return json(200, await api.postScores(req));
+      case 'GET /leaderboard':
+        return json(200, await api.progressBoard(req));
       default:
+        if (route.startsWith('GET /leaderboard/')) return json(200, await api.levelBoard(req, decodeURIComponent(route.slice('GET /leaderboard/'.length))));
         return json(404, { error: 'notFound' });
     }
   } catch (e) {
@@ -268,6 +285,86 @@ class Api {
     const admin = this.config.adminToken;
     if (!admin || !m || (await sha256(m[1]!)) !== (await sha256(admin))) fail(401, 'unauthorized');
     return { feedback: await this.store.listFeedback(200) };
+  }
+
+  /** The signed-in user, or null (boards work without an account). */
+  private async maybeUser(req: Request): Promise<number | null> {
+    if (!req.headers.get('Authorization')) return null;
+    return this.auth(req).then((a) => a.userId, () => null);
+  }
+
+  /**
+   * Finished plays of main levels: `{ scores: [{ level, version, keys: string[] }] }`.
+   * Movement levels are replayed here; editing levels are kept as unverified.
+   * Each player keeps their best play per level.
+   */
+  async postScores(req: Request) {
+    const { userId } = await this.auth(req);
+    const n = await this.store.hit(`scores|${userId}`, this.now, this.now - 60 * 60_000);
+    if (n > LIMITS.scoresPerHour) fail(429, 'rateLimited');
+    let b: Json;
+    try {
+      b = JSON.parse(await readText(req, LIMITS.scoreBytes)) as Json;
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      return fail(400, 'badRequest');
+    }
+    const list = b && Array.isArray(b.scores) ? (b.scores as unknown[]) : fail(400, 'badRequest');
+    if (list.length > LIMITS.scoresPerRequest) fail(400, 'tooMany');
+    const result = { verified: [] as string[], unverified: [] as string[], rejected: [] as string[], old: [] as string[] };
+    for (const item of list) {
+      const x = (item && typeof item === 'object' ? item : {}) as Json;
+      const id = typeof x.level === 'string' ? x.level : '';
+      const main = MAIN.get(id);
+      const keys = Array.isArray(x.keys) && x.keys.every((k) => typeof k === 'string') ? (x.keys as string[]) : null;
+      if (!main || !keys) {
+        result.rejected.push(id);
+        continue;
+      }
+      // A play of an older version of the level is not ranked.
+      if (x.version !== main.level.version) {
+        result.old.push(id);
+        continue;
+      }
+      const check = checkScore(main.level, keys);
+      if (check === 'rejected') {
+        result.rejected.push(id);
+        continue;
+      }
+      await this.store.putScore(userId, { level: id, version: main.level.version, keys: keys.length, verified: check === 'verified', at: this.now });
+      result[check].push(id);
+    }
+    // Progress counts every finished main level, whatever its version.
+    const mine = (await this.store.scores(userId)).filter((s) => MAIN.has(s.level));
+    const furthest = Math.max(-1, ...mine.map((s) => MAIN.get(s.level)!.index));
+    await this.store.setProgress(userId, mine.length, furthest, this.now);
+    return result;
+  }
+
+  /** The fewest-keys board of one main level, and the player's own place. */
+  async levelBoard(req: Request, id: string) {
+    const main = MAIN.get(id) ?? fail(404, 'notFound');
+    const version = main.level.version;
+    const rows = await this.store.levelBoard(id, version, LIMITS.boardSize);
+    const userId = await this.maybeUser(req);
+    let me: (Score & { rank: number }) | null = null;
+    if (userId !== null) {
+      const s = (await this.store.scores(userId)).find((x) => x.level === id && x.version === version);
+      if (s) me = { ...s, rank: (await this.store.rankBefore(id, version, s)) + 1 };
+    }
+    return { level: id, version, rows, me };
+  }
+
+  /** Who got furthest along the main path. */
+  async progressBoard(req: Request) {
+    const rows = await this.store.progressBoard(LIMITS.progressSize);
+    const userId = await this.maybeUser(req);
+    const user = userId === null ? null : await this.store.userById(userId);
+    return {
+      total: LEVELS.length,
+      rows: rows.map((r) => ({ username: r.username, done: r.done, furthest: LEVELS[r.furthest]?.id ?? null })),
+      me: user?.username ?? null,
+    };
   }
 
   async getSave(req: Request) {

@@ -248,6 +248,52 @@ export const zhTW: Strings = {
     label: (round: number) => `#${round}`,
   },
 
+  nav: {
+    label: '頁面',
+    levels: '關卡',
+    map: '地圖',
+    leaderboard: '排行榜',
+    profile: '個人',
+  },
+
+  profile: {
+    heading: '個人',
+    noServer: '這個版本的遊戲沒有帳號功能。進度存在這個瀏覽器裡。',
+  },
+
+  map: {
+    heading: '地圖',
+    help: '每一章是一站。選一站就會開始那一章的下一關。',
+    allDone: '整條路線都完成了。每日題、型和複習會繼續更新。',
+    progress: (done: number, total: number, stars: number, maxStars: number) => `${done}/${total} 關 · ${stars}/${maxStars} 星`,
+    locked: '未開放',
+    you: '你在這裡',
+    more: (n: number) => `等 ${n} 人`,
+  },
+
+  board: {
+    heading: '排行榜',
+    public: '這裡會顯示你的使用者名稱。同步時會上傳成績。',
+    signInToJoin: '到「個人」頁登入後，就會出現在這裡。',
+    fewestKeys: '最少鍵數',
+    pickLevel: '關卡：',
+    choose: '選一關',
+    player: '玩家',
+    keys: '鍵數',
+    check: '驗證',
+    verified: '已驗證',
+    unverified: '未驗證',
+    editNote: '伺服器還不能重播編輯關，所以編輯關的成績沒有驗證。',
+    myPlace: (rank: number, keys: number) => `你的名次：第 ${rank} 名，${keys} 鍵。`,
+    furthest: '破關進度',
+    done: '關卡數',
+    furthestLevel: '最遠的關卡',
+    empty: '還沒有人上榜。',
+    loading: '載入中…',
+    offline: '目前離線。排行榜需要網路。',
+    error: '排行榜載入失敗，請稍後再試。',
+  },
+
   sandbox: {
     heading: '自由練習',
     help: '範例文字加上你學過的所有指令。沒有目標、不計分、不存紀錄。',
@@ -269,7 +315,7 @@ export const zhTW: Strings = {
     signUp: '註冊',
     forgot: '忘記密碼',
     username: '使用者名稱',
-    usernameHelp: '3 到 20 個英文小寫、數字或 _',
+    usernameHelp: '3 到 20 個英文小寫、數字或 _。會公開顯示在排行榜上。',
     password: '密碼',
     passwordHelp: '至少 8 個字。請不要用其他網站的密碼。',
     newPassword: '新密碼',

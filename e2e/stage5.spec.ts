@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave, settle } from './fixtures';
+import { test, expect, clickLevel, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { kataSeeds, makeKata, type KataSetId } from '../src/levels/kata';
 import { STORAGE_KEY } from '../src/core/storage';
@@ -26,7 +26,7 @@ async function seed_(page: Page, save: unknown) {
 }
 
 async function playLevel(page: Page, index: number) {
-  await page.getByTestId(`level-${LEVELS[index]!.id}`).click();
+  await clickLevel(page, `level-${LEVELS[index]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, LEVELS[index]!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -262,7 +262,7 @@ test('the ghost is off by default, follows the best finish when on, and stays on
   };
   await seed_(page, { version: 4, records: [record], best, personalBest: {}, review: {}, growth: {} });
   await page.goto('/');
-  await page.getByTestId(`level-${level.id}`).click();
+  await clickLevel(page, `level-${level.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   const toggle = page.getByTestId('ghost-toggle');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -291,7 +291,7 @@ test('the ghost is off by default, follows the best finish when on, and stays on
 
   // The choice is a setting: still on after a reload and a restart.
   await page.reload();
-  await page.getByTestId(`level-${level.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('ghost-toggle')).toHaveAttribute('aria-pressed', 'true');
   expect(await ghostPos()).toEqual(level.start);
   await page.getByTestId('ghost-toggle').click();
@@ -299,7 +299,7 @@ test('the ghost is off by default, follows the best finish when on, and stays on
 
   // A level never finished has no ghost to show.
   await page.getByRole('button', { name: /Levels/ }).click();
-  await page.getByTestId(`level-${LEVELS[idx + 1]!.id}`).click();
+  await clickLevel(page, `level-${LEVELS[idx + 1]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('ghost-toggle')).toHaveCount(0);
 });

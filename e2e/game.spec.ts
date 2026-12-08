@@ -1,4 +1,4 @@
-import { test, expect, pressKeys, unlockLevels, openLevel, readSave } from './fixtures';
+import { test, expect, clickLevel, pressKeys, unlockLevels, openLevel, readSave } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 const idx = (id: string) => LEVELS.findIndex((l) => l.id === id);
@@ -90,11 +90,11 @@ test('coach explains a wasteful path; keyboard retry and next level work', async
 test('progress is saved and unlocks the next level after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeDisabled();
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeEnabled();
   await expect(page.getByTestId(`level-${first.id}`).locator('[data-stars]')).toHaveAttribute('data-stars', '3');
 });
@@ -109,7 +109,7 @@ test('the game still works when localStorage is blocked', async ({ page }) => {
   });
   await page.goto('/');
   await expect(page.getByText('Progress cannot be saved')).toBeVisible();
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -205,7 +205,7 @@ test('beating the best known path is congratulated and saved as a personal best'
 
 test('export, import and reset progress (with confirmation)', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -287,13 +287,12 @@ test('if a screen cannot load (old files after an update), the game reloads once
   await page.route('**/src/ui/GameScreen.tsx*', (route) => route.fulfill({ status: 404, body: 'gone' }));
   await page.goto('/');
   const first = LEVELS[0]!;
-  // First failure: reload to pick up the new version (back on the home screen).
+  // First failure: reload to pick up the new version (the address keeps the level).
   const reloaded = page.waitForEvent('load');
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await reloaded;
-  await expect(page.getByTestId('level-select')).toBeVisible();
-  // Still failing: a calm message instead of a blank page.
-  await page.getByTestId(`level-${first.id}`).click();
+  await expect(page).toHaveURL(new RegExp(`/levels/${first.id}$`));
+  // Still failing after the reload: a calm message instead of a blank page.
   await expect(page.getByTestId('error')).toContainText('Your progress is saved');
   await page.getByRole('button', { name: 'Back to home' }).click();
   await expect(page.getByTestId('level-select')).toBeVisible();
@@ -313,7 +312,7 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   // The app starts after the language loads: wait for the home screen.
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
-  await page.getByTestId(`level-${LEVELS[0]!.id}`).click();
+  await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await page.locator('.cm-content').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');
   // Progress is a separate key: changing the size never touches it.

@@ -2,45 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { simulate, samePos } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { solveLevel } from '../core/solver';
-import { CommandGate, modeAfter, parseNormal, type GateMode } from '../core/commands';
-import type { Key, Level } from '../core/types';
-
-/** Feed keys through the gate, tracking the mode the way the editor would (approximately). */
-export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
-  const gate = new CommandGate(level.allowed);
-  let mode: GateMode = 'normal';
-  let pending: Key[] = [];
-  let promptText = '';
-  let promptKind: ':' | '/' = ':';
-  let recording = false;
-  for (const k of keys) {
-    const r = gate.feed(k, mode, pending.length === 0, mode === 'prompt' ? { kind: promptKind, text: promptText } : undefined);
-    if (!r.ok) return `${k}: ${r.reason}`;
-    if (mode === 'insert') {
-      if (k === '<Esc>') mode = 'normal';
-      continue;
-    }
-    if (mode === 'prompt') {
-      if (k === '<CR>' || k === '<Esc>') mode = 'normal';
-      else if (k === '<BS>') promptText = promptText.slice(0, -1);
-      else promptText += k === '<Space>' ? ' ' : k;
-      continue;
-    }
-    pending = [...pending, k];
-    const p = parseNormal(pending, recording, mode === 'visual' || mode === 'visual line');
-    if (p.status === 'pending') continue;
-    pending = [];
-    if (p.status === 'invalid') return `${k}: invalid`;
-    const last = p.parts.at(-1)!;
-    if (last === 'q') recording = !recording;
-    mode = modeAfter(mode, p.parts);
-    if (last === ':' || last === '/') {
-      promptKind = last;
-      promptText = '';
-    }
-  }
-  return null;
-}
+import { gateAccepts } from '../core/verify';
+export { gateAccepts };
+import type { Level } from '../core/types';
 
 /** Data checks shared by every level: main path, daily pool and real tasks. */
 export function checkLevel(level: Level) {

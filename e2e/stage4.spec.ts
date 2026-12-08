@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave, settle } from './fixtures';
+import { test, expect, clickLevel, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
@@ -121,13 +121,14 @@ test('rewards open by rank, change only looks, and are kept; locked ones cannot 
   await expect(page.getByTestId('dojo').getByTestId('dojo-stage')).toHaveClass(/dojo-dawn/);
   await expect(page.getByTestId('reward-gi-crimson')).toHaveAttribute('aria-pressed', 'true');
   const before = JSON.stringify((await readSave(page)).best);
+  // The dojo has its own address, so a reload stays there.
   await page.reload();
-  await page.getByTestId('open-dojo').click();
+  await expect(page).toHaveURL(/\/dojo$/);
   await expect(page.getByTestId('dojo').getByTestId('monk')).toHaveAttribute('data-gi', 'crimson');
   expect(JSON.stringify((await readSave(page)).best)).toBe(before);
   // The cursor color shows in the editor.
   await page.getByTestId('dojo-back').click();
-  await page.getByTestId(`level-${LEVELS[0]!.id}`).click();
+  await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   const cursorBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cursor-bg').trim());
   expect(cursorBg).toBe('#7ee7b0');
@@ -157,7 +158,7 @@ test('pure terminal mode hides all art and keeps rank and rewards', async ({ pag
   await pressKeys(page, LEVELS[0]!.recommended.keys);
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByTestId('dojo-card')).toContainText('25 / 50 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);
 });

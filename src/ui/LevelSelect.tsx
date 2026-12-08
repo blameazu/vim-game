@@ -38,6 +38,18 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, b
   const chapters = [...new Set(levels.map((l) => l.chapter))];
   const allDone = levels.every((l) => save.best[l.id]);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
+  // Finished chapters start folded; the chapter with the next level (and any unfinished one) starts open.
+  const [openChapters, setOpenChapters] = useState<ReadonlySet<number>>(
+    () => new Set(chapters.filter((ch) => levels[nextIndex]?.chapter === ch || !levels.filter((l) => l.chapter === ch).every((l) => save.best[l.id]))),
+  );
+  const toggleChapter = (ch: number, open: boolean) =>
+    setOpenChapters((s) => {
+      if (s.has(ch) === open) return s;
+      const next = new Set(s);
+      if (open) next.add(ch);
+      else next.delete(ch);
+      return next;
+    });
 
   // Escape closes the confirm box.
   useEffect(() => {
@@ -79,15 +91,21 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, b
         const done = inChapter.filter((l) => save.best[l.id]).length;
         const stars = inChapter.reduce((n, l) => n + bestStars(l, save), 0);
         return (
-        <section key={ch} className="chapter" aria-labelledby={`ch-${ch}`}>
-          <div className="chapter-head">
+        <details
+          key={ch}
+          className="chapter"
+          open={openChapters.has(ch)}
+          onToggle={(e) => toggleChapter(ch, e.currentTarget.open)}
+          data-testid={`chapter-${ch}`}
+        >
+          <summary className="chapter-head">
             <h2 id={`ch-${ch}`} className="panel-title">
               {ch}. {strings.chapters[ch] ?? ''}
             </h2>
             <span className="chapter-meta" data-testid={`chapter-meta-${ch}`}>
               {t.chapterMeta(done, inChapter.length, stars, inChapter.length * 3)}
             </span>
-          </div>
+          </summary>
           <ol className="rows level-list">
             {levels.map((level, i) => {
               if (level.chapter !== ch) return null;
@@ -126,7 +144,7 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, lead, side, b
               );
             })}
           </ol>
-        </section>
+        </details>
         );
       })}
 

@@ -42,7 +42,7 @@ export async function unlockLevels(page: Page, count: number): Promise<void> {
 
 export async function openLevel(page: Page, id: string): Promise<void> {
   await page.goto('/');
-  await page.getByTestId(`level-${id}`).click();
+  await clickLevel(page, `level-${id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
 }
 
@@ -55,4 +55,16 @@ export async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== 'running'),
   );
+}
+
+/** Click a level button, unfolding its chapter on the home screen first (finished chapters start folded). */
+export async function clickLevel(page: Page, testId: string): Promise<void> {
+  const button = page.getByTestId(testId);
+  // The home screen loads lazily: wait for the chapters before asking which one holds the level.
+  await page.locator('details.chapter').first().waitFor({ state: 'attached' });
+  const chapter = page.locator('details.chapter').filter({ has: button });
+  if ((await chapter.count()) > 0 && !(await chapter.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await chapter.locator('summary').click();
+  }
+  await button.click();
 }

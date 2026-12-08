@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { handle, LIMITS, type Config } from './app';
 import { MemoryStore } from './store';
 import { verifySecret, hashSecret, normalizeCode } from './crypto';
+import { LEVELS } from '../../src/levels';
 
 const ORIGIN = 'https://blameazu.github.io';
 
@@ -191,5 +192,71 @@ describe('CORS', () => {
     expect(pre.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
     expect((await call('GET', '/', { origin: 'https://evil.example' })).status).toBe(403);
     expect((await call('GET', '/nope')).status).toBe(404);
+  });
+});
+
+describe('leaderboard', () => {
+  const move = LEVELS.find((l) => l.kind === 'move' && l.best.keys.length < l.recommended.keys.length)!;
+  const edit = LEVELS.find((l) => l.kind === 'edit')!;
+  const play = (l: (typeof LEVELS)[number], keys: readonly string[]) => ({ level: l.id, version: l.version, keys });
+
+  it('replays movement plays, keeps each player’s best, and ranks them', async () => {
+    const { call, signup, tick } = setup();
+    const a = await signup('ada');
+    const b = await signup('bob', 'correct horse', '5.6.7.8');
+    const r = await call('POST', '/scores', { token: a.token, body: { scores: [play(move, move.recommended.keys), play(edit, edit.recommended.keys)] } });
+    expect(r.body).toEqual({ verified: [move.id], unverified: [edit.id], rejected: [], old: [] });
+    tick(1000);
+    await call('POST', '/scores', { token: b.token, body: { scores: [play(move, move.best.keys)] } });
+    // A worse play later does not replace the best one.
+    await call('POST', '/scores', { token: b.token, body: { scores: [play(move, move.recommended.keys)] } });
+
+    const board = await call('GET', `/leaderboard/${move.id}`, { token: a.token });
+    expect(board.body.rows.map((x: any) => [x.username, x.keys, x.verified])).toEqual([
+      ['bob', move.best.keys.length, true],
+      ['ada', move.recommended.keys.length, true],
+    ]);
+    expect(board.body.me).toMatchObject({ keys: move.recommended.keys.length, rank: 2 });
+    // Without an account the board is still public.
+    expect((await call('GET', `/leaderboard/${move.id}`)).body.me).toBeNull();
+    expect((await call('GET', `/leaderboard/${edit.id}`)).body.rows[0]).toMatchObject({ username: 'ada', verified: false });
+    expect((await call('GET', '/leaderboard/no-such-level')).status).toBe(404);
+
+    const progress = await call('GET', '/leaderboard', { token: b.token });
+    expect(progress.body.me).toBe('bob');
+    expect(progress.body.rows.map((x: any) => [x.username, x.done])).toEqual([
+      ['ada', 2],
+      ['bob', 1],
+    ]);
+    expect(progress.body.rows[0].furthest).toBe(LEVELS.indexOf(edit) > LEVELS.indexOf(move) ? edit.id : move.id);
+  });
+
+  it('rejects forged movement plays and plays of other levels', async () => {
+    const { call, signup } = setup();
+    const a = await signup('ada');
+    const forged = [
+      play(move, move.best.keys.slice(0, -1)), // stops before the last goal
+      play(move, [...move.best.keys, 'h']), // keys after the end
+      play(move, ['G', ...move.best.keys]), // a command the level does not allow
+      { level: 'daily-1', version: 1, keys: ['j'] }, // not a main level
+      { level: move.id, version: 1, keys: 'jj' }, // not a key list
+    ];
+    const r = await call('POST', '/scores', { token: a.token, body: { scores: forged } });
+    expect(r.body.verified).toEqual([]);
+    expect(r.body.rejected).toHaveLength(5);
+    expect((await call('GET', `/leaderboard/${move.id}`)).body.rows).toEqual([]);
+    // An older version of a level is not ranked.
+    expect((await call('POST', '/scores', { token: a.token, body: { scores: [{ ...play(move, move.best.keys), version: move.version + 1 }] } })).body.old).toEqual([move.id]);
+    expect((await call('POST', '/scores', { body: { scores: [] } })).status).toBe(401);
+    expect((await call('POST', '/scores', { token: a.token, body: { scores: Array(LIMITS.scoresPerRequest + 1).fill(play(move, move.best.keys)) } })).body.error).toBe('tooMany');
+  });
+
+  it('forgets a deleted player', async () => {
+    const { call, signup } = setup();
+    const a = await signup('ada');
+    await call('POST', '/scores', { token: a.token, body: { scores: [play(move, move.best.keys)] } });
+    await call('DELETE', '/account', { token: a.token, body: { password: 'correct horse' } });
+    expect((await call('GET', `/leaderboard/${move.id}`)).body.rows).toEqual([]);
+    expect((await call('GET', '/leaderboard')).body.rows).toEqual([]);
   });
 });

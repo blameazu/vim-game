@@ -1,0 +1,64 @@
+import { CommandGate, modeAfter, parseNormal, type GateMode } from './commands';
+import { simulate } from './motions';
+import { goalProgress } from './goals';
+import type { Key, Level } from './types';
+
+/**
+ * Checks that a finished play could really have happened, for the leaderboard
+ * server. Movement levels are replayed with the motion model (compared with the
+ * editor in e2e/motions.spec.ts). Editing levels would need the editor itself,
+ * so they only get the command check and stay "unverified".
+ */
+
+/** Feed keys through the gate, tracking the mode the way the editor would (approximately). */
+export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
+  const gate = new CommandGate(level.allowed);
+  let mode: GateMode = 'normal';
+  let pending: Key[] = [];
+  let promptText = '';
+  let promptKind: ':' | '/' = ':';
+  let recording = false;
+  for (const k of keys) {
+    const r = gate.feed(k, mode, pending.length === 0, mode === 'prompt' ? { kind: promptKind, text: promptText } : undefined);
+    if (!r.ok) return `${k}: ${r.reason}`;
+    if (mode === 'insert') {
+      if (k === '<Esc>') mode = 'normal';
+      continue;
+    }
+    if (mode === 'prompt') {
+      if (k === '<CR>' || k === '<Esc>') mode = 'normal';
+      else if (k === '<BS>') promptText = promptText.slice(0, -1);
+      else promptText += k === '<Space>' ? ' ' : k;
+      continue;
+    }
+    pending = [...pending, k];
+    const p = parseNormal(pending, recording, mode === 'visual' || mode === 'visual line');
+    if (p.status === 'pending') continue;
+    pending = [];
+    if (p.status === 'invalid') return `${k}: invalid`;
+    const last = p.parts.at(-1)!;
+    if (last === 'q') recording = !recording;
+    mode = modeAfter(mode, p.parts);
+    if (last === ':' || last === '/') {
+      promptKind = last;
+      promptText = '';
+    }
+  }
+  return null;
+}
+
+/** Longest key list the server takes for one play. */
+export const MAX_SCORE_KEYS = 600;
+const KEY = /^(<[A-Za-z0-9-]{1,10}>|[\s\S])$/u;
+
+export type ScoreCheck = 'verified' | 'unverified' | 'rejected';
+
+export function checkScore(level: Level, keys: readonly Key[]): ScoreCheck {
+  if (keys.length === 0 || keys.length > MAX_SCORE_KEYS || !keys.every((k) => typeof k === 'string' && KEY.test(k))) return 'rejected';
+  if (gateAccepts(level, keys) !== null) return 'rejected';
+  if (level.kind === 'edit') return 'unverified';
+  // Every goal in order, and the last key is the one that reaches the last goal (the game stops there).
+  const progress = goalProgress(level, simulate(level.text, level.start, keys));
+  const goals = level.goals.length;
+  return progress[keys.length] === goals && progress[keys.length - 1]! < goals ? 'verified' : 'rejected';
+}

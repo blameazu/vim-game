@@ -36,3 +36,22 @@ CREATE TABLE IF NOT EXISTS feedback (
   agent TEXT,                  -- browser, to reproduce bugs
   user_id INTEGER              -- signed-in player, if any
 );
+-- Leaderboard (stage 9): each player's best play of each main level.
+CREATE TABLE IF NOT EXISTS scores (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  level TEXT NOT NULL,
+  version INTEGER NOT NULL,    -- level version; older versions are not ranked
+  keys INTEGER NOT NULL,
+  verified INTEGER NOT NULL,   -- 1: the server replayed the keys (movement levels)
+  at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, level)
+);
+CREATE INDEX IF NOT EXISTS scores_level ON scores(level, version, keys);
+-- How far each player got: finished main levels and the furthest one.
+CREATE TABLE IF NOT EXISTS progress (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  done INTEGER NOT NULL,
+  furthest INTEGER NOT NULL,   -- index in the main level list
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS progress_rank ON progress(done DESC, furthest DESC);

@@ -49,16 +49,23 @@ then builds with `--base=/<repository name>/` and deploys `main` (or `master`) t
 2. In the repository settings, under Pages, set Source to "GitHub Actions".
 3. The site appears at `https://<user>.github.io/<repository name>/`.
 
+Every screen has its own address (`/levels/<id>`, `/map`, `/leaderboard`, ...). The build copies
+`index.html` to `404.html`, so GitHub Pages opens those addresses directly.
+
 ### Accounts and feedback server
 
 `server/` is a Cloudflare Worker with a D1 database (free plan): sign-up with a username and password
-(no email; a recovery code instead), cloud saves that the game merges, and feedback. Setup steps, in
+(no email; a recovery code instead), cloud saves that the game merges, a public leaderboard, and feedback. Setup steps, in
 Traditional Chinese: `docs/backend-setup.md`. The GitHub Pages build reads the address from the
 repository variable `API_URL`.
 
 Stored: usernames, salted hashes of passwords, recovery codes and sessions, the progress JSON, feedback
-(message, level, language, browser), and IP addresses for rate limits for a day. Deleting an account
-deletes its progress and sessions.
+(message, level, language, browser), leaderboard scores (public, with the username), and IP addresses for rate limits for a day. Deleting an account
+deletes its progress, scores and sessions.
+
+The server replays every movement-level score with the same model the game uses; only plays that use
+the allowed commands and finish on the last key count as checked. Editing-level scores are shown as
+not checked.
 
 ## Notes
 

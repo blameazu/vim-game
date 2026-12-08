@@ -1,12 +1,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Key, Level, PlayMode, PlayRecord } from './core/types';
+import type { Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
 import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { cheatSheet, coachCommands, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { cheatSheet, coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
-import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf, type GrowthChange } from './core/growth';
+import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
@@ -31,6 +31,10 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { AccountPanel } from './ui/AccountPanel';
 import { FeedbackForm } from './ui/FeedbackForm';
+import { useRouter, siteUrl } from './ui/useRouter';
+import { NavBar, ProfileScreen } from './ui/Profile';
+import { MapScreen, type MapPlayer } from './ui/MapScreen';
+import { LeaderboardScreen } from './ui/LeaderboardScreen';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
@@ -43,13 +47,6 @@ const todayNow = () => utcDate(new Date());
 /** Any playable level: main, extra, or a kata round. */
 const findLevel = (id: string): Level | undefined => levelById(id) ?? kataFromId(id)?.level;
 
-type Known = { keys: Key[]; proven: boolean; mine: boolean };
-type Screen =
-  | { name: 'select' }
-  | { name: 'stats' }
-  | { name: 'dojo' }
-  | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[] };
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
 function coachSet(level: Level): Set<string> {
@@ -80,7 +77,7 @@ export function App() {
   // Older saves get their growth evidence from their records at once.
   const [save, setSave] = useState<SaveData>(() => grow(loadSave(store), todayNow()));
   const [storageOk, setStorageOk] = useState(store !== null);
-  const [screen, setScreen] = useState<Screen>({ name: 'select' });
+  const { screen, go, home } = useRouter();
   const touchOnly = useMemo(isTouchOnly, []);
   const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
   useEffect(() => {
@@ -141,10 +138,37 @@ export function App() {
   const cloud = useCloud(store, saveRef, (next) => commit(grow(next, todayNow())));
   const withMode = (r: PlayRecord, mode: PlayMode | undefined): PlayRecord => (mode ? { ...r, mode } : r);
 
-  const play = useCallback((levelId: string, mode?: PlayMode) => {
-    setScreen((s) => ({ name: 'play', levelId, attempt: s.name === 'play' ? s.attempt + 1 : 0, ...(mode ? { mode } : {}) }));
-  }, []);
-  const toSelect = useCallback(() => setScreen({ name: 'select' }), []);
+  // From the game or a result, the next play replaces that history entry: back always leads out of the game.
+  const play = useCallback(
+    (levelId: string, mode?: PlayMode) => {
+      const inGame = screen.name === 'play' || screen.name === 'result';
+      const attempt = screen.name === 'play' && screen.levelId === levelId ? screen.attempt + 1 : 0;
+      go({ name: 'play', levelId, attempt, ...(mode ? { mode } : {}) }, inGame ? 'replace' : 'push');
+    },
+    [screen, go],
+  );
+  const toSelect = home;
+  // Other players on the map: the chapter of the furthest level each one finished.
+  const [mapOthers, setMapOthers] = useState<MapPlayer[] | null>(null);
+  const token = cloud.account?.token;
+  useEffect(() => {
+    if (screen.name !== 'map' || !cloud.enabled) return;
+    let live = true;
+    cloud.api.progressBoard(token).then(
+      (b) =>
+        live &&
+        setMapOthers(
+          b.rows.flatMap((r) => {
+            const l = LEVELS.find((x) => x.id === r.furthest);
+            return l ? [{ username: r.username, chapter: l.chapter }] : [];
+          }),
+        ),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [screen.name, cloud.enabled, cloud.api, token]);
   const today = utcDate(new Date(now));
   // A new week brings new quests, even while the game stays open.
   useEffect(() => {
@@ -165,8 +189,44 @@ export function App() {
   );
 
   let body: React.ReactNode = null;
-  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : (practiceLevel ?? findLevel(screen.levelId));
-  if (screen.name === 'stats') {
+  const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId)) : undefined;
+  // An address for a level that does not exist, or one that is still locked, goes home.
+  const mainIndex = found ? LEVELS.indexOf(found) : -1;
+  const badAddress =
+    (screen.name === 'play' || screen.name === 'result') &&
+    (!found || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0));
+  useEffect(() => {
+    if (badAddress) go({ name: 'select' }, 'replace');
+  }, [badAddress, go]);
+  const level = badAddress ? undefined : found;
+  if (screen.name === 'profile') {
+    body = (
+      <ProfileScreen onBack={toSelect}>
+        {cloud.enabled ? (
+          <>
+            <AccountPanel cloud={cloud} />
+            <FeedbackForm cloud={cloud} />
+          </>
+        ) : (
+          <p className="dim" data-testid="no-server">
+            {strings.profile.noServer}
+          </p>
+        )}
+      </ProfileScreen>
+    );
+  } else if (screen.name === 'map') {
+    body = <MapScreen levels={LEVELS} save={save} onPlay={(id) => play(id)} onBack={toSelect} others={mapOthers} me={cloud.account?.username ?? null} />;
+  } else if (screen.name === 'leaderboard') {
+    body = (
+      <LeaderboardScreen
+        cloud={cloud}
+        levels={LEVELS}
+        levelId={screen.levelId}
+        onLevel={(id) => go({ name: 'leaderboard', levelId: id }, 'replace')}
+        onBack={toSelect}
+      />
+    );
+  } else if (screen.name === 'stats') {
     body = <StatsScreen save={save} today={today} onBack={toSelect} />;
   } else if (screen.name === 'dojo') {
     body = (
@@ -199,19 +259,11 @@ export function App() {
             <WeekQuests save={save} onPlay={play} />
             <KataPanel save={save} today={today} onPlay={play} />
             <SandboxCard open={Object.keys(save.best).length > 0} onOpen={() => play(sandboxId(0))} />
-            <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => setScreen({ name: 'dojo' })} />
+            <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => go({ name: 'dojo' })} />
           </>
         }
         bottom={<Tasks save={save} onPlay={play} />}
-        settings={
-          cloud.enabled && (
-            <>
-              <AccountPanel cloud={cloud} />
-              <FeedbackForm cloud={cloud} />
-            </>
-          )
-        }
-        onStats={() => setScreen({ name: 'stats' })}
+        onStats={() => go({ name: 'stats' })}
         textSize={settings.textSize}
         onTextSize={setTextSize}
         language={settings.language}
@@ -237,7 +289,7 @@ export function App() {
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
-          setScreen({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(mode ? { mode } : {}) });
+          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(mode ? { mode } : {}) }, 'replace');
         }}
         onAbandon={(r) => commit(addRecord(saveRef.current, withMode(r, mode)))}
         onRestart={() => play(level.id, mode)}
@@ -260,7 +312,7 @@ export function App() {
     let extra: React.ReactNode = null;
     if (mode?.kind === 'daily') {
       const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
-      const url = `${location.origin}${location.pathname}`;
+      const url = siteUrl();
       extra = <ShareBox text={shareText({ date: mode.date, tier: mode.tier, record: best, level, url })} />;
     } else if (mode?.kind === 'review') {
       const good = screen.record.stars === 3 && screen.record.hintsUsed === 0;
@@ -301,6 +353,7 @@ export function App() {
         </span>
         <span className="app-title">{strings.appTitle}</span>
         <span className="dim small tagline">{strings.appTagline}</span>
+        <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} />
       </header>
       {touchOnly && (
         <p className="notice" role="note">
@@ -312,7 +365,7 @@ export function App() {
           ⓘ {strings.storageNotice}
         </p>
       )}
-      <ErrorBoundary onHome={toSelect}>
+      <ErrorBoundary onHome={toSelect} page={screen.name}>
         <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
       </ErrorBoundary>
     </div>

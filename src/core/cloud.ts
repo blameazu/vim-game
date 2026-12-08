@@ -1,5 +1,6 @@
 import { migrate, type KeyValueStore, type SaveData } from './storage';
 import { mergeSaves } from './merge';
+import type { ScorePlay } from './scores';
 
 /**
  * Client for the account and cloud-save server (stage 7). The game works the
@@ -11,6 +12,20 @@ export const ACCOUNT_KEY = 'vim-path-coach/account';
 
 /** The API address from the build (VITE_API_URL). Empty: no accounts, no feedback form. */
 export const API_URL: string = (import.meta.env?.VITE_API_URL ?? '').replace(/\/+$/, '');
+
+export interface LevelBoard {
+  level: string;
+  version: number;
+  rows: { username: string; keys: number; verified: boolean; at: number }[];
+  me: { keys: number; verified: boolean; rank: number } | null;
+}
+
+export interface ProgressBoard {
+  total: number;
+  rows: { username: string; done: number; furthest: string | null }[];
+  /** The signed-in name, if any. */
+  me: string | null;
+}
 
 export interface Account {
   username: string;
@@ -90,6 +105,15 @@ export class Api {
   }
   feedback(token: string | undefined, f: { kind: string; message: string; level?: string; lang?: string }) {
     return this.request('POST', '/feedback', { token, body: f });
+  }
+  submitScores(token: string, scores: readonly ScorePlay[]) {
+    return this.request('POST', '/scores', { token, body: { scores } }) as Promise<{ verified: string[]; unverified: string[]; rejected: string[]; old: string[] }>;
+  }
+  levelBoard(level: string, token?: string) {
+    return this.request('GET', `/leaderboard/${encodeURIComponent(level)}`, { token }) as Promise<LevelBoard>;
+  }
+  progressBoard(token?: string) {
+    return this.request('GET', '/leaderboard', { token }) as Promise<ProgressBoard>;
   }
 
   /**

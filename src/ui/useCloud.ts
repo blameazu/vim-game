@@ -3,6 +3,8 @@ import { API_URL, Api, ApiError, loadAccount, saveAccount, sameSave, type Accoun
 import { mergeSaves } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
+import { LEVELS } from '../levels';
+import { bestPlays, markSent, unsentPlays } from '../core/scores';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
@@ -86,13 +88,23 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         if (!sameSave(next, saveRef.current)) applyRef.current(next);
         if (!sameSave(next, merged)) again.current = true;
       }
+      // Then the leaderboard: best plays not sent yet (all of them the first time).
+      const a = accountRef.current;
+      if (a) {
+        const plays = unsentPlays(store, a.username, bestPlays(saveRef.current, LEVELS));
+        for (let i = 0; i < plays.length; i += 100) {
+          const part = plays.slice(i, i + 100);
+          await api.submitScores(a.token, part);
+          markSent(store, a.username, part);
+        }
+      }
       setStatus('ok');
     } catch (e) {
       if (!lost(e)) setStatus(e instanceof ApiError && e.code === 'offline' ? 'offline' : 'error');
     } finally {
       running.current = false;
     }
-  }, [api, saveRef, lost]);
+  }, [api, saveRef, lost, store]);
 
   // Sync when the game opens, and when the player comes back to the tab.
   useEffect(() => {

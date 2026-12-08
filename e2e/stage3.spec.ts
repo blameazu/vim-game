@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, unlockLevels, readSave } from './fixtures';
+import { test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
 import { addDays, dailyPuzzle } from '../src/core/daily';
 import { starsFor } from '../src/core/scoring';
@@ -109,7 +109,7 @@ for (const level of TASKS) {
     test(`${level.id}: ${path.name} path as a real task`, async ({ page }) => {
       await unlockLevels(page, LEVELS.findIndex((l) => l.id === level.unlockAfter) + 1);
       await page.goto('/');
-      await page.getByTestId(`level-${level.id}`).click();
+      await clickLevel(page, `level-${level.id}`);
       await expect(page.locator('.cm-content')).toBeFocused();
       await typePath(page, path.keys);
       const rec = (await readSave(page)).records.at(-1);
@@ -208,7 +208,7 @@ test('stats show most used commands, the trend and what to practice', async ({ p
   await expect(page.getByTestId('stats-top')).toContainText('No finished plays yet');
   await page.getByTestId('stats-back').click();
   const first = LEVELS[0]!;
-  await page.getByTestId(`level-${first.id}`).click();
+  await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -246,7 +246,7 @@ test('stage 2 progress (save version 2) is read: stars, personal bests and the d
   await expect(page.getByTestId(`level-${LEVELS[LEVELS.findIndex((x) => x.id === 'move-mix') + 1]!.id}`)).toBeEnabled();
   await expect(page.getByTestId('daily-beginner')).toBeEnabled();
   // Playing something writes version 3 and keeps everything from version 2.
-  await page.getByTestId('level-move-hjkl').click();
+  await clickLevel(page, 'level-move-hjkl');
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, levelById('move-hjkl')!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
@@ -294,7 +294,7 @@ test('home offers to start or continue the main path and counts down to the next
 test('a finished real task leads to the next one; Enter on home continues the main path', async ({ page }) => {
   await unlockLevels(page, LEVELS.length);
   await page.goto('/');
-  await page.getByTestId('level-task-json').click();
+  await clickLevel(page, 'level-task-json');
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, levelById('task-json')!.recommended.keys);
   await expect(page.getByTestId('next')).toHaveText('Next task (Enter)');
@@ -305,7 +305,7 @@ test('a finished real task leads to the next one; Enter on home continues the ma
 
   // The last task goes home instead.
   await page.getByRole('button', { name: /Levels/ }).click();
-  await page.getByTestId(`level-${TASKS.at(-1)!.id}`).click();
+  await clickLevel(page, `level-${TASKS.at(-1)!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, TASKS.at(-1)!.recommended.keys);
   await expect(page.getByTestId('next')).toHaveText('Back to home (Enter)');

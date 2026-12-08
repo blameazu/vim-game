@@ -89,6 +89,134 @@ body {
 .app-title {
   font-weight: 700;
 }
+.nav {
+  display: flex;
+  gap: var(--space-3);
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.nav-link {
+  color: var(--text-dim);
+  text-decoration: none;
+  padding: 0 var(--space-1);
+  border-bottom: 2px solid transparent;
+  transition: color 150ms, border-color 150ms;
+}
+.nav-link:hover,
+.nav-link:focus-visible {
+  color: var(--text);
+}
+.nav-link[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Leaderboard tables. */
+.board-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: var(--space-3);
+}
+.board-table th,
+.board-table td {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+.board-table th {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+.board-table tr[aria-current='true'] td {
+  color: var(--accent);
+  font-weight: 700;
+}
+.board-ok {
+  color: var(--accent);
+}
+.board-pick select {
+  font: inherit;
+  background: var(--bg-editor);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+  max-width: 100%;
+}
+
+/* Map: one stop per chapter, drawn as a winding route. */
+.map-path {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-4) 0;
+  max-width: 52rem;
+}
+.map-stop {
+  position: relative;
+  margin-left: var(--map-shift, 0);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border-left: 2px dashed var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.map-done {
+  border-left-style: solid;
+  border-left-color: var(--accent);
+}
+.map-node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+.map-node:hover:not(:disabled),
+.map-node:focus-visible {
+  border-color: var(--accent);
+}
+.map-node:disabled {
+  cursor: default;
+  color: var(--text-dim);
+}
+.map-here .map-node {
+  border-color: var(--warn);
+}
+.map-mark {
+  width: 1.2em;
+  text-align: center;
+  font-weight: 700;
+}
+.map-done .map-mark {
+  color: var(--accent);
+}
+.map-here .map-mark {
+  color: var(--warn);
+}
+.map-name {
+  display: flex;
+  flex-direction: column;
+}
+.map-meta {
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
+.map-you {
+  color: var(--warn);
+  font-weight: 700;
+}
+.map-players {
+  color: var(--text-dim);
+  font-size: 0.85em;
+}
 
 .dim {
   color: var(--text-dim);
@@ -1203,6 +1331,29 @@ html[data-terminal='true'] .xp-gain {
 }
 .chapter-head .panel-title {
   margin: 0;
+}
+summary.chapter-head {
+  cursor: pointer;
+  list-style: none;
+  padding: var(--space-1) 0;
+}
+summary.chapter-head::-webkit-details-marker {
+  display: none;
+}
+/* A text arrow, so folded and open differ in shape, not only color. */
+summary.chapter-head .panel-title::before {
+  content: '▸ ';
+  color: var(--text-dim);
+}
+.chapter[open] > summary.chapter-head .panel-title::before {
+  content: '▾ ';
+}
+summary.chapter-head:hover .panel-title,
+summary.chapter-head:focus-visible .panel-title {
+  color: var(--text);
+}
+.chapter:not([open]) {
+  margin-bottom: var(--space-2);
 }
 .chapter-meta {
   color: var(--text-dim);

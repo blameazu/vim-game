@@ -154,7 +154,7 @@ export function masteryOf(save: SaveData, command: string): { level: number; use
 
 /** Dojo areas: the skill tree, by command family. */
 export const AREAS = [
-  { id: 'garden', commands: ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$'] },
+  { id: 'garden', commands: ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$'] },
   { id: 'bridge', commands: ['f', 'F', 't', 'T', ';', ',', 'count', 'gg', 'G', '{', '}', '%', '/', 'n'] },
   { id: 'tower', commands: ['i', 'a', 'A', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.'] },
   { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'ip'] },

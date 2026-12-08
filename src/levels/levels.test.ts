@@ -4,11 +4,11 @@ import { STAGE1_LEVELS } from './stage1';
 import { checkLevel } from './checkLevel';
 
 describe('level data', () => {
-  it('has unique ids and about 40 levels in chapters 0 to 8', () => {
+  it('has unique ids, at least 38 levels, and chapters numbered from 0 with no gaps', () => {
     expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
     expect(LEVELS.length).toBeGreaterThanOrEqual(38);
     const chapters = [...new Set(LEVELS.map((l) => l.chapter))];
-    expect(chapters).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(chapters).toEqual(chapters.map((_, i) => i));
     for (const ch of chapters) expect(LEVELS.filter((l) => l.chapter === ch).length, `chapter ${ch}`).toBeGreaterThanOrEqual(3);
     // Chapters are in order.
     LEVELS.forEach((l, i) => i > 0 && expect(l.chapter).toBeGreaterThanOrEqual(LEVELS[i - 1]!.chapter));

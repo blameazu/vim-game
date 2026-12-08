@@ -8,7 +8,7 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);

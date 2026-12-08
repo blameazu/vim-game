@@ -10,7 +10,7 @@ export type GateResult =
   | { ok: false; reason: 'insertKey' };
 
 const OPERATORS = new Set(['d', 'c', 'y']);
-const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n']);
+const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n']);
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~']);
 const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(' };
 

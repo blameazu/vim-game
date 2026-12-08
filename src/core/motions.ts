@@ -34,7 +34,7 @@ export interface CursorState {
 }
 
 export type MotionName =
-  | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | '0' | '^' | '$'
+  | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '0' | '^' | '$'
   | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n';
 
 export interface MotionCommand {
@@ -58,6 +58,8 @@ const WORD_CHAR = /[\w\p{Alphabetic}\p{Number}_]/u;
 const isWordChar = (c: string) => c !== '' && WORD_CHAR.test(c);
 const isPunct = (c: string) => c !== '' && !isWordChar(c) && !/\s/.test(c);
 const WORD_TESTS = [isWordChar, isPunct];
+// A WORD (W B E) is any run of non-blank characters, punctuation included.
+const BIG_WORD_TESTS = [(c: string) => c !== '' && !/\s/.test(c)];
 
 interface Word {
   from: number;
@@ -65,7 +67,8 @@ interface Word {
   line: number;
 }
 
-function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLineIsWord: boolean): Word | null {
+function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLineIsWord: boolean, big = false): Word | null {
+  const tests = big ? BIG_WORD_TESTS : WORD_TESTS;
   let lineNum = cur.line;
   let pos = cur.ch;
   let line = lines[lineNum] ?? '';
@@ -86,8 +89,8 @@ function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLin
     let wordEnd = stop;
     while (pos !== stop) {
       let foundWord = false;
-      for (let i = 0; i < WORD_TESTS.length && !foundWord; ++i) {
-        const test = WORD_TESTS[i]!;
+      for (let i = 0; i < tests.length && !foundWord; ++i) {
+        const test = tests[i]!;
         if (test(line.charAt(pos))) {
           wordStart = pos;
           while (pos !== stop && test(line.charAt(pos))) pos += dir;
@@ -108,14 +111,14 @@ function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLin
   }
 }
 
-function moveToWord(lines: readonly string[], start: Pos, repeatIn: number, forward: boolean, wordEnd: boolean): Pos | null {
+function moveToWord(lines: readonly string[], start: Pos, repeatIn: number, forward: boolean, wordEnd: boolean, big = false): Pos | null {
   let repeat = repeatIn;
   if ((forward && !wordEnd) || (!forward && wordEnd)) repeat++;
   const emptyLineIsWord = !(forward && wordEnd);
   const words: Word[] = [];
   let cur = start;
   for (let i = 0; i < repeat; i++) {
-    const word = findWord(lines, cur, forward, emptyLineIsWord);
+    const word = findWord(lines, cur, forward, emptyLineIsWord, big);
     if (!word) {
       const last = lines.length - 1;
       const eodCh = lines[last]!.length;
@@ -292,6 +295,12 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       next = moveToWord(lines, head, repeat, cmd.motion !== 'b', cmd.motion === 'e');
       lastMotion = 'words';
       break;
+    case 'W':
+    case 'B':
+    case 'E':
+      next = moveToWord(lines, head, repeat, cmd.motion !== 'B', cmd.motion === 'E', true);
+      lastMotion = 'words';
+      break;
     case '0':
       next = { line: head.line, ch: 0 };
       lastMotion = 'startOfLine';
@@ -370,7 +379,7 @@ export type ParseResult =
   | { status: 'other' }; // a complete key that is not a motion (e.g. <Esc>)
 
 const SINGLE: Record<string, MotionName> = {
-  h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', '0': '0', '^': '^', $: '$',
+  h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', W: 'W', B: 'B', E: 'E', '0': '0', '^': '^', $: '$',
   G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n',
 };
 

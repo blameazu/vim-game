@@ -29,6 +29,10 @@ export const en = {
     6: 'Verbs + motions',
     7: 'Text objects',
     8: 'Repeat',
+    9: 'Big words',
+    10: 'Line shortcuts',
+    11: 'Substitute',
+    12: 'Macros',
   } as Record<number, string>,
 
   select: {
@@ -354,6 +358,9 @@ export const en = {
       w: 'jumps to the start of the next word',
       b: 'jumps back to the start of a word',
       e: 'jumps to the end of a word',
+      W: 'jumps to the next big word, where only spaces count, so a whole path or link is one word',
+      B: 'jumps back to the start of a big word, where only spaces count',
+      E: 'jumps to the end of a big word, the last letter before a space',
       '0': 'goes to the very start of the line',
       '^': 'goes to the first letter of the line, after the spaces',
       $: 'goes to the end of the line',

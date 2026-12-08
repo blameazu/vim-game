@@ -18,11 +18,11 @@ test('home screen, new player', async ({ page }) => {
   await check(page, 'home');
 });
 
-test('home screen with everything open, earlier puzzles and cheat sheet expanded', async ({ page }) => {
+test('home screen with everything open and every chapter unfolded', async ({ page }) => {
   await unlockLevels(page, LEVELS.length);
   await page.goto('/');
   await page.getByTestId('earlier').locator('summary').click();
-  await page.locator('details summary').last().click();
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
   await check(page, 'home (all open)');
 });
 
@@ -42,10 +42,15 @@ test('result screen with the coach', async ({ page }) => {
   await check(page, 'result');
 });
 
-test('stats screen', async ({ page }) => {
+test('each tab of the player page', async ({ page }) => {
   await unlockLevels(page, 10);
-  await page.goto('/');
-  await page.getByTestId('open-stats').click();
-  await expect(page.getByTestId('stats')).toBeVisible();
-  await check(page, 'stats');
+  for (const [path, id] of [
+    ['/profile', 'dojo'],
+    ['/profile/records', 'stats'],
+    ['/profile/settings', 'settings'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByTestId(id)).toBeVisible();
+    await check(page, path);
+  }
 });

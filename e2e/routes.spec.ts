@@ -11,16 +11,26 @@ test.beforeEach(async ({ page }) => {
 test('every page has its own address: direct open, reload and browser back work', async ({ page }) => {
   await unlockLevels(page, 3);
   for (const [path, id] of [
-    ['/map', 'map'],
-    ['/profile', 'profile'],
+    ['/profile', 'dojo'],
+    ['/profile/records', 'stats'],
+    ['/profile/settings', 'settings'],
     ['/leaderboard', 'leaderboard'],
-    ['/stats', 'stats'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByTestId(id)).toBeVisible();
     await page.reload();
     await expect(page.getByTestId(id)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+  // Old addresses open the new place.
+  for (const [from, to, id] of [
+    ['/dojo', '/profile', 'dojo'],
+    ['/stats', '/profile/records', 'stats'],
+    ['/map', '/leaderboard', 'map'],
+  ] as const) {
+    await page.goto(from);
+    await expect(page.getByTestId(id)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
   }
 
   // A level by address, then back to where we came from.
@@ -37,13 +47,16 @@ test('every page has its own address: direct open, reload and browser back work'
   await page.goForward();
   await expect(page).toHaveURL(new RegExp(`/levels/${lv.id}$`));
 
-  // The nav bar moves between pages and back returns.
-  await page.getByTestId('nav-map').click();
-  await expect(page).toHaveURL(/\/map$/);
+  // The nav bar and the tabs move between pages, and back returns.
+  await page.getByTestId('nav-profile').click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await page.getByTestId('profile-tab-records').click();
+  await expect(page).toHaveURL(/\/profile\/records$/);
+  await expect(page.getByTestId('profile-tab-records')).toHaveAttribute('aria-current', 'page');
   await page.getByTestId('nav-leaderboard').click();
   await expect(page).toHaveURL(/\/leaderboard$/);
   await page.goBack();
-  await expect(page.getByTestId('map')).toBeVisible();
+  await expect(page.getByTestId('stats')).toBeVisible();
 });
 
 test('the result page replaces the level page, and back goes home', async ({ page }) => {

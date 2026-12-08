@@ -10,7 +10,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
 - Review of commands you tend to leave out, with simple spaced repetition
 - 10 real tasks (fix JSON, rename a variable, sort imports, ...)
-- Stats, progress export and import
+- Stats, settings and the account on one page (Me)
 - A Modal monk who grows with you: XP and rank from your plays, command mastery on a dojo map, cosmetic rewards, and a pure terminal mode
 - English and Traditional Chinese (follows the browser; switch on the home screen)
 - Works offline and can be installed (PWA). Progress stays in your browser (localStorage).
@@ -49,7 +49,7 @@ then builds with `--base=/<repository name>/` and deploys `main` (or `master`) t
 2. In the repository settings, under Pages, set Source to "GitHub Actions".
 3. The site appears at `https://<user>.github.io/<repository name>/`.
 
-Every screen has its own address (`/levels/<id>`, `/map`, `/leaderboard`, ...). The build copies
+Every screen has its own address (`/levels/<id>`, `/leaderboard`, `/profile/settings`, ...). The build copies
 `index.html` to `404.html`, so GitHub Pages opens those addresses directly.
 
 ### Accounts and feedback server

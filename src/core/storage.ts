@@ -211,22 +211,6 @@ export function migrate(raw: unknown): SaveData {
   }
 }
 
-/** Parse an exported progress file. Returns null if it is not a valid save. */
-export function parseExport(text: string): SaveData | null {
-  try {
-    const raw = JSON.parse(text) as unknown;
-    const v = obj(raw)?.version;
-    if (v !== 1 && v !== 2 && v !== 3 && v !== 4) return null;
-    return migrate(raw);
-  } catch {
-    return null;
-  }
-}
-
-export function exportSave(data: SaveData): string {
-  return JSON.stringify(data, null, 1);
-}
-
 export function loadSave(store: KeyValueStore | null): SaveData {
   if (!store) return emptySave();
   try {

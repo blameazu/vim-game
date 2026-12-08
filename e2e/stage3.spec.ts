@@ -74,7 +74,7 @@ test('past daily puzzles can be replayed; replays are marked and do not add to d
   await atDate(page, BASE_DATE);
   await unlockLevels(page, LEVELS.length);
   await page.goto('/');
-  await expect(page.getByTestId('daily-counts')).toContainText('on its day');
+  await expect(page.getByTestId('daily-counts')).toHaveCount(0);
   const past = addDays(BASE_DATE, -2);
   const level = dailyPuzzle(DAILY_BEGINNER, 'beginner', past);
   await page.getByTestId('earlier').locator('summary').click();
@@ -91,7 +91,7 @@ test('past daily puzzles can be replayed; replays are marked and do not add to d
   expect((await readSave(page)).records.at(-1).mode).toEqual({ kind: 'daily', date: past, tier: 'beginner' });
   await page.getByTestId('next').click();
   // The replay does not count; today's puzzle does.
-  await expect(page.getByTestId('daily-counts')).toContainText('on its day');
+  await expect(page.getByTestId('daily-counts')).toHaveCount(0);
   await page.getByTestId('earlier').locator('summary').click();
   await expect(page.getByTestId(`earlier-${past}-beginner`)).toContainText('Done: ★★★');
   const today = dailyPuzzle(DAILY_BEGINNER, 'beginner', BASE_DATE);
@@ -100,7 +100,7 @@ test('past daily puzzles can be replayed; replays are marked and do not add to d
   await pressKeys(page, today.recommended.keys);
   await expect(page.getByTestId('share-text')).not.toContainText('replay');
   await page.getByTestId('next').click();
-  await expect(page.getByTestId('daily-counts')).toHaveText('Days done this week: 1 of 7.');
+  await expect(page.getByTestId('daily-counts')).toHaveText('1/7 days this week');
 });
 
 // Every real task, opened from the task list, typed live.
@@ -125,7 +125,7 @@ test('daily puzzles open after their chapter; the result can be shared without t
   // Finished up to chapter 2's last level: beginner opens, advanced stays locked.
   await unlockLevels(page, LEVELS.findIndex((l) => l.id === 'move-mix') + 1);
   await page.goto('/');
-  await expect(page.getByTestId('today')).toContainText(BASE_DATE);
+  await expect(page.getByTestId('next-daily')).toBeVisible();
   await expect(page.getByTestId('daily-advanced')).toBeDisabled();
   await expect(page.getByTestId('daily-advanced')).toContainText('Verbs + motions');
   await expect(page.getByTestId('level-task-json')).toBeDisabled();
@@ -148,7 +148,7 @@ test('daily puzzles open after their chapter; the result can be shared without t
   // The home button (Enter when no button has focus) goes home, where today's puzzle shows as done.
   await expect(page.getByTestId('next')).toHaveText(/home/);
   await page.getByTestId('next').click();
-  await expect(page.getByTestId('daily-beginner')).toContainText(`Done today: ★★★ ${n} keys`);
+  await expect(page.getByTestId('daily-beginner')).toContainText(`✓ ★★★ ${n} keys`);
   // The next UTC day brings a different puzzle.
   await atDate(page, addDays(BASE_DATE, 1));
   await page.reload();
@@ -197,29 +197,27 @@ test('review explains why a command comes up and schedules it after practice', a
   // Due again tomorrow, with the reason.
   await atDate(page, addDays(BASE_DATE, 1));
   await page.reload();
-  await expect(page.getByTestId('review-f')).toContainText('You practiced this yesterday');
+  await expect(page.getByTestId('review-f')).toContainText('Last practiced yesterday');
 });
 
 test('stats show most used commands, the trend and what to practice', async ({ page }) => {
   await atDate(page, BASE_DATE);
   await unlockLevels(page, 3);
-  await page.goto('/');
-  await page.getByTestId('open-stats').click();
+  await page.goto('/profile/records');
   await expect(page.getByTestId('stats-top')).toContainText('No finished plays yet');
-  await page.getByTestId('stats-back').click();
+  await page.getByTestId('nav-select').click();
   const first = LEVELS[0]!;
   await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await page.keyboard.press('l');
-  await page.getByTestId('open-stats').click();
+  await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-records').click();
   await expect(page.getByTestId('stats')).toContainText('Finished plays: 1');
   await expect(page.getByTestId('stats-trend')).toContainText('12-07');
   await expect(page.getByTestId('stats-trend')).toContainText('100% · 1 play');
   await page.screenshot({ path: 'test-results/stats.png', fullPage: true });
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('level-select')).toBeVisible();
 });
 
 test('stage 2 progress (save version 2) is read: stars, personal bests and the daily unlock', async ({ page }) => {
@@ -281,7 +279,7 @@ test('home offers to start or continue the main path and counts down to the next
   await atDate(page, BASE_DATE);
   await page.goto('/');
   await expect(page.getByTestId('continue')).toHaveText(`Start: 1. ${LEVELS[0]!.title.en}`);
-  await expect(page.getByTestId('next-daily')).toHaveText('Next ones in 12 h 0 min.');
+  await expect(page.getByTestId('next-daily')).toHaveText('new in 12h 0m');
   await page.evaluate(() => localStorage.clear());
   await unlockLevels(page, 3);
   await page.reload();

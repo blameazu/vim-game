@@ -8,7 +8,6 @@ const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('
 /** All interface text. Add another locale by copying this object's shape. */
 export const en = {
   appTitle: 'Vim Path Coach',
-  appTagline: 'Learn Vim with fewer keys.',
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
   loading: 'Loading…',
   error: {
@@ -38,6 +37,7 @@ export const en = {
   } as Record<number, string>,
 
   select: {
+    doneChapters: (from: number, to: number) => `Chapters ${from}–${to} done`,
     locked: 'Locked',
     lockedHint: 'Finish the previous level first.',
     challenge: 'challenge',
@@ -47,30 +47,29 @@ export const en = {
     starsLabel: (n: number) => `${n} of 3 stars`,
     chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
     sideLabel: 'Today',
-    progress: 'Your progress',
-    export: 'Export',
-    import: 'Import',
-    reset: 'Reset',
-    exported: 'Progress saved to a file.',
-    importBad: 'That file is not a Vim Path Coach progress file.',
-    importConfirm: 'Replace your current progress with the file?',
-    importYes: 'Replace',
-    importDone: 'Progress imported.',
-    resetConfirm: 'Delete all progress? This cannot be undone.',
-    resetYes: 'Delete all',
-    resetDone: 'Progress deleted.',
-    cancel: 'Cancel',
+  },
+
+  settings: {
+    display: 'Display',
     textSize: 'Text size',
     sizes: { s: 'Small', m: 'Medium', l: 'Large' } as Record<'s' | 'm' | 'l', string>,
     language: 'Language',
     // Each language names itself, so a player who cannot read the current one still finds theirs.
     languages: { auto: 'Auto', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
+    terminal: 'Pure terminal',
+    terminalHelp: 'No character art.',
+    reset: 'Reset progress',
+    resetHelp: 'Deletes every level, star and record in this browser, and in your account if you are signed in.',
+    resetConfirm: 'Delete all progress? This cannot be undone.',
+    resetYes: 'Delete all',
+    resetDone: 'Progress deleted.',
+    cancel: 'Cancel',
   },
 
   home: {
-    today: (date: string) => `Today (${date}, UTC)`,
-    todayHelp: 'Two new puzzles at 00:00 UTC, the same for everyone.',
-    nextIn: (h: number, m: number) => `Next ones in ${h > 0 ? `${h} h ` : ''}${m} min.`,
+    today: 'Today',
+    todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
+    nextIn: (h: number, m: number) => `new in ${h > 0 ? `${h}h ` : ''}${m}m`,
     continue: 'Continue:',
     allDone: 'Every level done.',
     leadLevels: (n: number) => `of ${n} levels`,
@@ -79,28 +78,23 @@ export const en = {
     start: 'Start:',
     tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
-    dailyDone: (stars: number, keys: number) => `Done today: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
-    dailyOpen: 'Not played yet today',
+    dailyDone: (stars: number, keys: number) => `✓ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
+    dailyOpen: 'Not played yet',
     dailyPastDone: (stars: number, keys: number) => `Done: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
     dailyPastOpen: 'Not played',
-    dailyCounts: (week: number, run: number) =>
-      `Days done this week: ${week} of 7.${run >= 2 ? ` ${run} days in a row. Nice!` : ''}`,
-    dailyCountsNone: 'Solve a daily puzzle on its day to count it here.',
+    dailyCounts: (week: number, run: number) => `${week}/7 days this week${run >= 2 ? `, ${run} in a row` : ''}`,
     earlier: 'Earlier puzzles',
-    earlierHelp: 'Missed a day? Replays do not count toward days done.',
+    earlierHelp: 'Replays do not count toward days done.',
     review: 'Review',
-    reviewEmpty: 'Nothing to review. Check back tomorrow.',
     reviewItem: (cmd: string) => `Practice ${k(cmd)}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
       `You left out ${k(cmd)} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
-    reviewDue: (days: number) =>
-      `You practiced this ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}. A quick check keeps it fresh.`,
+    reviewDue: (days: number) => `Last practiced ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`,
     reviewIn: (title: string) => `Level: ${title}`,
     tasks: 'Real tasks',
-    tasksHelp: 'everyday edits',
+    tasksMeta: (done: number, total: number) => `${done}/${total}`,
     taskLocked: (chapter: string) => `Finish the chapter "${chapter}" first.`,
-    stats: 'Stats',
-    play: 'Play',
+    practiceHeading: 'Practice',
   },
 
   modeLabel: {
@@ -110,8 +104,6 @@ export const en = {
   },
 
   stats: {
-    heading: 'Your stats',
-    back: '← Home',
     finished: (n: number) => `Finished plays: ${n}`,
     summary: 'Progress',
     levels: (done: number, total: number) => `Levels finished: ${done} of ${total}`,
@@ -126,7 +118,7 @@ export const en = {
     plays: (n: number) => plural(n, 'play', 'plays'),
     noPlays: 'no plays',
     practice: 'Practice these next',
-    practiceEmpty: 'Nothing stands out yet. Keep playing!',
+    practiceEmpty: 'Nothing stands out yet.',
     practiceWhy: (cmd: string, what: string) => `${k(cmd)} ${what}.`,
   },
 
@@ -140,8 +132,6 @@ export const en = {
 
   growth: {
     heading: 'Dojo',
-    open: 'Dojo',
-    back: '← Home',
     monkLabel: (rank: number, belt: string) => `Your monk: rank ${rank}, ${belt}`,
     rank: (n: number) => `Rank ${n}`,
     belts: {
@@ -157,11 +147,10 @@ export const en = {
     toNext: (into: number, span: number) => `${into} / ${span} XP to the next rank`,
     total: (n: number) => `${n} XP in all`,
     from: { levels: 'Levels', tasks: 'Real tasks', dailies: 'Daily puzzles', reviews: 'Review', quests: 'Weekly quests', kata: 'Kata' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,
-    xpHelp: 'XP comes from finishing levels (more for more stars), real tasks, daily puzzles, review and weekly quests. Playing a level again with the same stars gives nothing.',
-    stance: 'Press i for the Insert stance and Esc for the Normal stance. Esc in the Normal stance goes home.',
+    stance: 'Press i and Esc to switch stance.',
     stances: { normal: 'Normal stance', insert: 'Insert stance' } as Record<'normal' | 'insert', string>,
-    map: 'Dojo map',
-    mapHelp: 'Mastery grows when you use a command the recommended path needs, with no extra keys. Each level counts once a day, so play different levels on different days. The numbers show good uses so far and how many the next star needs.',
+    map: 'Commands',
+    mapHelp: 'A command gets a star when you use it the way the recommended path does, with no extra keys. Each level counts once a day.',
     areas: { garden: 'Garden of moves', bridge: 'Bridge of jumps', tower: 'Tower of verbs', pool: 'Pool of objects' } as Record<string, string>,
     areaDone: (pct: number) => `${pct}% mastered`,
     mastery: (level: number) => `mastery ${level} of 5`,
@@ -169,8 +158,7 @@ export const en = {
     mastered: 'fully mastered',
     notLearned: 'not met yet',
     review: 'needs review',
-    rewards: 'Rewards',
-    rewardsHelp: 'Looks only: rewards never change scores or open levels. New ones open as your rank goes up.',
+    rewards: 'Looks',
     kinds: { gi: 'Gi color', dojo: 'Dojo', cursor: 'Editor cursor' } as Record<'gi' | 'dojo' | 'cursor', string>,
     names: {
       indigo: 'Indigo', crimson: 'Crimson', forest: 'Forest', sky: 'Sky', violet: 'Violet', gold: 'Gold', ink: 'Ink',
@@ -178,8 +166,6 @@ export const en = {
       classic: 'Classic', jade: 'Jade', ember: 'Ember',
     } as Record<string, string>,
     lockedAt: (rank: number) => `opens at rank ${rank}`,
-    terminal: 'Pure terminal mode',
-    terminalHelp: 'Hides all character art. Your rank and rewards stay.',
     gained: (xp: number) => `+${xp} XP`,
     noXp: 'No new XP this time: you already earned it here. Try for more stars, or play something new.',
     rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
@@ -188,7 +174,6 @@ export const en = {
 
   achievements: {
     heading: 'Achievements',
-    help: 'Earned achievements stay forever. Locked ones show how to get them.',
     count: (got: number, total: number) => `${got} of ${total} earned`,
     groups: { path: 'Path coach', chapters: 'Chapters', daily: 'Daily and review', dojo: 'Dojo' } as Record<string, string>,
     newOne: 'New achievement!',
@@ -225,27 +210,25 @@ export const en = {
     heading: 'This week',
     help: 'New every Monday (UTC). 30 XP each.',
     kinds: {
-      levels: (n: number) => `Finish ${n} different levels with 2 stars or more.`,
-      daily: (n: number) => `Solve ${n} daily puzzles.`,
-      stars: (n: number) => `Get 3 stars on ${n} different levels.`,
-      under: (n: number) => `Finish ${n} levels in no more keys than the recommended path.`,
+      levels: (n: number) => `Finish ${n} levels with 2+ stars`,
+      daily: (n: number) => `Solve ${n} daily puzzles`,
+      stars: (n: number) => `Get 3 stars on ${n} levels`,
+      under: (n: number) => `Finish ${n} levels within the recommended keys`,
     },
-    skill: (cmd: string, n: number) => `Use ${k(cmd)} well in ${n} different levels: like the recommended path, with no extra keys.`,
+    skill: (cmd: string, n: number) => `Use ${k(cmd)} like the recommended path in ${n} levels`,
     progress: (n: number, target: number) => `${n}/${target}`,
-    done: 'done, +30 XP',
+    done: '+30 XP',
     practice: 'Practice',
     finished: (text: string) => `Quest done: ${text} +30 XP`,
   },
 
   kata: {
     heading: 'Kata',
-    help: 'Four random targets. Match the solver’s shortest path. The first 3 rounds a day give 10 XP each.',
+    help: 'Four random targets; match the shortest path. The first 3 rounds a day give 10 XP.',
     sets: { lines: 'Words and lines', finds: 'Precise jumps', jumps: 'Big jumps' } as Record<string, string>,
-    commands: (list: string) => `Commands: ${list}`,
     locked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
     start: 'Start',
-    today: (n: number, max: number) => `Rounds with XP today: ${n} of ${max}`,
-    rounds: (n: number) => `${n} ${n === 1 ? 'round' : 'rounds'} finished`,
+    today: (n: number, max: number) => `${n}/${max} today`,
     next: 'Next kata (Enter)',
     label: (round: number) => `#${round}`,
   },
@@ -253,30 +236,24 @@ export const en = {
   nav: {
     label: 'Pages',
     levels: 'Levels',
-    map: 'Map',
     leaderboard: 'Leaderboard',
-    profile: 'Profile',
+    profile: 'Me',
   },
 
   profile: {
-    heading: 'Profile',
+    heading: 'Me',
+    tabs: { growth: 'Dojo', records: 'Records', settings: 'Settings' } as Record<'growth' | 'records' | 'settings', string>,
     noServer: 'Accounts are not available in this version of the game. Your progress is saved in this browser.',
   },
 
   map: {
-    heading: 'Map',
-    help: 'One stop per chapter. Pick a stop to play its next level.',
-    allDone: 'You finished the whole path. Daily puzzles, kata and review keep going.',
-    progress: (done: number, total: number, stars: number, maxStars: number) => `${done}/${total} levels · ${stars}/${maxStars} stars`,
-    locked: 'locked',
-    you: 'You are here',
+    you: 'you',
     more: (n: number) => `and ${n} more`,
   },
 
   board: {
     heading: 'Leaderboard',
-    public: 'Your username is shown here. Plays are sent when you sync.',
-    signInToJoin: 'Sign in on the Profile page to appear here.',
+    signInToJoin: 'Sign in under Me > Settings to show up here.',
     fewestKeys: 'Fewest keys',
     pickLevel: 'Level:',
     choose: 'Choose a level',
@@ -287,7 +264,7 @@ export const en = {
     unverified: 'not checked',
     editNote: 'Editing levels cannot be replayed on the server yet, so their results are not checked.',
     myPlace: (rank: number, keys: number) => `Your place: #${rank} with ${keys} keys.`,
-    furthest: 'Furthest along',
+    furthest: 'Where everyone is',
     done: 'Levels',
     furthestLevel: 'Furthest level',
     empty: 'Nobody here yet.',
@@ -298,8 +275,7 @@ export const en = {
 
   sandbox: {
     heading: 'Free practice',
-    help: 'Sample text and every command you have learned. No goal, no score, nothing saved.',
-    open: 'Practice freely',
+    help: 'Every command you know, no goal',
     locked: 'Finish the first level to open this.',
     title: 'Free practice',
     intro: [

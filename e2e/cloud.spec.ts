@@ -39,7 +39,7 @@ async function finishFirstLevel(page: Page) {
 test('two devices share progress through an account', async ({ page, browser }) => {
   const store = new MemoryStore();
   await serve(page, store);
-  await page.goto('/profile');
+  await page.goto('/profile/settings');
   await account(page, 'up', 'ada', 'correct horse');
   const code = await page.getByTestId('recovery-code').textContent();
   expect(code).toMatch(/^([A-Z0-9]{4}-){4}[A-Z0-9]{4}$/);
@@ -63,7 +63,7 @@ test('two devices share progress through an account', async ({ page, browser }) 
     },
     ['vim-path-coach/save', JSON.stringify({ version: 1, records: [], best: { [LEVELS[1]!.id]: { levelVersion: LEVELS[1]!.version, stars: 2, keys: 99 } } })],
   );
-  await page2.goto('/profile');
+  await page2.goto('/profile/settings');
   await account(page2, 'in', 'ADA', 'correct horse');
   await expect(page2.getByTestId('sync-status')).toHaveText(/synced/);
   const merged = await readSave(page2);
@@ -72,6 +72,7 @@ test('two devices share progress through an account', async ({ page, browser }) 
   // The first device gets level 2 when it syncs again.
   await page.getByTestId('result').getByRole('button', { name: /Levels|L\)/ }).first().click();
   await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-settings').click();
   await page.getByTestId('sync-now').click();
   await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
   expect((await readSave(page)).best[LEVELS[1]!.id]?.stars).toBe(2);
@@ -82,7 +83,7 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   const store = new MemoryStore();
   const state = { down: false };
   await serve(page, store, state);
-  await page.goto('/profile');
+  await page.goto('/profile/settings');
   await account(page, 'up', 'bob', 'long password');
   await page.getByTestId('recovery-done').click();
   state.down = true;
@@ -90,6 +91,7 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   expect((await readSave(page)).best[LEVELS[0]!.id]?.stars).toBe(3);
   await page.keyboard.press('l');
   await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-settings').click();
   await expect(page.getByTestId('sync-status')).toContainText('Cannot reach the server');
   state.down = false;
   await page.getByTestId('sync-now').click();
@@ -104,7 +106,7 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
 test('wrong passwords, a forgotten password, and deleting the account', async ({ page, errors }) => {
   const store = new MemoryStore();
   await serve(page, store);
-  await page.goto('/profile');
+  await page.goto('/profile/settings');
   await page.getByTestId('account-tab-up').click();
   await page.getByTestId('account').screenshot({ path: 'test-results/account-signup.png' });
   await account(page, 'up', 'cyd', 'first password');
@@ -124,6 +126,7 @@ test('wrong passwords, a forgotten password, and deleting the account', async ({
   await finishFirstLevel(page);
   await page.keyboard.press('l');
   await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-settings').click();
   await page.getByTestId('delete-account').click();
   await page.getByTestId('confirm-password').fill('second password');
   await page.getByTestId('account-confirm').click();
@@ -163,7 +166,7 @@ test('the leaderboard ranks synced plays; the map shows where other players are'
   await store.putScore(other, { level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: 99, verified: true, at: 0 });
   await store.setProgress(other, ch1 + 1, ch1, 0);
   await serve(page, store);
-  await page.goto('/profile');
+  await page.goto('/profile/settings');
   await account(page, 'up', 'ada', 'correct horse');
   await page.getByTestId('recovery-done').click();
   await finishFirstLevel(page);
@@ -185,9 +188,11 @@ test('the leaderboard ranks synced plays; the map shows where other players are'
   await expect(page).toHaveURL(new RegExp(`/leaderboard/${LEVELS[1]!.id}$`));
   await expect(page.getByTestId('leaderboard')).toContainText('Nobody here yet.');
 
-  await page.getByTestId('nav-map').click();
-  await expect(page).toHaveURL(/\/map$/);
+  // The route above the tables shows where everyone is.
   await expect(page.getByTestId(`map-players-${LEVELS[ch1]!.chapter}`)).toHaveText('zoe');
   await expect(page.getByTestId('map-you')).toBeVisible();
-  await page.screenshot({ path: 'test-results/map.png', fullPage: true });
+  // The old map address opens the leaderboard.
+  await page.goto('/map');
+  await expect(page).toHaveURL(/\/leaderboard$/);
+  await expect(page.getByTestId('map')).toBeVisible();
 });

@@ -10,17 +10,23 @@ import type { GrowthChange } from '../core/growth';
 
 type Known = { keys: Key[]; proven: boolean; mine: boolean };
 
+/** The three parts of the player's page. */
+export type ProfileTab = 'growth' | 'records' | 'settings';
+export const PROFILE_TABS: readonly ProfileTab[] = ['growth', 'records', 'settings'];
+
 export type Screen =
   | { name: 'select' }
-  | { name: 'stats' }
-  | { name: 'dojo' }
-  | { name: 'profile' }
-  | { name: 'map' }
+  | { name: 'profile'; tab: ProfileTab }
   | { name: 'leaderboard'; levelId?: string }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
   | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[] };
 
-const SIMPLE = ['stats', 'dojo', 'profile', 'map'] as const;
+/** Pages that moved in stage 10: their old addresses still open the new place. */
+const MOVED: Record<string, Screen> = {
+  dojo: { name: 'profile', tab: 'growth' },
+  stats: { name: 'profile', tab: 'records' },
+  map: { name: 'leaderboard' },
+};
 
 function modeQuery(mode: PlayMode | undefined): string {
   if (!mode) return '';
@@ -54,6 +60,8 @@ export function pathOf(s: Screen): string {
   switch (s.name) {
     case 'select':
       return '';
+    case 'profile':
+      return s.tab === 'growth' ? 'profile' : `profile/${s.tab}`;
     case 'leaderboard':
       return s.levelId ? `leaderboard/${encodeURIComponent(s.levelId)}` : 'leaderboard';
     case 'play': {
@@ -63,8 +71,6 @@ export function pathOf(s: Screen): string {
     }
     case 'result':
       return `levels/${encodeURIComponent(s.levelId)}/result${modeQuery(s.mode)}`;
-    default:
-      return s.name;
   }
 }
 
@@ -76,7 +82,11 @@ export function screenOf(path: string, search: string): Screen {
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   const [head, id, tail] = parts;
   if (!head) return { name: 'select' };
-  if ((SIMPLE as readonly string[]).includes(head) && parts.length === 1) return { name: head as (typeof SIMPLE)[number] };
+  if (MOVED[head] && parts.length === 1) return MOVED[head]!;
+  if (head === 'profile' && parts.length <= 2) {
+    if (!id) return { name: 'profile', tab: 'growth' };
+    if ((PROFILE_TABS as readonly string[]).includes(id) && id !== 'growth') return { name: 'profile', tab: id as ProfileTab };
+  }
   if (head === 'leaderboard' && parts.length <= 2) return id ? { name: 'leaderboard', levelId: id } : { name: 'leaderboard' };
   if (head === 'practice') return { name: 'play', levelId: `sandbox-${Number(id) || 0}`, attempt: 0 };
   if (head === 'levels' && id && (parts.length === 2 || (parts.length === 3 && tail === 'result'))) {

@@ -77,11 +77,15 @@ test('a new version replaces the old cache and keeps progress', async ({ page })
 
 test('without a server address there is no leaderboard and no other players', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('nav-map')).toBeVisible();
+  await expect(page.getByTestId('nav-profile')).toBeVisible();
   await expect(page.getByTestId('nav-leaderboard')).toHaveCount(0);
-  await page.goto('/leaderboard');
-  await expect(page.getByTestId('leaderboard')).toContainText('Accounts are not available');
-  await page.goto('/map');
-  await expect(page.getByTestId('map')).toBeVisible();
-  await expect(page.locator('[data-testid^="map-players-"]')).toHaveCount(0);
+  // The leaderboard and map addresses go home; settings has no account form.
+  for (const path of ['/leaderboard', '/map']) {
+    await page.goto(path);
+    await expect(page.getByTestId('level-select')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  }
+  await page.goto('/profile/settings');
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await expect(page.getByTestId('account')).toHaveCount(0);
 });

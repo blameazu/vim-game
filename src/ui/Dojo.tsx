@@ -50,11 +50,11 @@ export interface DojoProps {
   look: Look;
   terminal: boolean;
   onLook: (look: Look) => void;
-  onTerminal: (on: boolean) => void;
   onBack: () => void;
 }
 
-export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }: DojoProps) {
+/** The growth tab of the player's page: the monk, command mastery, achievements and looks. */
+export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps) {
   const [pose, setPose] = useState<'normal' | 'insert'>('normal');
   const xp = xpOf(save, LEVELS, TASKS);
   const r = rankOf(xp.total);
@@ -78,37 +78,28 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
   }, [pose, onBack]);
 
   const choose = (kind: RewardKind, id: string) => onLook({ ...look, [kind]: id });
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
 
   return (
-    <main className="dojo" data-testid="dojo">
-      <header className="game-header">
-        <button type="button" className="btn btn-quiet" onClick={onBack} data-testid="dojo-back">
-          {t.back}
-        </button>
-        <h1 className="game-title">{t.heading}</h1>
-      </header>
-
-      <section className="panel" aria-labelledby="monk-h">
-        <h2 id="monk-h" className="panel-title">
-          {terminal ? t.rank(r.rank) : t.stances[pose]}
-        </h2>
-        <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={8} />
-        {!terminal && <p className="dim small">{t.stance}</p>}
-        <ul className="plain-list small" data-testid="xp-from">
+    <div className="dojo" data-testid="dojo">
+      <section className="block monk-block" aria-label={t.rank(r.rank)}>
+        <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6} />
+        <dl className="xp-from" data-testid="xp-from">
           {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
-            <li key={k}>
-              {t.from[k]}: {xp[k]} XP
-            </li>
+            <div key={k}>
+              <dt>{t.from[k]}</dt>
+              <dd>{xp[k]}</dd>
+            </div>
           ))}
-        </ul>
-        <p className="dim small">{t.xpHelp}</p>
+        </dl>
+        {!terminal && (
+          <p className="dim small">
+            {t.stances[pose]}. {t.stance}
+          </p>
+        )}
       </section>
 
-      <section className="panel" aria-labelledby="map-h" data-testid="dojo-map">
-        <h2 id="map-h" className="panel-title">
+      <section className="block" aria-labelledby="map-h" data-testid="dojo-map">
+        <h2 id="map-h" className="block-title">
           {t.map}
         </h2>
         <p className="dim small">{t.mapHelp}</p>
@@ -140,11 +131,10 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
         </div>
       </section>
 
-      <section className="panel" aria-labelledby="ach-h" data-testid="achievements">
-        <h2 id="ach-h" className="panel-title">
+      <section className="block" aria-labelledby="ach-h" data-testid="achievements">
+        <h2 id="ach-h" className="block-title">
           {a.heading} <span className="dim small">{a.count(save.growth.achieved.length, ACHIEVEMENTS.length)}</span>
         </h2>
-        <p className="dim small">{a.help}</p>
         {(['path', 'chapters', 'daily', 'dojo'] as const).map((group) => (
           <div key={group} className="ach-group">
             <h3 className="area-title">{a.groups[group]}</h3>
@@ -167,11 +157,10 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
         ))}
       </section>
 
-      <section className="panel" aria-labelledby="rewards-h" data-testid="rewards">
-        <h2 id="rewards-h" className="panel-title">
+      <section className="block" aria-labelledby="rewards-h" data-testid="rewards">
+        <h2 id="rewards-h" className="block-title">
           {t.rewards}
         </h2>
-        <p className="dim small">{t.rewardsHelp}</p>
         {(Object.keys(REWARDS) as RewardKind[]).map((kind) => (
           <div key={kind} className="reward-row" role="group" aria-labelledby={`reward-${kind}`}>
             <span id={`reward-${kind}`} className="reward-kind">
@@ -199,29 +188,8 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
             </span>
           </div>
         ))}
-        <label className="terminal-toggle">
-          <input type="checkbox" checked={terminal} onChange={(e) => onTerminal(e.target.checked)} data-testid="terminal-mode" /> {t.terminal}
-          <span className="dim small"> · {t.terminalHelp}</span>
-        </label>
       </section>
-    </main>
-  );
-}
-
-/** The dojo on the home screen: rank, XP and a way in. */
-export function DojoCard({ save, look, terminal, onOpen }: { save: SaveData; look: Look; terminal: boolean; onOpen: () => void }) {
-  return (
-    <section className="side-block" aria-labelledby="dojo-card-h" data-testid="dojo-card">
-      <h2 id="dojo-card-h" className="panel-title">
-        {t.heading}
-      </h2>
-      <MonkSummary save={save} look={look} terminal={terminal} scale={3} />
-      <div className="actions">
-        <button type="button" className="btn" onClick={onOpen} data-testid="open-dojo">
-          {t.open} →
-        </button>
-      </div>
-    </section>
+    </div>
   );
 }
 

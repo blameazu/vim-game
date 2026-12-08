@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bestKnown, saveFinishedPlay } from './progress';
 import type { Level } from './types';
-import { addRecord, emptySave, exportSave, loadSave, MAX_RECORDS, migrate, parseExport, setPersonalBest, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
+import { addRecord, emptySave, loadSave, MAX_RECORDS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
 import type { PlayRecord } from './types';
 
 class MemStore implements KeyValueStore {
@@ -135,13 +135,6 @@ describe('storage', () => {
     });
     expect(d.growth).toEqual({ dailies: ['2026-12-07|beginner'], reviews: [], uses: { w: ['a|2026-12-07'] }, achieved: [], quests: [], kata: {} });
     expect(migrate({ version: 3, records: [], best: {}, personalBest: {}, review: {} }).growth).toEqual({ dailies: [], reviews: [], uses: {}, achieved: [], quests: [], kata: {} });
-  });
-  it('exports and imports progress, rejecting bad files', () => {
-    let d = addRecord(emptySave(), rec());
-    d = setPersonalBest(d, 'a', { levelVersion: 1, keys: ['l'] });
-    expect(parseExport(exportSave(d))).toEqual(d);
-    expect(parseExport('hello')).toBeNull();
-    expect(parseExport('{"version":5}')).toBeNull();
   });
 });
 

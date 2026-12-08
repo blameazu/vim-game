@@ -8,13 +8,16 @@ test('the language can be switched to Traditional Chinese and back, and progress
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByTestId('continue')).toContainText('Start:');
+  await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-settings').click();
   await expect(page.getByTestId('language-auto')).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByTestId('language-zh-TW').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+  await expect(page.getByTestId('language-zh-TW')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('nav-select').click();
   await expect(page.getByTestId('continue')).toContainText('開始：');
   await expect(page.getByTestId('continue')).toContainText('輸入一些文字');
-  await expect(page.getByTestId('language-zh-TW')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'test-results/zh-home.png', fullPage: true });
 
   // Play the first level in Chinese: intro, then the coach on the result screen.
@@ -29,9 +32,10 @@ test('the language can be switched to Traditional Chinese and back, and progress
   const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
-  await page.goto('/');
+  await page.goto('/profile/settings');
   await page.getByTestId('language-en').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByTestId('nav-select').click();
   await expect(page.getByTestId('continue')).toContainText('Continue:');
   expect((await readSave(page)).records).toHaveLength(1);
 });

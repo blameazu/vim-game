@@ -47,13 +47,13 @@ test('a stage 3 save gets its XP, rank and mastery at once, and nothing is lost'
   // Every main level x 25 + task 20 + 2 stars x 5 + one daily 15.
   const total = LEVELS.length * 25 + 45;
   const r = rankOf(total);
-  await expect(page.getByTestId('dojo-card').getByTestId('rank')).toHaveText(`Rank ${r.rank} · ${en.growth.belts[r.belt]}`);
-  await expect(page.getByTestId('dojo-card').getByTestId('xp')).toContainText(`${total} XP in all`);
-  await page.getByTestId('open-dojo').click();
+  await page.getByTestId('nav-profile').click();
   await expect(page.getByTestId('dojo')).toBeVisible();
-  await expect(page.getByTestId('xp-from')).toContainText(`Levels: ${LEVELS.length * 25} XP`);
-  await expect(page.getByTestId('xp-from')).toContainText('Real tasks: 30 XP');
-  await expect(page.getByTestId('xp-from')).toContainText('Daily puzzles: 15 XP');
+  await expect(page.getByTestId('rank')).toHaveText(`Rank ${r.rank} · ${en.growth.belts[r.belt]}`);
+  await expect(page.getByTestId('xp')).toContainText(`${total} XP in all`);
+  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Levels' })).toContainText(String(LEVELS.length * 25));
+  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Real tasks' })).toContainText('30');
+  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Daily puzzles' })).toContainText('15');
   // The move-w-b play counts as a good use of w and b.
   await expect(page.getByTestId('skill-w')).toContainText('★☆☆☆☆');
   await expect(page.getByTestId('skill-w')).toContainText('1/3');
@@ -92,8 +92,7 @@ test('a finished level shows the XP it gave and new mastery; replaying the same 
 });
 
 test('the dojo: i and Esc change the stance, Esc again goes home', async ({ page }) => {
-  await page.goto('/');
-  await page.getByTestId('open-dojo').click();
+  await page.goto('/profile');
   const monk = page.getByTestId('dojo').getByTestId('monk');
   await expect(monk).toHaveAttribute('data-pose', 'normal');
   await page.keyboard.press('i');
@@ -102,13 +101,13 @@ test('the dojo: i and Esc change the stance, Esc again goes home', async ({ page
   await page.keyboard.press('Escape');
   await expect(monk).toHaveAttribute('data-pose', 'normal');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('dojo-card')).toBeVisible();
+  await expect(page.getByTestId('level-select')).toBeVisible();
 });
 
 test('rewards open by rank, change only looks, and are kept; locked ones cannot be picked', async ({ page }) => {
   await seed(page, stage3Save());
   await page.goto('/');
-  await page.getByTestId('open-dojo').click();
+  await page.getByTestId('nav-profile').click();
   // Rank 7: crimson (3), dawn (4), jade (6) open; violet (9), snow (11), ember (10) locked.
   await expect(page.getByTestId('reward-gi-violet')).toBeDisabled();
   await expect(page.getByTestId('reward-gi-violet')).toContainText('opens at rank 9');
@@ -123,11 +122,11 @@ test('rewards open by rank, change only looks, and are kept; locked ones cannot 
   const before = JSON.stringify((await readSave(page)).best);
   // The dojo has its own address, so a reload stays there.
   await page.reload();
-  await expect(page).toHaveURL(/\/dojo$/);
+  await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByTestId('dojo').getByTestId('monk')).toHaveAttribute('data-gi', 'crimson');
   expect(JSON.stringify((await readSave(page)).best)).toBe(before);
   // The cursor color shows in the editor.
-  await page.getByTestId('dojo-back').click();
+  await page.getByTestId('nav-select').click();
   await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   const cursorBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cursor-bg').trim());
@@ -138,27 +137,26 @@ test('a reward chosen at a higher rank falls back when the progress no longer re
   await seed(page, { version: 4, records: [], best: {}, personalBest: {}, review: {}, growth: { dailies: [], reviews: [], uses: {} } }, {
     version: 1, textSize: 'm', language: 'en', terminal: false, look: { gi: 'gold', dojo: 'snow', cursor: 'ember' },
   });
-  await page.goto('/');
-  await expect(page.getByTestId('dojo-card').getByTestId('monk')).toHaveAttribute('data-gi', 'indigo');
-  await expect(page.getByTestId('dojo-card').getByTestId('dojo-stage')).toHaveClass(/dojo-night/);
+  await page.goto('/profile');
+  await expect(page.getByTestId('dojo').getByTestId('monk')).toHaveAttribute('data-gi', 'indigo');
+  await expect(page.getByTestId('dojo').getByTestId('dojo-stage')).toHaveClass(/dojo-night/);
   expect(await page.evaluate(() => document.documentElement.dataset.cursor)).toBe('classic');
 });
 
 test('pure terminal mode hides all art and keeps rank and rewards', async ({ page }) => {
-  await page.goto('/');
-  await page.getByTestId('open-dojo').click();
+  await page.goto('/profile/settings');
   await page.getByTestId('terminal-mode').check();
+  await page.getByTestId('profile-tab-growth').click();
   await expect(page.getByTestId('monk')).toHaveCount(0);
   await expect(page.getByTestId('dojo')).toContainText('Rank 1');
-  await page.getByTestId('dojo-back').click();
-  await expect(page.getByTestId('dojo-card')).toContainText('Rank 1');
+  await page.getByTestId('nav-select').click();
   await expect(page.getByTestId('monk')).toHaveCount(0);
   await page.getByTestId('continue').click();
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, LEVELS[0]!.recommended.keys);
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);
-  await page.goto('/');
-  await expect(page.getByTestId('dojo-card')).toContainText('25 / 50 XP');
+  await page.goto('/profile');
+  await expect(page.getByTestId('dojo')).toContainText('25 / 50 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);
 });

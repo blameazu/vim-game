@@ -53,7 +53,7 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await page.screenshot({ path: 'test-results/quest-result.png', fullPage: true });
   await page.getByRole('button', { name: /Levels/ }).click();
   await expect(page.getByTestId('quest-under')).toHaveAttribute('data-done', 'true');
-  await expect(page.getByTestId('quest-under')).toContainText('done, +30 XP');
+  await expect(page.getByTestId('quest-under')).toContainText('+30 XP');
   await expect(page.getByTestId('quest-levels')).toContainText('2/5');
 
   const save = await readSave(page);
@@ -62,11 +62,11 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   expect(save.growth.achieved).toEqual(['first-level', 'three-stars', 'first-quest']);
 
   // The dojo shows the wall.
-  await page.getByTestId('open-dojo').click();
+  await page.getByTestId('nav-profile').click();
   await expect(page.getByTestId('ach-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('ach-editor')).toHaveAttribute('data-earned', 'false');
   await expect(page.getByTestId('achievements')).toContainText('3 of 24 earned');
-  await expect(page.getByTestId('xp-from')).toContainText('Weekly quests: 30 XP');
+  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Weekly quests' })).toContainText('30');
   const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
@@ -94,7 +94,7 @@ test('a skill quest names the command and opens a level to practice it', async (
   const missed = { levelId: f.id, levelVersion: f.version, startedAt: '2026-12-01T10:00:00.000Z', keys: [...'llllllllllllllll'].map((key, t) => ({ key, t })), totalKeys: 16, stars: 1, completed: true, hintsUsed: 0 };
   await seed_(page, { version: 3, records: [missed], best, personalBest: {}, review: {} });
   await page.goto('/');
-  await expect(page.getByTestId('quest-skill')).toContainText('Use f well in 3 different levels');
+  await expect(page.getByTestId('quest-skill')).toContainText('Use f like the recommended path in 3 levels');
   await page.getByTestId('quest-practice').click();
   await expect(page.locator('.cm-content')).toBeFocused();
   const id = await page.getByTestId('game').getAttribute('data-level');
@@ -192,7 +192,7 @@ test('kata: next round is a different one; after 3 rounds a day there is no more
   await seed_(page, allLevelsDone({ kata: { [TODAY]: 3 } }));
   await pickSeed(page, 'lines', 1);
   await page.goto('/');
-  await expect(page.getByTestId('kata-today')).toContainText('3 of 3');
+  await expect(page.getByTestId('kata-today')).toContainText('3/3 today');
   await expect(page.getByTestId('kata-finds')).toBeEnabled();
   await page.getByTestId('kata-lines').click();
   const { level } = makeKata('lines', 1);

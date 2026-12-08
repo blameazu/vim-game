@@ -22,11 +22,10 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
   const week = save.growth.week;
   if (!week) return null;
   return (
-    <section className="side-block" aria-labelledby="quests-h" data-testid="quests">
-      <h2 id="quests-h" className="panel-title">
+    <div className="side-part" data-testid="quests">
+      <h3 className="side-sub" title={t.help}>
         {t.heading}
-      </h2>
-      <p className="dim small">{t.help}</p>
+      </h3>
       <ul className="quest-list">
         {week.quests.map((q) => {
           const n = questProgress(save, week.id, q, levelById);
@@ -41,10 +40,7 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
               </span>
               <span className="quest-text">
                 <CodeText text={questText(q)} />
-                <span className="dim small">
-                  {' '}
-                  · {done ? t.done : t.progress(n, q.target)}
-                </span>
+                <span className="quest-count">{done ? t.done : t.progress(n, q.target)}</span>
               </span>
               {practice && (
                 <button type="button" className="btn btn-quiet small" onClick={() => onPlay(practice.id)} data-testid="quest-practice">
@@ -55,6 +51,6 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

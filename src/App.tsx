@@ -19,12 +19,12 @@ const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.Game
 const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
 import { ContinueBar, Home, Tasks } from './ui/Home';
-import { WeekQuests } from './ui/WeekQuests';
-import { KataPanel } from './ui/KataPanel';
-import { SandboxCard } from './ui/SandboxCard';
+import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { StatsScreen } from './ui/StatsScreen';
-import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
+import { Dojo, GrowthNote } from './ui/Dojo';
+import { SettingsPanel } from './ui/SettingsPanel';
+import { emptySave } from './core/storage';
 import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -33,7 +33,6 @@ import { AccountPanel } from './ui/AccountPanel';
 import { FeedbackForm } from './ui/FeedbackForm';
 import { useRouter, siteUrl } from './ui/useRouter';
 import { NavBar, ProfileScreen } from './ui/Profile';
-import { MapScreen, type MapPlayer } from './ui/MapScreen';
 import { LeaderboardScreen } from './ui/LeaderboardScreen';
 
 /** Copy growth evidence and newly earned achievements into the save. */
@@ -148,27 +147,6 @@ export function App() {
     [screen, go],
   );
   const toSelect = home;
-  // Other players on the map: the chapter of the furthest level each one finished.
-  const [mapOthers, setMapOthers] = useState<MapPlayer[] | null>(null);
-  const token = cloud.account?.token;
-  useEffect(() => {
-    if (screen.name !== 'map' || !cloud.enabled) return;
-    let live = true;
-    cloud.api.progressBoard(token).then(
-      (b) =>
-        live &&
-        setMapOthers(
-          b.rows.flatMap((r) => {
-            const l = LEVELS.find((x) => x.id === r.furthest);
-            return l ? [{ username: r.username, chapter: l.chapter }] : [];
-          }),
-        ),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [screen.name, cloud.enabled, cloud.api, token]);
   const today = utcDate(new Date(now));
   // A new week brings new quests, even while the game stays open.
   useEffect(() => {
@@ -195,79 +173,59 @@ export function App() {
   const badAddress =
     (screen.name === 'play' || screen.name === 'result') &&
     (!found || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0));
+  // Without a server there is no leaderboard.
+  const noBoard = screen.name === 'leaderboard' && !cloud.enabled;
   useEffect(() => {
-    if (badAddress) go({ name: 'select' }, 'replace');
-  }, [badAddress, go]);
+    if (badAddress || noBoard) go({ name: 'select' }, 'replace');
+  }, [badAddress, noBoard, go]);
   const level = badAddress ? undefined : found;
   if (screen.name === 'profile') {
+    const tab = screen.tab;
     body = (
-      <ProfileScreen onBack={toSelect}>
-        {cloud.enabled ? (
+      <ProfileScreen tab={tab} go={go}>
+        {tab === 'growth' && <Dojo save={save} today={today} look={look} terminal={settings.terminal} onLook={(l) => updateSettings({ look: l })} onBack={toSelect} />}
+        {tab === 'records' && (
           <>
-            <AccountPanel cloud={cloud} />
-            <FeedbackForm cloud={cloud} />
+            <StatsScreen save={save} today={today} />
+            <CheatSheet entries={cheatSheet(LEVELS, save)} open />
           </>
-        ) : (
-          <p className="dim" data-testid="no-server">
-            {strings.profile.noServer}
-          </p>
+        )}
+        {tab === 'settings' && (
+          <SettingsPanel
+            account={cloud.enabled ? <AccountPanel cloud={cloud} /> : undefined}
+            feedback={cloud.enabled ? <FeedbackForm cloud={cloud} /> : undefined}
+            textSize={settings.textSize}
+            onTextSize={setTextSize}
+            language={settings.language}
+            onLanguage={setLanguage}
+            terminal={settings.terminal}
+            onTerminal={(terminal) => updateSettings({ terminal })}
+            onReset={() => {
+              const saved = grow(emptySave(), today);
+              commit(saved);
+              // A reset replaces the cloud copy too; a merge would bring the old progress back.
+              cloud.replace(saved);
+            }}
+          />
         )}
       </ProfileScreen>
     );
-  } else if (screen.name === 'map') {
-    body = <MapScreen levels={LEVELS} save={save} onPlay={(id) => play(id)} onBack={toSelect} others={mapOthers} me={cloud.account?.username ?? null} />;
-  } else if (screen.name === 'leaderboard') {
-    body = (
-      <LeaderboardScreen
-        cloud={cloud}
-        levels={LEVELS}
-        levelId={screen.levelId}
-        onLevel={(id) => go({ name: 'leaderboard', levelId: id }, 'replace')}
-        onBack={toSelect}
-      />
-    );
-  } else if (screen.name === 'stats') {
-    body = <StatsScreen save={save} today={today} onBack={toSelect} />;
-  } else if (screen.name === 'dojo') {
-    body = (
-      <Dojo
-        save={save}
-        today={today}
-        look={look}
-        terminal={settings.terminal}
-        onLook={(l) => updateSettings({ look: l })}
-        onTerminal={(terminal) => updateSettings({ terminal })}
-        onBack={toSelect}
-      />
-    );
+  } else if (screen.name === 'leaderboard' && !noBoard) {
+    body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} onLevel={(id) => go({ name: 'leaderboard', levelId: id }, 'replace')} />;
   } else if (!level) {
     body = (
       <LevelSelect
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
-        onReplaceSave={(next) => {
-          const saved = grow(next, today);
-          commit(saved);
-          // A reset or an import replaces the cloud copy too; a merge would bring the old progress back.
-          cloud.replace(saved);
-        }}
         lead={<ContinueBar save={save} onPlay={play} />}
         side={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
-            <WeekQuests save={save} onPlay={play} />
-            <KataPanel save={save} today={today} onPlay={play} />
-            <SandboxCard open={Object.keys(save.best).length > 0} onOpen={() => play(sandboxId(0))} />
-            <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => go({ name: 'dojo' })} />
+            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} />
           </>
         }
         bottom={<Tasks save={save} onPlay={play} />}
-        onStats={() => go({ name: 'stats' })}
-        textSize={settings.textSize}
-        onTextSize={setTextSize}
-        language={settings.language}
-        onLanguage={setLanguage}
       />
     );
   } else if (screen.name === 'play') {
@@ -352,7 +310,6 @@ export function App() {
           &gt;_
         </span>
         <span className="app-title">{strings.appTitle}</span>
-        <span className="dim small tagline">{strings.appTagline}</span>
         <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} />
       </header>
       {touchOnly && (
@@ -365,7 +322,7 @@ export function App() {
           ⓘ {strings.storageNotice}
         </p>
       )}
-      <ErrorBoundary onHome={toSelect} page={screen.name}>
+      <ErrorBoundary onHome={toSelect} page={screen.name === 'profile' ? `profile-${screen.tab}` : screen.name}>
         <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
       </ErrorBoundary>
     </div>

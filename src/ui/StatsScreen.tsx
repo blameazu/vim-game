@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import type { SaveData } from '../core/storage';
 import { solvedDailies, toPractice, topCommands, trend } from '../core/stats';
 import { LEVELS, TASKS, levelById } from '../levels';
@@ -11,10 +10,10 @@ const t = strings.stats;
 export interface StatsScreenProps {
   save: SaveData;
   today: string;
-  onBack: () => void;
 }
 
-export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
+/** The records tab of the player's page. */
+export function StatsScreen({ save, today }: StatsScreenProps) {
   const top = topCommands(save, 5);
   const days = trend(save, levelById, today, 7);
   const practice = toPractice(save, levelById, 3);
@@ -22,24 +21,10 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
   const maxUses = Math.max(1, ...top.map((c) => c.uses));
   const phrases = strings.coach.command as Record<string, string | undefined>;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onBack();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
-
   return (
-    <main className="stats" data-testid="stats">
-      <header className="game-header">
-        <button type="button" className="btn btn-quiet" onClick={onBack} data-testid="stats-back">
-          {t.back}
-        </button>
-        <h1 className="game-title">{t.heading}</h1>
-      </header>
-      <section className="panel" aria-labelledby="summary-h" data-testid="stats-summary">
-        <h2 id="summary-h" className="panel-title">
+    <div className="stats" data-testid="stats">
+      <section className="block" aria-labelledby="summary-h" data-testid="stats-summary">
+        <h2 id="summary-h" className="block-title">
           {t.summary}
         </h2>
         <ul className="plain-list">
@@ -51,8 +36,8 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
         </ul>
       </section>
 
-      <section className="panel" aria-labelledby="practice-h" data-testid="stats-practice">
-        <h2 id="practice-h" className="panel-title">
+      <section className="block" aria-labelledby="practice-h" data-testid="stats-practice">
+        <h2 id="practice-h" className="block-title">
           {t.practice}
         </h2>
         {practice.length === 0 ? (
@@ -68,8 +53,8 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
         )}
       </section>
 
-      <section className="panel" aria-labelledby="top-h" data-testid="stats-top">
-        <h2 id="top-h" className="panel-title">
+      <section className="block" aria-labelledby="top-h" data-testid="stats-top">
+        <h2 id="top-h" className="block-title">
           {t.top}
         </h2>
         {top.length === 0 ? (
@@ -93,8 +78,8 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
         )}
       </section>
 
-      <section className="panel" aria-labelledby="trend-h" data-testid="stats-trend">
-        <h2 id="trend-h" className="panel-title">
+      <section className="block" aria-labelledby="trend-h" data-testid="stats-trend">
+        <h2 id="trend-h" className="block-title">
           {t.trend}
         </h2>
         <p className="dim small">{t.trendHelp}</p>
@@ -114,6 +99,6 @@ export function StatsScreen({ save, today, onBack }: StatsScreenProps) {
           </tbody>
         </table>
       </section>
-    </main>
+    </div>
   );
 }

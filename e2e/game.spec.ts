@@ -172,8 +172,10 @@ test('stage 1 progress (save version 1) is read and keeps levels unlocked', asyn
   await expect(page.getByTestId('level-move-e')).toBeEnabled();
   await expect(page.getByTestId('level-hjkl-route')).toBeEnabled();
   await expect(page.getByTestId('level-move-0-dollar')).toBeDisabled();
-  await expect(page.getByTestId('cheat-sheet')).toContainText('next word');
   await page.screenshot({ path: 'test-results/level-select.png', fullPage: true });
+  // What was learned is listed on the records tab.
+  await page.goto('/profile/records');
+  await expect(page.getByTestId('cheat-sheet')).toContainText('next word');
 });
 
 test('beating the best known path is congratulated and saved as a personal best', async ({ page }) => {
@@ -203,41 +205,26 @@ test('beating the best known path is congratulated and saved as a personal best'
   await expect(page.getByTestId('best-known')).toContainText('(yours)');
 });
 
-test('export, import and reset progress (with confirmation)', async ({ page }) => {
+test('reset progress, from the settings tab, asks first', async ({ page }) => {
   await page.goto('/');
   await clickLevel(page, `level-${first.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  await page.keyboard.press('l');
-  await expect(page.getByTestId('level-select')).toBeVisible();
+  await page.goto('/profile/settings');
 
-  const download = page.waitForEvent('download');
-  await page.getByTestId('export').click();
-  const file = await (await download).path();
-  const fs = await import('node:fs');
-  const exported = JSON.parse(fs.readFileSync(file!, 'utf8'));
-  expect(exported.version).toBe(4);
-  expect(exported.best[first.id].stars).toBe(3);
-
-  // Reset asks first; Cancel keeps progress.
+  // Cancel keeps progress.
   await page.getByTestId('reset').click();
   await expect(page.getByTestId('confirm')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('confirm')).toHaveCount(0);
   expect((await readSave(page)).best[first.id]).toBeTruthy();
   await page.getByTestId('reset').click();
   await page.getByTestId('confirm-yes').click();
+  await expect(page.getByRole('status')).toContainText('Progress deleted.');
   expect((await readSave(page)).best).toEqual({});
+  await page.getByTestId('nav-select').click();
   await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeDisabled();
-
-  // A bad file is rejected; the exported file comes back after confirming.
-  await page.getByTestId('import-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
-  await expect(page.getByRole('status')).toContainText('not a Vim Path Coach progress file');
-  await page.getByTestId('import-file').setInputFiles(file!);
-  await page.getByTestId('confirm-yes').click();
-  expect((await readSave(page)).best[first.id].stars).toBe(3);
-  await expect(page.getByTestId(`level-${LEVELS[1]!.id}`)).toBeEnabled();
 });
 
 test('text that arrives without a key press (paste, input events) is ignored', async ({ page }) => {
@@ -301,7 +288,7 @@ test('if a screen cannot load (old files after an update), the game reloads once
 });
 
 test('text size can be changed and is kept after a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/profile/settings');
   const size = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-size-editor').trim());
   await expect(page.getByTestId('text-size-m')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('20px');
@@ -309,9 +296,10 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
   await page.reload();
-  // The app starts after the language loads: wait for the home screen.
+  // The app starts after the language loads: wait for the page.
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
+  await page.getByTestId('nav-select').click();
   await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await page.locator('.cm-content').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');

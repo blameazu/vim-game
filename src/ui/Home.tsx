@@ -8,6 +8,7 @@ import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../lev
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
+import { WeekQuests } from './WeekQuests';
 
 const t = strings.home;
 const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
@@ -74,23 +75,20 @@ export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>
   );
 }
 
-/** Daily challenge and review, in the side column. */
+/** Today, in the side column: the daily puzzles, review and this week's quests. */
 export function Home({ save, today, now, onPlay }: HomeProps) {
   const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
   return (
     <>
-      <section className="panel" aria-labelledby="today-h" data-testid="today">
-        <h2 id="today-h" className="panel-title">
-          {t.today(today)}
+      <section className="side-panel" aria-labelledby="today-h" data-testid="today">
+        <h2 id="today-h" className="side-title">
+          {t.today}
+          <span className="side-note" data-testid="next-daily" title={t.todayHelp}>
+            {t.nextIn(wait.h, wait.m)}
+          </span>
         </h2>
-        <p className="dim small">
-          {t.todayHelp} <span data-testid="next-daily">{t.nextIn(wait.h, wait.m)}</span>
-        </p>
-        <p className="small" data-testid="daily-counts">
-          {counts.week > 0 ? t.dailyCounts(counts.week, counts.run) : <span className="dim">{t.dailyCountsNone}</span>}
-        </p>
         <ul className="rows">
           {(['beginner', 'advanced'] as const).map((tier) => {
             const level = dailyPuzzle(POOLS[tier], tier, today);
@@ -117,6 +115,11 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
             );
           })}
         </ul>
+        {counts.week > 0 && (
+          <p className="small dim" data-testid="daily-counts">
+            {t.dailyCounts(counts.week, counts.run)}
+          </p>
+        )}
         <details className="earlier" data-testid="earlier">
           <summary>{t.earlier}</summary>
           <p className="dim small">{t.earlierHelp}</p>
@@ -153,15 +156,10 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
             </tbody>
           </table>
         </details>
-      </section>
 
-      <section className="side-block" aria-labelledby="review-h" data-testid="review">
-        <h2 id="review-h" className="panel-title">
-          {t.review}
-        </h2>
-        {queue.length === 0 ? (
-          <p className="dim">{t.reviewEmpty}</p>
-        ) : (
+        {queue.length > 0 && (
+          <div className="side-part" data-testid="review">
+          <h3 className="side-sub">{t.review}</h3>
           <ul className="rows review-list">
             {queue.map((item) => {
               const level = levelById(item.levelId)!;
@@ -188,9 +186,10 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
               );
             })}
           </ul>
+          </div>
         )}
+        <WeekQuests save={save} onPlay={onPlay} />
       </section>
-
     </>
   );
 }
@@ -198,13 +197,13 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
 /** Real tasks, shown after the chapters. */
 export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
   return (
-    <section className="chapter" aria-labelledby="tasks-h" data-testid="tasks">
-      <div className="chapter-head">
-        <h2 id="tasks-h" className="panel-title">
+    <details className="chapter" data-testid="tasks">
+      <summary className="chapter-head">
+        <h2 id="tasks-h" className="chapter-title">
           {t.tasks}
         </h2>
-        <span className="chapter-meta">{t.tasksHelp}</span>
-      </div>
+        <span className="chapter-meta">{t.tasksMeta(TASKS.filter((l) => save.best[l.id]).length, TASKS.length)}</span>
+      </summary>
       <ol className="rows level-list">
         {TASKS.map((level) => {
           const open = extraOpen(level, save);
@@ -225,12 +224,11 @@ export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
                 <span className="level-title">{loc(level.title)}</span>
                 {open ? <Stars count={stars} label={strings.select.starsLabel(stars)} /> : <span className="level-locked">{t.taskLocked(chapterName(level.unlockAfter))}</span>}
                 {open && <span className="level-best" />}
-                {open && <span className="row-sub">{loc(level.intro[0]!)}</span>}
               </button>
             </li>
           );
         })}
       </ol>
-    </section>
+    </details>
   );
 }

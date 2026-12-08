@@ -57,14 +57,12 @@ export async function settle(page: Page): Promise<void> {
   );
 }
 
-/** Click a level button, unfolding its chapter on the home screen first (finished chapters start folded). */
+/** Click a level button, unfolding its chapter (and the finished-chapters group) on the home screen first. */
 export async function clickLevel(page: Page, testId: string): Promise<void> {
   const button = page.getByTestId(testId);
-  // The home screen loads lazily: wait for the chapters before asking which one holds the level.
-  await page.locator('details.chapter').first().waitFor({ state: 'attached' });
-  const chapter = page.locator('details.chapter').filter({ has: button });
-  if ((await chapter.count()) > 0 && !(await chapter.evaluate((d) => (d as HTMLDetailsElement).open))) {
-    await chapter.locator('summary').click();
-  }
+  await button.waitFor({ state: 'attached' });
+  await button.evaluate((el) => {
+    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+  });
   await button.click();
 }

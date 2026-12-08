@@ -1,0 +1,99 @@
+import { useState, type ReactNode } from 'react';
+import type { LanguagePref, TextSize } from '../core/settings';
+import { strings } from '../i18n';
+
+const t = strings.settings;
+
+export interface SettingsProps {
+  /** The account form and the feedback form, when there is a server. */
+  account?: ReactNode;
+  feedback?: ReactNode;
+  textSize: TextSize;
+  onTextSize: (size: TextSize) => void;
+  language: LanguagePref;
+  onLanguage: (language: LanguagePref) => void;
+  terminal: boolean;
+  onTerminal: (on: boolean) => void;
+  onReset: () => void;
+}
+
+function Choice<T extends string>({ id, label, value, options, names, onChange }: { id: string; label: string; value: T; options: readonly T[]; names: Record<T, string>; onChange: (v: T) => void }) {
+  return (
+    <div className="setting" role="group" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className="setting-name">
+        {label}
+      </span>
+      <span className="segmented">
+        {options.map((o) => (
+          <button key={o} type="button" className="btn" aria-pressed={value === o} onClick={() => onChange(o)} data-testid={`${id}-${o}`} lang={id === 'language' && o !== 'auto' ? o : undefined}>
+            {names[o]}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, terminal, onTerminal, onReset }: SettingsProps) {
+  const [confirm, setConfirm] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <div className="settings" data-testid="settings">
+      {account}
+
+      <section className="block" aria-labelledby="display-h">
+        <h2 id="display-h" className="block-title">
+          {t.display}
+        </h2>
+        <Choice id="language" label={t.language} value={language} options={['auto', 'en', 'zh-TW'] as const} names={t.languages} onChange={onLanguage} />
+        <Choice id="text-size" label={t.textSize} value={textSize} options={['s', 'm', 'l'] as const} names={t.sizes} onChange={onTextSize} />
+        <label className="setting">
+          <span className="setting-name">{t.terminal}</span>
+          <span>
+            <input type="checkbox" checked={terminal} onChange={(e) => onTerminal(e.target.checked)} data-testid="terminal-mode" /> {t.terminalHelp}
+          </span>
+        </label>
+      </section>
+
+      {feedback}
+
+      <section className="block" aria-labelledby="reset-h">
+        <h2 id="reset-h" className="block-title">
+          {t.reset}
+        </h2>
+        <p className="dim small">{t.resetHelp}</p>
+        {!confirm ? (
+          <button type="button" className="btn btn-danger" onClick={() => setConfirm(true)} data-testid="reset">
+            {t.reset}
+          </button>
+        ) : (
+          <div className="confirm" role="alertdialog" aria-labelledby="confirm-text" data-testid="confirm">
+            <p id="confirm-text">{t.resetConfirm}</p>
+            <div className="actions">
+              <button
+                type="button"
+                className="btn btn-danger"
+                data-testid="confirm-yes"
+                onClick={() => {
+                  onReset();
+                  setConfirm(false);
+                  setDone(true);
+                }}
+              >
+                {t.resetYes}
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirm(false)} autoFocus>
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+        {done && (
+          <p className="dim" role="status">
+            {t.resetDone}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

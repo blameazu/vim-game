@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Level } from '../core/types';
+import type { SaveData } from '../core/storage';
+import { RouteMap } from './MapScreen';
 import { ApiError, type LevelBoard, type ProgressBoard } from '../core/cloud';
 import { loc, strings } from '../i18n';
 import type { Cloud } from './useCloud';
@@ -39,12 +41,12 @@ export interface LeaderboardProps {
   cloud: Cloud;
   levels: readonly Level[];
   levelId?: string | undefined;
+  save: SaveData;
   onLevel: (id: string) => void;
-  onBack: () => void;
 }
 
-/** Who got furthest, and the fewest keys for one level. Public: every account is listed. */
-export function LeaderboardScreen({ cloud, levels, levelId, onLevel, onBack }: LeaderboardProps) {
+/** Where everyone is on the path, and the fewest keys for one level. Public: every account is listed. */
+export function LeaderboardScreen({ cloud, levels, levelId, save, onLevel }: LeaderboardProps) {
   const token = cloud.account?.token;
   const me = cloud.account?.username ?? null;
   const level = levels.find((l) => l.id === levelId);
@@ -55,30 +57,62 @@ export function LeaderboardScreen({ cloud, levels, levelId, onLevel, onBack }: L
     return i < 0 ? '' : `${i + 1}. ${loc(levels[i]!.title)}`;
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) onBack();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  const others =
+    progress?.state === 'ok'
+      ? progress.data.rows.flatMap((r) => {
+          const l = levels.find((x) => x.id === r.furthest);
+          return l ? [{ username: r.username, chapter: l.chapter }] : [];
+        })
+      : [];
 
   return (
     <main className="board" data-testid="leaderboard">
-      <header className="game-header">
-        <button type="button" className="btn btn-quiet" onClick={onBack}>
-          ← {strings.game.levels}
-        </button>
-        <h1 className="game-title">{t.heading}</h1>
-      </header>
+      <h1 className="visually-hidden">{t.heading}</h1>
       {!cloud.enabled ? (
         <p className="dim">{strings.profile.noServer}</p>
       ) : (
         <>
-          <p className="dim small">{me ? t.public : t.signInToJoin}</p>
+          {!me && <p className="dim small">{t.signInToJoin}</p>}
 
-          <section className="panel" aria-labelledby="board-level-h">
-            <h2 id="board-level-h" className="panel-title">
+          <section className="block" aria-labelledby="board-progress-h">
+            <h2 id="board-progress-h" className="block-title">
+              {t.furthest}
+            </h2>
+            {progress && <Status v={progress} />}
+            <div className="board-progress">
+              <RouteMap levels={levels} save={save} others={others} me={me} />
+            {progress?.state === 'ok' &&
+              (progress.data.rows.length === 0 ? (
+                <p className="dim">{t.empty}</p>
+              ) : (
+                <table className="board-table" data-testid="board-progress">
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">{t.player}</th>
+                      <th scope="col">{t.done}</th>
+                      <th scope="col">{t.furthestLevel}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {progress.data.rows.map((r, i) => (
+                      <tr key={r.username} aria-current={r.username === me ? 'true' : undefined}>
+                        <td>{i + 1}</td>
+                        <td>{r.username}</td>
+                        <td>
+                          {r.done}/{progress.data.total}
+                        </td>
+                        <td>{titleOf(r.furthest)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ))}
+            </div>
+          </section>
+
+          <section className="block" aria-labelledby="board-level-h">
+            <h2 id="board-level-h" className="block-title">
               {t.fewestKeys}
             </h2>
             <label className="board-pick">
@@ -124,39 +158,6 @@ export function LeaderboardScreen({ cloud, levels, levelId, onLevel, onBack }: L
             {level?.kind === 'edit' && <p className="dim small">{t.editNote}</p>}
           </section>
 
-          <section className="panel" aria-labelledby="board-progress-h">
-            <h2 id="board-progress-h" className="panel-title">
-              {t.furthest}
-            </h2>
-            {progress && <Status v={progress} />}
-            {progress?.state === 'ok' &&
-              (progress.data.rows.length === 0 ? (
-                <p className="dim">{t.empty}</p>
-              ) : (
-                <table className="board-table" data-testid="board-progress">
-                  <thead>
-                    <tr>
-                      <th scope="col">#</th>
-                      <th scope="col">{t.player}</th>
-                      <th scope="col">{t.done}</th>
-                      <th scope="col">{t.furthestLevel}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {progress.data.rows.map((r, i) => (
-                      <tr key={r.username} aria-current={r.username === me ? 'true' : undefined}>
-                        <td>{i + 1}</td>
-                        <td>{r.username}</td>
-                        <td>
-                          {r.done}/{progress.data.total}
-                        </td>
-                        <td>{titleOf(r.furthest)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ))}
-          </section>
         </>
       )}
     </main>

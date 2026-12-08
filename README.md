@@ -73,3 +73,12 @@ not checked.
 - Levels are data in `src/levels/`. Interface text is in `src/i18n/en.ts` and `src/i18n/zh-TW.ts`; level text translations are in `src/i18n/zh-TW-levels.ts` (`npx vite-node scripts/level-strings.ts` lists every level text).
 - The editor is CodeMirror 6 with `@replit/codemirror-vim`. A few behaviors are patched to match real Vim; see `src/editor/vimSetup.ts`.
 - `npx vite-node scripts/solve.ts [level id]` prints the solver's shortest paths for movement levels.
+
+## Project docs (Traditional Chinese)
+
+- `CLAUDE.md`: product, game and test rules for every change
+- `PLAN.md`: progress and the next directions to choose from
+- `docs/assessment.md`: where the project stands and what to do next
+- `docs/decisions.md`: decisions and their reasons, by topic
+- `docs/questions.md`: what is waiting for the owner's decision
+- `docs/backend-setup.md`, `docs/art.md`; finished plans and proposals in `docs/archive/`

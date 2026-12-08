@@ -53,6 +53,46 @@ export function dailyResult(save: SaveData, date: string, tier: DailyTier): Play
   return best;
 }
 
+/** True when a daily record was played on the puzzle's own UTC day (not a replay). */
+export function playedOnDay(r: PlayRecord): boolean {
+  return r.mode?.kind === 'daily' && utcDate(new Date(r.startedAt)) === r.mode.date;
+}
+
+/** Dates on which at least one daily puzzle of that day was finished on that day. */
+function onDayDates(save: SaveData): Set<string> {
+  const dates = new Set<string>();
+  for (const r of save.records) {
+    if (r.completed && r.mode?.kind === 'daily' && playedOnDay(r)) dates.add(r.mode.date);
+  }
+  return dates;
+}
+
+/**
+ * Positive-only daily counts: days done in the last 7 (including today), and
+ * the current run of days in a row (ending today, or yesterday if today is not
+ * done yet). Replays do not count, so a run cannot be filled in afterwards.
+ */
+export function dailyCounts(save: SaveData, today: string): { week: number; run: number } {
+  const dates = onDayDates(save);
+  let week = 0;
+  for (let i = 0; i < 7; i++) if (dates.has(addDays(today, -i))) week++;
+  let day = dates.has(today) ? today : addDays(today, -1);
+  let run = 0;
+  while (dates.has(day)) {
+    run++;
+    day = addDays(day, -1);
+  }
+  return { week, run };
+}
+
+/** How many past days can be replayed (not counting today). */
+export const REPLAY_DAYS = 6;
+
+/** The past dates that can be replayed, newest first. */
+export function replayDates(today: string): string[] {
+  return Array.from({ length: REPLAY_DAYS }, (_, i) => addDays(today, -(i + 1)));
+}
+
 /**
  * Plain text to share a daily result: date, tier, stars and keys, and the game
  * address. It never contains the keys pressed, so it does not give away the answer.
@@ -62,8 +102,9 @@ export function shareText(opts: { date: string; tier: DailyTier; record: PlayRec
   const stars = '★'.repeat(record.stars) + '☆'.repeat(3 - record.stars);
   const target = keysForStars(3, level.recommended.keys.length);
   const hint = record.hintsUsed > 0 ? ' (hint used)' : '';
+  const replay = playedOnDay(record) ? '' : ' · replay';
   return [
-    `Vim Path Coach daily ${date} (${tier})`,
+    `Vim Path Coach daily ${date} (${tier})${replay}`,
     `${stars} ${record.totalKeys} keys${hint} · 3 stars at ${target} or fewer`,
     url,
   ].join('\n');

@@ -66,6 +66,13 @@ export const en = {
     dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
     dailyDone: (stars: number, keys: number) => `Done today: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
     dailyOpen: 'Not played yet today',
+    dailyPastDone: (stars: number, keys: number) => `Done: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
+    dailyPastOpen: 'Not played',
+    dailyCounts: (week: number, run: number) =>
+      `Days done this week: ${week} of 7.${run >= 2 ? ` ${run} days in a row. Nice!` : ''}`,
+    dailyCountsNone: 'Solve a daily puzzle on its day to count it here.',
+    earlier: 'Earlier puzzles',
+    earlierHelp: 'Missed a day? Play it here. Replays do not add to the days done, and shared results say "replay".',
     review: 'Review',
     reviewEmpty: 'Nothing to review right now. Finish more levels and come back tomorrow.',
     reviewItem: (cmd: string) => `Practice ${k(cmd)}`,
@@ -82,7 +89,7 @@ export const en = {
   },
 
   modeLabel: {
-    daily: (tier: string) => `Daily · ${tier} ·`,
+    daily: (tier: string, replayOf: string | null) => `Daily · ${tier} ·${replayOf ? ` replay ${replayOf} ·` : ''}`,
     review: (cmd: string) => `Review ${cmd} ·`,
     task: 'Task ·',
   },

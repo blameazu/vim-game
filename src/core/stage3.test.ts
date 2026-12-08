@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dailyPuzzle, dailyResult, dayNumber, shareText, utcDate } from './daily';
+import { addDays, dailyCounts, dailyPuzzle, dailyResult, dayNumber, replayDates, shareText, utcDate } from './daily';
 import { applyReview, INTERVALS, reviewQueue, weaknesses } from './review';
 import { solvedDailies, toPractice, topCommands, trend } from './stats';
 import { addRecord, emptySave, setReviewCard, type SaveData } from './storage';
@@ -47,9 +47,10 @@ describe('daily challenge', () => {
 
   it('finds the best finished play of the day and shares it without the keys', () => {
     const mode = { kind: 'daily' as const, date: '2026-12-07', tier: 'beginner' as const };
+    const at = '2026-12-07T08:00:00.000Z';
     let save = emptySave();
-    save = addRecord(save, play('uses-f', ['l', 'l', 'l'], { mode, stars: 2 }));
-    save = addRecord(save, play('uses-f', ['f', 'd'], { mode, stars: 3 }));
+    save = addRecord(save, play('uses-f', ['l', 'l', 'l'], { mode, stars: 2, startedAt: at }));
+    save = addRecord(save, play('uses-f', ['f', 'd'], { mode, stars: 3, startedAt: at }));
     save = addRecord(save, play('uses-f', ['f'], { mode, stars: 0, completed: false }));
     save = addRecord(save, play('uses-f', ['f', 'd'], { mode: { ...mode, date: '2026-12-06' }, stars: 3 }));
     const best = dailyResult(save, '2026-12-07', 'beginner')!;
@@ -60,6 +61,29 @@ describe('daily challenge', () => {
     const hinted = shareText({ date: '2026-12-07', tier: 'beginner', record: { ...best, stars: 2, hintsUsed: 1 }, level: LV[0]!, url: 'u' });
     expect(hinted).toContain('★★☆ 2 keys (hint used)');
     expect(text).not.toMatch(/\bfd\b|f d/);
+    const replay = shareText({ date: '2026-12-07', tier: 'beginner', record: { ...best, startedAt: '2026-12-09T08:00:00.000Z' }, level: LV[0]!, url: 'u' });
+    expect(replay.split('\n')[0]).toBe('Vim Path Coach daily 2026-12-07 (beginner) · replay');
+  });
+
+  it('counts days done on the day, never replays, and only in positive terms', () => {
+    const on = (date: string, playedAt = `${date}T12:00:00.000Z`, over: Partial<PlayRecord> = {}) =>
+      play('uses-f', ['f', 'd'], { mode: { kind: 'daily', date, tier: 'beginner' }, startedAt: playedAt, ...over });
+    let save = emptySave();
+    expect(dailyCounts(save, '2026-12-10')).toEqual({ week: 0, run: 0 });
+    for (const d of ['2026-12-01', '2026-12-07', '2026-12-08', '2026-12-09']) save = addRecord(save, on(d));
+    // A replay of 12-06 played on 12-10 does not fill the gap.
+    save = addRecord(save, on('2026-12-06', '2026-12-10T09:00:00.000Z'));
+    // An unfinished try does not count.
+    save = addRecord(save, on('2026-12-05', undefined, { completed: false }));
+    // Today (12-10) not done yet: the run ending yesterday still shows.
+    expect(dailyCounts(save, '2026-12-10')).toEqual({ week: 3, run: 3 });
+    save = addRecord(save, on('2026-12-10'));
+    expect(dailyCounts(save, '2026-12-10')).toEqual({ week: 4, run: 4 });
+    expect(dailyCounts(save, '2026-12-12')).toEqual({ week: 4, run: 0 });
+  });
+
+  it('offers the last 6 days for replay, newest first', () => {
+    expect(replayDates('2026-12-03')).toEqual(['2026-12-02', '2026-12-01', '2026-11-30', '2026-11-29', '2026-11-28', '2026-11-27']);
   });
 });
 

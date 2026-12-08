@@ -666,3 +666,33 @@ kbd.kbd-new {
   color: var(--accent-strong);
   font-weight: 700;
 }
+
+/* Earlier daily puzzles (replay) */
+.earlier {
+  margin-top: var(--space-3);
+}
+.earlier summary {
+  cursor: pointer;
+  color: var(--text);
+}
+.earlier summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.earlier-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.earlier-table th,
+.earlier-table td {
+  padding: var(--space-1);
+  text-align: left;
+  vertical-align: top;
+}
+.earlier-btn {
+  width: 100%;
+  text-align: left;
+}
+.earlier-btn .level-keys {
+  display: block;
+}

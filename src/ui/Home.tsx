@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { DailyTier, Level, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
-import { dailyPuzzle, dailyResult } from '../core/daily';
+import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
 import { reviewQueue } from '../core/review';
 import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
@@ -49,6 +49,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
   const wait = untilNextDay(now);
+  const counts = dailyCounts(save, today);
   return (
     <>
       {!allDone && (
@@ -64,6 +65,9 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
         </h2>
         <p className="dim small">
           {t.todayHelp} <span data-testid="next-daily">{t.nextIn(wait.h, wait.m)}</span>
+        </p>
+        <p className="small" data-testid="daily-counts">
+          {counts.week > 0 ? t.dailyCounts(counts.week, counts.run) : <span className="dim">{t.dailyCountsNone}</span>}
         </p>
         <div className="extra-grid">
           {(['beginner', 'advanced'] as const).map((tier) => {
@@ -90,6 +94,42 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
             );
           })}
         </div>
+        <details className="earlier" data-testid="earlier">
+          <summary>{t.earlier}</summary>
+          <p className="dim small">{t.earlierHelp}</p>
+          <table className="earlier-table">
+            <tbody>
+              {replayDates(today).map((date) => (
+                <tr key={date}>
+                  <th scope="row" className="dim small">
+                    {date}
+                  </th>
+                  {(['beginner', 'advanced'] as const).map((tier) => {
+                    const level = dailyPuzzle(POOLS[tier], tier, date);
+                    const open = extraOpen(level, save);
+                    const done = dailyResult(save, date, tier);
+                    return (
+                      <td key={tier}>
+                        <button
+                          type="button"
+                          className="btn btn-quiet earlier-btn"
+                          disabled={!open}
+                          onClick={() => onPlay(level.id, { kind: 'daily', date, tier })}
+                          data-testid={`earlier-${date}-${tier}`}
+                          data-level={level.id}
+                          title={open ? undefined : t.dailyLocked(chapterName(level.unlockAfter))}
+                        >
+                          {t.tier[tier]}: {loc(level.title)}
+                          <span className="level-keys">{!open ? '🔒' : done ? `✓ ${t.dailyPastDone(done.stars, done.totalKeys)}` : t.dailyPastOpen}</span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </section>
 
       <section className="panel" aria-labelledby="review-h" data-testid="review">

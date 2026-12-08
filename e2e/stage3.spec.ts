@@ -70,6 +70,39 @@ for (const level of [...DAILY_BEGINNER, ...DAILY_ADVANCED]) {
   }
 }
 
+test('past daily puzzles can be replayed; replays are marked and do not add to days done', async ({ page }) => {
+  await atDate(page, BASE_DATE);
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/');
+  await expect(page.getByTestId('daily-counts')).toContainText('on its day');
+  const past = addDays(BASE_DATE, -2);
+  const level = dailyPuzzle(DAILY_BEGINNER, 'beginner', past);
+  await page.getByTestId('earlier').locator('summary').click();
+  const button = page.getByTestId(`earlier-${past}-beginner`);
+  await expect(button).toHaveAttribute('data-level', level.id);
+  await expect(button).toContainText('Not played');
+  await page.screenshot({ path: 'test-results/earlier.png', fullPage: true });
+  await button.click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('game')).toContainText(`replay ${past}`);
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('share-text')).toContainText(`daily ${past} (beginner) · replay`);
+  expect((await readSave(page)).records.at(-1).mode).toEqual({ kind: 'daily', date: past, tier: 'beginner' });
+  await page.getByTestId('next').click();
+  // The replay does not count; today's puzzle does.
+  await expect(page.getByTestId('daily-counts')).toContainText('on its day');
+  await page.getByTestId('earlier').locator('summary').click();
+  await expect(page.getByTestId(`earlier-${past}-beginner`)).toContainText('Done: ★★★');
+  const today = dailyPuzzle(DAILY_BEGINNER, 'beginner', BASE_DATE);
+  await page.getByTestId('daily-beginner').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, today.recommended.keys);
+  await expect(page.getByTestId('share-text')).not.toContainText('replay');
+  await page.getByTestId('next').click();
+  await expect(page.getByTestId('daily-counts')).toHaveText('Days done this week: 1 of 7.');
+});
+
 // Every real task, opened from the task list, typed live.
 for (const level of TASKS) {
   for (const path of pathsOf(level)) {

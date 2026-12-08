@@ -35,9 +35,9 @@ function coachSet(level: Level): Set<string> {
   return new Set(level.allowed.filter((c) => learned.has(c)));
 }
 
-function modeLabel(level: Level, mode: PlayMode | undefined): string {
+function modeLabel(level: Level, mode: PlayMode | undefined, today: string): string {
   const m = strings.modeLabel;
-  if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier);
+  if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier, mode.date === today ? null : mode.date);
   if (mode?.kind === 'review') return m.review(mode.command);
   if (mode?.kind === 'task') return m.task;
   return `${LEVELS.indexOf(level) + 1}.`;
@@ -114,7 +114,7 @@ export function App() {
       <GameScreen
         key={`${level.id}:${screen.attempt}`}
         level={level}
-        levelLabel={modeLabel(level, mode)}
+        levelLabel={modeLabel(level, mode, today)}
         onComplete={(raw) => {
           const r = withMode(raw, mode);
           let { save: next, known } = saveFinishedPlay(saveRef.current, level, r);

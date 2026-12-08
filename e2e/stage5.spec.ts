@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave } from './fixtures';
+import { test, expect, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 
@@ -64,7 +64,7 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await expect(page.getByTestId('ach-editor')).toHaveAttribute('data-earned', 'false');
   await expect(page.getByTestId('achievements')).toContainText('3 of 24 earned');
   await expect(page.getByTestId('xp-from')).toContainText('Weekly quests: 30 XP');
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
 
@@ -96,4 +96,15 @@ test('a skill quest names the command and opens a level to practice it', async (
   await expect(page.locator('.cm-content')).toBeFocused();
   const id = await page.getByTestId('game').getAttribute('data-level');
   expect(LEVELS.find((l) => l.id === id)!.recommended.keys).toContain('f');
+});
+
+test('the result screen celebrates, but not with reduced motion', async ({ page }) => {
+  await page.goto('/');
+  await playLevel(page, 0);
+  const anim = () => page.locator('.stars-large .star').first().evaluate((el) => getComputedStyle(el).animationName);
+  expect(await anim()).toBe('star-pop');
+  await expect(page.getByTestId('growth-note').locator('.monk-cheer')).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await anim()).toBe('none');
+  expect(await page.getByTestId('achievement-new').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
 });

@@ -233,7 +233,10 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
     <section className="panel growth-note" aria-label={t.heading} data-testid="growth-note">
       {!terminal && (
         <div className={`dojo-stage dojo-${look.dojo}`}>
-          <Monk gi={look.gi} belt={r.belt} scale={3} label={t.monkLabel(r.rank, belt)} />
+          {/* The monk jumps for joy on a rank up or a new achievement. */}
+          <div className={change.rankAfter > change.rankBefore || earned.length > 0 ? 'monk-cheer' : undefined}>
+            <Monk pose={change.rankAfter > change.rankBefore ? 'insert' : 'normal'} gi={look.gi} belt={r.belt} scale={3} label={t.monkLabel(r.rank, belt)} />
+          </div>
         </div>
       )}
       <div>
@@ -248,7 +251,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
           <p className="dim small">{t.noXp}</p>
         )}
         {change.rankAfter > change.rankBefore && (
-          <p data-testid="rank-up">
+          <p data-testid="rank-up" className="celebrate">
             <strong>{t.rankUp(change.rankAfter, change.beltChanged ? belt : null)}</strong>
           </p>
         )}
@@ -256,7 +259,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
           const id = key.slice(key.indexOf('|') + 1);
           const q = save.growth.week?.quests.find((x) => x.id === id);
           return (
-            <p key={key} className="small" data-testid="quest-finished">
+            <p key={key} className="small celebrate" data-testid="quest-finished">
               ✓ <CodeText text={strings.quests.finished(q ? questText(q) : id)} />
             </p>
           );
@@ -264,7 +267,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
         {earned.map((id) => {
           const [name, how] = a.list[id] ?? [id, ''];
           return (
-            <p key={id} className="achievement-new" data-testid="achievement-new">
+            <p key={id} className="achievement-new celebrate" data-testid="achievement-new">
               🏅 <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
             </p>
           );

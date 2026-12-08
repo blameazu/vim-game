@@ -49,3 +49,10 @@ export async function openLevel(page: Page, id: string): Promise<void> {
 export async function readSave(page: Page): Promise<any> {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), STORAGE_KEY);
 }
+
+/** Wait until one-off animations (stars, banners) are done, so checks see the final look. Endless ones (the monk breathing) are ignored. */
+export async function settle(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== 'running'),
+  );
+}

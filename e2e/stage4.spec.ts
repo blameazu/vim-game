@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave } from './fixtures';
+import { test, expect, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
@@ -62,7 +62,7 @@ test('a stage 3 save gets its XP, rank and mastery at once, and nothing is lost'
   expect(save.growth.dailies).toEqual(['2026-12-02|beginner']);
   expect(save.growth.uses.w).toEqual(['move-w-b|2026-12-01']);
   await page.screenshot({ path: 'test-results/dojo.png', fullPage: true });
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 });
 

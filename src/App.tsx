@@ -87,6 +87,7 @@ export function App() {
   useEffect(() => {
     // Pure terminal mode turns every cosmetic off, the cursor color too.
     document.documentElement.dataset.cursor = settings.terminal ? 'classic' : look.cursor;
+    document.documentElement.dataset.terminal = String(settings.terminal);
   }, [look.cursor, settings.terminal]);
   // Screens read their text when they load, so a new language needs a reload (progress is already saved).
   const setLanguage = useCallback(

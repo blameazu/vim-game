@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, unlockLevels, openLevel } from './fixtures';
+import { test, expect, pressKeys, unlockLevels, openLevel, settle } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 /** Run axe (WCAG 2.1 A and AA) on the page and list every violation with its elements. */
 async function check(page: Page, name: string) {
-  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const result = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const report = result.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.map((n) => n.target.join(' ')).join('\n  ')}`);
   expect(report, `${name} has accessibility problems`).toEqual([]);
   // Make sure the rules really ran (color contrast among them).

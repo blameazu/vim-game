@@ -965,3 +965,79 @@ html[data-cursor='ember'] {
 .quest.done .quest-mark {
   color: var(--accent);
 }
+
+/* Stage 5: a little celebration on the result screen. Off with reduced motion and in pure terminal mode. */
+.stars-large .star {
+  display: inline-block;
+  animation: star-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.stars-large .star:nth-child(2) {
+  animation-delay: 160ms;
+}
+.stars-large .star:nth-child(3) {
+  animation-delay: 320ms;
+}
+@keyframes star-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.celebrate {
+  animation: celebrate-in 600ms ease-out both;
+  animation-delay: 450ms;
+}
+@keyframes celebrate-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+    text-shadow: 0 0 0 transparent;
+  }
+  60% {
+    text-shadow: 0 0 10px var(--warn);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    text-shadow: 0 0 0 transparent;
+  }
+}
+.monk-cheer {
+  animation: monk-cheer 360ms steps(2, end) 3 both;
+  animation-delay: 500ms;
+}
+@keyframes monk-cheer {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.xp-gain {
+  display: inline-block;
+  animation: xp-rise 700ms ease-out both;
+}
+@keyframes xp-rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stars-large .star,
+  .celebrate,
+  .monk-cheer,
+  .xp-gain {
+    animation: none;
+  }
+}
+html[data-terminal='true'] .stars-large .star,
+html[data-terminal='true'] .celebrate,
+html[data-terminal='true'] .xp-gain {
+  animation: none;
+}

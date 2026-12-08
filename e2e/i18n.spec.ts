@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, pressKeys, readSave } from './fixtures';
+import { test, expect, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 const first = LEVELS[0]!;
@@ -26,7 +26,7 @@ test('the language can be switched to Traditional Chinese and back, and progress
   await expect(page.getByTestId('result')).toContainText('過關');
   await expect(page.getByTestId('coach-tip')).toContainText('推薦解');
   await page.screenshot({ path: 'test-results/zh-result.png', fullPage: true });
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   await page.goto('/');
@@ -43,7 +43,7 @@ test.describe('a Chinese browser', () => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
     await expect(page.getByTestId('today')).toContainText('今天');
-    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
   });
 });

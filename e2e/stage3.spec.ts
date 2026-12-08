@@ -190,7 +190,7 @@ test('review explains why a command comes up and schedules it after practice', a
   await pressKeys(page, played.recommended.keys);
   await expect(page.getByTestId('review-note')).toContainText('come back later');
   const save = await readSave(page);
-  expect(save.version).toBe(3);
+  expect(save.version).toBe(4);
   expect(save.review.f).toMatchObject({ box: 0, due: addDays(BASE_DATE, 1) });
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('review-f')).toHaveCount(0);
@@ -251,7 +251,7 @@ test('stage 2 progress (save version 2) is read: stars, personal bests and the d
   await pressKeys(page, levelById('move-hjkl')!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   const save = await readSave(page);
-  expect(save.version).toBe(3);
+  expect(save.version).toBe(4);
   expect(save.records).toHaveLength(2);
   expect(save.personalBest).toEqual(v2.personalBest);
   expect(save.review).toEqual({});

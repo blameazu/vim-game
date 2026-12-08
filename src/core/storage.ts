@@ -1,6 +1,6 @@
 import type { DailyTier, Key, PlayMode, PlayRecord } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const STORAGE_KEY = 'vim-path-coach/save';
 /** Keep the newest records only, so localStorage never fills up. */
 export const MAX_RECORDS = 1000;
@@ -27,16 +27,32 @@ export interface ReviewCard {
   last: string;
 }
 
+/**
+ * Growth evidence (stage 4), kept apart from records so it survives when old
+ * records are dropped: XP and mastery never go down.
+ */
+export interface Growth {
+  /** "YYYY-MM-DD|tier" for each daily puzzle finished (15 XP each). */
+  dailies: string[];
+  /** "command|YYYY-MM-DD" for each review card moved up, at most once a day per card (10 XP each). */
+  reviews: string[];
+  /** Per command, "levelId|YYYY-MM-DD" for each good use: one per level per day. */
+  uses: Record<string, string[]>;
+}
+
+export const emptyGrowth = (): Growth => ({ dailies: [], reviews: [], uses: {} });
+
 export interface SaveData {
   version: typeof SAVE_VERSION;
   records: PlayRecord[];
   best: Record<string, BestResult>;
   personalBest: Record<string, PersonalBest>;
   review: Record<string, ReviewCard>;
+  growth: Growth;
 }
 
 export function emptySave(): SaveData {
-  return { version: SAVE_VERSION, records: [], best: {}, personalBest: {}, review: {} };
+  return { version: SAVE_VERSION, records: [], best: {}, personalBest: {}, review: {}, growth: emptyGrowth() };
 }
 
 /** Minimal Storage interface so tests can pass a fake. */
@@ -117,6 +133,19 @@ function readPersonal(x: unknown): Record<string, PersonalBest> {
   return out;
 }
 
+const strings = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((v): v is string => typeof v === 'string'))] : []);
+
+function readGrowth(x: unknown): Growth {
+  const g = obj(x);
+  if (!g) return emptyGrowth();
+  const uses: Record<string, string[]> = {};
+  for (const [cmd, list] of Object.entries(obj(g.uses) ?? {})) {
+    const l = strings(list);
+    if (l.length) uses[cmd] = l;
+  }
+  return { dailies: strings(g.dailies), reviews: strings(g.reviews), uses };
+}
+
 /**
  * Turn any stored value into the current format. Each old version is upgraded
  * step by step. Unknown or broken data never throws: it becomes an empty save.
@@ -124,6 +153,7 @@ function readPersonal(x: unknown): Record<string, PersonalBest> {
  * v1 (stage 1): records without hintsUsed, no personalBest.
  * v2 (stage 2): hintsUsed on records, personalBest.
  * v3 (stage 3): mode on records (daily, review, task), review cards.
+ * v4 (stage 4): growth evidence. Older saves start empty and are filled from their records.
  */
 export function migrate(raw: unknown): SaveData {
   const data = obj(raw);
@@ -131,16 +161,18 @@ export function migrate(raw: unknown): SaveData {
   const records = (Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r);
   switch (data.version) {
     case 1:
-      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {}, review: {} };
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {}, review: {}, growth: emptyGrowth() };
     case 2:
-      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: readPersonal(data.personalBest), review: {} };
+      return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: readPersonal(data.personalBest), review: {}, growth: emptyGrowth() };
     case 3:
+    case 4:
       return {
         version: SAVE_VERSION,
         records,
         best: readBest(data.best),
         personalBest: readPersonal(data.personalBest),
         review: readReview(data.review),
+        growth: data.version === 4 ? readGrowth(data.growth) : emptyGrowth(),
       };
     default:
       return emptySave();
@@ -152,7 +184,7 @@ export function parseExport(text: string): SaveData | null {
   try {
     const raw = JSON.parse(text) as unknown;
     const v = obj(raw)?.version;
-    if (v !== 1 && v !== 2 && v !== 3) return null;
+    if (v !== 1 && v !== 2 && v !== 3 && v !== 4) return null;
     return migrate(raw);
   } catch {
     return null;

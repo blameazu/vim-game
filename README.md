@@ -8,6 +8,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - Review of commands you tend to leave out, with simple spaced repetition
 - 10 real tasks (fix JSON, rename a variable, sort imports, ...)
 - Stats, progress export and import
+- A Modal monk who grows with you: XP and rank from your plays, command mastery on a dojo map, cosmetic rewards, and a pure terminal mode
 - English and Traditional Chinese (follows the browser; switch on the home screen)
 - Works offline and can be installed (PWA). Progress stays in your browser (localStorage).
 

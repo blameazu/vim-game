@@ -1,10 +1,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
-import { loadSettings, saveSettings, type LanguagePref, type Settings, type TextSize } from './core/settings';
+import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
+import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf, type GrowthChange } from './core/growth';
 import { LEVELS, TASKS, levelById, nextLevel } from './levels';
 import { extraOpen } from './ui/Home';
 import { strings } from './i18n';
@@ -15,6 +16,7 @@ const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.
 import { CheatSheet } from './ui/CheatSheet';
 import { Home, Tasks } from './ui/Home';
 import { StatsScreen } from './ui/StatsScreen';
+import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
 import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -23,8 +25,9 @@ type Known = { keys: Key[]; proven: boolean; mine: boolean };
 type Screen =
   | { name: 'select' }
   | { name: 'stats' }
+  | { name: 'dojo' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode };
+  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; mode?: PlayMode; growth: GrowthChange };
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
 function coachSet(level: Level): Set<string> {
@@ -50,7 +53,8 @@ function isTouchOnly(): boolean {
 
 export function App() {
   const store = useMemo(() => browserStore(), []);
-  const [save, setSave] = useState<SaveData>(() => loadSave(store));
+  // Older saves get their growth evidence from their records at once.
+  const [save, setSave] = useState<SaveData>(() => syncGrowth(loadSave(store), levelById));
   const [storageOk, setStorageOk] = useState(store !== null);
   const [screen, setScreen] = useState<Screen>({ name: 'select' });
   const touchOnly = useMemo(isTouchOnly, []);
@@ -58,6 +62,20 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.textSize = settings.textSize;
   }, [settings.textSize]);
+  const updateSettings = useCallback(
+    (change: Partial<Settings>) => {
+      const next: Settings = { ...settings, ...change };
+      setSettings(next);
+      saveSettings(store, next);
+    },
+    [settings, store],
+  );
+  const rank = rankOf(xpOf(save, LEVELS, TASKS).total).rank;
+  const look: Look = effectiveLook(settings.look, rank);
+  useEffect(() => {
+    // Pure terminal mode turns every cosmetic off, the cursor color too.
+    document.documentElement.dataset.cursor = settings.terminal ? 'classic' : look.cursor;
+  }, [look.cursor, settings.terminal]);
   // Screens read their text when they load, so a new language needs a reload (progress is already saved).
   const setLanguage = useCallback(
     (language: LanguagePref) => {
@@ -83,6 +101,10 @@ export function App() {
   }, []);
 
   const saveRef = useRef(save);
+  useEffect(() => {
+    // Store the growth evidence found on start (no-op for an unchanged save).
+    if (store && JSON.stringify(saveRef.current.growth) !== JSON.stringify(loadSave(store).growth)) writeSave(store, saveRef.current);
+  }, [store]);
   const commit = useCallback(
     (next: SaveData) => {
       saveRef.current = next;
@@ -100,17 +122,34 @@ export function App() {
   const today = utcDate(new Date(now));
 
   let body: React.ReactNode = null;
-  const level = screen.name === 'select' || screen.name === 'stats' ? undefined : levelById(screen.levelId);
+  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : levelById(screen.levelId);
   if (screen.name === 'stats') {
     body = <StatsScreen save={save} today={today} onBack={toSelect} />;
+  } else if (screen.name === 'dojo') {
+    body = (
+      <Dojo
+        save={save}
+        today={today}
+        look={look}
+        terminal={settings.terminal}
+        onLook={(l) => updateSettings({ look: l })}
+        onTerminal={(terminal) => updateSettings({ terminal })}
+        onBack={toSelect}
+      />
+    );
   } else if (!level) {
     body = (
       <LevelSelect
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
-        onReplaceSave={commit}
-        top={<Home save={save} today={today} now={now} onPlay={play} />}
+        onReplaceSave={(next) => commit(syncGrowth(next, levelById))}
+        top={
+          <>
+            <Home save={save} today={today} now={now} onPlay={play} />
+            <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => setScreen({ name: 'dojo' })} />
+          </>
+        }
         bottom={<Tasks save={save} onPlay={play} />}
         onStats={() => setScreen({ name: 'stats' })}
         textSize={settings.textSize}
@@ -128,10 +167,13 @@ export function App() {
         levelLabel={modeLabel(level, mode, today)}
         onComplete={(raw) => {
           const r = withMode(raw, mode);
-          let { save: next, known } = saveFinishedPlay(saveRef.current, level, r);
+          const before = saveRef.current;
+          let { save: next, known } = saveFinishedPlay(before, level, r);
           next = applyReview(next, r, new Date());
+          next = syncGrowth(next, levelById);
           commit(next);
-          setScreen({ name: 'result', levelId: level.id, record: r, known, ...(mode ? { mode } : {}) });
+          const growth = growthChange(before, next, LEVELS, TASKS);
+          setScreen({ name: 'result', levelId: level.id, record: r, known, growth, ...(mode ? { mode } : {}) });
         }}
         onAbandon={(r) => commit(addRecord(saveRef.current, withMode(r, mode)))}
         onRestart={() => play(level.id, mode)}
@@ -145,6 +187,7 @@ export function App() {
     // After a real task, offer the next open task.
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
     const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
+    const growthNote = <GrowthNote change={screen.growth} save={save} look={look} terminal={settings.terminal} />;
     let extra: React.ReactNode = null;
     if (mode?.kind === 'daily') {
       const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
@@ -167,7 +210,12 @@ export function App() {
         known={screen.known}
         hasNext={mode ? true : !!next}
         {...(nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
-        extra={extra}
+        extra={
+          <>
+            {growthNote}
+            {extra}
+          </>
+        }
         onRetry={() => play(level.id, mode)}
         onNext={() => (nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}

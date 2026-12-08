@@ -217,7 +217,7 @@ test('export, import and reset progress (with confirmation)', async ({ page }) =
   const file = await (await download).path();
   const fs = await import('node:fs');
   const exported = JSON.parse(fs.readFileSync(file!, 'utf8'));
-  expect(exported.version).toBe(3);
+  expect(exported.version).toBe(4);
   expect(exported.best[first.id].stars).toBe(3);
 
   // Reset asks first; Cancel keeps progress.

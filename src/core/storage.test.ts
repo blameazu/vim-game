@@ -44,7 +44,7 @@ describe('storage', () => {
   it('saves the format version', () => {
     const store = new MemStore();
     writeSave(store, emptySave());
-    expect(JSON.parse(store.getItem(STORAGE_KEY)!).version).toBe(3);
+    expect(JSON.parse(store.getItem(STORAGE_KEY)!).version).toBe(4);
   });
   it('never throws when storage is broken', () => {
     expect(loadSave(throwing)).toEqual(emptySave());
@@ -58,11 +58,12 @@ describe('storage', () => {
     expect(migrate({ version: 999 })).toEqual(emptySave());
     expect(migrate(null)).toEqual(emptySave());
     expect(migrate({ version: 2, records: [{ bad: true }, rec()], best: { a: { stars: 'x' } }, personalBest: { a: { keys: 3 } } })).toEqual({
-      version: 3,
+      version: 4,
       records: [rec()],
       best: {},
       personalBest: {},
       review: {},
+      growth: { dailies: [], reviews: [], uses: {} },
     });
   });
   it('keeps the best result per level', () => {
@@ -93,7 +94,7 @@ describe('storage', () => {
     const store = new MemStore();
     store.setItem(STORAGE_KEY, JSON.stringify(v1));
     const d = loadSave(store);
-    expect(d.version).toBe(3);
+    expect(d.version).toBe(4);
     expect(d.best.a).toEqual({ levelVersion: 1, stars: 2, keys: 12 });
     expect(d.records[0]).toMatchObject({ totalKeys: 12, hintsUsed: 0 });
     expect(d.personalBest).toEqual({});
@@ -108,7 +109,7 @@ describe('storage', () => {
     const store = new MemStore();
     store.setItem(STORAGE_KEY, JSON.stringify(v2));
     const d = loadSave(store);
-    expect(d).toEqual({ ...v2, version: 3, review: {} });
+    expect(d).toEqual({ ...v2, version: 4, review: {}, growth: { dailies: [], reviews: [], uses: {} } });
   });
   it('keeps play modes and review cards, and drops broken ones', () => {
     const daily = rec({ mode: { kind: 'daily', date: '2026-12-07', tier: 'beginner' } });
@@ -122,6 +123,18 @@ describe('storage', () => {
     });
     expect(d.records).toEqual([daily, review, rec()]);
     expect(d.review).toEqual({ f: { box: 1, due: '2026-12-10', last: '2026-12-07T10:00:00.000Z' } });
+  });
+  it('keeps growth evidence (version 4), dropping broken entries and duplicates', () => {
+    const d = migrate({
+      version: 4,
+      records: [],
+      best: {},
+      personalBest: {},
+      review: {},
+      growth: { dailies: ['2026-12-07|beginner', 3, '2026-12-07|beginner'], reviews: 'x', uses: { w: ['a|2026-12-07'], f: [], b: 'no' } },
+    });
+    expect(d.growth).toEqual({ dailies: ['2026-12-07|beginner'], reviews: [], uses: { w: ['a|2026-12-07'] } });
+    expect(migrate({ version: 3, records: [], best: {}, personalBest: {}, review: {} }).growth).toEqual({ dailies: [], reviews: [], uses: {} });
   });
   it('exports and imports progress, rejecting bad files', () => {
     let d = addRecord(emptySave(), rec());

@@ -122,3 +122,5 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜使用者決定：階段 4 選 B（Modal 修行者，像素風）、成長規則照提案；加繁體中文；每日題加連續天數與補玩；加 axe 檢查；部署只準備不 push｜見 `docs/questions.md`。
 - 2026-12｜每日題天數：只算「在當天完成當天題目」；顯示「本週完成 N / 7 天」，連續 2 天以上才加「連續 N 天」，今天還沒玩時從昨天往回算；從不顯示中斷｜補玩不能補天數；正面說法，符合階段 4 的不懲罰規則。
 - 2026-12｜補玩：首頁「Earlier puzzles」列出前 6 天兩個等級的題目；紀錄的 mode.date 是題目日期，開始時間不在那天就算補玩，分享文字加「· replay」｜不改存檔格式就能分辨補玩。
+- 2026-12｜無障礙：`e2e/a11y.spec.ts` 用 axe 檢查首頁（新玩家、全開）、關卡、結果、統計畫面的 WCAG 2.1 AA，並確認對比規則真的有跑｜使用者同意加這個開發套件。
+- 2026-12｜部署：`.github/workflows/pages.yml` 每次 push／PR 跑型別檢查、單元和 e2e，main 或 master 通過後用 `--base=/<repo 名>/` build 並部署 Pages；CI 上 Playwright 用 2 個 worker、重試 1 次｜只準備，不建 repo、不 push。workflow 沒在 GitHub 上實際跑過。

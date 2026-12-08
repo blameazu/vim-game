@@ -33,6 +33,15 @@ npm run build
 For a sub-path (for example GitHub Pages at `/vim-path-coach/`), build with
 `npx vite build --base=/vim-path-coach/`.
 
+### GitHub Pages
+
+`.github/workflows/pages.yml` runs the type check, unit tests and e2e tests on every push and pull request,
+then builds with `--base=/<repository name>/` and deploys `main` (or `master`) to GitHub Pages.
+
+1. Create a GitHub repository and push this project.
+2. In the repository settings, under Pages, set Source to "GitHub Actions".
+3. The site appears at `https://<user>.github.io/<repository name>/`.
+
 ## Notes
 
 - Levels are data in `src/levels/`. All interface text is in `src/i18n/en.ts`.

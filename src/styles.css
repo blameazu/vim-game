@@ -15,7 +15,7 @@
   --cursor-bg: #d7dde5;
   --cursor-fg: #0b0e12;
 
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', ui-monospace, Consolas, 'Courier New', monospace;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', ui-monospace, Consolas, 'Courier New', 'Noto Sans Mono CJK TC', 'Microsoft JhengHei', 'PingFang TC', monospace;
   --font-size: 16px;
   --font-size-editor: 20px;
   --line-height-editor: 2;

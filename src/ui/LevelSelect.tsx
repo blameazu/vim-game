@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '../core/types';
 import { emptySave, exportSave, parseExport, type SaveData } from '../core/storage';
-import type { TextSize } from '../core/settings';
+import type { LanguagePref, TextSize } from '../core/settings';
 import { bestStars, cheatSheet, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
@@ -21,11 +21,13 @@ export interface LevelSelectProps {
   onStats?: () => void;
   textSize?: TextSize;
   onTextSize?: (size: TextSize) => void;
+  language?: LanguagePref;
+  onLanguage?: (language: LanguagePref) => void;
 }
 
 type Confirm = { kind: 'reset' } | { kind: 'import'; data: SaveData } | null;
 
-export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats, textSize, onTextSize }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, onStats, textSize, onTextSize, language, onLanguage }: LevelSelectProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -157,6 +159,26 @@ export function LevelSelect({ levels, save, onPlay, onReplaceSave, top, bottom, 
                   data-testid={`text-size-${size}`}
                 >
                   {t.sizes[size]}
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
+        {language && onLanguage && (
+          <div className="actions" role="group" aria-labelledby="language-label">
+            <span id="language-label">{t.language}:</span>
+            <span className="segmented">
+              {(['auto', 'en', 'zh-TW'] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  className="btn"
+                  aria-pressed={language === l}
+                  onClick={() => onLanguage(l)}
+                  data-testid={`language-${l}`}
+                  lang={l === 'auto' ? undefined : l}
+                >
+                  {t.languages[l]}
                 </button>
               ))}
             </span>

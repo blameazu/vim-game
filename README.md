@@ -8,6 +8,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - Review of commands you tend to leave out, with simple spaced repetition
 - 10 real tasks (fix JSON, rename a variable, sort imports, ...)
 - Stats, progress export and import
+- English and Traditional Chinese (follows the browser; switch on the home screen)
 - Works offline and can be installed (PWA). Progress stays in your browser (localStorage).
 
 ## Run
@@ -44,6 +45,6 @@ then builds with `--base=/<repository name>/` and deploys `main` (or `master`) t
 
 ## Notes
 
-- Levels are data in `src/levels/`. All interface text is in `src/i18n/en.ts`.
+- Levels are data in `src/levels/`. Interface text is in `src/i18n/en.ts` and `src/i18n/zh-TW.ts`; level text translations are in `src/i18n/zh-TW-levels.ts` (`npx vite-node scripts/level-strings.ts` lists every level text).
 - The editor is CodeMirror 6 with `@replit/codemirror-vim`. A few behaviors are patched to match real Vim; see `src/editor/vimSetup.ts`.
 - `npx vite-node scripts/solve.ts [level id]` prints the solver's shortest paths for movement levels.

@@ -124,3 +124,6 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 2026-12｜補玩：首頁「Earlier puzzles」列出前 6 天兩個等級的題目；紀錄的 mode.date 是題目日期，開始時間不在那天就算補玩，分享文字加「· replay」｜不改存檔格式就能分辨補玩。
 - 2026-12｜無障礙：`e2e/a11y.spec.ts` 用 axe 檢查首頁（新玩家、全開）、關卡、結果、統計畫面的 WCAG 2.1 AA，並確認對比規則真的有跑｜使用者同意加這個開發套件。
 - 2026-12｜部署：`.github/workflows/pages.yml` 每次 push／PR 跑型別檢查、單元和 e2e，main 或 master 通過後用 `--base=/<repo 名>/` build 並部署 Pages；CI 上 Playwright 用 2 個 worker、重試 1 次｜只準備，不建 repo、不 push。workflow 沒在 GitHub 上實際跑過。
+- 2026-12｜繁體中文：介面文字在 `src/i18n/zh-TW.ts`（型別和英文相同，少一個就編譯失敗）；關卡文字用「英文原文 → 中文」對照表 `zh-TW-levels.ts`，不改關卡資料，缺的回退英文。測試檢查每段關卡文字都有翻譯、反引號裡的指令完全不變、沒有過期的翻譯｜關卡資料保持乾淨；改英文時測試會提醒補翻譯。
+- 2026-12｜語言在啟動時決定（設定 `language`：auto／en／zh-TW，auto 看瀏覽器語言，zh 開頭都用繁中）；切換時存設定並重新整理頁面｜各畫面在模組載入時就讀文字，重新整理最簡單可靠；進度早已存好。
+- 2026-12｜分享文字維持英文｜分享給別人看，不該跟著分享者的介面語言變。

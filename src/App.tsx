@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
-import { loadSettings, saveSettings, type Settings, type TextSize } from './core/settings';
+import { loadSettings, saveSettings, type LanguagePref, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, learnedCommands, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
 import { applyReview } from './core/review';
@@ -58,6 +58,15 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.textSize = settings.textSize;
   }, [settings.textSize]);
+  // Screens read their text when they load, so a new language needs a reload (progress is already saved).
+  const setLanguage = useCallback(
+    (language: LanguagePref) => {
+      if (language === settings.language) return;
+      saveSettings(store, { ...settings, language });
+      window.location.reload();
+    },
+    [settings, store],
+  );
   const setTextSize = useCallback(
     (textSize: TextSize) => {
       const next: Settings = { ...settings, textSize };
@@ -106,6 +115,8 @@ export function App() {
         onStats={() => setScreen({ name: 'stats' })}
         textSize={settings.textSize}
         onTextSize={setTextSize}
+        language={settings.language}
+        onLanguage={setLanguage}
       />
     );
   } else if (screen.name === 'play') {

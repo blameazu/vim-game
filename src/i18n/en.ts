@@ -54,6 +54,9 @@ export const en = {
     cancel: 'Cancel',
     textSize: 'Text size',
     sizes: { s: 'Small', m: 'Medium', l: 'Large' } as Record<'s' | 'm' | 'l', string>,
+    language: 'Language',
+    // Each language names itself, so a player who cannot read the current one still finds theirs.
+    languages: { auto: 'Auto', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
   },
 
   home: {
@@ -144,7 +147,7 @@ export const en = {
     newLabel: 'new',
     restart: 'Restart (F2)',
     hint: 'Hint (F4)',
-    hintLabel: (n: number) => (n === 1 ? 'Hint:' : 'Command:'),
+    hintLabel: (n: number): string => (n === 1 ? 'Hint:' : 'Command:'),
     hintCap: 'Using a hint means at most 2 stars this time.',
     stuck: 'Taking a while? F4 shows a hint (at most 2 stars this try), and F2 starts over.',
     levels: 'Levels',

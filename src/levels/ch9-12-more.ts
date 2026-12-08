@@ -1,5 +1,5 @@
-import type { MoveLevel } from '../core/types';
-import { FIND, LINE, L, at, cmd, keys, proven } from './helpers';
+import type { EditLevel, MoveLevel } from '../core/types';
+import { ALL, LINE, L, at, cmd, keys, known, proven } from './helpers';
 
 // ---------- Chapter 9: WORDs (W B E) ----------
 
@@ -86,7 +86,8 @@ export const CH9: MoveLevel[] = [
     text: w4,
     start: { line: 0, ch: 0 },
     goals: [at(w4, 1, 'com', 0, 2), at(w4, 5, 'log ', 0, 2), at(w4, 6, '#'), at(w4, 8, 'config', 0, 5), at(w4, 8, '(')],
-    allowed: [...FIND, 'count', 'gg', 'G', '{', '}', '%', ...WORD],
+    // No f/t here: with them the solver needs minutes to prove the shortest path.
+    allowed: [...LINE, 'count', 'gg', 'G', '{', '}', '%', ...WORD],
     recommended: {
       keys: keys('jWWE4jEjWGWEW'),
       reason: L('E reaches the end of a path or link in one key, and W hops from word to comment.'),
@@ -94,5 +95,101 @@ export const CH9: MoveLevel[] = [
     },
     best: proven('9e9E7W5Ew'),
     hints: [L('Target 1 is the end of api.example.com.'), L('`j`, then `WW`, then `E`.')],
+  },
+];
+
+// ---------- Chapter 10: line shortcuts (I D C J ~) ----------
+
+export const LINE_KEYS = ['I', 'D', 'C', 'J', '~'];
+const SHORT = [...ALL, ...LINE_KEYS];
+const i1 = ['print("start")', 'print("middle")', 'print("end")'];
+const dc1 = ['const total = 0; // TODO remove this comment', 'let name = "old value";'];
+const j1 = ['Vim is', 'a modal', 'editor.', '', 'It is', 'fast.'];
+const t1 = ['the vim editor', 'MAKE THIS QUIET'];
+const x10 = ['function greet(name) {', '  console.log("hi " +', '    name);', '  return; // nothing to return', '}'];
+
+export const CH10: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'line-I',
+    version: 1,
+    chapter: 10,
+    title: L('Start of the line'),
+    intro: [L('I starts typing at the first letter of the line, wherever the cursor is.'), L('It is the partner of A, which types at the end.')],
+    newCommands: [cmd('I', 'insert at the start of the line')],
+    text: i1,
+    start: { line: 0, ch: 6 },
+    target: ['# print("start")', '# print("middle")', '# print("end")'],
+    allowed: [...ALL, 'I'],
+    recommended: { keys: keys('I#<Space><Esc>j.j.'), reason: L('I gets to the line start and into Insert mode in one key, and . repeats it on the next lines.') },
+    best: known('I#<Space><Esc>j.j.'),
+    hints: [L('Every line needs "# " in front.'), L('`I`, type `# `, Esc. Then `j.`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'line-D-C',
+    version: 1,
+    chapter: 10,
+    title: L('To the end of the line'),
+    intro: [L('D deletes from the cursor to the end of the line.'), L('C does the same, then starts typing. They are short for d$ and c$.')],
+    newCommands: [cmd('D', 'delete to the end of the line'), cmd('C', 'change to the end of the line')],
+    text: dc1,
+    start: { line: 0, ch: 0 },
+    target: ['const total = 0;', 'let name = getName();'],
+    allowed: [...ALL, 'I', 'D', 'C'],
+    recommended: { keys: keys('f;lDjF"CgetName();<Esc>'), reason: L('D and C clear the rest of the line in one key, however long it is.') },
+    best: known('f;lDjF"CgetName();<Esc>'),
+    hints: [L('Remove the comment on line 1. On line 2, replace everything from the quote on.'), L('`f;` `l` `D`. Then `j` `F"` `C`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'line-J',
+    version: 1,
+    chapter: 10,
+    title: L('Join lines'),
+    intro: [L('J joins the next line onto this one, with one space between.'), L('Spaces at the start of the joined line go away.')],
+    newCommands: [cmd('J', 'join the next line')],
+    text: j1,
+    start: { line: 0, ch: 0 },
+    target: ['Vim is a modal editor.', '', 'It is fast.'],
+    allowed: [...ALL, 'I', 'D', 'C', 'J'],
+    recommended: { keys: keys('JJjjJ'), reason: L('Each J removes a line break and adds the space for you.') },
+    best: known('JJjjJ'),
+    hints: [L('Make one sentence per paragraph.'), L('Press `J` twice, then go to "It is".')],
+  },
+  {
+    kind: 'edit',
+    id: 'line-tilde',
+    version: 1,
+    chapter: 10,
+    title: L('Big and small letters'),
+    intro: [L('~ switches a letter between upper and lower case, then moves right.'), L('With a number, 15~ switches 15 letters at once.')],
+    newCommands: [cmd('~', 'switch upper and lower case')],
+    text: t1,
+    start: { line: 0, ch: 0 },
+    target: ['The Vim editor', 'make this quiet'],
+    allowed: SHORT,
+    recommended: { keys: keys('~w~j015~'), reason: L('~ fixes a letter without Insert mode, and a count does a whole line.') },
+    best: known('~w~j015~'),
+    hints: [L('Two letters need to be capitals; the whole second line should be small letters.'), L('`~` on "the", `w`, `~`. Then `j0` and `15~`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'line-challenge',
+    version: 1,
+    chapter: 10,
+    title: L('Tidy a function'),
+    intro: [L('Challenge: export the function, join the broken line and fix the return.')],
+    newCommands: [],
+    text: x10,
+    start: { line: 0, ch: 9 },
+    target: ['export function greet(name) {', '  console.log("hi " + name);', '  return name;', '}'],
+    allowed: SHORT,
+    recommended: {
+      keys: keys('Iexport<Space><Esc>jJjF;C<Space>name;<Esc>'),
+      reason: L('I adds at the line start, J joins the broken line, and C replaces the rest of the return line.'),
+    },
+    best: known('Iexport<Space><Esc>jJjF;C<Space>name;<Esc>'),
+    hints: [L('Three changes: "export " in front, line 2 and 3 joined, and "return name;".'), L('`I` first. Then `jJ`.')],
   },
 ];

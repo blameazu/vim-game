@@ -44,6 +44,8 @@ export interface Growth {
   quests: string[];
   /** This week's quests, chosen when the week is first seen, so they do not change mid-week. */
   week?: QuestWeek;
+  /** Kata rounds finished per UTC date, counted up to the daily XP limit. */
+  kata: Record<string, number>;
 }
 
 export interface Quest {
@@ -58,7 +60,7 @@ export interface QuestWeek {
   quests: Quest[];
 }
 
-export const emptyGrowth = (): Growth => ({ dailies: [], reviews: [], uses: {}, achieved: [], quests: [] });
+export const emptyGrowth = (): Growth => ({ dailies: [], reviews: [], uses: {}, achieved: [], quests: [], kata: {} });
 
 export interface SaveData {
   version: typeof SAVE_VERSION;
@@ -115,6 +117,7 @@ function readMode(x: unknown): PlayMode | null {
     return { kind: 'daily', date: m.date, tier: m.tier as DailyTier };
   if (m.kind === 'review' && typeof m.command === 'string') return { kind: 'review', command: m.command };
   if (m.kind === 'task') return { kind: 'task' };
+  if (m.kind === 'kata' && typeof m.set === 'string') return { kind: 'kata', set: m.set };
   return null;
 }
 
@@ -161,7 +164,9 @@ function readGrowth(x: unknown): Growth {
     const l = strings(list);
     if (l.length) uses[cmd] = l;
   }
-  const out: Growth = { dailies: strings(g.dailies), reviews: strings(g.reviews), uses, achieved: strings(g.achieved), quests: strings(g.quests) };
+  const kata: Record<string, number> = {};
+  for (const [date, n] of Object.entries(obj(g.kata) ?? {})) if (DATE.test(date) && typeof n === 'number' && n > 0) kata[date] = Math.floor(n);
+  const out: Growth = { dailies: strings(g.dailies), reviews: strings(g.reviews), uses, achieved: strings(g.achieved), quests: strings(g.quests), kata };
   const w = obj(g.week);
   if (w && typeof w.id === 'string' && Array.isArray(w.quests)) {
     const quests = w.quests
@@ -248,7 +253,8 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
 export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const records = [...data.records, record].slice(-MAX_RECORDS);
   const best = { ...data.best };
-  if (record.completed) {
+  // Kata rounds are random and never repeat, so they keep no best result.
+  if (record.completed && record.mode?.kind !== 'kata') {
     const prev = best[record.levelId];
     const better =
       !prev ||

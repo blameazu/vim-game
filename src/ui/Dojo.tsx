@@ -98,7 +98,7 @@ export function Dojo({ save, today, look, terminal, onLook, onTerminal, onBack }
         <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={8} />
         {!terminal && <p className="dim small">{t.stance}</p>}
         <ul className="plain-list small" data-testid="xp-from">
-          {(['levels', 'tasks', 'dailies', 'reviews', 'quests'] as const).map((k) => (
+          {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
             <li key={k}>
               {t.from[k]}: {xp[k]} XP
             </li>

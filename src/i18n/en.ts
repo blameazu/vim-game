@@ -144,7 +144,7 @@ export const en = {
     } as Record<string, string>,
     toNext: (into: number, span: number) => `${into} / ${span} XP to the next rank`,
     total: (n: number) => `${n} XP in all`,
-    from: { levels: 'Levels', tasks: 'Real tasks', dailies: 'Daily puzzles', reviews: 'Review', quests: 'Weekly quests' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests', string>,
+    from: { levels: 'Levels', tasks: 'Real tasks', dailies: 'Daily puzzles', reviews: 'Review', quests: 'Weekly quests', kata: 'Kata' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,
     xpHelp: 'XP comes from finishing levels (more for more stars), real tasks, daily puzzles, review and weekly quests. Playing a level again with the same stars gives nothing.',
     stance: 'Press i for the Insert stance and Esc for the Normal stance. Esc in the Normal stance goes home.',
     stances: { normal: 'Normal stance', insert: 'Insert stance' } as Record<'normal' | 'insert', string>,
@@ -223,6 +223,19 @@ export const en = {
     done: 'done, +30 XP',
     practice: 'Practice',
     finished: (text: string) => `Quest done: ${text} +30 XP`,
+  },
+
+  kata: {
+    heading: 'Kata',
+    help: 'Endless practice: four random targets on a random text. The solver knows the shortest path; try to match it. The first 3 rounds each day give 10 XP each.',
+    sets: { lines: 'Words and lines', finds: 'Precise jumps', jumps: 'Big jumps' } as Record<string, string>,
+    commands: (list: string) => `Commands: ${list}`,
+    locked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
+    start: 'Start',
+    today: (n: number, max: number) => `Rounds with XP today: ${n} of ${max}`,
+    rounds: (n: number) => `${n} ${n === 1 ? 'round' : 'rounds'} finished`,
+    next: 'Next kata (Enter)',
+    label: (set: string) => `Kata · ${set} ·`,
   },
 
   cheat: {

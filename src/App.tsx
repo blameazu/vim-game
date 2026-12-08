@@ -9,6 +9,7 @@ import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf, type GrowthChang
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
+import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { extraOpen } from './ui/Home';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
@@ -18,6 +19,7 @@ const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.
 import { CheatSheet } from './ui/CheatSheet';
 import { Home, Tasks } from './ui/Home';
 import { WeekQuests } from './ui/WeekQuests';
+import { KataPanel } from './ui/KataPanel';
 import { StatsScreen } from './ui/StatsScreen';
 import { Dojo, DojoCard, GrowthNote } from './ui/Dojo';
 import { ShareBox } from './ui/ShareBox';
@@ -32,6 +34,8 @@ function grow(save: SaveData, today: string): SaveData {
   return syncAchievements({ save: s, main: LEVELS, tasks: TASKS, levelById });
 }
 const todayNow = () => utcDate(new Date());
+/** Any playable level: main, extra, or a kata round. */
+const findLevel = (id: string): Level | undefined => levelById(id) ?? kataFromId(id)?.level;
 
 type Known = { keys: Key[]; proven: boolean; mine: boolean };
 type Screen =
@@ -55,6 +59,7 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
   if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier, mode.date === today ? null : mode.date);
   if (mode?.kind === 'review') return m.review(mode.command);
   if (mode?.kind === 'task') return m.task;
+  if (mode?.kind === 'kata') return strings.kata.label(strings.kata.sets[mode.set] ?? mode.set);
   return `${LEVELS.indexOf(level) + 1}.`;
 }
 
@@ -140,7 +145,7 @@ export function App() {
   }, [today, commit]);
 
   let body: React.ReactNode = null;
-  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : levelById(screen.levelId);
+  const level = screen.name === 'select' || screen.name === 'stats' || screen.name === 'dojo' ? undefined : findLevel(screen.levelId);
   if (screen.name === 'stats') {
     body = <StatsScreen save={save} today={today} onBack={toSelect} />;
   } else if (screen.name === 'dojo') {
@@ -166,6 +171,7 @@ export function App() {
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
             <WeekQuests save={save} onPlay={play} />
+            <KataPanel save={save} today={today} onPlay={play} />
             <DojoCard save={save} look={look} terminal={settings.terminal} onOpen={() => setScreen({ name: 'dojo' })} />
           </>
         }
@@ -205,6 +211,8 @@ export function App() {
   } else if (screen.name === 'result') {
     const mode = screen.mode;
     const next = mode ? undefined : nextLevel(level.id);
+    const kataSet = mode?.kind === 'kata' ? (mode.set as KataSetId) : undefined;
+    const nextKata = kataSet ? () => play(`kata-${kataSet}-${newKataSeed(kataSet, kataFromId(level.id)?.seed)}`, mode) : undefined;
     // After a real task, offer the next open task.
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
     const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
@@ -230,7 +238,7 @@ export function App() {
         topic={topicCommands(LEVELS, level)}
         known={screen.known}
         hasNext={mode ? true : !!next}
-        {...(nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
+        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
         extra={
           <>
             {growthNote}
@@ -238,7 +246,7 @@ export function App() {
           </>
         }
         onRetry={() => play(level.id, mode)}
-        onNext={() => (nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
+        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );

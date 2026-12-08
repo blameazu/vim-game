@@ -17,6 +17,9 @@ export const XP = {
   daily: 15,
   review: 10,
   quest: 30,
+  /** Per kata round, for at most `kataPerDay` rounds a day. */
+  kata: 10,
+  kataPerDay: 3,
 } as const;
 
 /** Good uses needed for mastery 1 to 5. */
@@ -51,10 +54,12 @@ const union = (a: readonly string[], b: Iterable<string>) => {
 export function syncGrowth(save: SaveData, levelById: (id: string) => Level | undefined): SaveData {
   const dailies: string[] = [];
   const reviews: string[] = [];
+  const kata: Record<string, number> = {};
   const uses = new Map<string, string[]>();
   for (const r of save.records) {
     if (!r.completed) continue;
     if (r.mode?.kind === 'daily') dailies.push(`${r.mode.date}|${r.mode.tier}`);
+    if (r.mode?.kind === 'kata') kata[dayOf(r)] = Math.min(XP.kataPerDay, (kata[dayOf(r)] ?? 0) + 1);
     // A review card moves up on 3 stars without a hint (see review.applyReview).
     if (r.mode?.kind === 'review' && r.stars === 3 && r.hintsUsed === 0) reviews.push(`${r.mode.command}|${dayOf(r)}`);
     const level = levelById(r.levelId);
@@ -64,6 +69,13 @@ export function syncGrowth(save: SaveData, levelById: (id: string) => Level | un
   const g = save.growth;
   const next: Growth = { ...g, dailies: union(g.dailies, dailies), reviews: union(g.reviews, reviews), uses: { ...g.uses } };
   let changed = next.dailies !== g.dailies || next.reviews !== g.reviews;
+  // Kata rounds per day only go up (records may be dropped later).
+  for (const [date, n] of Object.entries(kata)) {
+    if (n > (g.kata[date] ?? 0)) {
+      next.kata = { ...next.kata, [date]: n };
+      changed = true;
+    }
+  }
   for (const [c, list] of uses) {
     const before = g.uses[c] ?? [];
     // More than the top step is never needed.
@@ -82,6 +94,7 @@ export interface XpBreakdown {
   dailies: number;
   reviews: number;
   quests: number;
+  kata: number;
   total: number;
 }
 
@@ -102,7 +115,8 @@ export function xpOf(save: SaveData, main: readonly Level[], tasks: readonly Lev
   const dailies = save.growth.dailies.length * XP.daily;
   const reviews = save.growth.reviews.length * XP.review;
   const quests = save.growth.quests.length * XP.quest;
-  return { levels, tasks: t, dailies, reviews, quests, total: levels + t + dailies + reviews + quests };
+  const kata = Object.values(save.growth.kata).reduce((n, rounds) => n + Math.min(XP.kataPerDay, rounds) * XP.kata, 0);
+  return { levels, tasks: t, dailies, reviews, quests, kata, total: levels + t + dailies + reviews + quests + kata };
 }
 
 /** XP needed to reach a rank: 0, 50, 150, 300, 500, ... (each rank needs 50 more than the last). */

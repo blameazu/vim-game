@@ -98,6 +98,7 @@ export interface PlayRecord {
 export type PlayMode =
   | { kind: 'daily'; date: string; tier: DailyTier }
   | { kind: 'review'; command: string }
-  | { kind: 'task' };
+  | { kind: 'task' }
+  | { kind: 'kata'; set: string };
 
 export type DailyTier = 'beginner' | 'advanced';

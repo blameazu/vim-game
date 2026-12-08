@@ -67,7 +67,8 @@ export function ensureWeek(c: QuestContext, today: string): SaveData {
 
 /** Finished plays inside a week. */
 function weekPlays(save: SaveData, weekId: string): PlayRecord[] {
-  return save.records.filter((r) => r.completed && r.startedAt && isoWeek(r.startedAt.slice(0, 10)).id === weekId);
+  // Kata rounds have their own daily XP and do not count toward quests.
+  return save.records.filter((r) => r.completed && r.mode?.kind !== 'kata' && r.startedAt && isoWeek(r.startedAt.slice(0, 10)).id === weekId);
 }
 
 /** How far a quest is: count toward its target. */

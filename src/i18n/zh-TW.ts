@@ -142,7 +142,7 @@ export const zhTW: Strings = {
     } as Record<string, string>,
     toNext: (into: number, span: number) => `距離下一級：${into} / ${span} XP`,
     total: (n: number) => `總共 ${n} XP`,
-    from: { levels: '關卡', tasks: '實際情境', dailies: '每日題', reviews: '複習', quests: '每週任務' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests', string>,
+    from: { levels: '關卡', tasks: '實際情境', dailies: '每日題', reviews: '複習', quests: '每週任務', kata: '型' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,
     xpHelp: 'XP 來自完成關卡（星星越多越多）、實際情境、每日題、複習和每週任務。用同樣的星等重玩同一關不會再得到 XP。',
     stance: '按 i 換成 Insert 架勢，按 Esc 換回 Normal 架勢。在 Normal 架勢按 Esc 會回首頁。',
     stances: { normal: 'Normal 架勢', insert: 'Insert 架勢' } as Record<'normal' | 'insert', string>,
@@ -221,6 +221,19 @@ export const zhTW: Strings = {
     done: '完成，+30 XP',
     practice: '去練習',
     finished: (text: string) => `任務完成：${text} +30 XP`,
+  },
+
+  kata: {
+    heading: '型',
+    help: '無限練習：隨機的文字上有四個隨機目標。求解器知道最短的走法，試著追上它。每天前 3 回合各得 10 XP。',
+    sets: { lines: '字與行', finds: '精準跳躍', jumps: '大範圍跳躍' } as Record<string, string>,
+    commands: (list: string) => `指令：${list}`,
+    locked: (chapter: string) => `完成「${chapter}」這一章後開放。`,
+    start: '開始',
+    today: (n: number, max: number) => `今天有 XP 的回合：${n} / ${max}`,
+    rounds: (n: number) => `完成了 ${n} 回合`,
+    next: '下一個型（Enter）',
+    label: (set: string) => `型 · ${set} ·`,
   },
 
   cheat: {

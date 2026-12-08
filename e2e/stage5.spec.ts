@@ -4,6 +4,8 @@ import { test, expect, pressKeys, readSave, settle } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { kataSeeds, makeKata, type KataSetId } from '../src/levels/kata';
 import { STORAGE_KEY } from '../src/core/storage';
+import { simulate } from '../src/core/motions';
+import type { MoveLevel } from '../src/core/types';
 
 const TODAY = '2026-12-08'; // a Tuesday, ISO week 2026-W50
 
@@ -207,6 +209,29 @@ test('kata: next round is a different one; after 3 rounds a day there is no more
   expect(next).not.toBe(level.id);
 });
 
+test('a kata round in progress survives the app re-rendering (the 30-second clock tick)', async ({ page }) => {
+  await page.clock.install({ time: new Date(`${TODAY}T12:00:00Z`) });
+  await seed_(page, allLevelsDone());
+  await pickSeed(page, 'lines', 1);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.goto('/');
+  await page.getByTestId('kata-lines').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  const keys = makeKata('lines', 1).level.recommended.keys;
+  await pressKeys(page, keys.slice(0, 2));
+  await expect(page.getByTestId('key-count')).toHaveText('2');
+  await page.clock.runFor(65_000);
+  // Still the same attempt, nothing saved as given up, no render loop.
+  await expect(page.getByTestId('key-count')).toHaveText('2');
+  expect((await readSave(page)).records).toHaveLength(0);
+  expect(errors.filter((e) => e.includes('Maximum update depth'))).toEqual([]);
+  await pressKeys(page, keys.slice(2));
+  await expect(page.getByTestId('result')).toBeVisible();
+});
+
 test('kata sets open with their chapters', async ({ page }) => {
   const best: Record<string, unknown> = {};
   for (const l of LEVELS.slice(0, LEVELS.findIndex((l) => l.id === 'move-mix') + 1)) best[l.id] = { levelVersion: l.version, stars: 1, keys: 99 };
@@ -215,4 +240,66 @@ test('kata sets open with their chapters', async ({ page }) => {
   await expect(page.getByTestId('kata-lines')).toBeEnabled();
   await expect(page.getByTestId('kata-finds')).toBeDisabled();
   await expect(page.getByTestId('kata-jumps')).toBeDisabled();
+});
+
+// The ghost: the best finish, shown at the same key count when replaying a level.
+test('the ghost is off by default, follows the best finish when on, and stays on after a reload', async ({ page }) => {
+  const level = LEVELS.find((l): l is MoveLevel => l.kind === 'move' && l.recommended.keys.length >= 3)!;
+  const idx = LEVELS.indexOf(level);
+  const keys = level.recommended.keys;
+  const frames = simulate(level.text, level.start, keys);
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS.slice(0, idx + 1)) best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
+  const record = {
+    levelId: level.id,
+    levelVersion: level.version,
+    startedAt: '2026-12-01T10:00:00.000Z',
+    keys: keys.map((key, t) => ({ key, t })),
+    totalKeys: keys.length,
+    stars: 3,
+    completed: true,
+    hintsUsed: 0,
+  };
+  await seed_(page, { version: 4, records: [record], best, personalBest: {}, review: {}, growth: {} });
+  await page.goto('/');
+  await page.getByTestId(`level-${level.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  const toggle = page.getByTestId('ghost-toggle');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('ghost')).toHaveCount(0);
+
+  /** Line and column of the ghost in the editor. */
+  const ghostPos = () =>
+    page.evaluate(() => {
+      const view = (window as unknown as { __gameView: import('@codemirror/view').EditorView }).__gameView;
+      const el = document.querySelector('[data-testid="ghost"]')!;
+      const at = view.posAtDOM(el);
+      const line = view.state.doc.lineAt(at);
+      return { line: line.number - 1, ch: at - line.from };
+    });
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // The toggle keeps the editor focused, so the player can keep typing.
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('ghost-keys')).toContainText(`${keys.length} keys`);
+  expect(await ghostPos()).toEqual(level.start);
+  await pressKeys(page, [keys[0]!]);
+  await expect.poll(ghostPos).toEqual(frames[1]!.cursor);
+  await pressKeys(page, [keys[1]!]);
+  await expect.poll(ghostPos).toEqual(frames[2]!.cursor);
+
+  // The choice is a setting: still on after a reload and a restart.
+  await page.reload();
+  await page.getByTestId(`level-${level.id}`).click();
+  await expect(page.getByTestId('ghost-toggle')).toHaveAttribute('aria-pressed', 'true');
+  expect(await ghostPos()).toEqual(level.start);
+  await page.getByTestId('ghost-toggle').click();
+  await expect(page.getByTestId('ghost')).toHaveCount(0);
+
+  // A level never finished has no ghost to show.
+  await page.getByRole('button', { name: /Levels/ }).click();
+  await page.getByTestId(`level-${LEVELS[idx + 1]!.id}`).click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('ghost-toggle')).toHaveCount(0);
 });

@@ -141,8 +141,19 @@ export function newKataSeed(set: KataSetId, last?: number): number {
   return seeds[Math.floor(Math.random() * seeds.length)] ?? 1;
 }
 
-/** The kata a level id belongs to, for the result screen and records. */
+const cache = new Map<string, Kata>();
+
+/**
+ * The kata a level id belongs to, for the result screen and records. The same
+ * id always gives the same object: the game screen treats a new level object
+ * as a new level (it would save the attempt and start over on every render).
+ */
 export function kataFromId(id: string): Kata | null {
+  const hit = cache.get(id);
+  if (hit) return hit;
   const m = /^kata-(lines|finds|jumps)-(\d+)$/.exec(id);
-  return m ? makeKata(m[1] as KataSetId, Number(m[2])) : null;
+  if (!m) return null;
+  const kata = makeKata(m[1] as KataSetId, Number(m[2]));
+  cache.set(id, kata);
+  return kata;
 }

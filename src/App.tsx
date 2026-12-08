@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Key, Level, PlayMode, PlayRecord } from './core/types';
 import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
+import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { dailyResult, shareText, utcDate } from './core/daily';
@@ -59,7 +60,8 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
   if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier, mode.date === today ? null : mode.date);
   if (mode?.kind === 'review') return m.review(mode.command);
   if (mode?.kind === 'task') return m.task;
-  if (mode?.kind === 'kata') return strings.kata.label(strings.kata.sets[mode.set] ?? mode.set);
+  // The title already names the set; the label gives the round number.
+  if (mode?.kind === 'kata') return strings.kata.label(kataFromId(level.id)?.seed ?? 0);
   return `${LEVELS.indexOf(level) + 1}.`;
 }
 
@@ -206,6 +208,9 @@ export function App() {
         onRestart={() => play(level.id, mode)}
         onExit={toSelect}
         sidePanel={<CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />}
+        ghost={ghostFor(save, level)}
+        ghostOn={settings.ghost}
+        onGhost={(ghost) => updateSettings({ ghost })}
       />
     );
   } else if (screen.name === 'result') {

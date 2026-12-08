@@ -23,6 +23,8 @@ describe('kata', () => {
     const a = makeKata('lines', 3);
     expect(makeKata('lines', 3)).toEqual(a);
     expect(kataFromId(a.level.id)).toEqual(a);
+    // The same object every time: a new level object would restart the game screen.
+    expect(kataFromId(a.level.id)).toBe(kataFromId(a.level.id));
     expect(kataFromId('kata-nope-1')).toBeNull();
     expect(kataSeeds('lines')).toContain(newKataSeed('lines'));
     expect(newKataSeed('lines', 1)).not.toBe(1);

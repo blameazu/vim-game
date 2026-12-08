@@ -5,6 +5,7 @@ import { classifyKeyEvent } from '../core/keys';
 import { starsFor } from '../core/scoring';
 import { textEquals } from '../core/goals';
 import { lineDiff } from '../core/diff';
+import { ghostAt, type Ghost } from '../core/ghost';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
@@ -25,6 +26,10 @@ export interface GameScreenProps {
   onExit: () => void;
   /** Rendered under the key log (the cheat sheet). */
   sidePanel?: React.ReactNode;
+  /** The best finish of this level, when it has one (movement levels). */
+  ghost?: Ghost | null;
+  ghostOn?: boolean;
+  onGhost?: (on: boolean) => void;
 }
 
 /** Buttons next to the editor must not take focus away from it. */
@@ -36,7 +41,7 @@ const FINISH_DELAY_MS = 600;
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
 
-export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel }: GameScreenProps) {
+export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost }: GameScreenProps) {
   const [keys, setKeys] = useState<KeyStroke[]>([]);
   const [goalsDone, setGoalsDone] = useState(0);
   const [mode, setMode] = useState<EngineMode>('normal');
@@ -204,6 +209,19 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           <span className="dim">{levelLabel}</span> {loc(level.title)}
         </h1>
         <span className="header-actions">
+          {ghost && onGhost && (
+            <button
+              type="button"
+              className="btn"
+              onMouseDown={keepFocus}
+              onClick={() => onGhost(!ghostOn)}
+              aria-pressed={ghostOn}
+              title={t.ghostHelp(ghost.keys.length)}
+              data-testid="ghost-toggle"
+            >
+              {ghostOn ? '◆' : '◇'} {t.ghost}
+            </button>
+          )}
           <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
             {t.hint}
           </button>
@@ -294,6 +312,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           onFocusChange={setFocused}
           onMouse={() => setHint(t.mouse)}
           onComposition={() => setHint(t.ime)}
+          ghost={ghost && ghostOn ? ghostAt(ghost, keys.length) : null}
         />
         {!focused && !complete && (
           <div className="focus-overlay" aria-live="polite">
@@ -312,6 +331,12 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         <span>
           {t.keys}: <strong data-testid="key-count">{keys.length}</strong>
           <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>
+          {ghost && ghostOn && (
+            <span className="dim ghost-label" data-testid="ghost-keys">
+              {' '}
+              · {t.ghostKeys(ghost.keys.length)}
+            </span>
+          )}
         </span>
       </div>
 

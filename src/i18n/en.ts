@@ -235,7 +235,7 @@ export const en = {
     today: (n: number, max: number) => `Rounds with XP today: ${n} of ${max}`,
     rounds: (n: number) => `${n} ${n === 1 ? 'round' : 'rounds'} finished`,
     next: 'Next kata (Enter)',
-    label: (set: string) => `Kata · ${set} ·`,
+    label: (round: number) => `#${round}`,
   },
 
   cheat: {
@@ -278,6 +278,9 @@ export const en = {
     ime: 'Your keyboard is in another input mode. Switch to English input to play.',
     mouse: 'The mouse does not move the cursor here. Use the keyboard.',
     done: 'Level complete!',
+    ghost: 'Ghost',
+    ghostHelp: (n: number) => `Shows where your best finish (${keysText(n)}) was after the same number of keys.`,
+    ghostKeys: (n: number) => `ghost: ${keysText(n)}`,
   },
 
   result: {

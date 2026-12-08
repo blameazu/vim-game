@@ -233,7 +233,7 @@ export const zhTW: Strings = {
     today: (n: number, max: number) => `今天有 XP 的回合：${n} / ${max}`,
     rounds: (n: number) => `完成了 ${n} 回合`,
     next: '下一個型（Enter）',
-    label: (set: string) => `型 · ${set} ·`,
+    label: (round: number) => `#${round}`,
   },
 
   cheat: {
@@ -276,6 +276,9 @@ export const zhTW: Strings = {
     ime: '你的鍵盤在其他輸入法。請切換成英文輸入再玩。',
     mouse: '這裡不能用滑鼠移動游標，請用鍵盤。',
     done: '過關！',
+    ghost: '影子',
+    ghostHelp: (n: number) => `顯示你最佳紀錄（${keysText(n)}）在按了同樣鍵數時的位置。`,
+    ghostKeys: (n: number) => `影子：${keysText(n)}`,
   },
 
   result: {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { StateField, type Extension } from '@codemirror/state';
+import { StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
@@ -20,7 +20,42 @@ export interface VimEditorProps {
   onFocusChange: (focused: boolean) => void;
   onMouse: () => void;
   onComposition: () => void;
+  /** Where the ghost of the best finish is, or null to hide it. */
+  ghost?: Pos | null;
 }
+
+const setGhost = StateEffect.define<Pos | null>();
+
+/** The ghost: a dashed box (not only a color) where the best finish was at this key count. */
+class GhostWidget extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const el = document.createElement('span');
+    el.className = 'cm-ghost cm-ghost-end';
+    el.dataset.testid = 'ghost';
+    el.textContent = ' ';
+    return el;
+  }
+}
+
+const ghostField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    for (const e of tr.effects) {
+      if (!e.is(setGhost)) continue;
+      const p = e.value;
+      if (!p || p.line >= tr.state.doc.lines) return Decoration.none;
+      const line = tr.state.doc.line(p.line + 1);
+      const from = line.from + Math.min(p.ch, line.length);
+      if (p.ch >= line.length) return Decoration.set([Decoration.widget({ widget: new GhostWidget(), side: 2 }).range(from)]);
+      return Decoration.set([Decoration.mark({ class: 'cm-ghost', attributes: { 'data-testid': 'ghost' } }).range(from, from + 1)]);
+    }
+    return deco.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 /** Tracks how many goals were reached, in order, from cursor moves. */
 function goalField(goals: readonly Pos[]) {
@@ -88,13 +123,14 @@ function diffDecorations(target: readonly string[]): Extension {
 
 export function VimEditor(props: VimEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const cb = useRef(props);
   cb.current = props;
 
   useEffect(() => {
     const host = hostRef.current!;
     const { level } = props;
-    const extensions: Extension[] = [];
+    const extensions: Extension[] = [ghostField];
     let field: StateField<number> | null = null;
     if (level.kind === 'move') {
       field = goalField(level.goals);
@@ -127,6 +163,8 @@ export function VimEditor(props: VimEditorProps) {
     });
     const eng = engine;
     (window as unknown as { __gameView?: EditorView }).__gameView = eng.view;
+    viewRef.current = eng.view;
+    eng.view.dispatch({ effects: setGhost.of(cb.current.ghost ?? null) });
     getCM(eng.view)?.on('vim-mode-change', () => cb.current.onState(eng.lines(), eng.mode()));
     eng.onWq(() => cb.current.onWq(eng.lines()));
     cb.current.onState(eng.lines(), 'normal');
@@ -161,11 +199,17 @@ export function VimEditor(props: VimEditorProps) {
       host.removeEventListener('keydown', onKeyDown, true);
       host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('compositionstart', onComposition, true);
+      viewRef.current = null;
       eng.destroy();
     };
     // The editor is created once per mount; the parent remounts it to restart.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const g = props.ghost ?? null;
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: setGhost.of(g) });
+  }, [g?.line, g?.ch, g === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div className="editor-host" ref={hostRef} data-testid="editor" />;
 }

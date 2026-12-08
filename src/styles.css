@@ -11,6 +11,7 @@
   --danger: #ff7b72;
   --goal: #f2cc60;
   --goal-done: #6e7681;
+  --ghost: #a5d6ff; /* the ghost of your best finish */
   --focus: #79c0ff;
   --cursor-bg: #d7dde5;
   --cursor-fg: #0b0e12;
@@ -321,6 +322,15 @@ kbd.kbd-new {
   .cm-goal-current {
     animation: goal-pulse 1.6s ease-in-out infinite;
   }
+}
+/* The ghost: a thick bar under the character (a shape, not only a color). */
+.cm-ghost {
+  box-shadow: inset 0 -3px 0 var(--ghost);
+  background: color-mix(in srgb, var(--ghost) 18%, transparent);
+}
+.cm-ghost-end {
+  display: inline-block;
+  width: 1ch;
 }
 @keyframes goal-pulse {
   50% {

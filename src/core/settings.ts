@@ -19,10 +19,12 @@ export interface Settings {
   /** Pure terminal mode: no character art anywhere. */
   terminal: boolean;
   look: Look;
+  /** Show the ghost of the best finish when replaying a movement level. */
+  ghost: boolean;
 }
 
 export const defaultLook = (): Look => ({ gi: 'indigo', dojo: 'night', cursor: 'classic' });
-export const defaultSettings = (): Settings => ({ version: 1, textSize: 'm', language: 'auto', terminal: false, look: defaultLook() });
+export const defaultSettings = (): Settings => ({ version: 1, textSize: 'm', language: 'auto', terminal: false, look: defaultLook(), ghost: false });
 
 const isSize = (v: unknown): v is TextSize => v === 's' || v === 'm' || v === 'l';
 const isLanguage = (v: unknown): v is LanguagePref => v === 'auto' || v === 'en' || v === 'zh-TW';
@@ -41,6 +43,7 @@ export function loadSettings(store: KeyValueStore | null): Settings {
         language: isLanguage(raw.language) ? raw.language : d.language,
         terminal: typeof raw.terminal === 'boolean' ? raw.terminal : d.terminal,
         look: { gi: word(look.gi, d.look.gi), dojo: word(look.dojo, d.look.dojo), cursor: word(look.cursor, d.look.cursor) },
+        ghost: typeof raw.ghost === 'boolean' ? raw.ghost : d.ghost,
       };
     }
   } catch {

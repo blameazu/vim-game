@@ -9,6 +9,10 @@ import { addDays, utcDate } from '../core/daily';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
+/** While signed in and online: pull other devices' progress this often, and retry a failed sync sooner. */
+export const SYNC_EVERY_MS = 60_000;
+export const RETRY_EVERY_MS = 15_000;
+
 export interface Cloud {
   /** False when the build has no API address: no account area, no feedback form. */
   enabled: boolean;
@@ -45,6 +49,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   applyRef.current = apply;
   const running = useRef(false);
   const again = useRef(false);
+  /** When the last sync finished (ms), and whether it failed. */
+  const last = useRef({ at: 0, failed: false });
 
   const setAccount = useCallback(
     (a: Account | null) => {
@@ -107,8 +113,10 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         }
       }
       setStatus('ok');
+      last.current = { at: Date.now(), failed: false };
     } catch (e) {
       if (!lost(e)) setStatus(e instanceof ApiError && e.code === 'offline' ? 'offline' : 'error');
+      last.current = { at: Date.now(), failed: true };
     } finally {
       running.current = false;
     }
@@ -122,9 +130,16 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
+    // And on its own while the tab is open and the browser is online: no "sync now" button needed.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      const wait = last.current.failed ? RETRY_EVERY_MS : SYNC_EVERY_MS;
+      if (Date.now() - last.current.at >= wait) void sync();
+    }, RETRY_EVERY_MS);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
+      window.clearInterval(timer);
     };
   }, [sync]);
 

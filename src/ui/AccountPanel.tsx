@@ -73,12 +73,9 @@ export function AccountPanel({ cloud }: { cloud: Cloud }) {
         <>
           <p data-testid="signed-in">{t.signedIn(cloud.account.username)}</p>
           <p className="dim small" role="status" data-testid="sync-status">
-            {t.status[cloud.status]}
+            {t.status[cloud.status] || t.autoSync}
           </p>
           <div className="actions">
-            <button type="button" className="btn" onClick={cloud.sync} disabled={cloud.status === 'syncing'} data-testid="sync-now">
-              {t.syncNow}
-            </button>
             <button type="button" className="btn" onClick={() => setOpen(open === 'password' ? null : 'password')} aria-expanded={open === 'password'}>
               {t.changePassword}
             </button>

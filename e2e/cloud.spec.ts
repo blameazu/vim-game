@@ -5,6 +5,7 @@ import { handle } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
 import { golfForDate } from '../src/levels/golf';
 import { utcDate } from '../src/core/daily';
+import { RETRY_EVERY_MS, SYNC_EVERY_MS } from '../src/ui/useCloud';
 
 const API = 'http://api.test';
 
@@ -41,6 +42,7 @@ async function finishFirstLevel(page: Page) {
 test('two devices share progress through an account', async ({ page, browser }) => {
   const store = new MemoryStore();
   await serve(page, store);
+  await page.clock.install();
   await page.goto('/profile/settings');
   await account(page, 'up', 'ada', 'correct horse');
   const code = await page.getByTestId('recovery-code').textContent();
@@ -71,13 +73,10 @@ test('two devices share progress through an account', async ({ page, browser }) 
   const merged = await readSave(page2);
   expect(merged.best[LEVELS[0]!.id]?.stars).toBe(3);
   expect(merged.best[LEVELS[1]!.id]?.stars).toBe(2);
-  // The first device gets level 2 when it syncs again.
+  // The first device gets level 2 on its own: the periodic sync, a minute later.
   await page.getByTestId('result').getByRole('button', { name: /Levels|L\)/ }).first().click();
-  await page.getByTestId('nav-profile').click();
-  await page.getByTestId('profile-tab-settings').click();
-  await page.getByTestId('sync-now').click();
-  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
-  expect((await readSave(page)).best[LEVELS[1]!.id]?.stars).toBe(2);
+  await page.clock.runFor(SYNC_EVERY_MS + RETRY_EVERY_MS);
+  await expect.poll(async () => (await readSave(page)).best[LEVELS[1]!.id]?.stars).toBe(2);
   await other.close();
 });
 
@@ -85,6 +84,7 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   const store = new MemoryStore();
   const state = { down: false };
   await serve(page, store, state);
+  await page.clock.install();
   await page.goto('/profile/settings');
   await account(page, 'up', 'bob', 'long password');
   await page.getByTestId('recovery-done').click();
@@ -95,8 +95,9 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   await page.getByTestId('nav-profile').click();
   await page.getByTestId('profile-tab-settings').click();
   await expect(page.getByTestId('sync-status')).toContainText('Cannot reach the server');
+  // When the server is back, the next retry syncs without any button.
   state.down = false;
-  await page.getByTestId('sync-now').click();
+  await page.clock.runFor(RETRY_EVERY_MS * 2);
   await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
   expect(JSON.parse((await store.getSave(1))!.data).best[LEVELS[0]!.id].stars).toBe(3);
   // The browser logs each request that could not connect; nothing else may fail.

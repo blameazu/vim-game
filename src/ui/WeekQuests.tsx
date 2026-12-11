@@ -21,11 +21,13 @@ export function questText(q: Quest): string {
 export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: string, mode?: PlayMode) => void }) {
   const week = save.growth.week;
   if (!week) return null;
+  const finished = week.quests.filter((q) => questDone(save, week.id, q)).length;
   return (
-    <div className="side-part" data-testid="quests">
-      <h3 className="side-sub" title={t.help}>
+    <details className="side-part quests" data-testid="quests">
+      <summary className="side-sub" title={t.help} data-testid="quests-summary">
         {t.heading}
-      </h3>
+        <span className="side-note">{t.summary(finished, week.quests.length)}</span>
+      </summary>
       <ul className="quest-list">
         {week.quests.map((q) => {
           const n = questProgress(save, week.id, q, levelById);
@@ -51,6 +53,6 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
           );
         })}
       </ul>
-    </div>
+    </details>
   );
 }

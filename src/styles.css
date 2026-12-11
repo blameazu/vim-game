@@ -1769,3 +1769,37 @@ summary.chapter-head .chapter-title::before {
 .naive-keys {
   margin: 0.25rem 0 0;
 }
+
+/* Stage 15: the suggested row and the folded quests. */
+.row-btn.suggested {
+  border-left: 3px solid var(--accent);
+}
+.suggested-tag {
+  margin-left: 0.5rem;
+  font-size: var(--fs-label);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-small);
+  padding: 0 0.3rem;
+  vertical-align: middle;
+}
+details.quests > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.quests > summary::-webkit-details-marker {
+  display: none;
+}
+details.quests > summary::before {
+  content: '▸ ';
+}
+details.quests[open] > summary::before {
+  content: '▾ ';
+}
+details.quests > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+details.quests > summary .side-note {
+  margin-left: auto;
+}

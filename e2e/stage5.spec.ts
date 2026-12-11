@@ -94,6 +94,7 @@ test('a skill quest names the command and opens a level to practice it', async (
   const missed = { levelId: f.id, levelVersion: f.version, startedAt: '2026-12-01T10:00:00.000Z', keys: [...'llllllllllllllll'].map((key, t) => ({ key, t })), totalKeys: 16, stars: 1, completed: true, hintsUsed: 0 };
   await seed_(page, { version: 3, records: [missed], best, personalBest: {}, review: {} });
   await page.goto('/');
+  await page.getByTestId('quests-summary').click();
   await expect(page.getByTestId('quest-skill')).toContainText('Use f like the recommended path in 3 levels');
   await page.getByTestId('quest-practice').click();
   await expect(page.locator('.cm-content')).toBeFocused();
@@ -303,4 +304,20 @@ test('the ghost is off by default, follows the best finish when on, and stays on
   await clickLevel(page, `level-${LEVELS[idx + 1]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('ghost-toggle')).toHaveCount(0);
+});
+
+test('home marks one row to do first, and the quests fold into one line', async ({ page }) => {
+  await at(page, TODAY);
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: 1 };
+  await seed_(page, { version: 3, records: [], best, personalBest: {}, review: {} });
+  await page.goto('/');
+  // Nothing to review: today's first daily is suggested, and only one row is.
+  await expect(page.getByTestId('suggested')).toHaveCount(1);
+  await expect(page.getByTestId('daily-beginner')).toContainText('first');
+  await expect(page.getByTestId('quests-summary')).toContainText('0/3 done');
+  await expect(page.getByTestId('quest-levels')).toBeHidden();
+  await page.getByTestId('quests-summary').click();
+  await expect(page.getByTestId('quest-levels')).toBeVisible();
+  await page.screenshot({ path: 'test-results/home-suggested.png', fullPage: true });
 });

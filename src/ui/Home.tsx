@@ -99,8 +99,17 @@ export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>
   );
 }
 
+/** The one row suggested first today: a word, not only a color. */
+function Suggested() {
+  return (
+    <span className="suggested-tag" data-testid="suggested">
+      {t.suggested}
+    </span>
+  );
+}
+
 /** The daily shortest: one puzzle, the proven shortest shown up front. */
-function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'onPlay'>) {
+function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 'today' | 'onPlay'> & { suggested: boolean }) {
   const open = !!save.best[GOLF_AFTER];
   if (!open) return null;
   const level = golfForDate(today);
@@ -110,12 +119,15 @@ function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'on
     <li>
       <button
         type="button"
-        className="row-btn"
+        className={suggested ? 'row-btn suggested' : 'row-btn'}
         onClick={() => onPlay(level.id, { kind: 'golf', date: today })}
         data-testid="golf"
         data-level={level.id}
       >
-        <span>{t.golf}</span>
+        <span>
+          {t.golf}
+          {suggested && <Suggested />}
+        </span>
         <span className="row-sub">
           {best ? t.golfDone(best.totalKeys, shortest, tries) : t.golfOpen(shortest)}
         </span>
@@ -134,6 +146,12 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
     return { tier, level, open: extraOpen(level, save) };
   });
   const anyDaily = tiers.some((d) => d.open);
+  // One suggestion among today's rows: practice what you miss first, then today's daily, then the daily shortest.
+  const suggest =
+    queue.length > 0
+      ? `review-${queue[0]!.command}`
+      : (tiers.find((d) => d.open && !dailyResult(save, today, d.tier)) && `daily-${tiers.find((d) => d.open && !dailyResult(save, today, d.tier))!.tier}`) ||
+        (save.best[GOLF_AFTER] && golfResult(save, today).tries === 0 ? 'golf' : null);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
     ...(save.best[GOLF_AFTER] ? [] : [{ after: GOLF_AFTER, name: t.golf }]),
@@ -157,13 +175,14 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
               <li key={tier}>
                 <button
                   type="button"
-                  className="row-btn"
+                  className={suggest === `daily-${tier}` ? 'row-btn suggested' : 'row-btn'}
                   onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
                   data-testid={`daily-${tier}`}
                   data-level={level.id}
                 >
                   <span>
                     {t.tier[tier]}: {loc(level.title)}
+                    {suggest === `daily-${tier}` && <Suggested />}
                   </span>
                   <span className="row-sub">
                     {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen}
@@ -172,7 +191,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
               </li>
             );
           })}
-          <GolfRow save={save} today={today} onPlay={onPlay} />
+          <GolfRow save={save} today={today} onPlay={onPlay} suggested={suggest === 'golf'} />
         </ul>
         <NextUnlock locked={locked} testid="today-next" />
         {counts.week > 0 && (
@@ -233,12 +252,13 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                 <li key={item.command}>
                   <button
                     type="button"
-                    className="row-btn"
+                    className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
                     onClick={() => onPlay(level.id, { kind: 'review', command: item.command })}
                     data-testid={`review-${item.command}`}
                   >
                     <span>
                       <CodeText text={t.reviewItem(item.command)} />
+                      {suggest === `review-${item.command}` && <Suggested />}
                     </span>
                     <span className="row-sub review-why" data-testid="review-why">
                       <CodeText text={why} /> {t.reviewIn(loc(level.title))}

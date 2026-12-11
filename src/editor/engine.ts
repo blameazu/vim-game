@@ -202,7 +202,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       const input = dialogInput();
       if (!input) return null;
       const label = input.parentElement?.textContent ?? '';
-      promptKind = label.trim().startsWith('/') ? '/' : label.trim().startsWith(':') ? ':' : promptKind;
+      const l = label.trim();
+      promptKind = l.startsWith('/') || l.startsWith('?') ? '/' : l.startsWith(':') ? ':' : promptKind;
       return { kind: promptKind, text: input.value };
     },
     cursor: () => {
@@ -258,6 +259,7 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
   engine.beforeNormalKey();
   Vim.handleKey(cm, VIM_KEY[key] ?? key, 'user');
   if (key === ':' || key === '/') promptState.kind = key;
+  if (key === '?') promptState.kind = '/';
 }
 
 export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBefore = engine.wqCount()): Frame {

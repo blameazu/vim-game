@@ -353,6 +353,7 @@ export function coach(input: CoachInput): CoachReport {
   if (names(compare)) return compare;
   const best = candidates[0];
   if (best && best.saving > 0) return best.report;
-  if (best && best.report.tip.kind === 'habit') return best.report;
+  // A habit with nothing better to suggest only wins when the comparison names nothing either.
+  if (best && best.report.tip.kind === 'habit' && missed.length === 0) return best.report;
   return compare;
 }

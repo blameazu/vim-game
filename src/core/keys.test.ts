@@ -218,3 +218,31 @@ describe('stage 16 commands: > <, gu gU, marks, registers, :g', () => {
     expect(splitCommands(parseKeys('"ayyj"0pma\'a')).map((u) => u.parts.join(' '))).toEqual(['" yy', 'j', '" p', 'm', "'"]);
   });
 });
+
+describe('stage 17 commands: ? N gn cc, more text objects, :norm :sort', () => {
+  const parts = (s: string) => {
+    const r = parseNormal(parseKeys(s));
+    return r.status === 'invalid' ? 'invalid' : `${r.status}:${r.parts.join(' ')}`;
+  };
+  it('parses them', () => {
+    expect(parts('?')).toBe('complete:?');
+    expect(parts('N')).toBe('complete:N');
+    expect(parts('cgn')).toBe('complete:c gn');
+    expect(parts('dgn')).toBe('complete:d gn');
+    expect(parts('gn')).toBe('complete:gn');
+    expect(parts('cc')).toBe('complete:cc');
+    expect(parts('da"')).toBe('complete:d a"');
+    expect(parts("ci'")).toBe("complete:c i'");
+    expect(parts('dap')).toBe('complete:d ap');
+    expect(parts('ci<')).toBe('complete:c i<');
+    expect(parts('das')).toBe('complete:d as');
+    expect(exName('%norm A;')).toBe(':norm');
+    expect(exName('2,4norm I-')).toBe(':norm');
+    expect(exName('sort')).toBe(':sort');
+    expect(exName('sort!')).toBe(':sort');
+  });
+  it('knows which mode they leave', () => {
+    const modes = splitCommands(parseKeys('ccx<Esc>gn<Esc>?a<CR>N'));
+    expect(modes.map((u) => u.parts.join(' '))).toEqual(['cc', 'gn', '?', 'N']);
+  });
+});

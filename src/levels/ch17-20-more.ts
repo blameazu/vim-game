@@ -1,0 +1,350 @@
+import type { EditLevel } from '../core/types';
+import { FIND, HJKL, JUMP, LINE, L, at, cmd, keys, known } from './helpers';
+
+// ---------- Chapter 17: Quick fixes ----------
+
+const qx1 = ['retrun value;', 'if (x => 0) {'];
+const qd1 = ['1. Open the file', '3. Save the file', '2. Edit the file'];
+const qy1 = ['const user = get("user");'];
+const qc1 = ['def load(path):', '    raise NotImplementedError("later")'];
+const qch = ['fucntion add(a, b) {', '  retrun a + b;', '}'];
+
+export const CH17: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'quick-xp',
+    version: 1,
+    chapter: 17,
+    title: L('Swap two letters'),
+    intro: [
+      L('`xp` swaps two letters: `x` cuts the letter under the cursor, and `p` puts it back after the next one.'),
+      L('Put the cursor on the first of the two letters.'),
+    ],
+    newCommands: [],
+    text: qx1,
+    start: { line: 0, ch: 0 },
+    target: ['return value;', 'if (x >= 0) {'],
+    allowed: [...FIND, 'i', 'x', 'u', 'a', 'p', 'P'],
+    recommended: {
+      keys: keys('frxpjf=xp'),
+      reason: L('A swapped pair is the most common typo. xp fixes it in two keys, without typing either letter again.'),
+    },
+    best: known('frxpjf=xp'),
+    hints: [L('Go to the first letter of each swapped pair.'), L('`fr` and `xp`. Then `j`, `f=` and `xp`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'quick-ddp',
+    version: 1,
+    chapter: 17,
+    title: L('Swap two lines'),
+    intro: [L('`ddp` swaps a line with the one below it: `dd` cuts the line, and `p` puts it back under the next one.')],
+    newCommands: [],
+    text: qd1,
+    start: { line: 0, ch: 0 },
+    target: ['1. Open the file', '2. Edit the file', '3. Save the file'],
+    allowed: [...LINE, 'gg', 'G', 'i', 'x', 'u', 'd', 'dd', 'y', 'yy', 'p', 'P'],
+    recommended: {
+      keys: keys('jddp'),
+      reason: L('Moving a line is cutting it and putting it back one line lower. No retyping.'),
+    },
+    best: known('jddp'),
+    hints: [L('Step 3 should be below step 2.'), L('`j`, then `ddp`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'quick-yyp',
+    version: 1,
+    chapter: 17,
+    title: L('Copy a line, then change it'),
+    intro: [
+      L('When the new line looks like an old one, copy it with `yyp` and change only what differs.'),
+      L('`.` repeats the change on the second word.'),
+    ],
+    newCommands: [],
+    text: qy1,
+    start: { line: 0, ch: 0 },
+    target: ['const user = get("user");', 'const team = get("team");'],
+    allowed: [...FIND, 'i', 'x', 'u', 'a', 'c', 'd', 'y', 'yy', 'p', 'P', 'iw', '.'],
+    recommended: {
+      keys: keys('yypwcwteam<Esc>fu.'),
+      reason: L('The copy keeps const, get, the quotes and the semicolon. You only type team once; . types it again.'),
+    },
+    best: known('yypwcwteam<Esc>fu.'),
+    hints: [L('Copy the line, then change both user words.'), L('`yyp`, `w`, `cwteam` and Esc. Then `fu` and `.`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'quick-cc',
+    version: 1,
+    chapter: 17,
+    title: L('Replace a whole line'),
+    intro: [
+      L('`cc` deletes the text of the line and starts Insert mode, keeping the indent. `S` does the same in one key.'),
+      L('The cursor can be anywhere on the line.'),
+    ],
+    newCommands: [cmd('S', 'replace the whole line'), cmd('cc', 'replace the whole line (same as S)')],
+    text: qc1,
+    start: at(qc1, 1, 'later'),
+    target: ['def load(path):', '    return None'],
+    allowed: [...FIND, 'i', 'a', 'A', 'I', 'x', 'u', 'd', 'c', 'C', 'D', 'dd', 'o', 'O', 'cc', 'S'],
+    recommended: {
+      keys: keys('Sreturn<Space>None<Esc>'),
+      reason: L('Nothing on the line is worth keeping. S clears it from anywhere and keeps the 4 spaces, so you type only the new code.'),
+    },
+    best: known('Sreturn<Space>None<Esc>'),
+    hints: [L('Replace the whole second line.'), L('`S`, type return None, then Esc.')],
+  },
+  {
+    kind: 'edit',
+    id: 'quick-challenge',
+    version: 1,
+    chapter: 17,
+    title: L('Typo hunt'),
+    intro: [L('Challenge: fix the two typos.')],
+    newCommands: [],
+    text: qch,
+    start: { line: 0, ch: 0 },
+    target: ['function add(a, b) {', '  return a + b;', '}'],
+    allowed: [...FIND, 'i', 'a', 'x', 'u', 'r', 'c', 'd', 'p', 'P', 'iw', 'cc', 'S', 'dd', 'yy'],
+    recommended: {
+      keys: keys('fcxpjfrxp'),
+      reason: L('Both typos are swapped letters. Jump to the first letter of each pair and swap it with xp.'),
+    },
+    best: known('fcxpjfrxp'),
+    hints: [L('Both are two letters in the wrong order.'), L('`fc` and `xp`. Then `j`, `fr` and `xp`.')],
+  },
+];
+
+// ---------- Chapter 18: Search and change ----------
+
+const sb1 = ['const config = {', "  host: '10.0.0.3',", '  port: 8080,', '  retries: 3,', '  timeout: 30,', '  debug: false,', '  verbose: false,', '};'];
+const sg1 = ['let item = get();', 'use(item);', 'save(item, items);'];
+const sch = ['let count = 0;', '// count every item', 'for (const x of xs) count++;', 'log(count);'];
+
+export const CH18: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'search-back',
+    version: 1,
+    chapter: 18,
+    title: L('Search upward'),
+    intro: [
+      L('`?` searches like `/`, but upward. Type what to find, then Enter.'),
+      L('After a search, `n` goes to the next match in the same direction, and `N` in the other one.'),
+    ],
+    newCommands: [cmd('?', 'search upward: ?word then Enter'), cmd('N', 'the match in the other direction')],
+    text: sb1,
+    start: { line: 7, ch: 0 },
+    target: ['const config = {', "  host: '10.0.0.3',", '  port: 8080,', '  retries: 5,', '  timeout: 30,', '  debug: false,', '  verbose: false,', '};'],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '/', 'n', 'N', '?', 'i', 'a', 'x', 'u', 'r'],
+    recommended: {
+      keys: keys('?3,<CR>r5'),
+      reason: L('The line is above you, so search upward. 3, (with the comma) is only on the retries line: 30, has 0, after the 3.'),
+    },
+    best: known('?3,<CR>r5'),
+    hints: [L('Search upward for the 3 of retries.'), L('`?3,` and Enter, then `r5`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'cgn-dot',
+    version: 1,
+    chapter: 18,
+    title: L('Change the next match'),
+    intro: [
+      L('`gn` is the next search match, as a text object. `cgn` changes it, `dgn` deletes it.'),
+      L('Then `.` finds the next match and changes it too: no `n` needed.'),
+    ],
+    newCommands: [cmd('gn', 'the next search match: cgn, dgn')],
+    text: sg1,
+    start: at(sg1, 0, 'item'),
+    target: ['let entry = get();', 'use(entry);', 'save(entry, items);'],
+    allowed: [...FIND, 'gg', 'G', '/', 'n', 'N', '*', '#', 'i', 'a', 'x', 'u', 'c', 'd', 'iw', 'gn', '.'],
+    recommended: {
+      keys: keys('*cgnentry<Esc>..'),
+      reason: L('* searches for item as a whole word (items is not a match). cgn changes one match, and each . jumps to the next one and changes it.'),
+    },
+    best: known('*cgnentry<Esc>..'),
+    hints: [L('Search for the word, change one match, then repeat.'), L('`*`, `cgnentry` and Esc. Then `..`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'search-challenge',
+    version: 1,
+    chapter: 18,
+    title: L('Rename, but not in the comment'),
+    intro: [L('Challenge: rename the variable count to total. The comment stays as it is.')],
+    newCommands: [],
+    text: sch,
+    start: at(sch, 0, 'count'),
+    target: ['let total = 0;', '// count every item', 'for (const x of xs) total++;', 'log(total);'],
+    allowed: [...FIND, 'gg', 'G', '/', 'n', 'N', '?', '*', '#', 'i', 'a', 'x', 'u', 'c', 'd', 'iw', 'gn', '.'],
+    recommended: {
+      keys: keys('*ncgntotal<Esc>..'),
+      reason: L('n skips the match you want to keep. After that, cgn and . change the others, and . even wraps around to the first line.'),
+    },
+    best: known('*ncgntotal<Esc>..'),
+    hints: [L('Search for count, skip the comment, then change and repeat.'), L('`*` and `n`. Then `cgntotal`, Esc and `..`.')],
+  },
+];
+
+// ---------- Chapter 19: More text objects ----------
+
+const oa1 = ['call("some old text");', "name = 'Ada Lovelace';"];
+const op1 = ['function b() {', '  return a();', '}', '', 'function a() {', '  return 1;', '}', '', 'main();'];
+const og1 = ['let a: Map<string, number> = new Map();', 'let b: Map<string, number> = new Map();'];
+const och = ["if (user.name === 'admin') {", '  allow("all");', '}'];
+const OBJ = ['i', 'a', 'x', 'u', 'c', 'd', 'iw', 'aw', 'i"', 'a"', "i'", 'i(', '.'];
+
+export const CH19: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'obj-around',
+    version: 1,
+    chapter: 19,
+    title: L('Quotes and all'),
+    intro: [
+      L('`i"` is the text inside the quotes; `a"` is the same text with the quotes. `da"` removes a whole string.'),
+      L("`i'` is the text inside single quotes."),
+    ],
+    newCommands: [cmd('a"', 'a string with its quotes, after d, c, y or v'), cmd("i'", "inside ' ', after d, c, y or v")],
+    text: oa1,
+    start: at(oa1, 0, 'old'),
+    target: ['call();', "name = 'Grace';"],
+    allowed: [...FIND, ...OBJ],
+    recommended: {
+      keys: keys("da\"jfAci'Grace<Esc>"),
+      reason: L("From the middle of a string you do not have to find where it starts. da\" takes the quotes too; ci' keeps them and changes what is inside."),
+    },
+    best: known("da\"jfAci'Grace<Esc>"),
+    hints: [L('Delete the whole string, then change the name inside its quotes.'), L("`da\"`. Then `j`, `fA` and `ci'Grace`.")],
+  },
+  {
+    kind: 'edit',
+    id: 'obj-ap',
+    version: 1,
+    chapter: 19,
+    title: L('Move a block'),
+    intro: [
+      L('`ap` is a paragraph and the blank line after it. `dap` cuts a whole block; `p` puts it back somewhere else.'),
+    ],
+    newCommands: [cmd('ap', 'a paragraph with its blank line, after d, c, y or v')],
+    text: op1,
+    start: { line: 0, ch: 0 },
+    target: ['function a() {', '  return 1;', '}', '', 'function b() {', '  return a();', '}', '', 'main();'],
+    allowed: [...JUMP, 'i', 'x', 'u', 'd', 'dd', 'y', 'yy', 'p', 'P', 'ip', 'ap', '.'],
+    recommended: {
+      keys: keys('dap}p'),
+      reason: L('dap takes the function and its blank line, so the spacing stays right when you put it back below the other one.'),
+    },
+    best: known('dap}p'),
+    hints: [L('Cut the first function with its blank line, and put it after the second.'), L('`dap`, then `}` and `p`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'obj-angle',
+    version: 1,
+    chapter: 19,
+    title: L('Inside angle brackets'),
+    intro: [L('`i<` is the text inside < >, like the types in Map<string, number>.')],
+    newCommands: [cmd('i<', 'inside < >, after d, c, y or v')],
+    text: og1,
+    start: { line: 0, ch: 0 },
+    target: ['let a: Map<number, string> = new Map();', 'let b: Map<number, string> = new Map();'],
+    allowed: [...FIND, ...OBJ, 'i<'],
+    recommended: {
+      keys: keys('f<ci<number,<Space>string<Esc>j.'),
+      reason: L('ci< replaces everything between the brackets, commas and spaces too. The next line has the same shape, so j and . do it again.'),
+    },
+    best: known('f<ci<number,<Space>string<Esc>j.'),
+    hints: [L('Change what is inside the < >, then repeat on the next line.'), L('`f<`, `ci<`, type number, string, Esc. Then `j.`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'obj-more-challenge',
+    version: 1,
+    chapter: 19,
+    title: L('Two kinds of quotes'),
+    intro: [L('Challenge: the role is root, and it may only read.')],
+    newCommands: [],
+    text: och,
+    start: { line: 0, ch: 0 },
+    target: ["if (user.name === 'root') {", '  allow("read");', '}'],
+    allowed: [...FIND, ...OBJ, 'i<'],
+    recommended: {
+      keys: keys("fdci'root<Esc>jFlci\"read<Esc>"),
+      reason: L("Get anywhere inside each string and change what is inside: ci' for single quotes, ci\" for double quotes."),
+    },
+    best: known("fdci'root<Esc>jFlci\"read<Esc>"),
+    hints: [L('Change inside the single quotes, then inside the double quotes.'), L("`fd` and `ci'root`, Esc. Then `j`, `Fl` and `ci\"read`.")],
+  },
+];
+
+// ---------- Chapter 20: Ex commands ----------
+
+const en1 = ['const a = 1', 'const b = 2', 'let c = a + b', 'c += 1', 'print(c)', 'save(c)', 'done()'];
+const es1 = ["import zod from 'zod';", "import axios from 'axios';", "import react from 'react';", "import lodash from 'lodash';", "import dayjs from 'dayjs';", "import vite from 'vite';"];
+const ech = ['  "zod"', '  "axios"', '  "react"', '  "lodash"', '  "dayjs"', '  "vite"'];
+
+export const CH20: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'ex-norm',
+    version: 1,
+    chapter: 20,
+    title: L('The same keys on every line'),
+    intro: [
+      L('`:%norm A;` runs the Normal-mode keys `A;` on every line (`%` means the whole file).'),
+      L('Anything you can type in Normal mode works after norm.'),
+    ],
+    newCommands: [cmd(':norm', 'run Normal-mode keys on lines: :%norm A;')],
+    text: en1,
+    start: { line: 0, ch: 0 },
+    target: en1.map((l) => l + ';'),
+    allowed: [...JUMP, 'i', 'a', 'A', 'x', 'u', 'o', 'O', 'dd', '.', ':norm'],
+    recommended: {
+      keys: keys(':%norm<Space>A;<CR>'),
+      reason: L('Seven lines need the same ending. One :norm line does all of them, and the cost stays the same for 70 lines.'),
+    },
+    best: known(':%norm<Space>A;<CR>'),
+    hints: [L('Add ; to the end of every line at once.'), L('`:%norm A;` and Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ex-sort',
+    version: 1,
+    chapter: 20,
+    title: L('Sort the lines'),
+    intro: [L('`:sort` sorts the lines of the file. `:sort!` sorts them backward.')],
+    newCommands: [cmd(':sort', 'sort the lines: :sort')],
+    text: es1,
+    start: { line: 0, ch: 0 },
+    target: [...es1].sort(),
+    allowed: [...JUMP, 'i', 'x', 'u', 'dd', 'p', 'P', ':sort'],
+    recommended: {
+      keys: keys(':sort<CR>'),
+      reason: L('Moving lines one by one takes many dd and p. :sort puts all six in order at once.'),
+    },
+    best: known(':sort<CR>'),
+    hints: [L('Let Vim put the imports in order.'), L('`:sort` and Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ex-challenge',
+    version: 1,
+    chapter: 20,
+    title: L('Tidy the list'),
+    intro: [L('Challenge: sort the packages and end every line with a comma.')],
+    newCommands: [],
+    text: ech,
+    start: { line: 0, ch: 0 },
+    target: [...ech].sort().map((l) => l + ','),
+    allowed: [...JUMP, 'i', 'a', 'A', 'x', 'u', 'dd', 'p', 'P', '.', ':sort', ':norm'],
+    recommended: {
+      keys: keys(':sort<CR>:%norm<Space>A,<CR>'),
+      reason: L('Two Ex commands: one sorts, one adds the commas. Neither depends on how long the list is.'),
+    },
+    best: known(':sort<CR>:%norm<Space>A,<CR>'),
+    hints: [L('Sort first, then add the commas to every line.'), L('`:sort` and Enter. Then `:%norm A,` and Enter.')],
+  },
+];

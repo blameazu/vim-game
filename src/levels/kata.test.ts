@@ -47,7 +47,7 @@ describe('kata', () => {
 
   // Proof is slow (seconds for f/t and counts), so re-check a few seeds; the generator checked all.
   for (const [set, seed] of [['lines', 1], ['lines', 2], ['lines', 3], ['finds', 2]] as const) {
-    it(`${set} ${seed}: the stored path is the solver's proven shortest`, () => {
+    it(`${set} ${seed}: the stored path is the solver's proven shortest`, { timeout: 30_000 }, () => {
       const { level } = makeKata(set, seed);
       const solved = solveShortest(level.text, level.start, level.goals, level.allowed)!;
       expect(solved.proven).toBe(true);

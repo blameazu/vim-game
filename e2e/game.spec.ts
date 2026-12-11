@@ -418,3 +418,22 @@ test('editing levels compare with h j k l, x and i', async ({ page }) => {
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('naive-keys')).toContainText('With only h j k l, x and i this takes');
 });
+
+test('cgn then . changes each match in turn; a slower path gets a coach tip naming gn', async ({ page }) => {
+  const level = LEVELS[idx('cgn-dot')]!;
+  await unlockLevels(page, idx('cgn-dot'));
+  await openLevel(page, level.id);
+  await pressKeys(page, ['*', 'c', 'g', 'n', ...'entry', '<Esc>']);
+  await expect(page.locator('.cm-content')).toContainText('use(entry);');
+  await expect(page.locator('.cm-content')).toContainText('let item');
+  await pressKeys(page, ['.', '.']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('result-keys')).toContainText('12');
+  await page.screenshot({ path: 'test-results/cgn-result.png', fullPage: true });
+  // The rename-style path with n is longer, and the coach says what gn does.
+  await page.goto(`/levels/${level.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, ['c', 'i', 'w', ...'entry', '<Esc>', 'j', 'b', '.', 'j', '.']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('coach-why')).toContainText('gn');
+});

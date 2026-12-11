@@ -14,13 +14,13 @@ export type GateResult =
 const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU']);
 /** The doubled (whole line) form of an operator: dd, >>, guu, gUU. */
 const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
-const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', '*', '#']);
+const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#']);
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V']);
 /** Keys that act on a Visual selection at once (no motion after them). */
 const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
 /** Visual keys that start typing. */
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
-const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[' };
+const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
 
 /**
  * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,
@@ -31,6 +31,8 @@ export function exName(text: string): string {
   if (/^%s(ubstitute)?\//.test(t)) return ':%s';
   if (/^s(ubstitute)?\//.test(t)) return ':s';
   if (/^g(lobal)?!?\//.test(t)) return ':g';
+  if (/^(%|\d+,\d+)?norm(al)?!?\s/.test(t)) return ':norm';
+  if (/^%?sort\b/.test(t)) return ':sort';
   if (/^v(global)?\//.test(t)) return ':v';
   return ':' + t;
 }
@@ -48,13 +50,14 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
   const k = keys[i]!;
   if (k === 'g') {
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'g'] };
+    if (keys[i + 1] === 'n') return { status: 'complete', parts: [...parts, 'gn'] };
     return keys[i + 1] === 'g' ? { status: 'complete', parts: [...parts, 'gg'] } : { status: 'invalid' };
   }
   if (k === 'f' || k === 'F' || k === 't' || k === 'T') {
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, k] };
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, k] } : { status: 'invalid' };
   }
-  if (k === '/') return { status: 'complete', parts: [...parts, '/'] };
+  if (k === '/' || k === '?') return { status: 'complete', parts: [...parts, k] };
   if (k === "'") {
     // A jump to a mark: 'a goes to the line of mark a.
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, "'"] };
@@ -182,7 +185,7 @@ export class CommandGate {
 
   private isAllowed(part: string): boolean {
     if (part === '<Esc>') return true;
-    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU'].some((a) => this.allowed.has(a));
+    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn'].some((a) => this.allowed.has(a));
     if (part === ':') return this.exCommands.length > 0;
     return this.allowed.has(part);
   }
@@ -240,7 +243,7 @@ export interface CommandUse {
   to: number;
 }
 
-const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C']);
+const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc']);
 
 /** The mode after a complete command (from parseNormal) in a mode. Prompt and Insert end on <CR> or <Esc>. */
 export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
@@ -255,8 +258,10 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
     return mode;
   }
   if (last === '<Esc>') return 'normal';
-  if (last === ':' || last === '/') return 'prompt';
+  if (last === ':' || last === '/' || last === '?') return 'prompt';
   if (last === 'v') return 'visual';
+  // gn on its own selects the next match.
+  if (last === 'gn' && parts.length === 1) return 'visual';
   if (last === 'V') return 'visual line';
   if (INSERT_ENTRY.has(last) || (parts.includes('c') && last !== 'cc')) return 'insert';
   return 'normal';

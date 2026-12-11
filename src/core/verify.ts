@@ -39,8 +39,8 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
     const last = p.parts.at(-1)!;
     if (last === 'q') recording = !recording;
     mode = modeAfter(mode, p.parts);
-    if (last === ':' || last === '/') {
-      promptKind = last;
+    if (last === ':' || last === '/' || last === '?') {
+      promptKind = last === ':' ? ':' : '/';
       promptText = '';
     }
   }

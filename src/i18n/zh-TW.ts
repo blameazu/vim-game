@@ -400,6 +400,7 @@ export const zhTW: Strings = {
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `這裡不用 ${k(cmd)}。試試 ${allowed.map((a) => k(a)).join(' ')}。` : `這裡不用 ${k(cmd)}。`,
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
+    firstUse: (cmd: string, what: string) => `✓ 用到 ${k(cmd)} 了：${what}`,
     typeInNormal: (key: string, insert: string) => `現在是 Normal 模式，${k(key)} 是指令，不是字母。要打字，先按 ${k(insert)}。`,
     wqNotYet: '還不行：文字和目標不一樣。改好後再 :wq 一次。',
     arrows: '這裡不能用方向鍵，請用 h j k l。',
@@ -432,6 +433,8 @@ export const zhTW: Strings = {
     nextTask: '下一個情境（Enter）',
     practiceDone: '練習完成。之後還會再出現，確認你記住了。',
     practiceAgain: '練習已記錄。這題明天會再出現。',
+    naive: (kind: 'move' | 'edit', naive: number, you: number) =>
+      `只用 ${kind === 'move' ? 'h j k l' : 'h j k l、x、i'} 要 ${naive} 鍵${you < naive ? `，你省了 ${naive - you} 鍵。` : '。'}`,
     hintUsed: '你看了提示，所以這次最多 2 顆星。',
     nextStar: (stars: number, keys: number) => `用 ${keysText(keys)}以內就能拿到 ${stars} 顆星。`,
     replayHint: '標示出來的按鍵，就是教練在說的那一段。',

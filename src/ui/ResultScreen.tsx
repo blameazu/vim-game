@@ -1,3 +1,4 @@
+import { naiveKeys } from '../core/naive';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
@@ -107,6 +108,7 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const naive = useMemo(() => naiveKeys(level), [level]);
   const tip = report.tip;
   const why = coachWhy(tip, loc(level.recommended.reason));
   const rec = recommended.length;
@@ -141,6 +143,11 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
           </div>
         </dl>
       </div>
+      {naive && naive.keys > rec && (
+        <p className="dim naive-keys" data-testid="naive-keys">
+          {t.naive(naive.kind, naive.keys, record.totalKeys)}
+        </p>
+      )}
       {record.hintsUsed > 0 && <p className="dim">{t.hintUsed}</p>}
       {nextStar && <p className="dim">{nextStar}</p>}
 

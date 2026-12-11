@@ -1,5 +1,6 @@
 import { test, expect, clickLevel, pressKeys, unlockLevels, openLevel, readSave } from './fixtures';
 import { LEVELS } from '../src/levels';
+import { naiveKeys } from '../src/core/naive';
 
 const idx = (id: string) => LEVELS.findIndex((l) => l.id === id);
 const hjkl = LEVELS[idx('move-hjkl')]!;
@@ -387,4 +388,33 @@ test('Visual mode: the status bar says so, closed keys are blocked, and u undoes
   await expect(page.getByTestId('mode')).toHaveText('-- VISUAL LINE --');
   await pressKeys(page, ['<Esc>', ...'vjbhd']);
   await expect(page.getByTestId('result')).toBeVisible();
+});
+
+test('a jump leaves a short trail, the first use of the new command is explained, and the result shows the h j k l cost', async ({ page }) => {
+  const level = LEVELS[idx('move-w-b')]!;
+  await unlockLevels(page, idx('move-w-b'));
+  await openLevel(page, level.id);
+  await page.keyboard.press('w');
+  // The text the cursor passed over lights up, then fades.
+  await expect(page.getByTestId('trail')).toHaveCount(1);
+  await expect(page.getByTestId('trail')).toHaveCount(0, { timeout: 2000 });
+  await expect(page.getByTestId('first-use')).toContainText('First w: next word');
+  // A one-letter step leaves no trail.
+  await page.keyboard.press('l');
+  await page.waitForTimeout(50);
+  await expect(page.getByTestId('trail')).toHaveCount(0);
+  await page.keyboard.press('h');
+  await pressKeys(page, level.recommended.keys.slice(1));
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('naive-keys')).toContainText('With only h j k l this takes');
+  await expect(page.getByTestId('naive-keys')).toContainText('You saved');
+});
+
+test('editing levels compare with h j k l, x and i', async ({ page }) => {
+  const level = LEVELS.find((l) => l.kind === 'edit' && (naiveKeys(l)?.keys ?? 0) > l.recommended.keys.length)!;
+  await unlockLevels(page, idx(level.id));
+  await openLevel(page, level.id);
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('naive-keys')).toContainText('With only h j k l, x and i this takes');
 });

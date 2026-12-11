@@ -1743,3 +1743,29 @@ summary.chapter-head .chapter-title::before {
   margin-top: 0;
   padding-top: 0;
 }
+
+/* Stage 14: the motion trail. The text the cursor jumped over lights up, then fades. */
+.cm-trail {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: trail-fade 500ms ease-out forwards;
+}
+@keyframes trail-fade {
+  from {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-trail {
+    animation: none;
+  }
+}
+.first-use {
+  color: var(--accent);
+  margin: 0.25rem 0 0;
+}
+.naive-keys {
+  margin: 0.25rem 0 0;
+}

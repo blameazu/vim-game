@@ -19,6 +19,7 @@
 | 11 | 每日最短 | 完成，網站已上線；伺服器要重新部署 |
 | 12 | 新手前 15 分鐘（方向 A 中不需要使用者決定的部分） | 完成，未 push |
 | 13 | 匿名統計 | 完成，未 push；伺服器要跑 schema 並重新部署 |
+| 14 | 看得到指令做了什麼、看得到學會的好處 | 完成，未 push |
 
 各階段的完整範圍和驗收在 `docs/archive/plan-stages-1-11.md`。
 
@@ -57,6 +58,38 @@
 
 ### 不要做
 個人層級的分析、按鍵內容、第三方分析服務。
+
+## 階段 14：看得到指令做了什麼
+
+**目的**：使用者要「參考網路上的網頁遊戲，讓玩家玩得開心又學得到」。參考了教程式的網頁遊戲（Flexbox Froggy、CSS Diner 的作者談設計）、Duolingo 的留存設計和打字／快捷鍵練習（keybr、ShortcutFoo）。共同點和我們的對照：
+
+| 做法 | 我們 |
+|---|---|
+| 一關一個概念、難度慢慢加 | 已有 |
+| 馬上看到程式碼做了什麼（CSS Diner 的畫面跟著選擇器變） | **缺：移動指令跳過了哪裡看不出來** |
+| 自動練最弱的地方（keybr、ShortcutFoo） | 已有（複習） |
+| 讓人感覺到學會的好處 | **缺：沒有和「不會這招」比較** |
+| 短回合、不懲罰的連續天數 | 已有 |
+| 遊戲機制太多會蓋過學習（Flexbox Froggy 作者的提醒） | 不再加新的獎勵系統 |
+
+### 範圍
+- [x] **移動軌跡**：Normal 模式跳了兩格以上（`w`、`}`、`f`…）時，游標經過的文字亮起 0.5 秒再淡出；一格的移動、改文字和 Visual 模式不顯示。reduced motion 時不做淡出動畫。
+- [x] **第一次用到新指令**：這次嘗試第一次用到本關教的指令時，提示列寫「✓ 用到 `w` 了：下一個字」。
+- [x] **學會的好處**：結果畫面寫「只用 h j k l 要 N 鍵，你省了 M 鍵」；編輯關用 h j k l、x、i 比較。只在比推薦解長時顯示。
+
+### 驗收
+- [x] 通過 `CLAUDE.md` 的「測試」要求。
+- [x] e2e：`w` 之後出現軌跡並消失、一格移動沒有軌跡、第一次用到的說明、移動關和編輯關的比較。
+- [x] 單元測試：h j k l 的鍵數不會比已知最佳短，所有主線關卡算得夠快。
+
+### 參考
+- [Learn web development by playing coding games（Thomas Park）](https://www.freecodecamp.org/news/learn-web-development-by-playing-coding-games/)
+- [How the Duolingo streak builds habit](https://blog.duolingo.com/how-duolingo-streak-builds-habit)
+- [Why Duolingo's gamification works (and when it doesn't)](https://dev.to/pocket_linguist/why-duolingos-gamification-works-and-when-it-doesnt-1d4)
+- [keybr.com](https://github.com/reem/keybr.com)、[ShortcutFoo](https://shortcutfoo.com/)
+
+### 不要做
+新的獎勵系統、模仿特定遊戲的畫面或角色。
 
 ## 下一步：等使用者選擇
 

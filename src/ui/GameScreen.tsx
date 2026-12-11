@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyStroke, Level, PlayRecord } from '../core/types';
-import { CommandGate } from '../core/commands';
+import { CommandGate, splitCommands } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { starsFor } from '../core/scoring';
 import { textEquals } from '../core/goals';
@@ -54,6 +54,9 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const [mode, setMode] = useState<EngineMode>('normal');
   const [lines, setLines] = useState<string[]>(level.text);
   const [hint, setHint] = useState<string | null>(null);
+  // Stage 14: the first time this try uses a command the level teaches, say what it did.
+  const [firstUse, setFirstUse] = useState<string | null>(null);
+  const usedNew = useRef(new Set<string>());
   const [hintsShown, setHintsShown] = useState(0);
   const [focused, setFocused] = useState(true);
 
@@ -172,6 +175,14 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);
           setHint(null);
+          if (level.newCommands.length > 0) {
+            const parts = new Set(splitCommands(keysRef.current.map((s) => s.key)).flatMap((u) => u.parts));
+            const fresh = level.newCommands.find((nc) => !usedNew.current.has(nc.keys) && parts.has(nc.keys === '1-9' ? 'count' : nc.keys));
+            if (fresh) {
+              usedNew.current.add(fresh.keys);
+              setFirstUse(t.firstUse(fresh.keys, loc(fresh.description)));
+            }
+          }
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
           window.setTimeout(() => setMode(engine.mode()));
           return 'pass';
@@ -364,6 +375,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           <>
             ⓘ <CodeText text={hint} />
           </>
+        ) : firstUse ? (
+          <span className="first-use" data-testid="first-use">
+            <CodeText text={firstUse} />
+          </span>
         ) : (
           ' '
         )}

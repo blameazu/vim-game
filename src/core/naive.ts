@@ -1,4 +1,22 @@
-import type { EditLevel, Key } from './types';
+import type { EditLevel, Key, Level } from './types';
+import { solveShortest } from './solver';
+
+/**
+ * How many keys the level takes with only the first things a beginner learns:
+ * h j k l for movement levels, h j k l, x and i for editing levels. Shown on the
+ * result screen as the payoff of the commands the level teaches. Null when the level
+ * only uses those anyway, or the edit cannot be done with them.
+ */
+export function naiveKeys(level: Level): { keys: number; kind: 'move' | 'edit' } | null {
+  if (level.kind === 'move') {
+    if (level.allowed.every((c) => 'hjkl'.includes(c))) return null;
+    const s = solveShortest(level.text, level.start, level.goals, ['h', 'j', 'k', 'l'], { maxStates: 50_000 });
+    return s ? { keys: s.length, kind: 'move' } : null;
+  }
+  if (level.practice) return null;
+  const path = naiveEditPath(level);
+  return path ? { keys: path.length, kind: 'edit' } : null;
+}
 
 /**
  * The keys a beginner who knows only h j k l, x and i (plus A at a line end)

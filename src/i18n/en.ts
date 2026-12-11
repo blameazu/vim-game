@@ -401,6 +401,7 @@ export const en = {
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
+    firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
     typeInNormal: (key: string, insert: string) => `You are in Normal mode, where ${k(key)} is a command, not a letter. To type, press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
@@ -433,6 +434,8 @@ export const en = {
     nextTask: 'Next task (Enter)',
     practiceDone: 'Practice done. It will come back later to check it stuck.',
     practiceAgain: 'Practice saved. This one comes back tomorrow.',
+    naive: (kind: 'move' | 'edit', naive: number, you: number) =>
+      `With only ${kind === 'move' ? 'h j k l' : 'h j k l, x and i'} this takes ${naive} keys${you < naive ? `. You saved ${naive - you}.` : '.'}`,
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',
     nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${keysText(keys)} or fewer.`,
     replayHint: 'Highlighted keys are the part the coach talks about.',

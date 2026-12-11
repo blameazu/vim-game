@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { StateEffect, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
 import { samePos } from '../core/motions';
@@ -25,6 +25,55 @@ export interface VimEditorProps {
 }
 
 const setGhost = StateEffect.define<Pos | null>();
+
+/**
+ * The motion trail (stage 14): after a jump of two or more characters in Normal mode,
+ * the text the cursor passed over lights up for half a second, so the player sees what
+ * `w`, `}` or `f` did. Text changes and Visual mode (which has its own selection) leave no trail.
+ */
+const setTrail = StateEffect.define<{ from: number; to: number } | null>();
+const TRAIL_MS = 500;
+const trailField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    for (const e of tr.effects) {
+      if (e.is(setTrail)) {
+        const v = e.value;
+        return v && v.to > v.from && v.to <= tr.state.doc.length
+          ? Decoration.set([Decoration.mark({ class: 'cm-trail', attributes: { 'data-testid': 'trail' } }).range(v.from, v.to)])
+          : Decoration.none;
+      }
+    }
+    return tr.docChanged ? Decoration.none : deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+const trailPlugin = ViewPlugin.fromClass(
+  class {
+    private show = 0;
+    private hide = 0;
+    constructor(private view: EditorView) {}
+    update(u: ViewUpdate) {
+      if (!u.selectionSet || u.docChanged) return;
+      if (u.transactions.some((t) => t.effects.some((e) => e.is(setTrail)))) return;
+      const sel = u.state.selection.main;
+      if (!sel.empty && sel.to - sel.from > 1) return;
+      const a = u.startState.selection.main.head;
+      const b = sel.head;
+      if (Math.abs(a - b) < 2) return;
+      const span = { from: Math.min(a, b), to: Math.max(a, b) + 1 };
+      window.clearTimeout(this.show);
+      window.clearTimeout(this.hide);
+      // A view cannot be updated from inside its own update.
+      this.show = window.setTimeout(() => this.view.dispatch({ effects: setTrail.of({ from: span.from, to: Math.min(span.to, this.view.state.doc.length) }) }));
+      this.hide = window.setTimeout(() => this.view.dispatch({ effects: setTrail.of(null) }), TRAIL_MS);
+    }
+    destroy() {
+      window.clearTimeout(this.show);
+      window.clearTimeout(this.hide);
+    }
+  },
+);
 
 /** The ghost: a dashed box (not only a color) where the best finish was at this key count. */
 class GhostWidget extends WidgetType {
@@ -130,7 +179,7 @@ export function VimEditor(props: VimEditorProps) {
   useEffect(() => {
     const host = hostRef.current!;
     const { level } = props;
-    const extensions: Extension[] = [ghostField];
+    const extensions: Extension[] = [ghostField, trailField, trailPlugin];
     let field: StateField<number> | null = null;
     if (level.kind === 'move') {
       field = goalField(level.goals);

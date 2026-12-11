@@ -11,6 +11,9 @@ import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { KeyChips } from './KeyChips';
 import { CodeText } from './CodeText';
+import { Monk } from './Monk';
+import { Emblem } from './Emblem';
+import type { Belt } from '../core/growth';
 
 const t = strings.game;
 
@@ -32,6 +35,8 @@ export interface GameScreenProps {
   onGhost?: (on: boolean) => void;
   /** Free practice only: swap in another sample text. */
   onAnotherText?: () => void;
+  /** The player's monk beside the status bar; left out in pure terminal mode. */
+  monk?: { gi: string; belt: Belt; label: string };
 }
 
 /** Buttons next to the editor must not take focus away from it. */
@@ -46,7 +51,7 @@ export const stuckAfter = (recommended: number) => Math.max(recommended * 3, rec
 /** Commands that start typing, in the order to suggest them. */
 const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
 
-export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText }: GameScreenProps) {
+export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
@@ -228,6 +233,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           ← {t.levels}
         </button>
         <h1 className="game-title">
+          {monk && <Emblem chapter={level.chapter} />}
           <span className="dim">{levelLabel}</span> {loc(level.title)}
         </h1>
         <span className="header-actions">
@@ -351,6 +357,13 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         )}
       </div>
 
+      <div className="status-row">
+      {monk && (
+        // The monk follows the Vim mode: palms together in Normal, brush up in Insert, a cheer on the finish.
+        <span className="companion" data-testid="companion">
+          <Monk pose={complete ? 'cheer' : mode === 'insert' ? 'insert' : 'normal'} gi={monk.gi} belt={monk.belt} scale={3} label={monk.label} />
+        </span>
+      )}
       <div className="status-bar" role="status">
         <span className="mode" data-testid="mode">
           {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
@@ -368,6 +381,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             </span>
           )}
         </span>
+      </div>
       </div>
 
       <p className="hint" data-testid="hint" aria-live="polite">

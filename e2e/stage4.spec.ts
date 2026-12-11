@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, clickLevel, pressKeys, readSave, settle } from './fixtures';
+import { test, expect, clickLevel, pressKeys, readSave, settle, unlockLevels } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
@@ -78,8 +78,9 @@ test('a finished level shows the XP it gave and new mastery; replaying the same 
   const first = LEVELS[0]!;
   await page.getByTestId('continue').click();
   await expect(page.locator('.cm-content')).toBeFocused();
-  // No art next to the editor.
-  await expect(page.getByTestId('monk')).toHaveCount(0);
+  // The monk stands next to the editor, palms together in Normal mode.
+  await expect(page.getByTestId('companion').getByTestId('monk')).toHaveAttribute('data-pose', 'normal');
+  await expect(page.getByTestId(`emblem-${first.chapter}`)).toBeVisible();
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
@@ -92,6 +93,26 @@ test('a finished level shows the XP it gave and new mastery; replaying the same 
   await expect(page.getByTestId('xp-gain')).toHaveCount(0);
   await expect(page.getByTestId('growth-note')).toContainText('No new XP');
   await expect(page.getByTestId('mastery-up')).toHaveCount(0);
+});
+
+test('while playing, the monk follows the Vim mode and cheers at the finish', async ({ page }) => {
+  const i = LEVELS.findIndex((l) => l.kind === 'edit' && l.allowed.includes('i'));
+  const level = LEVELS[i]!;
+  await unlockLevels(page, i);
+  await page.goto(`/levels/${level.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  const monk = page.getByTestId('companion').getByTestId('monk');
+  await expect(monk).toHaveAttribute('data-pose', 'normal');
+  await page.keyboard.press('i');
+  await expect(monk).toHaveAttribute('data-pose', 'insert');
+  await page.keyboard.press('Escape');
+  await expect(monk).toHaveAttribute('data-pose', 'normal');
+  await page.getByTestId('restart').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('companion').getByTestId('monk')).toHaveAttribute('data-pose', 'cheer');
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('growth-note').getByTestId('monk')).toHaveAttribute('data-pose', 'cheer');
 });
 
 test('the dojo: i and Esc change the stance, Esc again goes home', async ({ page }) => {
@@ -154,8 +175,11 @@ test('pure terminal mode hides all art and keeps rank and rewards', async ({ pag
   await expect(page.getByTestId('dojo')).toContainText('Rank 1');
   await page.getByTestId('nav-select').click();
   await expect(page.getByTestId('monk')).toHaveCount(0);
+  await expect(page.locator('svg.emblem:visible')).toHaveCount(0);
   await page.getByTestId('continue').click();
   await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('companion')).toHaveCount(0);
+  await expect(page.locator('svg.emblem')).toHaveCount(0);
   await pressKeys(page, LEVELS[0]!.recommended.keys);
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);

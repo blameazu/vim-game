@@ -1044,11 +1044,29 @@ html[data-cursor='ember'] {
   display: inline-block;
   animation: star-pop 200ms ease-out both;
 }
+/* Stage 18: earned stars land one by one like a stamp, in pixel steps. */
+.stars-large .star-on {
+  animation: star-stamp 280ms steps(4, end) both;
+}
 .stars-large .star:nth-child(2) {
-  animation-delay: 80ms;
+  animation-delay: 220ms;
 }
 .stars-large .star:nth-child(3) {
-  animation-delay: 160ms;
+  animation-delay: 440ms;
+}
+@keyframes star-stamp {
+  0% {
+    transform: scale(1.8) rotate(-12deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.9) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 @keyframes star-pop {
   from {
@@ -1802,4 +1820,78 @@ details.quests > summary:focus-visible {
 }
 details.quests > summary .side-note {
   margin-left: auto;
+}
+
+/* ---------- Stage 18: hand-drawn pixel art next to the game (see docs/art.md) ---------- */
+.emblem {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: var(--space-1);
+  flex: none;
+}
+.game-title .emblem {
+  margin-right: var(--space-2);
+}
+.status-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.status-row > .status-bar {
+  flex: 1;
+}
+.companion {
+  flex: none;
+  line-height: 0;
+  /* Stands on the status bar like on a floor. */
+  margin-bottom: 2px;
+}
+.companion .monk[data-pose='cheer'] {
+  animation: monk-cheer 240ms steps(2, end) 2 both;
+}
+.lead-monk {
+  line-height: 0;
+}
+.lead-monk + .continue {
+  margin-right: auto;
+}
+.level-board-rows {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+}
+.level-board-rows li {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  gap: var(--space-2);
+  padding: 2px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.level-board-rows li:last-child {
+  border-bottom: none;
+}
+.level-board-rows .board-rank {
+  color: var(--text-dim);
+  text-align: right;
+}
+.level-board-rows .board-first .board-rank {
+  color: var(--warn);
+}
+.level-board-rows .board-keys {
+  font-variant-numeric: tabular-nums;
+}
+.level-board-rows li[aria-current='true'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion .monk[data-pose='cheer'] {
+    animation: none;
+  }
+}
+/* Pure terminal mode: text only. */
+html[data-terminal='true'] .emblem,
+html[data-terminal='true'] .companion,
+html[data-terminal='true'] .lead-monk {
+  display: none;
 }

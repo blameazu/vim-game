@@ -161,7 +161,7 @@ test('feedback from the result screen, without an account', async ({ page }) => 
   expect(store.feedback[0]!.agent).toContain('Chrome');
 });
 
-test('the leaderboard ranks synced plays; the map shows where other players are', async ({ page }) => {
+test('each level shows its fewest keys, the new finish included; the map shows where other players are', async ({ page }) => {
   const store = new MemoryStore();
   // Another player, already in chapter 1.
   const other = (await store.createUser('zoe', 'x', 'x'))!;
@@ -173,6 +173,13 @@ test('the leaderboard ranks synced plays; the map shows where other players are'
   await account(page, 'up', 'ada', 'correct horse');
   await page.getByTestId('recovery-done').click();
   await finishFirstLevel(page);
+  // Right away the result screen ranks the finish, before the server has it.
+  const result = page.getByTestId('result-board');
+  await expect(result.locator('li')).toHaveCount(2);
+  await expect(result.locator('li').first()).toContainText('ada (you)');
+  await expect(result.locator('li[aria-current="true"]')).toContainText(String(LEVELS[0]!.recommended.keys.length));
+  await expect(result.locator('li').nth(1)).toContainText('zoe');
+  await page.screenshot({ path: 'test-results/result-board.png', fullPage: true });
   // Finishing a level syncs, and the sync sends the play.
   await expect
     .poll(async () => (await store.scores(2)).map((s) => [s.level, s.keys, s.verified]))
@@ -182,14 +189,17 @@ test('the leaderboard ranks synced plays; the map shows where other players are'
   const keys = page.getByTestId('board-keys');
   await expect(keys.locator('tbody tr')).toHaveCount(2);
   await expect(keys.locator('tbody tr').first()).toContainText('ada');
-  await expect(keys.locator('tbody tr').first()).toContainText(LEVELS[0]!.kind === 'move' ? '✓ checked' : 'not checked');
+  // Players do not need to see which results the server replayed.
+  await expect(page.getByTestId('leaderboard')).not.toContainText('checked');
   await expect(keys.locator('tr[aria-current="true"]')).toContainText('ada');
   await expect(page.getByTestId('board-progress').locator('tbody tr').first()).toContainText('zoe');
   await page.screenshot({ path: 'test-results/leaderboard.png', fullPage: true });
-  // Another level from the picker changes the address.
-  await page.getByTestId('board-level').selectOption(LEVELS[1]!.id);
-  await expect(page).toHaveURL(new RegExp(`/leaderboard/${LEVELS[1]!.id}$`));
-  await expect(page.getByTestId('leaderboard')).toContainText('Nobody here yet.');
+  // The board is next to the level while playing too.
+  await page.goto(`/levels/${LEVELS[0]!.id}`);
+  await expect(page.getByTestId('level-board').locator('li').first()).toContainText('ada (you)');
+  await page.screenshot({ path: 'test-results/game-board.png', fullPage: true });
+  await page.goto('/leaderboard');
+  await expect(page.getByTestId('board-keys')).toHaveCount(0);
 
   // The route above the tables shows where everyone is.
   await expect(page.getByTestId(`map-players-${LEVELS[ch1]!.chapter}`)).toHaveText('zoe');
@@ -226,7 +236,7 @@ test('a daily shortest finish goes to today’s board, checked on the server', a
   await expect(board.locator('tbody tr')).toHaveCount(1);
   await expect(board.locator('tbody tr').first()).toContainText('ada');
   await expect(board.locator('tbody tr').first()).toContainText(String(level.best.keys.length));
-  await expect(page.getByTestId('board-golf-section')).toContainText(`proven shortest is ${level.best.keys.length} keys`);
+  await expect(page.getByTestId('board-golf-section')).toContainText(`shortest possible is ${level.best.keys.length} keys`);
   await page.screenshot({ path: 'test-results/leaderboard-golf.png', fullPage: true });
 });
 

@@ -4,6 +4,7 @@ import type { SaveData } from '../core/storage';
 import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
+import { Emblem } from './Emblem';
 
 const t = strings.select;
 
@@ -50,7 +51,7 @@ export function LevelSelect({ levels, save, onPlay, lead, side, bottom }: LevelS
         >
           <summary className="chapter-head">
             <h2 id={`ch-${ch}`} className="chapter-title">
-              {ch}. {strings.chapters[ch] ?? ''}
+              <Emblem chapter={ch} /> {ch}. {strings.chapters[ch] ?? ''}
             </h2>
             <span className="chapter-meta" data-testid={`chapter-meta-${ch}`}>
               {t.chapterMeta(done, inChapter.length, stars, inChapter.length * 3)}

@@ -39,6 +39,8 @@ import { FeedbackForm } from './ui/FeedbackForm';
 import { useRouter, siteUrl } from './ui/useRouter';
 import { NavBar, ProfileScreen } from './ui/Profile';
 import { LeaderboardScreen } from './ui/LeaderboardScreen';
+import { LevelBoardPanel } from './ui/LevelBoardPanel';
+import { Monk } from './ui/Monk';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
@@ -97,7 +99,8 @@ export function App() {
     },
     [settings, store],
   );
-  const rank = rankOf(xpOf(save, LEVELS, TASKS).total).rank;
+  const rankInfo = rankOf(xpOf(save, LEVELS, TASKS).total);
+  const rank = rankInfo.rank;
   const look: Look = effectiveLook(settings.look, rank);
   useEffect(() => {
     // Pure terminal mode turns every cosmetic off, the cursor color too.
@@ -233,14 +236,20 @@ export function App() {
       </ProfileScreen>
     );
   } else if (screen.name === 'leaderboard' && !noBoard) {
-    body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} onLevel={(id) => go({ name: 'leaderboard', levelId: id }, 'replace')} />;
+    body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
     body = (
       <LevelSelect
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
-        lead={<ContinueBar save={save} onPlay={play} />}
+        lead={
+          <ContinueBar
+            save={save}
+            onPlay={play}
+            {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
+          />
+        }
         side={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
@@ -252,6 +261,7 @@ export function App() {
     );
   } else if (screen.name === 'play') {
     const mode = screen.mode;
+    const hasBoard = cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf');
     body = (
       <GameScreen
         key={`${level.id}:${screen.attempt}`}
@@ -278,7 +288,13 @@ export function App() {
         }}
         onRestart={() => play(level.id, mode)}
         onExit={toSelect}
-        sidePanel={<CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />}
+        sidePanel={
+          <>
+            {hasBoard && <LevelBoardPanel cloud={cloud} level={level} save={save} size={3} testId="level-board" />}
+            <CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />
+          </>
+        }
+        {...(settings.terminal ? {} : { monk: { gi: look.gi, belt: rankInfo.belt, label: strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt) } })}
         ghost={ghostFor(save, level)}
         ghostOn={settings.ghost}
         onGhost={(ghost) => updateSettings({ ghost })}
@@ -324,6 +340,7 @@ export function App() {
             {/* The daily shortest gives no XP: no growth note. */}
             {mode?.kind !== 'golf' && growthNote}
             {extra}
+            {cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf') && <LevelBoardPanel cloud={cloud} level={level} save={save} size={5} testId="result-board" />}
             {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={answerStats} />}
             <FeedbackForm cloud={cloud} level={level.id} />
           </>

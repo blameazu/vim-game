@@ -203,7 +203,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
         <div className={`dojo-stage dojo-${look.dojo}`}>
           {/* The monk jumps for joy on a rank up or a new achievement. */}
           <div className={change.rankAfter > change.rankBefore || earned.length > 0 ? 'monk-cheer' : undefined}>
-            <Monk pose={change.rankAfter > change.rankBefore ? 'insert' : 'normal'} gi={look.gi} belt={r.belt} scale={3} label={t.monkLabel(r.rank, belt)} />
+            <Monk pose={change.xp > 0 || change.rankAfter > change.rankBefore ? 'cheer' : 'normal'} gi={look.gi} belt={r.belt} scale={3} label={t.monkLabel(r.rank, belt)} />
           </div>
         </div>
       )}

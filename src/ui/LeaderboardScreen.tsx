@@ -1,37 +1,14 @@
-import { useEffect, useState } from 'react';
 import type { Level } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { RouteMap } from './MapScreen';
-import { ApiError, type LevelBoard, type ProgressBoard } from '../core/cloud';
+import type { LevelBoard, ProgressBoard } from '../core/cloud';
+import { useLoad, type Load } from './useLoad';
 import { loc, strings } from '../i18n';
 import type { Cloud } from './useCloud';
 import { utcDate } from '../core/daily';
 import { golfForDate } from '../levels/golf';
 
 const t = strings.board;
-
-type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; offline: boolean };
-
-function useLoad<T>(load: (() => Promise<T>) | null, deps: unknown[]): Load<T> | null {
-  const [v, setV] = useState<Load<T> | null>(null);
-  useEffect(() => {
-    if (!load) {
-      setV(null);
-      return;
-    }
-    let live = true;
-    setV({ state: 'loading' });
-    load().then(
-      (data) => live && setV({ state: 'ok', data }),
-      (e) => live && setV({ state: 'error', offline: e instanceof ApiError && e.code === 'offline' }),
-    );
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return v;
-}
 
 /** A fewest-keys table, and the player's own place when they are below it. */
 function KeysTable({ data, me, testid }: { data: LevelBoard; me: string | null; testid: string }) {
@@ -46,7 +23,6 @@ function KeysTable({ data, me, testid }: { data: LevelBoard; me: string | null; 
               <th scope="col">#</th>
               <th scope="col">{t.player}</th>
               <th scope="col">{t.keys}</th>
-              <th scope="col">{t.check}</th>
             </tr>
           </thead>
           <tbody>
@@ -55,7 +31,6 @@ function KeysTable({ data, me, testid }: { data: LevelBoard; me: string | null; 
                 <td>{i + 1}</td>
                 <td>{r.username}</td>
                 <td>{r.keys}</td>
-                <td className={r.verified ? 'board-ok' : 'dim'}>{r.verified ? `✓ ${t.verified}` : t.unverified}</td>
               </tr>
             ))}
           </tbody>
@@ -77,11 +52,14 @@ export interface LeaderboardProps {
   levels: readonly Level[];
   levelId?: string | undefined;
   save: SaveData;
-  onLevel: (id: string) => void;
 }
 
-/** Where everyone is on the path, and the fewest keys for one level. Public: every account is listed. */
-export function LeaderboardScreen({ cloud, levels, levelId, save, onLevel }: LeaderboardProps) {
+/**
+ * Today's shortest and where everyone is on the path. Each level's fewest keys
+ * is next to the level itself (LevelBoardPanel); an old /leaderboard/<level>
+ * address still shows that level here. Public: every account is listed.
+ */
+export function LeaderboardScreen({ cloud, levels, levelId, save }: LeaderboardProps) {
   const token = cloud.account?.token;
   const me = cloud.account?.username ?? null;
   const level = levels.find((l) => l.id === levelId);
@@ -157,25 +135,15 @@ export function LeaderboardScreen({ cloud, levels, levelId, save, onLevel }: Lea
             </div>
           </section>
 
-          <section className="block" aria-labelledby="board-level-h">
-            <h2 id="board-level-h" className="block-title">
-              {t.fewestKeys}
-            </h2>
-            <label className="board-pick">
-              {t.pickLevel}{' '}
-              <select value={level?.id ?? ''} onChange={(e) => e.target.value && onLevel(e.target.value)} data-testid="board-level">
-                <option value="">{t.choose}</option>
-                {levels.map((l, i) => (
-                  <option key={l.id} value={l.id}>
-                    {i + 1}. {loc(l.title)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {board && <Status v={board} />}
-            {board?.state === 'ok' && <KeysTable data={board.data} me={me} testid="board-keys" />}
-            {level?.kind === 'edit' && <p className="dim small">{t.editNote}</p>}
-          </section>
+          {level && (
+            <section className="block" aria-labelledby="board-level-h">
+              <h2 id="board-level-h" className="block-title">
+                {t.fewestKeys}: {titleOf(level.id)}
+              </h2>
+              {board && <Status v={board} />}
+              {board?.state === 'ok' && <KeysTable data={board.data} me={me} testid="board-keys" />}
+            </section>
+          )}
 
         </>
       )}

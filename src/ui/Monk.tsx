@@ -1,4 +1,5 @@
 import type { Belt } from '../core/growth';
+import { PixelArt } from './Pixel';
 
 /**
  * The Modal monk: original 16x18 pixel art, drawn here by hand (no outside
@@ -47,6 +48,28 @@ const INSERT = [
   '..ooooo..ooooo..',
 ];
 
+/** Cheer: both fists up. Head, belt and legs match the other poses. */
+const CHEER = [
+  '.......oo.......',
+  'ooo...oooo...ooo',
+  'oso..ohhhho..oso',
+  'ogo.ohhhhhho.ogo',
+  'ogo.ohssssho.ogo',
+  'ogo.osesseso.ogo',
+  'ogo.osssssso.ogo',
+  'ogo...osso...ogo',
+  '.ogggggwwgggggo.',
+  '..oggggwwggggo..',
+  '..ogdggssggdgo..',
+  '..ogdggssggdgo..',
+  '..obbbbbbbbbbo..',
+  '..ogggbggbgggo..',
+  '..oggggggggggo..',
+  '..odgggoogggdo..',
+  '...oggo..oggo...',
+  '..ooooo..ooooo..',
+];
+
 /** Pixel letters to colors. Gi and belt colors come from CSS variables, so rewards are only CSS. */
 const PALETTE: Record<string, string> = {
   o: 'var(--monk-outline)',
@@ -61,12 +84,13 @@ const PALETTE: Record<string, string> = {
   i: 'var(--monk-outline)',
 };
 
-export const MONK_POSES = { normal: NORMAL, insert: INSERT };
+export type MonkPose = 'normal' | 'insert' | 'cheer';
+export const MONK_POSES: Record<MonkPose, readonly string[]> = { normal: NORMAL, insert: INSERT, cheer: CHEER };
 export const MONK_PALETTE = PALETTE;
 export const MONK_SIZE = { width: NORMAL[0]!.length, height: NORMAL.length };
 
 export interface MonkProps {
-  pose?: 'normal' | 'insert';
+  pose?: MonkPose;
   gi: string;
   belt: Belt;
   /** Screen pixels per art pixel. */
@@ -75,35 +99,15 @@ export interface MonkProps {
 }
 
 export function Monk({ pose = 'normal', gi, belt, scale = 6, label }: MonkProps) {
-  const rows = pose === 'insert' ? INSERT : NORMAL;
-  const rects: React.ReactNode[] = [];
-  rows.forEach((row, y) => {
-    // Merge runs of the same color into one rect: fewer elements, no seams.
-    let x = 0;
-    while (x < row.length) {
-      const c = row[x]!;
-      let end = x + 1;
-      while (end < row.length && row[end] === c) end++;
-      const fill = PALETTE[c];
-      if (fill) rects.push(<rect key={`${y}-${x}`} x={x} y={y} width={end - x} height={1} style={{ fill }} />);
-      x = end;
-    }
-  });
   return (
-    <svg
+    <PixelArt
+      rows={MONK_POSES[pose]}
+      palette={PALETTE}
+      scale={scale}
+      label={label}
       className="monk"
-      data-gi={gi}
-      data-belt={belt}
-      data-pose={pose}
-      data-testid="monk"
-      viewBox={`0 0 ${MONK_SIZE.width} ${MONK_SIZE.height}`}
-      width={MONK_SIZE.width * scale}
-      height={MONK_SIZE.height * scale}
-      shapeRendering="crispEdges"
-      role="img"
-      aria-label={label}
-    >
-      {rects}
-    </svg>
+      testId="monk"
+      data={{ gi, belt, pose }}
+    />
   );
 }

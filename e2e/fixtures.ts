@@ -11,6 +11,11 @@ export const test = base.extend<{ errors: string[] }>({
         if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
       });
       page.on('pageerror', (e) => errors.push(String(e)));
+      // Every level asks for its fewest-keys board, signed in or not. Without a test server, nobody is on it yet.
+      // Tests with a server (cloud.spec) route the API after this, so theirs wins.
+      await page.route(/^http:\/\/api\.test\/leaderboard\//, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ level: '', version: 1, rows: [], me: null }) }),
+      );
       await use(errors);
       expect(errors, 'console errors').toEqual([]);
     },

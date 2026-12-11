@@ -68,7 +68,7 @@ export function untilNextDay(now: number): { h: number; m: number } {
 }
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
+export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'onPlay'> & { monk?: React.ReactNode }) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
@@ -76,6 +76,7 @@ export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>
   const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   return (
     <div className="home-lead">
+      {monk && <div className="lead-monk">{monk}</div>}
       {allDone ? (
         <p className="all-done">{t.allDone}</p>
       ) : (

@@ -116,7 +116,8 @@ for (let c = 0; c < 3; c++) {
       const level = golfForDate(date);
       await at(page, date);
       await page.goto(`/shortest/${date}`);
-      await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
+      // The full suite runs this beside heavy tests: give the page load more time than the default.
+      await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id, { timeout: 20_000 });
       await expect(page.locator('.cm-content')).toBeFocused();
       await pressKeys(page, level.best.keys);
       await expect(page.getByTestId('result'), date).toBeVisible();

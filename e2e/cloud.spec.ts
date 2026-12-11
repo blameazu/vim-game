@@ -229,3 +229,38 @@ test('a daily shortest finish goes to today’s board, checked on the server', a
   await expect(page.getByTestId('board-golf-section')).toContainText(`proven shortest is ${level.best.keys.length} keys`);
   await page.screenshot({ path: 'test-results/leaderboard-golf.png', fullPage: true });
 });
+
+test('anonymous stats: asked once after a level; yes sends totals with no account, no sends a nothing', async ({ page }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[0]!.recommended.keys);
+  await expect(page.getByTestId('stats-ask')).toBeVisible();
+  await page.screenshot({ path: 'test-results/stats-ask.png', fullPage: true });
+  // Nothing was collected before the answer.
+  expect(await store.listStats()).toEqual([]);
+  await page.getByTestId('stats-yes').click();
+  await expect(page.getByTestId('stats-ask')).toHaveCount(0);
+  // The next level: a start and a finish go up.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[1]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect
+    .poll(async () => (await store.listStats()).map((s) => [s.level, s.starts, s.finishes, s.keys]))
+    .toEqual([[LEVELS[1]!.id, 1, 1, LEVELS[1]!.recommended.keys.length]]);
+  await expect(page.getByTestId('stats-ask')).toHaveCount(0);
+  // Turning it off in the settings stops it.
+  await page.goto('/profile/settings');
+  await expect(page.getByTestId('stats-setting')).toBeChecked();
+  await page.getByTestId('stats-setting').uncheck();
+  await page.goto('/');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[2]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await store.listStats()).map((s) => s.level)).toEqual([LEVELS[1]!.id]);
+});

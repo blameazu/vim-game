@@ -10,7 +10,7 @@ describe('settings', () => {
   it('round-trips and falls back to defaults on bad data or broken storage', () => {
     const s = mem();
     expect(loadSettings(s)).toEqual(defaultSettings());
-    const mine = { version: 1 as const, textSize: 'l' as const, language: 'zh-TW' as const, terminal: true, look: { gi: 'crimson', dojo: 'dawn', cursor: 'jade' }, ghost: true };
+    const mine = { version: 1 as const, textSize: 'l' as const, language: 'zh-TW' as const, terminal: true, look: { gi: 'crimson', dojo: 'dawn', cursor: 'jade' }, ghost: true, stats: true };
     expect(saveSettings(s, mine)).toBe(true);
     expect(loadSettings(s)).toEqual(mine);
     s.setItem(SETTINGS_KEY, '{"version":1,"look":{"gi":"<script>","dojo":3}}');

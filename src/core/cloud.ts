@@ -1,3 +1,4 @@
+import type { StatEvent } from './anonStats';
 import { migrate, type KeyValueStore, type SaveData } from './storage';
 import { mergeSaves } from './merge';
 import type { ScorePlay } from './scores';
@@ -108,6 +109,10 @@ export class Api {
   }
   submitScores(token: string, scores: readonly ScorePlay[], done?: readonly string[]) {
     return this.request('POST', '/scores', { token, body: done ? { scores, done } : { scores } }) as Promise<{ verified: string[]; unverified: string[]; rejected: string[]; old: string[] }>;
+  }
+  /** Anonymous: no token, even when signed in. */
+  sendStats(events: readonly StatEvent[]) {
+    return this.request('POST', '/stats', { body: { events } });
   }
   levelBoard(level: string, token?: string) {
     return this.request('GET', `/leaderboard/${encodeURIComponent(level)}`, { token }) as Promise<LevelBoard>;

@@ -56,6 +56,7 @@ export const zhTW: Strings = {
     language: '語言 Language',
     languages: { auto: '自動', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
     terminal: '純終端機',
+    stats: '匿名統計',
     terminalHelp: '不顯示角色美術。',
     reset: '重設進度',
     resetHelp: '刪除這個瀏覽器裡的所有關卡、星星和紀錄；登入時也會刪除帳號裡的進度。',
@@ -63,6 +64,14 @@ export const zhTW: Strings = {
     resetYes: '全部刪除',
     resetDone: '進度已刪除。',
     cancel: '取消',
+  },
+
+  anonStats: {
+    ask: '幫忙讓關卡變得更好？',
+    what: '送出匿名的次數：你開始、完成或離開了哪些關卡，加上鍵數和星等。不含帳號，也不含你按了哪些鍵。',
+    change: '可以在「我的 › 設定」改。',
+    yes: '好，送出',
+    no: '不用了',
   },
 
   home: {

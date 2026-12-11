@@ -58,12 +58,21 @@ export const en = {
     languages: { auto: 'Auto', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
     terminal: 'Pure terminal',
     terminalHelp: 'No character art.',
+    stats: 'Anonymous stats',
     reset: 'Reset progress',
     resetHelp: 'Deletes every level, star and record in this browser, and in your account if you are signed in.',
     resetConfirm: 'Delete all progress? This cannot be undone.',
     resetYes: 'Delete all',
     resetDone: 'Progress deleted.',
     cancel: 'Cancel',
+  },
+
+  anonStats: {
+    ask: 'Help make the levels better?',
+    what: 'Send anonymous counts: which levels you start, finish or leave, with your key count and stars. No account, no keys pressed.',
+    change: 'You can change this under Me > Settings.',
+    yes: 'Yes, send',
+    no: 'No thanks',
   },
 
   home: {

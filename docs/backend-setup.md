@@ -62,6 +62,22 @@ $h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
 
 最新的在最前面，一次最多 200 則。每則有時間（毫秒）、類型、內容、當時的關卡、語言和瀏覽器。
 
+## 讀取匿名統計
+
+只有在結果畫面按「好，送出」（或在設定打開）的玩家才會送。每關一列，依主線順序：
+
+```powershell
+$h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
+(Invoke-RestMethod -Uri "https://vim-game-api.<你的子網域>.workers.dev/stats" -Headers $h).levels | Format-Table level, starts, finishes, quits, finishRate, avgKeys, hints, stars3
+```
+
+- `finishRate`：完成數 ÷ 開始數（%）。重來也算一次開始，所以會比「有多少人過關」低。找特別低的關卡。
+- `quits`：玩到一半離開的次數。
+- `avgKeys`：完成時的平均鍵數，和推薦解比較。
+- `hints`：看過提示才完成的次數。
+
+統計表是階段 13 加的：第一次使用前要先跑一次第 3 步的 `d1 execute`。
+
 ## 更新伺服器
 
 改了 `server/` 之後，在 `server/` 執行 `npx wrangler deploy`。資料表有變動時，先執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表）。

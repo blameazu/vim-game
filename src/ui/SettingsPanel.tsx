@@ -14,6 +14,9 @@ export interface SettingsProps {
   onLanguage: (language: LanguagePref) => void;
   terminal: boolean;
   onTerminal: (on: boolean) => void;
+  /** Anonymous stats; undefined when there is no server. */
+  stats?: boolean | null;
+  onStats?: (on: boolean) => void;
   onReset: () => void;
 }
 
@@ -34,7 +37,7 @@ function Choice<T extends string>({ id, label, value, options, names, onChange }
   );
 }
 
-export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, terminal, onTerminal, onReset }: SettingsProps) {
+export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, terminal, onTerminal, stats, onStats, onReset }: SettingsProps) {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   return (
@@ -53,6 +56,14 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
             <input type="checkbox" checked={terminal} onChange={(e) => onTerminal(e.target.checked)} data-testid="terminal-mode" /> {t.terminalHelp}
           </span>
         </label>
+        {stats !== undefined && onStats && (
+          <label className="setting">
+            <span className="setting-name">{t.stats}</span>
+            <span>
+              <input type="checkbox" checked={stats === true} onChange={(e) => onStats(e.target.checked)} data-testid="stats-setting" /> {strings.anonStats.what}
+            </span>
+          </label>
+        )}
       </section>
 
       {feedback}

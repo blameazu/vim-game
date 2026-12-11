@@ -55,3 +55,15 @@ CREATE TABLE IF NOT EXISTS progress (
   updated INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS progress_rank ON progress(done DESC, furthest DESC);
+-- Anonymous level stats (stage 13): totals per level version only. No user, IP or keys pressed.
+CREATE TABLE IF NOT EXISTS level_stats (
+  level TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  starts INTEGER NOT NULL DEFAULT 0,
+  finishes INTEGER NOT NULL DEFAULT 0,
+  quits INTEGER NOT NULL DEFAULT 0,
+  keys INTEGER NOT NULL DEFAULT 0,    -- total keys of the finishes
+  hints INTEGER NOT NULL DEFAULT 0,   -- finishes after a hint
+  stars3 INTEGER NOT NULL DEFAULT 0,  -- finishes with 3 stars
+  PRIMARY KEY (level, version)
+);

@@ -54,6 +54,18 @@ export function boardOrder(a: Score, b: Score): number {
   return a.keys - b.keys || Number(b.verified) - Number(a.verified) || a.at - b.at;
 }
 
+/** Anonymous totals of one level version (stage 13). */
+export interface LevelStats {
+  level: string;
+  version: number;
+  starts: number;
+  finishes: number;
+  quits: number;
+  keys: number;
+  hints: number;
+  stars3: number;
+}
+
 export interface Store {
   /** Returns null when the username is taken. */
   createUser(username: string, pass: string, recovery: string, now: number): Promise<number | null>;
@@ -93,6 +105,10 @@ export interface Store {
   setProgress(userId: number, done: number, furthest: number, now: number): Promise<void>;
   /** Most levels first, then furthest, then whoever got there first. */
   progressBoard(limit: number): Promise<ProgressRow[]>;
+
+  /** Add these counts to the totals. */
+  addStats(rows: readonly LevelStats[]): Promise<void>;
+  listStats(): Promise<LevelStats[]>;
 }
 
 export class MemoryStore implements Store {
@@ -165,6 +181,25 @@ export class MemoryStore implements Store {
   }
   async listFeedback(limit: number) {
     return [...this.feedback].reverse().slice(0, limit);
+  }
+  private stats = new Map<string, LevelStats>();
+  async addStats(rows: readonly LevelStats[]) {
+    for (const r of rows) {
+      const k = `${r.level}|${r.version}`;
+      const cur = this.stats.get(k) ?? { level: r.level, version: r.version, starts: 0, finishes: 0, quits: 0, keys: 0, hints: 0, stars3: 0 };
+      this.stats.set(k, {
+        ...cur,
+        starts: cur.starts + r.starts,
+        finishes: cur.finishes + r.finishes,
+        quits: cur.quits + r.quits,
+        keys: cur.keys + r.keys,
+        hints: cur.hints + r.hints,
+        stars3: cur.stars3 + r.stars3,
+      });
+    }
+  }
+  async listStats() {
+    return [...this.stats.values()];
   }
   async hit(key: string, now: number, from: number) {
     this.hits = this.hits.filter((h) => h.at >= from || h.key !== key);
@@ -387,6 +422,24 @@ export class D1Store implements Store {
       )
       .bind(limit)
       .all<ProgressRow>();
+    return r.results;
+  }
+  async addStats(rows: readonly LevelStats[]) {
+    if (rows.length === 0) return;
+    await this.db.batch(
+      rows.map((r) =>
+        this.db
+          .prepare(
+            `INSERT INTO level_stats (level, version, starts, finishes, quits, keys, hints, stars3) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (level, version) DO UPDATE SET starts = starts + excluded.starts, finishes = finishes + excluded.finishes,
+             quits = quits + excluded.quits, keys = keys + excluded.keys, hints = hints + excluded.hints, stars3 = stars3 + excluded.stars3`,
+          )
+          .bind(r.level, r.version, r.starts, r.finishes, r.quits, r.keys, r.hints, r.stars3),
+      ),
+    );
+  }
+  async listStats() {
+    const r = await this.db.prepare('SELECT level, version, starts, finishes, quits, keys, hints, stars3 FROM level_stats').all<LevelStats>();
     return r.results;
   }
   async hit(key: string, now: number, from: number) {

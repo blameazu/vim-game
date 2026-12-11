@@ -26,6 +26,9 @@ import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { StatsScreen } from './ui/StatsScreen';
 import { Dojo, GrowthNote } from './ui/Dojo';
 import { SettingsPanel } from './ui/SettingsPanel';
+import { StatsAsk } from './ui/StatsAsk';
+import { useAnonStats } from './ui/useAnonStats';
+import { clearStats } from './core/anonStats';
 import { emptySave } from './core/storage';
 import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
@@ -139,6 +142,11 @@ export function App() {
     [store],
   );
   const cloud = useCloud(store, saveRef, (next) => commit(grow(next, todayNow())));
+  const stat = useAnonStats(cloud.api, store, cloud.enabled && settings.stats === true);
+  const answerStats = (on: boolean) => {
+    if (!on) clearStats(store);
+    updateSettings({ stats: on });
+  };
   const withMode = (r: PlayRecord, mode: PlayMode | undefined): PlayRecord => (mode ? { ...r, mode } : r);
 
   // From the game or a result, the next play replaces that history entry: back always leads out of the game.
@@ -186,6 +194,12 @@ export function App() {
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
   }, [badAddress, noBoard, go]);
   const level = badAddress ? undefined : found;
+  // Anonymous stats: each start of a main level from the level list (a retry is a new start).
+  const statLevel = screen.name === 'play' && !screen.mode && level && mainIndex >= 0 ? level : null;
+  const statAttempt = screen.name === 'play' ? screen.attempt : -1;
+  useEffect(() => {
+    if (statLevel) stat({ level: statLevel.id, version: statLevel.version, kind: 'start' });
+  }, [statLevel, statAttempt, stat]);
   if (screen.name === 'profile') {
     const tab = screen.tab;
     body = (
@@ -207,6 +221,7 @@ export function App() {
             onLanguage={setLanguage}
             terminal={settings.terminal}
             onTerminal={(terminal) => updateSettings({ terminal })}
+            {...(cloud.enabled ? { stats: settings.stats, onStats: answerStats } : {})}
             onReset={() => {
               const saved = grow(emptySave(), today);
               commit(saved);
@@ -251,12 +266,16 @@ export function App() {
           next = grow(next, todayNow());
           commit(next);
           cloud.sync();
+          if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'finish', keys: r.totalKeys, stars: r.stars, hint: r.hintsUsed > 0 });
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
           go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(mode ? { mode } : {}) }, 'replace');
         }}
-        onAbandon={(r) => commit(addRecord(saveRef.current, withMode(r, mode)))}
+        onAbandon={(r) => {
+          commit(addRecord(saveRef.current, withMode(r, mode)));
+          if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'quit' });
+        }}
         onRestart={() => play(level.id, mode)}
         onExit={toSelect}
         sidePanel={<CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />}
@@ -305,6 +324,7 @@ export function App() {
             {/* The daily shortest gives no XP: no growth note. */}
             {mode?.kind !== 'golf' && growthNote}
             {extra}
+            {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={answerStats} />}
             <FeedbackForm cloud={cloud} level={level.id} />
           </>
         }

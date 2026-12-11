@@ -312,3 +312,38 @@ describe('daily shortest', () => {
     expect((await call('GET', `/leaderboard/${today.id}`)).status).toBe(404);
   });
 });
+
+describe('anonymous stats', () => {
+  it('adds totals per main level version, ignores the rest, and only the admin reads them', async () => {
+    const { call } = setup();
+    const [a, b] = [LEVELS[0]!, LEVELS[1]!];
+    const events = [
+      { level: a.id, version: a.version, kind: 'start' },
+      { level: a.id, version: a.version, kind: 'start' },
+      { level: a.id, version: a.version, kind: 'finish', keys: 5, stars: 3 },
+      { level: a.id, version: a.version, kind: 'quit' },
+      { level: b.id, version: b.version, kind: 'finish', keys: 9, stars: 2, hint: true },
+      { level: 'daily-1', version: 1, kind: 'start' }, // not a main level
+      { level: a.id, version: a.version + 1, kind: 'start' }, // a version that does not exist
+      { level: a.id, version: a.version, kind: 'finish' }, // no keys
+      { level: a.id, version: a.version, kind: 'other' },
+    ];
+    const r = await call('POST', '/stats', { body: { events } });
+    expect(r.status).toBe(200);
+    expect(r.body.counted).toBe(5);
+    expect((await call('GET', '/stats')).status).toBe(401);
+    const s = await call('GET', '/stats', { token: 'admin-secret' });
+    expect(s.body.levels).toEqual([
+      { level: a.id, version: a.version, starts: 2, finishes: 1, quits: 1, keys: 5, hints: 0, stars3: 1, finishRate: 50, avgKeys: 5 },
+      { level: b.id, version: b.version, starts: 0, finishes: 1, quits: 0, keys: 9, hints: 1, stars3: 0, finishRate: null, avgKeys: 9 },
+    ]);
+    expect((await call('POST', '/stats', { body: { events: 'x' } })).status).toBe(400);
+    expect((await call('POST', '/stats', { body: { events: Array(101).fill(events[0]) } })).status).toBe(400);
+  });
+
+  it('limits uploads per IP', async () => {
+    const { call } = setup();
+    for (let i = 0; i < LIMITS.statsPerHour; i++) expect((await call('POST', '/stats', { body: { events: [] }, ip: '9.9.9.9' })).status).toBe(200);
+    expect((await call('POST', '/stats', { body: { events: [] }, ip: '9.9.9.9' })).status).toBe(429);
+  });
+});

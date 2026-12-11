@@ -61,7 +61,9 @@ Traditional Chinese: `docs/backend-setup.md`. The GitHub Pages build reads the a
 repository variable `API_URL`.
 
 Stored: usernames, salted hashes of passwords, recovery codes and sessions, the progress JSON, feedback
-(message, level, language, browser), leaderboard scores (public, with the username), and IP addresses for rate limits for a day. Deleting an account
+(message, level, language, browser), leaderboard scores (public, with the username), anonymous level totals from players
+who said yes (starts, finishes and quits per level, total keys, hints, 3-star finishes; no account and no keys pressed),
+and IP addresses for rate limits for a day. Deleting an account
 deletes its progress, scores and sessions.
 
 The server replays every movement-level score with the same model the game uses; only plays that use

@@ -1,4 +1,4 @@
-import type { Score, Store } from './store';
+import type { LevelStats, Score, Store } from './store';
 import { LEVELS } from '../../src/levels';
 import { checkScore } from '../../src/core/verify';
 import { golfDate, golfForDate } from '../../src/levels/golf';
@@ -40,6 +40,9 @@ export const LIMITS = {
   scoreBytes: 200_000,
   boardSize: 20,
   progressSize: 100,
+  /** Anonymous stats: uploads per IP per hour, events per upload. */
+  statsPerHour: 30,
+  statsPerRequest: 100,
 } as const;
 
 /** Only the main path is ranked: everyone plays the same levels in the same order. */
@@ -123,6 +126,10 @@ export async function handle(req: Request, store: Store, config: Config): Promis
         return json(200, await api.postScores(req));
       case 'GET /leaderboard':
         return json(200, await api.progressBoard(req));
+      case 'POST /stats':
+        return json(200, await api.postStats(await body(req)));
+      case 'GET /stats':
+        return json(200, await api.readStats(req));
       default:
         if (route.startsWith('GET /leaderboard/')) return json(200, await api.levelBoard(req, decodeURIComponent(route.slice('GET /leaderboard/'.length))));
         return json(404, { error: 'notFound' });
@@ -282,10 +289,59 @@ class Api {
   }
 
   async readFeedback(req: Request) {
+    await this.admin(req);
+    return { feedback: await this.store.listFeedback(200) };
+  }
+
+  private async admin(req: Request) {
     const m = /^Bearer (\S+)$/.exec(req.headers.get('Authorization') ?? '');
     const admin = this.config.adminToken;
     if (!admin || !m || (await sha256(m[1]!)) !== (await sha256(admin))) fail(401, 'unauthorized');
-    return { feedback: await this.store.listFeedback(200) };
+  }
+
+  /**
+   * Anonymous level stats from players who said yes (stage 13):
+   * `{ events: [{ level, version, kind: 'start' | 'finish' | 'quit', keys?, stars?, hint? }] }`.
+   * Only totals per main level version are kept; the request is never linked to an account.
+   */
+  async postStats(b: Json) {
+    await this.limit('stats', LIMITS.statsPerHour, 60 * 60_000);
+    const list = Array.isArray(b.events) ? (b.events as unknown[]) : fail(400, 'badRequest');
+    if (list.length > LIMITS.statsPerRequest) fail(400, 'tooMany');
+    const sums = new Map<string, LevelStats>();
+    for (const item of list) {
+      const x = (item && typeof item === 'object' ? item : {}) as Json;
+      const main = typeof x.level === 'string' ? MAIN.get(x.level) : undefined;
+      const version = x.version;
+      if (!main || typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > main.level.version) continue;
+      const k = `${main.level.id}|${version}`;
+      const s = sums.get(k) ?? { level: main.level.id, version, starts: 0, finishes: 0, quits: 0, keys: 0, hints: 0, stars3: 0 };
+      if (x.kind === 'start') s.starts++;
+      else if (x.kind === 'quit') s.quits++;
+      else if (x.kind === 'finish') {
+        const keys = typeof x.keys === 'number' && Number.isInteger(x.keys) && x.keys > 0 && x.keys <= 2000 ? x.keys : 0;
+        if (!keys) continue;
+        s.finishes++;
+        s.keys += keys;
+        if (x.hint === true) s.hints++;
+        if (x.stars === 3) s.stars3++;
+      } else continue;
+      sums.set(k, s);
+    }
+    await this.store.addStats([...sums.values()]);
+    return { counted: [...sums.values()].reduce((n, s) => n + s.starts + s.finishes + s.quits, 0) };
+  }
+
+  /** The stats in main-path order, with the share of starts that finished (admin only). */
+  async readStats(req: Request) {
+    await this.admin(req);
+    const rows = await this.store.listStats();
+    const order = (id: string) => MAIN.get(id)?.index ?? Infinity;
+    return {
+      levels: rows
+        .sort((a, b) => order(a.level) - order(b.level) || a.version - b.version)
+        .map((r) => ({ ...r, finishRate: r.starts ? Math.round((100 * r.finishes) / r.starts) : null, avgKeys: r.finishes ? Math.round((10 * r.keys) / r.finishes) / 10 : null })),
+    };
   }
 
   /** The signed-in user, or null (boards work without an account). */

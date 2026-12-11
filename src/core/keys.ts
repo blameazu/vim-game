@@ -5,13 +5,12 @@ export function parseKeys(s: string): Key[] {
   const out: Key[] = [];
   let i = 0;
   while (i < s.length) {
-    if (s[i] === '<') {
-      const end = s.indexOf('>', i);
-      if (end > i + 1) {
-        out.push(s.slice(i, end + 1));
-        i = end + 1;
-        continue;
-      }
+    // Named keys start with a capital (<Esc>, <CR>, <Space>, <F4>); a lone < or << is the shift operator.
+    const named = /^<[A-Z][A-Za-z0-9-]*>/.exec(s.slice(i));
+    if (named) {
+      out.push(named[0]);
+      i += named[0].length;
+      continue;
     }
     out.push(s[i]!);
     i++;

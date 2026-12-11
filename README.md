@@ -5,7 +5,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 
 **Play it:** https://blameazu.github.io/vim-game/ (desktop browser with a keyboard)
 
-- 66 levels in 15 chapters (0 to 14), from surviving Insert mode to `:s`, macros, Visual mode and `*`
+- 75 levels in 17 chapters (0 to 16), from surviving Insert mode to `:s`, macros, Visual mode, `*`, indenting, case, marks, registers and `:g`
 - Free practice: sample text with every command you have learned, no goal and no score
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
 - Daily shortest: one puzzle a day with a proven shortest path, unlimited tries, and a server-checked board

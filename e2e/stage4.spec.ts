@@ -22,9 +22,12 @@ async function seed(page: Page, save: unknown, settings?: unknown) {
 }
 
 /** A stage 3 player who finished every main level with 3 stars, plus one daily puzzle and one task. */
+/** The main levels when these tests were written: the seeded save lands on rank 7. */
+const SEEDED_LEVELS = LEVELS.slice(0, 66);
+
 function stage3Save() {
   const best: Record<string, unknown> = {};
-  for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
+  for (const l of SEEDED_LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
   const task = TASKS[0]!;
   best[task.id] = { levelVersion: task.version, stars: 2, keys: 99 };
   const w = levelById('move-w-b')!;
@@ -45,13 +48,13 @@ test('a stage 3 save gets its XP, rank and mastery at once, and nothing is lost'
   await seed(page, old);
   await page.goto('/');
   // Every main level x 25 + task 20 + 2 stars x 5 + one daily 15.
-  const total = LEVELS.length * 25 + 45;
+  const total = SEEDED_LEVELS.length * 25 + 45;
   const r = rankOf(total);
   await page.getByTestId('nav-profile').click();
   await expect(page.getByTestId('dojo')).toBeVisible();
   await expect(page.getByTestId('rank')).toHaveText(`Rank ${r.rank} · ${en.growth.belts[r.belt]}`);
   await expect(page.getByTestId('xp')).toContainText(`${total} XP in all`);
-  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Levels' })).toContainText(String(LEVELS.length * 25));
+  await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Levels' })).toContainText(String(SEEDED_LEVELS.length * 25));
   await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Real tasks' })).toContainText('30');
   await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Daily puzzles' })).toContainText('15');
   // The move-w-b play counts as a good use of w and b.

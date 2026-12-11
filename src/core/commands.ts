@@ -11,7 +11,9 @@ export type GateResult =
   | { ok: false; reason: 'exNotAllowed'; command: string }
   | { ok: false; reason: 'insertKey' };
 
-const OPERATORS = new Set(['d', 'c', 'y']);
+const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU']);
+/** The doubled (whole line) form of an operator: dd, >>, guu, gUU. */
+const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
 const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', '*', '#']);
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V']);
 /** Keys that act on a Visual selection at once (no motion after them). */
@@ -28,6 +30,8 @@ export function exName(text: string): string {
   const t = text.trim();
   if (/^%s(ubstitute)?\//.test(t)) return ':%s';
   if (/^s(ubstitute)?\//.test(t)) return ':s';
+  if (/^g(lobal)?!?\//.test(t)) return ':g';
+  if (/^v(global)?\//.test(t)) return ':v';
   return ':' + t;
 }
 
@@ -51,11 +55,19 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, k] } : { status: 'invalid' };
   }
   if (k === '/') return { status: 'complete', parts: [...parts, '/'] };
+  if (k === "'") {
+    // A jump to a mark: 'a goes to the line of mark a.
+    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, "'"] };
+    return isMark(keys[i + 1]!) ? { status: 'complete', parts: [...parts, "'"] } : { status: 'invalid' };
+  }
   if (MOTION_SINGLE.has(k)) return { status: 'complete', parts: [...parts, k] };
   return { status: 'invalid' };
 }
 
 const isRegister = (k: Key) => /^[a-z]$/.test(k);
+const isMark = (k: Key) => /^[a-z]$/.test(k);
+/** Registers a command can name with ": a-z, and 0 (the last yank). */
+const isNamedRegister = (k: Key) => /^[a-z0-9]$/.test(k);
 
 /**
  * Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)).
@@ -64,6 +76,13 @@ const isRegister = (k: Key) => /^[a-z]$/.test(k);
 export function parseNormal(keys: readonly Key[], recording = false, visual = false): NormalParse {
   let i = 0;
   const parts: string[] = [];
+  // A register first: "a yy, "0p.
+  if (keys[0] === '"') {
+    if (keys.length < 2) return { status: 'pending', parts: ['"'] };
+    if (!isNamedRegister(keys[1]!)) return { status: 'invalid' };
+    parts.push('"');
+    i = 2;
+  }
   const readCount = () => {
     let digits = 0;
     while (i < keys.length && /^[0-9]$/.test(keys[i]!) && !(digits === 0 && keys[i] === '0')) {
@@ -74,8 +93,17 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
   };
   readCount();
   if (i >= keys.length) return { status: 'pending', parts };
-  const k = keys[i]!;
-  const counted = parts.length > 0;
+  let k = keys[i]!;
+  const counted = parts.includes('count');
+  // g starts gg (a motion) or gu / gU (operators).
+  if (k === 'g' && !visual) {
+    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'g'] };
+    const n = keys[i + 1]!;
+    if (n === 'u' || n === 'U') {
+      k = 'g' + n;
+      i++;
+    }
+  }
   if (k === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
   if (visual) {
     // In Visual mode motions and text objects grow the selection; d c y act on it at once.
@@ -98,7 +126,10 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
     readCount();
     if (i >= keys.length) return { status: 'pending', parts };
     const n = keys[i]!;
-    if (n === k) return { status: 'complete', parts: [...parts.filter((p) => p !== k), k + k] };
+    // The doubled form: dd, >>, guu (also gugu), gUU (also gUgU).
+    const whole = k.length === 2 ? n === k[1] || (n === 'g' && keys[i + 1] === k[1]) : n === k;
+    if (k.length === 2 && n === 'g' && i + 1 >= keys.length) return { status: 'pending', parts };
+    if (whole) return { status: 'complete', parts: [...parts.filter((p) => p !== k), doubled(k)] };
     if (n === 'i' || n === 'a') {
       if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, n] };
       const obj = OBJECT_ALIASES[keys[i + 1]!];
@@ -110,7 +141,12 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'r'] };
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
   }
-  if (k === ':') return counted ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
+  if (k === ':') return counted || parts.includes('"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
+  if (k === 'm') {
+    if (counted) return { status: 'invalid' };
+    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'm'] };
+    return isMark(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'm'] } : { status: 'invalid' };
+  }
   if (k === 'q') {
     if (counted) return { status: 'invalid' };
     if (recording) return { status: 'complete', parts: ['q'] };
@@ -145,7 +181,8 @@ export class CommandGate {
   }
 
   private isAllowed(part: string): boolean {
-    if (part === '<Esc>' || part === 'g') return part === '<Esc>' || this.allowed.has('gg');
+    if (part === '<Esc>') return true;
+    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU'].some((a) => this.allowed.has(a));
     if (part === ':') return this.exCommands.length > 0;
     return this.allowed.has(part);
   }
@@ -181,7 +218,7 @@ export class CommandGate {
     // Likewise c + i may still become ciw.
     const waitsForDouble = (p: string) =>
       r.status === 'pending' &&
-      ((OPERATORS.has(p) && this.allowed.has(p + p)) ||
+      ((OPERATORS.has(p) && this.allowed.has(doubled(p))) ||
         ((p === 'i' || p === 'a') && [...this.allowed].some((a) => a.length === 2 && a[0] === p)));
     const bad = r.parts.find((p) => !this.isAllowed(p) && !waitsForDouble(p));
     if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' ? key : bad };

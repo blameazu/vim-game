@@ -160,3 +160,61 @@ describe('missedCommands', () => {
     expect(missedCommands(parseKeys('www'), parseKeys('w'))).toEqual([]);
   });
 });
+
+describe('stage 16 commands: > <, gu gU, marks, registers, :g', () => {
+  const parts = (s: string, visual = false) => {
+    const r = parseNormal(parseKeys(s), false, visual);
+    return r.status === 'invalid' ? 'invalid' : `${r.status}:${r.parts.join(' ')}`;
+  };
+  it('reads < and << as keys, not as a named key', () => {
+    expect(parseKeys('j<<j>>')).toEqual(['j', '<', '<', 'j', '>', '>']);
+    expect(parseKeys('<2j.<Esc>')).toEqual(['<', '2', 'j', '.', '<Esc>']);
+    expect(parseKeys('<}<CR>')).toEqual(['<', '}', '<CR>']);
+  });
+  it('parses shifts, case operators, marks and registers', () => {
+    expect(parts('>>')).toBe('complete:>>');
+    expect(parts('3<<')).toBe('complete:count <<');
+    expect(parts('<}')).toBe('complete:< }');
+    expect(parts('>2j')).toBe('complete:> count j');
+    expect(parts('g')).toBe('pending:g');
+    expect(parts('gU')).toBe('pending:gU');
+    expect(parts('gUiw')).toBe('complete:gU iw');
+    expect(parts('gue')).toBe('complete:gu e');
+    expect(parts('guu')).toBe('complete:guu');
+    expect(parts('gug')).toBe('pending:gu');
+    expect(parts('gugu')).toBe('complete:guu');
+    expect(parts('gUU')).toBe('complete:gUU');
+    expect(parts('gg')).toBe('complete:gg');
+    expect(parts('gx')).toBe('invalid');
+    expect(parts('ma')).toBe('complete:m');
+    expect(parts('m1')).toBe('invalid');
+    expect(parts("'a")).toBe("complete:'");
+    expect(parts("d'a")).toBe("complete:d '");
+    expect(parts('"')).toBe('pending:"');
+    expect(parts('"0p')).toBe('complete:" p');
+    expect(parts('"ayy')).toBe('complete:" yy');
+    expect(parts('"ayiw')).toBe('complete:" y iw');
+    expect(parts('"0p', true)).toBe('complete:" p');
+    expect(parts('"%p')).toBe('invalid');
+  });
+  it('names :g, :g! and :v', () => {
+    expect(exName('g/debug/d')).toBe(':g');
+    expect(exName('g!/a/d')).toBe(':g');
+    expect(exName('global/a/d')).toBe(':g');
+    expect(exName('v/a/d')).toBe(':v');
+  });
+  it('the gate waits for a doubled form and blocks what is not open', () => {
+    const g = new CommandGate(['j', '>>', 'guu']);
+    expect(g.feed('>', 'normal')).toEqual({ ok: true });
+    expect(g.feed('>', 'normal', false)).toEqual({ ok: true });
+    expect(g.feed('g', 'normal')).toEqual({ ok: true });
+    expect(g.feed('u', 'normal', false)).toEqual({ ok: true });
+    expect(g.feed('w', 'normal', false)).toEqual({ ok: false, reason: 'notAllowed', command: 'gu' });
+    const h = new CommandGate(['j', 'gg']);
+    h.feed('g', 'normal');
+    expect(h.feed('U', 'normal', false)).toEqual({ ok: false, reason: 'notAllowed', command: 'gU' });
+  });
+  it('splits commands with registers and marks', () => {
+    expect(splitCommands(parseKeys('"ayyj"0pma\'a')).map((u) => u.parts.join(' '))).toEqual(['" yy', 'j', '" p', 'm', "'"]);
+  });
+});

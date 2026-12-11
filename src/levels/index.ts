@@ -4,6 +4,7 @@ import { CH0 } from './ch0-survival';
 import { CH1, CH2_CARET, CH3, CH4 } from './ch1-4-moves';
 import { CH5, CH6, CH7, CH8 } from './ch5-8-edits';
 import { CH9, CH10, CH11, CH12, CH13, CH14_EDITS, CH14_MOVES } from './ch9-12-more';
+import { CH15, CH16 } from './ch15-16-new';
 import { DAILY_POOL } from './daily';
 import { TASKS } from './tasks';
 
@@ -35,6 +36,8 @@ export const LEVELS: readonly Level[] = [
   ...CH13,
   ...CH14_MOVES,
   ...CH14_EDITS,
+  ...CH15,
+  ...CH16,
 ];
 
 /** Every playable level: the main path, the daily pool and the real tasks. */

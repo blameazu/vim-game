@@ -34,6 +34,8 @@ export const en = {
     12: 'Macros',
     13: 'Visual mode',
     14: 'Search the word',
+    15: 'Indent and case',
+    16: 'Marks, registers, :g',
   } as Record<number, string>,
 
   select: {
@@ -541,6 +543,19 @@ export const en = {
       ':wq': 'saves and quits (press Enter after it)',
       ':s': 'replaces text on the cursor line, `:s/old/new/`, or every match with g at the end',
       ':%s': 'replaces text on every line of the file, `:%s/old/new/g`',
+      ':g': 'runs a command on every line that matches, for example `:g/debug/d` deletes them all',
+      ':v': 'runs a command on every line that does not match, for example `:v/keep/d`',
+      '>>': 'indents the line, from anywhere on it',
+      '<<': 'unindents the line, from anywhere on it',
+      '>': 'indents every line a motion covers, for example `>}` for the paragraph',
+      '<': 'unindents every line a motion covers, for example `<}` for the paragraph',
+      gU: 'makes the text a motion covers upper case, for example `gUiw` for the word',
+      gu: 'makes the text a motion covers lower case, for example `guiw` for the word',
+      gUU: 'makes the whole line upper case',
+      guu: 'makes the whole line lower case',
+      m: 'sets a mark you can jump back to, for example `ma`',
+      "'": "jumps to the line of a mark, for example `'a`; after `d` it deletes up to the mark",
+      '"': 'picks a register for the next yank or paste; `"0p` pastes your last yank even after a delete',
       ':': 'opens the command line, for example `:wq` to save and quit',
     } as Record<string, string>,
     /** The technique the better path uses and the player did not, with what it does. */

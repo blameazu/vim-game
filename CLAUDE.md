@@ -8,7 +8,7 @@
 - 一次只做一個階段。完成後停下來等使用者試玩，不要自動開始下一階段。
 - 小決定自行判斷，記在 `docs/decisions.md` 對應的主題下；推翻舊決定時直接改寫那一條。會改變產品方向的決定先問使用者，待決定的事寫進 `docs/questions.md`。
 - 驗收項目真的通過後，才在 `PLAN.md` 打勾。沒做到的要直接說明。
-- 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit 到本機。已部署到 GitHub Pages（`blameazu/vim-game`），push 會直接上線，所以 push 前先問使用者。
+- 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit，然後直接 push（使用者要在 GitHub Pages 上測試，不必先問）。push 會部署到 GitHub Pages（`blameazu/vim-game`），push 後確認 CI 的測試和部署都通過。
 - 改了 `server/` 時，完成後提醒使用者重新部署伺服器（`docs/backend-setup.md`）；資料庫結構有變時也要提醒跑 schema。
 - 用繁體中文和使用者溝通。程式碼、註解和 commit 訊息用英文。
 

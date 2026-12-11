@@ -29,6 +29,15 @@ test('blocked keys are not counted and show a gentle hint', async ({ page }) => 
   await expect(page.getByTestId('key-log')).toContainText('<Esc>');
 });
 
+test('typing text in Normal mode says to press i first', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press('V');
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await expect(page.getByTestId('hint')).toContainText('You are in Normal mode, where V is a command, not a letter. To type, press i first.');
+});
+
 test('IME input is detected and not counted', async ({ page }) => {
   await openHjkl(page);
   await page.locator('.cm-content').evaluate((el) => {
@@ -81,7 +90,7 @@ test('coach explains a wasteful path; keyboard retry and next level work', async
   await expect(page.getByTestId('game')).toBeVisible();
   await pressKeys(page, level.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('coach-tip')).toContainText('matched the recommended path');
+  await expect(page.getByTestId('coach-tip')).toContainText('the same as the recommended path');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('game')).toBeVisible();
   await expect(page.locator('.game-title')).toContainText(LEVELS[idx('move-w-b') + 1]!.title.en);

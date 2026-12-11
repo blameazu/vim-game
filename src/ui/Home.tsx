@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import type { DailyTier, Level, PlayMode } from '../core/types';
-import type { SaveData } from '../core/storage';
+  import { useMemo } from 'react';
+  import type { DailyTier, Level, PlayMode } from '../core/types';
+  import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
 import { reviewQueue } from '../core/review';
 import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
@@ -23,6 +23,28 @@ export function extraOpen(level: Level, save: SaveData): boolean {
 function chapterName(levelId: string | undefined): string {
   const l = levelId ? levelById(levelId) : undefined;
   return l ? (strings.chapters[l.chapter] ?? '') : '';
+}
+
+/** Something locked in the side column: the level that opens it, and its name. */
+export interface Locked {
+  after: string;
+  name: string;
+}
+
+/**
+ * One line instead of a row per locked item: what the next chapter to finish opens.
+ * Locked rows are not shown, so a new player sees only what they can play.
+ */
+export function NextUnlock({ locked, testid }: { locked: readonly Locked[]; testid: string }) {
+  if (locked.length === 0) return null;
+  const order = (l: Locked) => LEVELS.findIndex((x) => x.id === l.after);
+  const first = locked.reduce((a, b) => (order(b) < order(a) ? b : a));
+  const names = locked.filter((l) => chapterName(l.after) === chapterName(first.after)).map((l) => l.name);
+  return (
+    <p className="small dim" data-testid={testid}>
+      {t.opensAfter(chapterName(first.after), names)}
+    </p>
+  );
 }
 
 /** Main levels the player may open (for review practice). */
@@ -80,6 +102,7 @@ export function ContinueBar({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>
 /** The daily shortest: one puzzle, the proven shortest shown up front. */
 function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'onPlay'>) {
   const open = !!save.best[GOLF_AFTER];
+  if (!open) return null;
   const level = golfForDate(today);
   const { best, tries } = golfResult(save, today);
   const shortest = level.best.keys.length;
@@ -88,14 +111,13 @@ function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'on
       <button
         type="button"
         className="row-btn"
-        disabled={!open}
         onClick={() => onPlay(level.id, { kind: 'golf', date: today })}
         data-testid="golf"
         data-level={level.id}
       >
         <span>{t.golf}</span>
         <span className="row-sub">
-          {!open ? t.dailyLocked(chapterName(GOLF_AFTER)) : best ? t.golfDone(best.totalKeys, shortest, tries) : t.golfOpen(shortest)}
+          {best ? t.golfDone(best.totalKeys, shortest, tries) : t.golfOpen(shortest)}
         </span>
       </button>
     </li>
@@ -107,26 +129,35 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
   const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
+  const tiers = (['beginner', 'advanced'] as const).map((tier) => {
+    const level = dailyPuzzle(POOLS[tier], tier, today);
+    return { tier, level, open: extraOpen(level, save) };
+  });
+  const anyDaily = tiers.some((d) => d.open);
+  const locked: Locked[] = [
+    ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
+    ...(save.best[GOLF_AFTER] ? [] : [{ after: GOLF_AFTER, name: t.golf }]),
+  ];
   return (
     <>
       <section className="side-panel" aria-labelledby="today-h" data-testid="today">
         <h2 id="today-h" className="side-title">
           {t.today}
-          <span className="side-note" data-testid="next-daily" title={t.todayHelp}>
-            {t.nextIn(wait.h, wait.m)}
-          </span>
+          {anyDaily && (
+            <span className="side-note" data-testid="next-daily" title={t.todayHelp}>
+              {t.nextIn(wait.h, wait.m)}
+            </span>
+          )}
         </h2>
         <ul className="rows">
-          {(['beginner', 'advanced'] as const).map((tier) => {
-            const level = dailyPuzzle(POOLS[tier], tier, today);
-            const open = extraOpen(level, save);
+          {tiers.map(({ tier, level, open }) => {
+            if (!open) return null;
             const done = dailyResult(save, today, tier);
             return (
               <li key={tier}>
                 <button
                   type="button"
                   className="row-btn"
-                  disabled={!open}
                   onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
                   data-testid={`daily-${tier}`}
                   data-level={level.id}
@@ -135,7 +166,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                     {t.tier[tier]}: {loc(level.title)}
                   </span>
                   <span className="row-sub">
-                    {!open ? t.dailyLocked(chapterName(level.unlockAfter)) : done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen}
+                    {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen}
                   </span>
                 </button>
               </li>
@@ -143,47 +174,50 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
           })}
           <GolfRow save={save} today={today} onPlay={onPlay} />
         </ul>
+        <NextUnlock locked={locked} testid="today-next" />
         {counts.week > 0 && (
           <p className="small dim" data-testid="daily-counts">
             {t.dailyCounts(counts.week, counts.run)}
           </p>
         )}
-        <details className="earlier" data-testid="earlier">
-          <summary>{t.earlier}</summary>
-          <p className="dim small">{t.earlierHelp}</p>
-          <table className="earlier-table">
-            <tbody>
-              {replayDates(today).map((date) => (
-                <tr key={date}>
-                  <th scope="row" className="dim small">
-                    {date}
-                  </th>
-                  {(['beginner', 'advanced'] as const).map((tier) => {
-                    const level = dailyPuzzle(POOLS[tier], tier, date);
-                    const open = extraOpen(level, save);
-                    const done = dailyResult(save, date, tier);
-                    return (
-                      <td key={tier}>
-                        <button
-                          type="button"
-                          className="btn btn-quiet earlier-btn"
-                          disabled={!open}
-                          onClick={() => onPlay(level.id, { kind: 'daily', date, tier })}
-                          data-testid={`earlier-${date}-${tier}`}
-                          data-level={level.id}
-                          title={open ? undefined : t.dailyLocked(chapterName(level.unlockAfter))}
-                        >
-                          {t.tier[tier]}: {loc(level.title)}
-                          <span className="level-keys">{!open ? t.lockedShort : done ? `✓ ${t.dailyPastDone(done.stars, done.totalKeys)}` : t.dailyPastOpen}</span>
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
+        {anyDaily && (
+          <details className="earlier" data-testid="earlier">
+            <summary>{t.earlier}</summary>
+            <p className="dim small">{t.earlierHelp}</p>
+            <table className="earlier-table">
+              <tbody>
+                {replayDates(today).map((date) => (
+                  <tr key={date}>
+                    <th scope="row" className="dim small">
+                      {date}
+                    </th>
+                    {(['beginner', 'advanced'] as const).map((tier) => {
+                      const level = dailyPuzzle(POOLS[tier], tier, date);
+                      const open = extraOpen(level, save);
+                      const done = dailyResult(save, date, tier);
+                      return (
+                        <td key={tier}>
+                          <button
+                            type="button"
+                            className="btn btn-quiet earlier-btn"
+                            disabled={!open}
+                            onClick={() => onPlay(level.id, { kind: 'daily', date, tier })}
+                            data-testid={`earlier-${date}-${tier}`}
+                            data-level={level.id}
+                            title={open ? undefined : t.dailyLocked(chapterName(level.unlockAfter))}
+                          >
+                            {t.tier[tier]}: {loc(level.title)}
+                            <span className="level-keys">{!open ? t.lockedShort : done ? `✓ ${t.dailyPastDone(done.stars, done.totalKeys)}` : t.dailyPastOpen}</span>
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
 
         {queue.length > 0 && (
           <div className="side-part" data-testid="review">

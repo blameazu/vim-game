@@ -81,6 +81,8 @@ export const en = {
     dailyDone: (stars: number, keys: number) => `✓ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
     dailyOpen: 'Not played yet',
     golf: 'Daily shortest',
+    dailyName: (tier: 'beginner' | 'advanced'): string => (tier === 'beginner' ? 'beginner daily puzzle' : 'advanced daily puzzle'),
+    opensAfter: (chapter: string, names: readonly string[]) => `Finish "${chapter}" to open: ${names.join(', ')}`,
     golfOpen: (shortest: number) => `Shortest: ${keysText(shortest)}`,
     golfDone: (keys: number, shortest: number, tries: number) =>
       `${keys <= shortest ? '✓ ' : ''}Best ${keysText(keys)} of ${shortest} · ${tries} ${tries === 1 ? 'try' : 'tries'}`,
@@ -230,7 +232,6 @@ export const en = {
     heading: 'Kata',
     help: 'Four random targets; match the shortest path. The first 3 rounds a day give 10 XP.',
     sets: { lines: 'Words and lines', finds: 'Precise jumps', jumps: 'Big jumps' } as Record<string, string>,
-    locked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
     start: 'Start',
     today: (n: number, max: number) => `${n}/${max} today`,
     next: 'Next kata (Enter)',
@@ -282,7 +283,6 @@ export const en = {
   sandbox: {
     heading: 'Free practice',
     help: 'Every command you know, no goal',
-    locked: 'Finish the first level to open this.',
     title: 'Free practice',
     intro: [
       'Try anything you have learned on this text. There is no goal and no score, and nothing is saved.',
@@ -392,6 +392,7 @@ export const en = {
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
+    typeInNormal: (key: string, insert: string) => `You are in Normal mode, where ${k(key)} is a command, not a letter. To type, press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
     modified: 'Shortcut keys are not used in this game.',
@@ -433,13 +434,13 @@ export const en = {
     tip(tip: CoachTip): string {
       switch (tip.kind) {
         case 'beat':
-          if (tip.isShortest) return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. That is the shortest possible with these commands!`;
-          if (tip.newBest) return `New best known! You found a ${tip.player}-key path, shorter than any we knew.`;
-          return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. Nice find!`;
+          if (tip.isShortest) return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. No path with these commands is shorter.`;
+          if (tip.newBest) return `New best known: your ${tip.player}-key path is shorter than any we knew.`;
+          return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}.`;
         case 'matched':
           return tip.isShortest
-            ? `Perfect! You matched the recommended path in ${keysText(tip.player)}, and no path is shorter.`
-            : `Great! You matched the recommended path in ${keysText(tip.player)}.`;
+            ? `${keysText(tip.player)}, the same as the recommended path. No path is shorter.`
+            : `${keysText(tip.player)}, the same as the recommended path.`;
         case 'segment': {
           const better = `${k(tip.betterKeys)} gets there in ${keysText(tip.betterKeys.length)}.`;
           if (tip.pattern === 'repeat' && tip.repeatKey)

@@ -125,9 +125,10 @@ test('daily puzzles open after their chapter; the result can be shared without t
   // Finished up to chapter 2's last level: beginner opens, advanced stays locked.
   await unlockLevels(page, LEVELS.findIndex((l) => l.id === 'move-mix') + 1);
   await page.goto('/');
-  await expect(page.getByTestId('next-daily')).toBeVisible();
-  await expect(page.getByTestId('daily-advanced')).toBeDisabled();
-  await expect(page.getByTestId('daily-advanced')).toContainText('Verbs + motions');
+  await expect(page.getByTestId('next-daily')).toHaveText('new in 12h 0m');
+  await expect(page.getByTestId('daily-advanced')).toHaveCount(0);
+  await expect(page.getByTestId('today-next')).toContainText('Big jumps');
+  await expect(page.getByTestId('today-next')).toContainText('Daily shortest');
   await expect(page.getByTestId('level-task-json')).toBeDisabled();
   await page.screenshot({ path: 'test-results/home.png', fullPage: true });
 
@@ -279,7 +280,8 @@ test('home offers to start or continue the main path and counts down to the next
   await atDate(page, BASE_DATE);
   await page.goto('/');
   await expect(page.getByTestId('continue')).toHaveText(`Start: 1. ${LEVELS[0]!.title.en}`);
-  await expect(page.getByTestId('next-daily')).toHaveText('new in 12h 0m');
+  // No countdown before any daily puzzle is open.
+  await expect(page.getByTestId('next-daily')).toHaveCount(0);
   await page.evaluate(() => localStorage.clear());
   await unlockLevels(page, 3);
   await page.reload();

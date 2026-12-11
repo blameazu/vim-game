@@ -80,6 +80,8 @@ export const zhTW: Strings = {
     dailyDone: (stars: number, keys: number) => `✓ ${starText(stars)} ${keysText(keys)}`,
     dailyOpen: '還沒玩',
     golf: '每日最短',
+    dailyName: (tier: 'beginner' | 'advanced') => (tier === 'beginner' ? '初學每日題' : '進階每日題'),
+    opensAfter: (chapter: string, names: readonly string[]) => `完成「${chapter}」後開放：${names.join('、')}`,
     golfOpen: (shortest: number) => `最短 ${keysText(shortest)}`,
     golfDone: (keys: number, shortest: number, tries: number) =>
       `${keys <= shortest ? '✓ ' : ''}最佳 ${keysText(keys)}／最短 ${shortest} · 試了 ${tries} 次`,
@@ -229,7 +231,6 @@ export const zhTW: Strings = {
     heading: '型',
     help: '四個隨機目標，追上最短走法。每天前 3 回合各 10 XP。',
     sets: { lines: '字與行', finds: '精準跳躍', jumps: '大範圍跳躍' } as Record<string, string>,
-    locked: (chapter: string) => `完成「${chapter}」這一章後開放。`,
     start: '開始',
     today: (n: number, max: number) => `今天 ${n}/${max}`,
     next: '下一個型（Enter）',
@@ -281,7 +282,6 @@ export const zhTW: Strings = {
   sandbox: {
     heading: '自由練習',
     help: '用學過的指令隨意編輯，沒有目標',
-    locked: '完成第一關後開放。',
     title: '自由練習',
     intro: [
       '用這段文字試試你學過的任何指令。沒有目標、不計分，也不會存紀錄。',
@@ -391,6 +391,7 @@ export const zhTW: Strings = {
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `這裡不用 ${k(cmd)}。試試 ${allowed.map((a) => k(a)).join(' ')}。` : `這裡不用 ${k(cmd)}。`,
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
+    typeInNormal: (key: string, insert: string) => `現在是 Normal 模式，${k(key)} 是指令，不是字母。要打字，先按 ${k(insert)}。`,
     wqNotYet: '還不行：文字和目標不一樣。改好後再 :wq 一次。',
     arrows: '這裡不能用方向鍵，請用 h j k l。',
     modified: '這個遊戲不用快捷鍵。',
@@ -432,13 +433,13 @@ export const zhTW: Strings = {
     tip(tip) {
       switch (tip.kind) {
         case 'beat':
-          if (tip.isShortest) return `你比推薦解更短：${tip.player} 鍵，推薦解是 ${tip.recommended} 鍵。這是用這些指令能做到的最短走法！`;
-          if (tip.newBest) return `新的已知最佳！你找到 ${tip.player} 鍵的走法，比我們知道的都短。`;
-          return `你比推薦解更短：${tip.player} 鍵，推薦解是 ${tip.recommended} 鍵。很厲害！`;
+          if (tip.isShortest) return `你比推薦解更短：${tip.player} 鍵，推薦解是 ${tip.recommended} 鍵。用這些指令沒有更短的走法。`;
+          if (tip.newBest) return `新的已知最佳：你的 ${tip.player} 鍵走法比我們知道的都短。`;
+          return `你比推薦解更短：${tip.player} 鍵，推薦解是 ${tip.recommended} 鍵。`;
         case 'matched':
           return tip.isShortest
-            ? `完美！你用 ${keysText(tip.player)}，和推薦解一樣，而且沒有更短的走法。`
-            : `很好！你用 ${keysText(tip.player)}，和推薦解一樣。`;
+            ? `${keysText(tip.player)}，和推薦解一樣，沒有更短的走法。`
+            : `${keysText(tip.player)}，和推薦解一樣。`;
         case 'segment': {
           const better = `${k(tip.betterKeys)} 只要 ${keysText(tip.betterKeys.length)}。`;
           if (tip.pattern === 'repeat' && tip.repeatKey)

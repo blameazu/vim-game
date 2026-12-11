@@ -43,6 +43,9 @@ const FINISH_DELAY_MS = 600;
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
 
+/** Commands that start typing, in the order to suggest them. */
+const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
+
 export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
@@ -155,6 +158,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           const prompt = m === 'prompt' ? engine.prompt() ?? undefined : undefined;
           const r = gate.feed(c.key, m, engine.idle(), prompt);
           if (!r.ok) {
+            // The most common first mistake: typing text in Normal mode. Say how to start typing.
+            const insert = INSERT_KEYS.find((k) => level.allowed.includes(k));
+            if (level.kind === 'edit' && m === 'normal' && engine.idle() && insert && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown'))
+              return block(t.typeInNormal(c.key, insert));
             if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
             if (r.reason === 'exNotAllowed') return block(t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':'))));
             if (r.reason === 'insertKey') return block(t.insertKey);

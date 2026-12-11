@@ -5,9 +5,18 @@ import { SANDBOX_TEXTS } from '../src/levels/sandbox';
 const editorText = (page: import('@playwright/test').Page) =>
   page.locator('.cm-line').evaluateAll((ls) => ls.map((l) => l.textContent ?? ''));
 
-test('free practice is closed for a new player', async ({ page }) => {
+test('a new player sees only what they can play: no practice panel, no locked rows', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('sandbox-open')).toBeDisabled();
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await expect(page.getByTestId('sandbox-open')).toHaveCount(0);
+  await expect(page.getByTestId('kata')).toHaveCount(0);
+  await expect(page.getByTestId('daily-beginner')).toHaveCount(0);
+  await expect(page.getByTestId('golf')).toHaveCount(0);
+  await expect(page.getByTestId('earlier')).toHaveCount(0);
+  await expect(page.getByTestId('next-daily')).toHaveCount(0);
+  // One line says what the next chapter opens.
+  await expect(page.getByTestId('today-next')).toHaveText('Finish "Words and lines" to open: beginner daily puzzle');
+  await page.screenshot({ path: 'test-results/home-new-player.png', fullPage: true });
 });
 
 test('free practice: learned commands only, no goal, no hints, nothing saved', async ({ page }) => {

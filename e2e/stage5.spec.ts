@@ -238,8 +238,9 @@ test('kata sets open with their chapters', async ({ page }) => {
   await seed_(page, { version: 4, records: [], best, personalBest: {}, review: {}, growth: {} });
   await page.goto('/');
   await expect(page.getByTestId('kata-lines')).toBeEnabled();
-  await expect(page.getByTestId('kata-finds')).toBeDisabled();
-  await expect(page.getByTestId('kata-jumps')).toBeDisabled();
+  await expect(page.getByTestId('kata-finds')).toHaveCount(0);
+  await expect(page.getByTestId('kata-jumps')).toHaveCount(0);
+  await expect(page.getByTestId('kata-next')).toHaveText('Finish "Precise jumps" to open: Kata: Precise jumps');
 });
 
 // The ghost: the best finish, shown at the same key count when replaying a level.

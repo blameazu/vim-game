@@ -86,10 +86,11 @@ test('daily shortest opens after chapter 4; other days are closed', async ({ pag
   const after = LEVELS.findIndex((l) => l.id === 'jump-challenge');
   await seed_(page, levelsDone(after));
   await page.goto('/');
-  await expect(page.getByTestId('golf')).toBeDisabled();
+  await expect(page.getByTestId('golf')).toHaveCount(0);
+  await expect(page.getByTestId('today-next')).toContainText('Daily shortest');
   await page.goto(`/shortest/${TODAY}`);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId('golf')).toBeVisible();
+  await expect(page.getByTestId('today-next')).toBeVisible();
 });
 
 test('daily shortest: an old day redirects home', async ({ page }) => {

@@ -219,3 +219,63 @@ describe('coach', () => {
     );
   });
 });
+
+describe('coach habits from stage 21', () => {
+  // These habits read only the keys, so the frames can stay plain.
+  function runKeys(l: Level, player: string, learned: ReadonlySet<string> = learnedFor(l), topic?: ReadonlySet<string>) {
+    const keys = parseKeys(player);
+    const frames: Frame[] = [...keys, ''].map(() => ({ text: l.text, cursor: { line: 0, ch: 0 }, mode: 'normal' as const }));
+    return coach({
+      level: l,
+      learned,
+      player: { keys, frames },
+      better: { keys: l.recommended.keys, frames: [...l.recommended.keys, ''].map(() => frames[0]!) },
+      bestLength: l.best.keys.length,
+      bestProven: false,
+      ...(topic ? { topic } : {}),
+    });
+  }
+
+  it('spots delete then type and suggests c + the same motion', () => {
+    const r = runKeys(byId('op-change'), 'wdwicolor<Space><Esc>frdwiblue<Esc>');
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'deleteThenType', count: 2, suggestion: ['c', 'w'], playerKeys: ['d', 'w', 'i'] });
+    expect(r.playerRange).toEqual({ from: 1, to: 4 });
+    expect(en.coach.tip(r.tip)).toBe('You deleted and then started typing with `dwi`. `cw` does both in 2 keys. You did this 2 times.');
+  });
+
+  it('turns x then i into s, dd then O into cc, D then a into C', () => {
+    const xs = runKeys(byId('tool-x-s'), 'f)XjFnxitotal<Esc>');
+    expect(xs.tip).toMatchObject({ habit: 'deleteThenType', suggestion: ['s'], playerKeys: ['x', 'i'] });
+    const cc = [...LEVELS].reverse().find((l) => l.allowed.includes('cc') && l.allowed.includes('dd') && l.allowed.includes('O') && l.allowed.includes('C') && l.allowed.includes('D'))!;
+    expect(runKeys(cc, 'hlhlhlhlhlhlhlhlhlhlddOnew<Esc>', learnedFor(cc), new Set()).tip).toMatchObject({ habit: 'deleteThenType', suggestion: ['c', 'c'] });
+    expect(runKeys(cc, 'hlhlhlhlhlhlhlhlhlhlDanew<Esc>', learnedFor(cc), new Set()).tip).toMatchObject({ habit: 'deleteThenType', suggestion: ['C'] });
+  });
+
+  it('does not suggest a command the player has not learned, or when typing does not follow at once', () => {
+    const l = byId('op-change');
+    const noC = new Set([...learnedFor(l)].filter((c) => c !== 'c'));
+    expect(runKeys(l, 'wdwicolor<Space><Esc>frdwiblue<Esc>', noC).tip).not.toMatchObject({ habit: 'deleteThenType' });
+    expect(runKeys(l, 'wdwlicolor<Esc>').tip).not.toMatchObject({ habit: 'deleteThenType' });
+  });
+
+  it('spots the same change typed twice and suggests .', () => {
+    const l = byId('dot-change');
+    const r = runKeys(l, 'cwtotal<Esc>jcwtotal<Esc>0cwtotal<Esc>');
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'repeatChange', count: 3, suggestion: ['.'], playerKeys: parseKeys('cwtotal<Esc>') });
+    expect(r.playerRange).toEqual({ from: 9, to: 26 });
+    expect(en.coach.tip(r.tip)).toContain('After the first one, `.` repeats it in 1 key.');
+  });
+
+  it('does not call different changes, an undo in between, or changes without . learned a repeat', () => {
+    const l = byId('dot-change');
+    expect(runKeys(l, 'cwtotal<Esc>jcwsum<Esc>').tip).not.toMatchObject({ habit: 'repeatChange' });
+    expect(runKeys(l, 'cwtotal<Esc>ucwtotal<Esc>').tip).not.toMatchObject({ habit: 'repeatChange' });
+    const noDot = new Set([...learnedFor(l)].filter((c) => c !== '.'));
+    expect(runKeys(l, 'cwtotal<Esc>jcwtotal<Esc>', noDot).tip).not.toMatchObject({ habit: 'repeatChange' });
+  });
+
+  it('explains paths with the new moves', () => {
+    const fine = byId('move-ge');
+    expect(run(fine, 'hhhhhhhhhhhhhhh').tip.kind).not.toBe('matched');
+  });
+});

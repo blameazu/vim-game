@@ -437,3 +437,14 @@ test('cgn then . changes each match in turn; a slower path gets a coach tip nami
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('coach-why')).toContainText('gn');
 });
+
+test('deleting and then typing gets a coach tip for c + motion', async ({ page }) => {
+  const level = LEVELS[idx('op-change')]!;
+  await unlockLevels(page, idx('op-change'));
+  await openLevel(page, level.id);
+  await pressKeys(page, ['w', 'd', 'w', 'i', ...'color', '<Space>', '<Esc>', 'f', 'r', 'd', 'w', 'i', ...'blue', '<Esc>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('coach-tip')).toContainText('You deleted and then started typing with dwi');
+  await expect(page.getByTestId('coach-tip')).toContainText('You did this 2 times.');
+  await page.screenshot({ path: 'test-results/coach-delete-then-type.png', fullPage: true });
+});

@@ -472,6 +472,11 @@ export const en = {
         }
         case 'habit': {
           if (tip.habit === 'insertBackspace') return `You pressed Backspace ${tip.count} times in Insert mode.`;
+          const again = tip.count > 1 ? ` You did this ${tip.count} times.` : '';
+          if (tip.habit === 'deleteThenType' && tip.suggestion && tip.playerKeys)
+            return `You deleted and then started typing with ${k(tip.playerKeys)}. ${k(tip.suggestion)} does both in ${keysText(tip.suggestion.length)}.${again}`;
+          if (tip.habit === 'repeatChange' && tip.playerKeys)
+            return `You typed the same change (${k(tip.playerKeys)}, ${keysText(tip.playerKeys.length)}) ${tip.count} times in a row. After the first one, ${k('.')} repeats it in 1 key.`;
           const did = `You pressed ${k(tip.key)} ${tip.count} times in a row.`;
           if (!tip.suggestion) return `${did} That deletes one letter at a time.`;
           const verb = tip.habit === 'repeatX' ? 'deletes the same text in' : 'gets there in';
@@ -624,6 +629,10 @@ export const en = {
       dInstead: 'In Normal mode, `d` with a motion deletes a lot at once.',
       xInstead: 'Press Esc first: in Normal mode, `x` deletes without leaving Insert mode habits behind.',
       oneByOne: 'Each `x` deletes one letter. Look for a command that removes the whole piece.',
+      ge: '`ge` goes back to the end of the previous word in one move.',
+      lineStart: '`+` and `-` go to the first letter of the next or previous line, whatever the indent.',
+      column: 'A number and `|` goes straight to that column of the line.',
+      deleteThenType: '`c` with a motion, `s`, `cc` and `C` delete and start typing at once, so no `i` is needed after.',
     } satisfies Record<WhyCode, string>,
   },
 };

@@ -8,9 +8,10 @@ import { missedCommands, splitCommands } from './commands';
 export type WhyCode =
   | 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'caret' | 'sticky' | 'wrapW' | 'direct'
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
-  | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne';
+  | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
+  | 'ge' | 'lineStart' | 'column' | 'deleteThenType';
 
-export type Habit = 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace';
+export type Habit = 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange';
 
 export type CoachTip =
   | { kind: 'beat'; player: number; recommended: number; isShortest: boolean; newBest: boolean }
@@ -28,7 +29,17 @@ export type CoachTip =
       /** Commands in the better keys that the player never used in this attempt. */
       missed: string[];
     }
-  | { kind: 'habit'; habit: Habit; key: Key; count: number; suggestion?: Key[]; why: WhyCode; missed: string[] }
+  | {
+      kind: 'habit';
+      habit: Habit;
+      key: Key;
+      count: number;
+      suggestion?: Key[];
+      /** The player's keys the tip is about (deleteThenType, repeatChange). */
+      playerKeys?: Key[];
+      why: WhyCode;
+      missed: string[];
+    }
   | { kind: 'compare'; player: number; recommended: number; betterKeys: Key[]; missed: string[] };
 
 export interface KeyRange {
@@ -96,7 +107,10 @@ function runs(keys: readonly Key[], pred: (k: Key, i: number) => boolean): { key
   return out;
 }
 
-const MOTION_NAMES: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', 'f', 'F', 't', 'T', ';', ',', 'n'];
+const MOTION_NAMES: readonly MotionName[] = [
+  'h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', 'f', 'F', 't', 'T', ';', ',', 'n',
+  'ge', 'gE', '+', '-', '_', '|',
+];
 
 /** Explain a key sequence by its most useful command. */
 export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], offset = 0, prevKey?: Key): WhyCode {
@@ -120,6 +134,8 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has(';') || has(',')) return 'repeatFind';
   if (has('f') || has('F')) return 'find';
   if (has('t') || has('T')) return 'till';
+  if (has('|')) return 'column';
+  if (/g[eE]/.test(joined)) return 'ge';
   if (keys.some((k) => /^[1-9]$/.test(k))) return 'count';
   const jk = keys.findIndex((k) => k === 'j' || k === 'k');
   if (jk !== -1 && (keys.slice(0, jk).includes('$') || (jk === 0 && prevKey === '$'))) return 'sticky';
@@ -133,6 +149,7 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has('$')) return 'dollar';
   if (has('0')) return 'zero';
   if (has('^')) return 'caret';
+  if (has('+') || has('-') || has('_')) return 'lineStart';
   if (has('e')) return 'e';
   if (has('w')) return 'w';
   if (has('b')) return 'b';
@@ -253,6 +270,116 @@ function habitCandidates(input: CoachInput): Candidate[] {
       report: { tip: { kind: 'habit', habit: 'insertBackspace', key: '<BS>', count: n, why, missed: [] }, playerRange: { from: r.from, to: r.to } },
     });
   }
+  out.push(...deleteThenType(input), ...repeatedChanges(input));
+  return out;
+}
+
+/** Keys that start typing; the change they begin runs to the next Esc. */
+const TYPES = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc', 'c']);
+/** Commands that change the text (u included: it breaks a run of equal changes). */
+const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u']);
+
+/**
+ * Deleting and then starting to type at once: c + motion (or s, cc, C) does both.
+ * dw i -> cw, x i -> s, dd O -> cc, D a -> C.
+ */
+function deleteThenType(input: CoachInput): Candidate[] {
+  const { player, learned } = input;
+  const keys = player.keys;
+  const uses = splitCommands(keys);
+  const found: { from: number; to: number; suggestion: Key[]; name: string }[] = [];
+  for (let u = 0; u + 1 < uses.length; u++) {
+    const a = uses[u]!;
+    const b = uses[u + 1]!;
+    if (b.from !== a.to || b.parts.length !== 1) continue;
+    const entry = b.parts[0]!;
+    const del = keys.slice(a.from, a.to);
+    const ops = a.parts.filter((p) => p !== 'count');
+    let suggestion: Key[] | null = null;
+    let name = '';
+    if (ops[0] === 'd' && ops.length === 2 && entry === 'i') {
+      const at = del.indexOf('d');
+      suggestion = [...del.slice(0, at), 'c', ...del.slice(at + 1)];
+      name = 'c';
+    } else if (ops.length === 1 && ops[0] === 'x' && entry === 'i') {
+      suggestion = del.map((k) => (k === 'x' ? 's' : k));
+      name = 's';
+    } else if (ops.length === 1 && ops[0] === 'dd' && entry === 'O') {
+      suggestion = [...del.slice(0, -2), 'c', 'c'];
+      name = 'cc';
+    } else if (ops.length === 1 && ops[0] === 'D' && (entry === 'a' || entry === 'A') && del.length === 1) {
+      suggestion = ['C'];
+      name = 'C';
+    }
+    if (suggestion && learned.has(name)) found.push({ from: a.from, to: b.to, suggestion, name });
+  }
+  const first = found[0];
+  if (!first) return [];
+  return [
+    {
+      saving: found.length,
+      report: {
+        tip: {
+          kind: 'habit',
+          habit: 'deleteThenType',
+          key: keys[first.to - 1]!,
+          count: found.length,
+          suggestion: first.suggestion,
+          playerKeys: keys.slice(first.from, first.to),
+          why: 'deleteThenType',
+          missed: missedCommands(keys, first.suggestion),
+        },
+        playerRange: { from: first.from, to: first.to },
+      },
+    },
+  ];
+}
+
+/** The same change typed out again right after itself, when `.` would repeat it. */
+function repeatedChanges(input: CoachInput): Candidate[] {
+  const { player, learned } = input;
+  if (!learned.has('.')) return [];
+  const keys = player.keys;
+  const changes: { from: number; to: number; text: string }[] = [];
+  for (const use of splitCommands(keys)) {
+    if (!use.parts.some((p) => CHANGES.has(p)) || use.parts.includes('.')) continue;
+    let to = use.to;
+    if (use.parts.some((p) => TYPES.has(p))) {
+      const esc = keys.indexOf('<Esc>', use.to);
+      if (esc < 0) continue;
+      to = esc + 1;
+    }
+    const slice = keys.slice(use.from, to);
+    changes.push({ from: use.from, to, text: use.parts.includes('u') ? '' : slice.join('\u0000') });
+  }
+  const out: Candidate[] = [];
+  for (let i = 0; i < changes.length; ) {
+    let j = i + 1;
+    while (j < changes.length && changes[i]!.text !== '' && changes[j]!.text === changes[i]!.text) j++;
+    const n = j - i;
+    const len = changes[i]!.to - changes[i]!.from;
+    const saving = (n - 1) * (len - 1);
+    if (n >= 2 && saving >= 2) {
+      const c = changes[i]!;
+      out.push({
+        saving,
+        report: {
+          tip: {
+            kind: 'habit',
+            habit: 'repeatChange',
+            key: keys[c.from]!,
+            count: n,
+            suggestion: ['.'],
+            playerKeys: keys.slice(c.from, c.to),
+            why: 'dot',
+            missed: missedCommands(keys, ['.']),
+          },
+          playerRange: { from: changes[i + 1]!.from, to: changes[j - 1]!.to },
+        },
+      });
+    }
+    i = j;
+  }
   return out;
 }
 
@@ -332,7 +459,10 @@ export function coach(input: CoachInput): CoachReport {
   // Teach what the level is about: skip tips whose missed commands are all outside the
   // recommended path (9x when the level teaches c). The whole-path comparison remains.
   const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
+  // Delete-then-type and repeated changes are about the player's own keys, so they always apply.
   const candidates = all.filter((c) => {
+    const t = c.report.tip;
+    if (t.kind === 'habit' && (t.habit === 'deleteThenType' || t.habit === 'repeatChange')) return true;
     const missed = 'missed' in c.report.tip ? c.report.tip.missed : [];
     return missed.length === 0 || missed.some((m) => own.has(m));
   });

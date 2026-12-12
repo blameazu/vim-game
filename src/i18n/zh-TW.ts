@@ -471,6 +471,11 @@ export const zhTW: Strings = {
         }
         case 'habit': {
           if (tip.habit === 'insertBackspace') return `你在 Insert 模式按了 ${tip.count} 次 Backspace。`;
+          const again = tip.count > 1 ? `你這樣做了 ${tip.count} 次。` : '';
+          if (tip.habit === 'deleteThenType' && tip.suggestion && tip.playerKeys)
+            return `你用 ${k(tip.playerKeys)} 先刪掉再開始打字。${k(tip.suggestion)} 兩件事一起做，只要 ${keysText(tip.suggestion.length)}。${again}`;
+          if (tip.habit === 'repeatChange' && tip.playerKeys)
+            return `同一個修改（${k(tip.playerKeys)}，${keysText(tip.playerKeys.length)}）你連續打了 ${tip.count} 次。第一次之後，${k('.')} 一鍵就能重複。`;
           const did = `你連按了 ${tip.count} 次 ${k(tip.key)}。`;
           if (!tip.suggestion) return `${did}這樣一次只刪一個字母。`;
           const verb = tip.habit === 'repeatX' ? '刪掉同樣的文字只要' : '到同一個地方只要';
@@ -618,6 +623,10 @@ export const zhTW: Strings = {
       dInstead: '在 Normal 模式，`d` 加移動可以一次刪掉很多。',
       xInstead: '先按 Esc：在 Normal 模式用 `x` 刪除，不要停在 Insert 模式的習慣裡。',
       oneByOne: '每個 `x` 只刪一個字母。找找看能一次刪掉整塊的指令。',
+      ge: '`ge` 一步就回到前一個字的字尾。',
+      lineStart: '`+` 和 `-` 直接到下一行或上一行的第一個字母，不管縮排多少。',
+      column: '數字加 `|` 直接跳到這一行的那一欄。',
+      deleteThenType: '`c` 加移動、`s`、`cc` 和 `C` 刪掉後直接開始打字，之後不用再按 `i`。',
     },
   },
 };

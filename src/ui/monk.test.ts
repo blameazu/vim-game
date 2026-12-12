@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MONK_PALETTE, MONK_POSES, MONK_SIZE } from './Monk';
 import { EMBLEMS, EMBLEM_PALETTE, EMBLEM_SIZE } from './Emblem';
 import { LEVELS } from '../levels';
+import { BADGES, BADGE_SIZE, BELT_ART, beltStartRank } from './Badges';
+import { ACHIEVEMENTS } from '../core/achievements';
+import { BELTS, rankOf, xpForRank } from '../core/growth';
 
 describe('monk pixel art', () => {
   it('has the same size in every pose and only known colors', () => {
@@ -46,5 +49,28 @@ describe('chapter emblems', () => {
   it('draws every emblem differently', () => {
     const drawn = Object.values(EMBLEMS).map((rows) => rows.join('/'));
     expect(new Set(drawn).size).toBe(drawn.length);
+  });
+});
+
+describe('achievement badges and belts', () => {
+  it('has one 7x7 badge per achievement, in emblem colors only, all different', () => {
+    expect(Object.keys(BADGES).sort()).toEqual(ACHIEVEMENTS.map((x) => x.id).sort());
+    for (const [id, rows] of Object.entries(BADGES)) {
+      expect(rows.length, id).toBe(BADGE_SIZE);
+      for (const [y, row] of rows.entries()) {
+        expect(row.length, `${id} row ${y}`).toBe(BADGE_SIZE);
+        for (const c of row) expect(c === '.' || c in EMBLEM_PALETTE, `${id} row ${y}: ${c}`).toBe(true);
+      }
+    }
+    const drawn = Object.values(BADGES).map((rows) => rows.join('/'));
+    expect(new Set(drawn).size).toBe(drawn.length);
+  });
+
+  it('draws the belt with an outline and a fill, and starts a belt every two ranks', () => {
+    expect(new Set(BELT_ART.map((r) => r.length))).toEqual(new Set([BELT_ART[0]!.length]));
+    for (const row of BELT_ART) for (const c of row) expect('.ko'.includes(c), c).toBe(true);
+    expect(BELTS.map(beltStartRank)).toEqual([1, 3, 5, 7, 9, 11, 13, 15]);
+    // The start rank really gives that belt.
+    for (const b of BELTS) expect(rankOf(xpForRank(beltStartRank(b))).belt).toBe(b);
   });
 });

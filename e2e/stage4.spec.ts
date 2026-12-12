@@ -186,4 +186,8 @@ test('pure terminal mode hides all art and keeps rank and rewards', async ({ pag
   await page.goto('/profile');
   await expect(page.getByTestId('dojo')).toContainText('25 / 50 XP');
   await expect(page.getByTestId('monk')).toHaveCount(0);
+  // Badges and belts are art too; the text marks and belt names stay.
+  await expect(page.locator('svg.badge:visible, svg.belt-art:visible')).toHaveCount(0);
+  await expect(page.getByTestId('belt-path')).toContainText('white belt');
+  await expect(page.locator('.ach-mark:visible').first()).toBeVisible();
 });

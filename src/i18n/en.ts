@@ -168,6 +168,13 @@ export const en = {
       brown: 'brown belt',
       black: 'black belt',
     } as Record<string, string>,
+    beltPath: {
+      heading: 'Belt path',
+      from: (rank: number) => `from rank ${rank}`,
+      current: 'you are here',
+      reached: 'reached',
+      ahead: 'ahead',
+    },
     toNext: (into: number, span: number) => `${into} / ${span} XP to the next rank`,
     total: (n: number) => `${n} XP in all`,
     from: { levels: 'Levels', tasks: 'Real tasks', dailies: 'Daily puzzles', reviews: 'Review', quests: 'Weekly quests', kata: 'Kata' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,

@@ -167,6 +167,13 @@ export const zhTW: Strings = {
       brown: '棕帶',
       black: '黑帶',
     } as Record<string, string>,
+    beltPath: {
+      heading: '腰帶之路',
+      from: (rank: number) => `第 ${rank} 級起`,
+      current: '你在這裡',
+      reached: '已拿到',
+      ahead: '還沒拿到',
+    },
     toNext: (into: number, span: number) => `距離下一級：${into} / ${span} XP`,
     total: (n: number) => `總共 ${n} XP`,
     from: { levels: '關卡', tasks: '實際情境', dailies: '每日題', reviews: '複習', quests: '每週任務', kata: '型' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,

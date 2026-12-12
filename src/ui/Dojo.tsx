@@ -11,6 +11,7 @@ import { Monk } from './Monk';
 import { openLevels } from './Home';
 import { CodeText } from './CodeText';
 import { questText } from './WeekQuests';
+import { Badge, BeltPath } from './Badges';
 
 const t = strings.growth;
 const a = strings.achievements;
@@ -131,6 +132,8 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
         </div>
       </section>
 
+      <BeltPath belt={r.belt} text={{ ...t.beltPath, names: t.belts }} />
+
       <section className="block" aria-labelledby="ach-h" data-testid="achievements">
         <h2 id="ach-h" className="block-title">
           {a.heading} <span className="dim small">{a.count(save.growth.achieved.length, ACHIEVEMENTS.length)}</span>
@@ -144,6 +147,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
                 const [name, how] = a.list[x.id] ?? [x.id, ''];
                 return (
                   <li key={x.id} className={got ? 'ach got' : 'ach dim'} data-testid={`ach-${x.id}`} data-earned={got}>
+                    <Badge id={x.id} earned={got} />
                     <span aria-hidden="true" className="ach-mark">{got ? '✓' : '·'}</span> <strong>{name}</strong>
                     {!got && <span className="visually-hidden"> ({a.locked})</span>}
                     <span className="small ach-how">
@@ -236,7 +240,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
           const [name, how] = a.list[id] ?? [id, ''];
           return (
             <p key={id} className="achievement-new celebrate" data-testid="achievement-new">
-              <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
+              <Badge id={id} earned scale={3} /> <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
             </p>
           );
         })}

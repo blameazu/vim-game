@@ -65,7 +65,41 @@
     animation: none;
   }
 }
+/* Achievement badges replace the text mark; pure terminal mode shows the mark again. */
+.badge {
+  vertical-align: middle;
+  margin-right: var(--space-1);
+}
+.ach .ach-mark {
+  display: none;
+}
+html[data-terminal='true'] .ach .ach-mark {
+  display: inline;
+}
+/* The belt path: one belt per step, in a row that wraps. */
+.belt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+.belt-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.belt-current .belt-label {
+  color: var(--accent);
+  font-weight: 700;
+}
+.belt-ahead .belt-label {
+  color: var(--text-dim);
+}
 /* Pure terminal mode: text only. */
+html[data-terminal='true'] .badge,
+html[data-terminal='true'] .belt-art,
 html[data-terminal='true'] .emblem,
 html[data-terminal='true'] .companion,
 html[data-terminal='true'] .lead-monk {

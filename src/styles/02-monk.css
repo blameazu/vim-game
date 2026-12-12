@@ -23,14 +23,14 @@ html[data-cursor='ember'] {
 .monk[data-gi='gold'] { --gi: #c9a227; --gi-shade: #937519; }
 .monk[data-gi='ink'] { --gi: #3a3f48; --gi-shade: #24282e; }
 
-.monk[data-belt='white'] { --belt: #e8e8e8; }
-.monk[data-belt='yellow'] { --belt: #e8c547; }
-.monk[data-belt='orange'] { --belt: #e88a3c; }
-.monk[data-belt='green'] { --belt: #4caf50; }
-.monk[data-belt='blue'] { --belt: #3f7fd8; }
-.monk[data-belt='purple'] { --belt: #8e5bd0; }
-.monk[data-belt='brown'] { --belt: #8a5a2b; }
-.monk[data-belt='black'] { --belt: #15171b; }
+[data-belt='white'] { --belt: #e8e8e8; }
+[data-belt='yellow'] { --belt: #e8c547; }
+[data-belt='orange'] { --belt: #e88a3c; }
+[data-belt='green'] { --belt: #4caf50; }
+[data-belt='blue'] { --belt: #3f7fd8; }
+[data-belt='purple'] { --belt: #8e5bd0; }
+[data-belt='brown'] { --belt: #8a5a2b; }
+[data-belt='black'] { --belt: #15171b; }
 
 .monk {
   display: block;

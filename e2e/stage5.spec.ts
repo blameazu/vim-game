@@ -43,6 +43,7 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await playLevel(page, 0);
   await expect(page.getByTestId('achievement-new')).toHaveCount(2);
   await expect(page.getByTestId('achievement-new').first()).toContainText('First steps');
+  await expect(page.getByTestId('achievement-new').first().getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await page.getByRole('button', { name: /Levels/ }).click();
 
   await playLevel(page, 1);
@@ -66,6 +67,16 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await expect(page.getByTestId('ach-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('ach-editor')).toHaveAttribute('data-earned', 'false');
   await expect(page.getByTestId('achievements')).toContainText('3 of 24 earned');
+  // Each achievement has its pixel badge: earned ones in color, the rest as gray silhouettes.
+  await expect(page.getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
+  await expect(page.getByTestId('badge-editor')).toHaveAttribute('data-earned', 'false');
+  await expect(page.getByTestId('achievements').locator('svg.badge')).toHaveCount(24);
+  // The belt path: white is the current belt, the rest are ahead.
+  await expect(page.getByTestId('belt-white')).toHaveAttribute('data-state', 'current');
+  await expect(page.getByTestId('belt-white')).toContainText('you are here');
+  await expect(page.getByTestId('belt-black')).toContainText('from rank 15 · ahead');
+  await page.getByTestId('belt-path').screenshot({ path: 'test-results/belt-path.png' });
+  await page.getByTestId('achievements').screenshot({ path: 'test-results/badges.png' });
   await expect(page.getByTestId('xp-from').locator('div', { hasText: 'Weekly quests' })).toContainText('30');
   const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);

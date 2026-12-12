@@ -101,5 +101,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     environment: 'node',
+    // Solver and coach checks are CPU-bound and run in parallel; 5 s is too tight on a busy machine.
+    testTimeout: 60_000,
   },
 });

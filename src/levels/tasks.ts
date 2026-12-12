@@ -1,5 +1,8 @@
 import type { EditLevel } from '../core/types';
 import { ALL, OBJECTS, OPS, L, keys, known } from './helpers';
+import { CH11 } from './ch9-12-more';
+import { CH15 } from './ch15-16-new';
+import { CH18, CH20 } from './ch17-20-more';
 
 /** Real tasks: everyday edits, unlocked as the needed chapters are done. */
 
@@ -7,7 +10,7 @@ interface Task {
   id: string;
   title: string;
   story: string;
-  after: 'op-challenge' | 'obj-challenge' | 'dot-challenge';
+  after: keyof typeof SETS;
   text: string[];
   target: string[];
   rec: string;
@@ -15,11 +18,21 @@ interface Task {
   hints: [string, string];
 }
 
+/** What a chapter's challenge allows: tasks opened by it allow the same. */
+const challenge = (chapter: readonly EditLevel[] | readonly { chapter: number; allowed: readonly string[] }[]) => {
+  const last = chapter.at(-1)!;
+  return { chapter: last.chapter, allowed: last.allowed };
+};
+
 const SETS = {
   'op-challenge': { chapter: 6, allowed: OPS },
   'obj-challenge': { chapter: 7, allowed: OBJECTS },
   'dot-challenge': { chapter: 8, allowed: ALL },
-} as const;
+  'sub-challenge': challenge(CH11),
+  'indent-case-challenge': challenge(CH15),
+  'search-challenge': challenge(CH18),
+  'ex-challenge': challenge(CH20),
+};
 
 const task = (t: Task): EditLevel => ({
   kind: 'edit',
@@ -120,5 +133,37 @@ export const TASKS: readonly EditLevel[] = [
     target: ['print("start")', 'run()', 'print("middle")', 'run()', 'print("end")'],
     rec: 'ciwprint<Esc>jj0.jj0.', reason: 'ciw changes the name; 0 goes back to the line start so . can do it again.',
     hints: ['Change "log" three times.', '`ciw`, type `print`, Esc. Then `jj0.`.'],
+  }),
+  task({
+    id: 'task-log-level', title: 'Quieter logs', after: 'sub-challenge',
+    story: 'Too much DEBUG output. Change every DEBUG to INFO.',
+    text: ['log("DEBUG", "start")', 'if ok: log("DEBUG", "ok")', 'log("DEBUG", "done")', 'retry(log("DEBUG", "fail"))', 'log("DEBUG", "end")'],
+    target: ['log("INFO", "start")', 'if ok: log("INFO", "ok")', 'log("INFO", "done")', 'retry(log("INFO", "fail"))', 'log("INFO", "end")'],
+    rec: ':%s/DEBUG/INFO<CR>', reason: ':%s changes it on every line at once, wherever it is on the line.',
+    hints: ['Five lines, one DEBUG each, all in different places.', 'One `:%s` command does all five.'],
+  }),
+  task({
+    id: 'task-indent-body', title: 'Indent a function', after: 'indent-case-challenge',
+    story: 'The body of this function lost its indent. Indent its three lines, but not the call below.',
+    text: ['def greet(name):', 'msg = "hi " + name', 'print(msg)', 'return msg', '', 'greet("Ann")'],
+    target: ['def greet(name):', '  msg = "hi " + name', '  print(msg)', '  return msg', '', 'greet("Ann")'],
+    rec: 'j>2j', reason: '> works with a motion like d does: >2j indents this line and the two below.',
+    hints: ['Lines 2, 3 and 4 move right.', '`j`, then `>` and a motion that covers three lines.'],
+  }),
+  task({
+    id: 'task-rename-all', title: 'Rename everywhere', after: 'search-challenge',
+    story: 'tmp is a bad name. Rename every tmp to total. The cursor is on the first one.',
+    text: ['tmp = load()', 'tmp = clean(tmp)', 'save(tmp)'],
+    target: ['total = load()', 'total = clean(total)', 'save(total)'],
+    rec: '*cgntotal<Esc>...', reason: '* searches for the word, cgn changes the next match, and each . changes the next one after that.',
+    hints: ['Four tmp, two on the same line.', '`*`, then `cgn`, then `.`.'],
+  }),
+  task({
+    id: 'task-sort-deps', title: 'Sort the dependencies', after: 'ex-challenge',
+    story: 'Keep this dependency list in alphabetical order, so a reviewer can find a name.',
+    text: ['react', 'vite', 'codemirror', 'zod', 'axios', 'lodash'],
+    target: ['axios', 'codemirror', 'lodash', 'react', 'vite', 'zod'],
+    rec: ':sort<CR>', reason: ':sort orders every line of the file at once.',
+    hints: ['Six names, a to z.', 'One Ex command does it.'],
   }),
 ];

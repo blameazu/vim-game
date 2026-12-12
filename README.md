@@ -10,7 +10,7 @@ After each level, the path coach shows which keys were wasted, a better path, an
 - Daily challenge (beginner and advanced, the same for everyone each UTC day) with a shareable result
 - Daily shortest: one puzzle a day with a proven shortest path, unlimited tries, and a server-checked board
 - Review of commands you tend to leave out, with simple spaced repetition
-- 10 real tasks (fix JSON, rename a variable, sort imports, ...)
+- 14 real tasks (fix JSON, rename a variable, sort imports, quiet the logs with :s, ...)
 - Stats, settings and the account on one page (Me)
 - A Modal monk who grows with you: XP and rank from your plays, command mastery on a dojo map, cosmetic rewards, and a pure terminal mode
 - English and Traditional Chinese (follows the browser; switch under Me > Settings)

@@ -6,6 +6,8 @@
 
 ## 環境與工具
 
+- 單元測試（階段 25）：各關的求解檢查分成三個檔（`levels`、`levels-mid`、`levels-late`）平行跑，測試逾時調成 60 秒｜原本一個檔跑 69 秒，單一測試卡住 worker 太久，vitest 回報 `Timeout calling "onTaskUpdate"` 並以失敗結束；分開後全部約 45 秒。
+
 - Vite 6、Vitest 3、plugin-react 4｜本機 Node 20.12，Vite 8 需要 Node ≥ 20.19。
 - Playwright 最多 4 個 worker、單測 60 秒；CI 上 2 個 worker、重試 1 次｜8 個以上平行瀏覽器時，這台 Windows 機器關閉 context 會逾時。
 - 需要使用者決定的事集中在 `docs/questions.md`｜使用者要求自主工作，決策留到醒來再問。
@@ -64,6 +66,9 @@
 - 測試：每個移動關用只有 h j k l 的走法跑教練、每個編輯關用只會 h j k l x i 的走法在瀏覽器跑，都必須點出推薦解裡的指令｜防止教練回饋退步。
 
 ## 關卡內容
+
+- 後期章節的實際情境（階段 25）：4 題，在第 11、15、18、20 章挑戰關後開放，可用的指令和那一關一樣。推薦解和只用舊招的比較：改 log 等級 `:%s/DEBUG/INFO<CR>` 15 鍵，`/DE<CR>cwINFO<Esc>n.n.n.n.` 19 鍵；縮排 `j>2j` 4 鍵，`jI<Space><Space><Esc>j.j.` 9 鍵；改名 `*cgntotal<Esc>...` 13 鍵，`:%s/tmp/total/g<CR>` 16 鍵、`*Nciwtotal<Esc>n.n.n.` 17 鍵；排序 `:sort<CR>` 6 鍵，用 dd／p 要 20 鍵以上｜學到新招後有真實的地方用，而且新招真的比較省。
+- 每日題的範圍不變（初學到第 2 章、進階到第 6 章）｜每日題是給每個人同一題，範圍大了，還沒學到後面的玩家就做不了；後面的招放在實際情境和每日最短。
 
 - 關卡解鎖：第一關、自己完成過、或前一關完成過｜插入新章節後進度仍然有效。
 - `search` 與 `jump-challenge` 的推薦解比 best known 長，理由寫在 whyLonger｜數 30 個字不實際，推薦解教搜尋。

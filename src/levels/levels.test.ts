@@ -27,10 +27,10 @@ describe('level data', () => {
     }
   });
 
-  it('has 30 daily puzzles (15 beginner, 15 advanced) and 10 real tasks, all with unique ids', () => {
+  it('has 30 daily puzzles (15 beginner, 15 advanced) and 14 real tasks, all with unique ids', () => {
     expect(DAILY_BEGINNER).toHaveLength(15);
     expect(DAILY_ADVANCED).toHaveLength(15);
-    expect(TASKS).toHaveLength(10);
+    expect(TASKS).toHaveLength(14);
     expect(new Set(ALL_LEVELS.map((l) => l.id)).size).toBe(ALL_LEVELS.length);
   });
 
@@ -46,5 +46,6 @@ describe('level data', () => {
     for (const l of DAILY_ADVANCED) expect(l.unlockAfter).toBe('op-challenge');
   });
 
-  for (const level of LEVELS) checkLevel(level);
+  // The solver checks are split over three files (see levels-mid, levels-late) so they run in parallel.
+  for (const level of LEVELS.filter((l) => l.chapter <= 3)) checkLevel(level);
 });

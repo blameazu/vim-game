@@ -54,3 +54,70 @@ test('each tab of the player page', async ({ page }) => {
     await check(page, path);
   }
 });
+
+test('leaderboards: all levels and one level', async ({ page }) => {
+  // A board with a few players, so the table is there to check.
+  await page.route('http://api.test/leaderboard', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ total: LEVELS.length, rows: [{ username: 'ana', done: 40, furthest: LEVELS[39]!.id }, { username: 'bo', done: 3, furthest: LEVELS[2]!.id }], me: null }),
+    }),
+  );
+  await page.goto('/leaderboard');
+  await expect(page.getByTestId('leaderboard')).toBeVisible();
+  await check(page, 'leaderboard');
+  await page.goto(`/leaderboard/${LEVELS[0]!.id}`);
+  await expect(page.getByTestId('leaderboard')).toBeVisible();
+  await check(page, 'leaderboard (one level)');
+});
+
+test('free practice', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/practice/1');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await check(page, 'practice');
+});
+
+test('an edit level with the target differences, and its result with a habit tip', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await openLevel(page, 'op-change');
+  await pressKeys(page, ['w', 'd', 'w', 'i']);
+  await check(page, 'edit level (Insert mode)');
+  await pressKeys(page, [...'color', '<Space>', '<Esc>', 'f', 'r', 'd', 'w', 'i', ...'blue', '<Esc>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('coach-tip')).toContainText('dwi');
+  await check(page, 'edit result');
+});
+
+test('pure terminal mode: home and game', async ({ page }) => {
+  await unlockLevels(page, 20);
+  await page.goto('/profile/settings');
+  await page.getByTestId('terminal-mode').check();
+  await page.getByTestId('nav-select').click();
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await check(page, 'home (terminal)');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await check(page, 'game (terminal)');
+});
+
+test('Traditional Chinese: home and game', async ({ page }) => {
+  await unlockLevels(page, 20);
+  await page.goto('/profile/settings');
+  await page.getByTestId('language-zh-TW').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+  await page.getByTestId('nav-select').click();
+  await expect(page.getByTestId('continue')).toContainText('繼續');
+  await check(page, 'home (zh)');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await check(page, 'game (zh)');
+});
+
+test('home on a phone-sized screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await check(page, 'home (375 px)');
+});

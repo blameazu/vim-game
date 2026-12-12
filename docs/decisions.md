@@ -145,6 +145,8 @@
 
 ## 部署
 
+- 載入大小（階段 23，build 後量）：首頁第一次載入 JS 467 KB（gzip 約 149 KB，其中 React 約一半）、CSS 30 KB。上限 540 KB／36 KB，約多 15%，寫在 `e2e/offline.spec.ts`；超過時要嘛變小，要嘛有理由地調高。編輯器（404 KB）、遊戲和結果畫面、中文文字都只在需要時載入，測試也檢查這點｜之後加功能不會悄悄變慢。
+
 - 公開 repo `blameazu/vim-game`，GitHub Pages 用 Actions 部署；commit 作者信箱是 GitHub noreply｜免費 Pages 需要公開 repo；個人信箱不外流。
 - workflow 每次 push／PR 跑型別檢查、單元和 e2e，main 或 master 通過後才部署。
 - PWA：自寫的 Vite plugin 產生 `sw.js`，導覽 network-first，其餘 cache-first 並 `ignoreVary`；快取名含雜湊；service worker 和 manifest 跟著 `base`；進度只在 localStorage。

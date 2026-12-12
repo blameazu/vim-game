@@ -89,3 +89,30 @@ test('without a server address there is no leaderboard and no other players', as
   await expect(page.getByTestId('settings')).toBeVisible();
   await expect(page.getByTestId('account')).toHaveCount(0);
 });
+
+// Load size: what the home screen needs on a first visit, measured on the built game.
+// Budget: about 15% above today's size (docs/decisions.md), so growth is a choice, not an accident.
+const HOME_JS_BUDGET = 540_000;
+const HOME_CSS_BUDGET = 36_000;
+
+test('the home screen loads within its size budget and without the editor', async ({ page }) => {
+  const scripts: { url: string; size: number }[] = [];
+  const styles: number[] = [];
+  page.on('response', async (res) => {
+    if (res.request().serviceWorker()) return;
+    const type = res.request().resourceType();
+    if (type !== 'script' && type !== 'stylesheet') return;
+    const size = (await res.body()).length;
+    if (type === 'script') scripts.push({ url: res.url(), size });
+    else styles.push(size);
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const js = scripts.reduce((n, s) => n + s.size, 0);
+  const css = styles.reduce((n, s) => n + s, 0);
+  console.log(`home: ${scripts.length} scripts, ${js} bytes of JS, ${css} bytes of CSS`);
+  expect(scripts.map((s) => s.url).filter((u) => /editor|GameScreen|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
+  expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
+  expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
+});

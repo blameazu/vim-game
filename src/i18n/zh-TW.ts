@@ -50,7 +50,6 @@ export const zhTW: Strings = {
     sideLabel: '今天',
     challenge: '挑戰',
     practice: '練習',
-    keysHelp: '用 Tab 在關卡之間移動，按 Enter 開始。',
     best: (n: number) => `最佳 ${keysText(n)}`,
     starsLabel: (n: number) => `3 顆星中的 ${n} 顆`,
   },

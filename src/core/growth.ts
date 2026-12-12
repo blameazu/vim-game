@@ -159,7 +159,6 @@ export const AREAS = [
   { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~', ':s', ':%s', 'q', '@', 'v', 'V'] },
   { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'i{', 'i[', 'ip'] },
 ] as const;
-export type AreaId = (typeof AREAS)[number]['id'];
 
 /** An area's progress: total mastery over the most it could have (0 to 1). */
 export function areaProgress(save: SaveData, area: (typeof AREAS)[number]): number {
@@ -215,7 +214,6 @@ export const REWARDS = {
   ],
 } as const;
 export type RewardKind = keyof typeof REWARDS;
-export type RewardId<K extends RewardKind> = (typeof REWARDS)[K][number]['id'];
 
 export function isRewardOpen(kind: RewardKind, id: string, rank: number): boolean {
   const r = (REWARDS[kind] as readonly { id: string; rank: number }[]).find((x) => x.id === id);

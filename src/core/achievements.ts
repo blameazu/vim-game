@@ -113,8 +113,6 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'half-area', group: 'dojo', check: (c) => AREAS.some((a) => areaProgress(c.save, a) >= 0.5) },
 ];
 
-export const achievementById = (id: string) => ACHIEVEMENTS.find((a) => a.id === id);
-
 /**
  * Add newly earned achievements to the save (in list order). Returns the same
  * save when nothing is new. Earned ones are never removed.

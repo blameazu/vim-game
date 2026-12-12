@@ -1,0 +1,304 @@
+/* ---------- Home: the path on the left, today on the right ---------- */
+.home {
+  max-width: var(--max-width-home);
+  margin: 0 auto;
+}
+/* The app column is narrow for reading; the home page may use more width. */
+.app:has(.home) {
+  max-width: var(--max-width-home);
+}
+.home-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-2) 0 var(--space-5);
+}
+.home-lead .continue {
+  margin: 0;
+}
+.btn-big {
+  font-size: var(--fs-lead);
+  line-height: var(--lh-tight);
+  padding: var(--space-3) var(--space-5);
+}
+.lead-stats {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.lead-stats strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-title);
+  line-height: var(--lh-tight);
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+@media (min-width: 1040px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
+    gap: var(--space-6) 48px;
+    align-items: start;
+  }
+}
+/* On one column, today's blocks come first, then the path. */
+@media (max-width: 1039px) {
+  .home-side {
+    order: -1;
+  }
+}
+
+/* Side blocks: a rule and a label, no box. Only the daily puzzles keep a frame. */
+.side-block {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+.side-block .panel-title {
+  margin-bottom: var(--space-2);
+}
+.side-block p {
+  margin: var(--space-1) 0;
+}
+.home-side > .panel {
+  margin-top: 0;
+  margin-bottom: var(--space-5);
+}
+.home-side .monk-summary {
+  gap: var(--space-3);
+}
+.home-side .dojo-stage {
+  padding: var(--space-2) var(--space-3) 10px;
+}
+
+/* Framed lists of one-line rows (levels, daily puzzles, kata sets). */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-panel);
+}
+.rows > li + li {
+  border-top: 1px solid var(--rule);
+}
+.row-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  transition: background-color var(--anim);
+}
+.row-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.row-btn:disabled {
+  cursor: not-allowed;
+  color: var(--text-dim);
+}
+.row-btn:focus-visible {
+  outline-offset: -2px;
+}
+.row-sub {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+}
+.row-side {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+/* Level rows: number, title and commands, stars, best keys. */
+.chapter {
+  margin: 0 0 var(--space-5);
+}
+.chapter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.chapter-head .panel-title {
+  margin: 0;
+}
+summary.chapter-head {
+  cursor: pointer;
+  list-style: none;
+  padding: var(--space-1) 0;
+}
+summary.chapter-head::-webkit-details-marker {
+  display: none;
+}
+/* A text arrow, so folded and open differ in shape, not only color. */
+summary.chapter-head .panel-title::before {
+  content: '▸ ';
+  color: var(--text-dim);
+}
+.chapter[open] > summary.chapter-head .panel-title::before {
+  content: '▾ ';
+}
+summary.chapter-head:hover .panel-title,
+summary.chapter-head:focus-visible .panel-title {
+  color: var(--text);
+}
+.chapter:not([open]) {
+  margin-bottom: var(--space-2);
+}
+.chapter-meta {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.level-row {
+  grid-template-columns: 3ch minmax(0, 1fr) auto 8ch;
+  align-items: center;
+  min-height: 40px;
+}
+.level-row .level-num {
+  color: var(--text-dim);
+  font-weight: 400;
+  text-align: right;
+}
+.level-row .level-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.level-row .level-keys {
+  margin-left: var(--space-2);
+}
+.level-row .level-best {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  text-align: right;
+}
+.level-row .level-locked {
+  grid-column: 3 / -1;
+  font-size: var(--fs-small);
+  text-align: right;
+}
+/* The next level to play: a bar and a marker, not only a color. */
+.level-row[aria-current='step'] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.level-row[aria-current='step'] .level-num {
+  color: var(--accent);
+  font-weight: 700;
+}
+.level-row[aria-current='step'] .level-num::before {
+  content: '›';
+  margin-right: 2px;
+}
+.home .stars {
+  letter-spacing: 0.05em;
+}
+.level-row .row-sub {
+  grid-column: 2 / -1;
+  white-space: normal;
+}
+.ach-mark {
+  display: inline-block;
+  width: 1ch;
+  color: var(--text-dim);
+}
+.ach.got .ach-mark {
+  color: var(--accent);
+}
+/* Side blocks read as secondary: body text one step smaller, no bold sentences. */
+.home-side .side-block,
+.home-side .panel {
+  font-size: var(--fs-small);
+}
+.home-side .quest-text {
+  font-weight: 400;
+}
+.home-side .row-btn {
+  font-size: 1rem;
+}
+.home-side .row-sub {
+  font-size: var(--fs-small);
+}
+.level-row {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Account and feedback forms (stage 7). */
+.account-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 28rem;
+  margin-top: var(--space-3);
+}
+.account-form label {
+  display: grid;
+  gap: var(--space-1);
+}
+.account-form input:not([type='radio']),
+.account-form textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: var(--space-2);
+}
+.account-form textarea {
+  resize: vertical;
+}
+.account-form input:focus-visible,
+.account-form textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.account-form .feedback-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.feedback-kinds legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+.form-error {
+  color: var(--warn);
+}
+.recovery {
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+}
+.recovery-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  user-select: all;
+}

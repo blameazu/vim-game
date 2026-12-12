@@ -6,9 +6,9 @@
 |---|---|---|
 | Modal 修行者（Normal、Insert、歡呼三種姿勢） | `src/ui/Monk.tsx` | 16×18 像素，用文字逐格畫出，執行時由 `src/ui/Pixel.tsx` 轉成 SVG 方塊 |
 | 21 個章節徽章 | `src/ui/Emblem.tsx` | 9×9 像素，同上；顏色用主題的 CSS variables |
-| 道服、腰帶顏色 | `src/styles.css`（Stage 4 段落） | CSS variables |
-| 道場背景（夜、黎明、竹林、雪）、榻榻米地板 | `src/styles.css` | 純 CSS 漸層 |
-| 編輯器游標顏色 | `src/styles.css` | CSS variables |
+| 道服、腰帶顏色 | `src/styles/02-monk.css` | CSS variables |
+| 道場背景（夜、黎明、竹林、雪）、榻榻米地板 | `src/styles/02-monk.css` | 純 CSS 漸層 |
+| 編輯器游標顏色 | `src/styles/02-monk.css` | CSS variables |
 | App 圖示 | `scripts/make-icons.mjs` | 程式產生 |
 
 字型使用系統內建的等寬字型（見 `--font-mono`），不隨遊戲散布。

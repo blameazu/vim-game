@@ -18,10 +18,6 @@ export function parseKeys(s: string): Key[] {
   return out;
 }
 
-export function formatKeys(keys: readonly Key[]): string {
-  return keys.join('');
-}
-
 export type KeyEventClass =
   | { kind: 'key'; key: Key }
   | { kind: 'ignore' } // lone modifiers etc.: pass through, not counted

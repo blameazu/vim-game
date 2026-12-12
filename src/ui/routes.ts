@@ -105,4 +105,3 @@ export function screenOf(path: string, search: string): Screen {
 }
 
 /** Whether two screens are the same page (a restart is the same page). */
-export const samePage = (a: Screen, b: Screen) => pathOf(a) === pathOf(b);

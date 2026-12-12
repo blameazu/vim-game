@@ -1,0 +1,388 @@
+/* ---------- Stage 10: fewer frames; headings, space and hairlines do the grouping ---------- */
+.app-header {
+  align-items: center;
+}
+.nav {
+  gap: var(--space-4);
+}
+
+/* Home: chapter rows are plain lines; an open chapter shows its levels below. */
+.chapter-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+summary.chapter-head .chapter-title::before {
+  content: '▸ ';
+  color: var(--text-dim);
+  font-weight: 400;
+}
+.chapter[open] > summary.chapter-head .chapter-title::before {
+  content: '▾ ';
+}
+.home-path .chapter {
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.home-path summary.chapter-head {
+  margin: 0;
+  padding: var(--space-2) 0;
+}
+.home-path summary.chapter-head:hover .chapter-title {
+  color: var(--accent-strong);
+}
+.home-path .chapter:not([open]) .chapter-title {
+  font-weight: 400;
+}
+.home-path .chapter[open] {
+  padding-bottom: var(--space-3);
+}
+.home-path .rows {
+  border: 0;
+  background: transparent;
+}
+.home-path .rows > li + li {
+  border-top: 0;
+}
+.home-path .level-row {
+  border-radius: var(--radius-small);
+}
+.home-lead {
+  padding-bottom: var(--space-4);
+}
+
+/* Side column: two titled groups, no boxes. */
+.side-panel {
+  margin: 0 0 var(--space-6);
+}
+.side-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  margin: 0 0 var(--space-3);
+}
+.side-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-dim);
+  margin: 0 0 var(--space-2);
+}
+.side-note {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.side-part {
+  margin-top: var(--space-4);
+}
+.side-panel p {
+  margin: var(--space-2) 0;
+}
+.side-panel .rows {
+  font-size: 1rem;
+}
+.quest-list {
+  font-size: var(--fs-small);
+}
+.quest-count {
+  color: var(--text-dim);
+  margin-left: var(--space-2);
+  white-space: nowrap;
+}
+
+/* Pages other than home: sections separated by a rule. */
+.block {
+  border-top: 1px solid var(--border);
+  padding: var(--space-4) 0 var(--space-2);
+  margin-top: var(--space-4);
+}
+.block:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.block-title {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  margin: 0 0 var(--space-3);
+}
+.block p {
+  margin: var(--space-2) 0;
+}
+.profile .panel,
+.settings .panel {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-4) 0 var(--space-2);
+  margin: var(--space-4) 0 0;
+}
+.settings > .panel:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.profile .panel-title,
+.settings .panel-title {
+  color: var(--text);
+  font-size: var(--fs-lead);
+}
+
+/* Tabs on the player's page. */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-5);
+}
+.tab {
+  color: var(--text-dim);
+  text-decoration: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color var(--anim), border-color var(--anim);
+}
+.tab:hover,
+.tab:focus-visible {
+  color: var(--text);
+}
+.tab[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Settings: a label column and a control column. */
+.setting {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.setting-name {
+  color: var(--text-dim);
+}
+
+/* Growth tab: XP sources as a compact list beside the monk. */
+.monk-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+}
+.monk-block > p {
+  flex-basis: 100%;
+}
+.xp-from {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px var(--space-4);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.xp-from div {
+  display: contents;
+}
+.xp-from dt {
+  color: var(--text-dim);
+}
+.xp-from dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* Leaderboard: the route of chapters beside the progress table. */
+.board-progress {
+  display: grid;
+  gap: var(--space-4) var(--space-6);
+}
+@media (min-width: 860px) {
+  .board-progress {
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 1.4fr);
+    align-items: start;
+  }
+}
+.board-progress .board-table {
+  margin-top: 0;
+}
+.app:has(.board) {
+  max-width: var(--max-width-home);
+}
+.route {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 2px solid var(--border);
+}
+.route-stop {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: 3px 0;
+  color: var(--text-dim);
+}
+/* A dot on the line: filled when the chapter is done, a ring where the player is. */
+.route-stop::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-4) - 6px);
+  top: 0.7em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--border);
+}
+.route-done {
+  color: var(--text);
+}
+.route-done::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.route-here {
+  color: var(--text);
+  font-weight: 600;
+}
+.route-here::before {
+  border-color: var(--warn);
+  background: var(--bg);
+}
+.route-you {
+  color: var(--warn);
+  font-size: var(--fs-small);
+}
+.route-you::before {
+  content: '◀ ';
+}
+.route-players {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--text);
+  font-weight: 400;
+}
+.done-group {
+  border-bottom: 1px solid var(--rule);
+}
+.done-group[open] > summary.chapter-head .chapter-title::before {
+  content: '▾ ';
+}
+.home-path .done-group > summary.chapter-head {
+  padding: var(--space-2) 0;
+  margin: 0;
+}
+.home-path .done-group > summary .chapter-title {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.done-group > .chapter {
+  margin-left: var(--space-4);
+}
+.done-group > .chapter:last-child {
+  border-bottom: 0;
+}
+/* Growth tab: areas and achievements as plain lists, no cards. */
+.dojo .area {
+  border: 0;
+  padding: 0;
+}
+.dojo .area-grid {
+  gap: var(--space-4) var(--space-6);
+}
+.dojo .ach-list {
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-1) var(--space-6);
+}
+.dojo .ach {
+  border: 0;
+  padding: var(--space-1) 0;
+}
+.dojo .ach:not(.got) strong {
+  font-weight: 400;
+}
+.dojo .ach-how {
+  font-size: var(--fs-small);
+  margin-left: 2ch;
+}
+.ach-group h3 {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: var(--fs-small);
+}
+/* A hidden page title comes first: the first visible section still gets no rule. */
+.visually-hidden + .block {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+/* Stage 14: the motion trail. The text the cursor jumped over lights up, then fades. */
+.cm-trail {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: trail-fade 500ms ease-out forwards;
+}
+@keyframes trail-fade {
+  from {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-trail {
+    animation: none;
+  }
+}
+.first-use {
+  color: var(--accent);
+  margin: 0.25rem 0 0;
+}
+.naive-keys {
+  margin: 0.25rem 0 0;
+}
+
+/* Stage 15: the suggested row and the folded quests. */
+.row-btn.suggested {
+  border-left: 3px solid var(--accent);
+}
+.suggested-tag {
+  margin-left: 0.5rem;
+  font-size: var(--fs-label);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-small);
+  padding: 0 0.3rem;
+  vertical-align: middle;
+}
+details.quests > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.quests > summary::-webkit-details-marker {
+  display: none;
+}
+details.quests > summary::before {
+  content: '▸ ';
+}
+details.quests[open] > summary::before {
+  content: '▾ ';
+}
+details.quests > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+details.quests > summary .side-note {
+  margin-left: auto;
+}

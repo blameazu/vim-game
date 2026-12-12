@@ -48,7 +48,6 @@ export const en = {
     lockedHint: 'Finish the previous level first.',
     challenge: 'challenge',
     practice: 'practice',
-    keysHelp: 'Use Tab to move between levels and Enter to start.',
     best: (n: number) => `best ${keysText(n)}`,
     starsLabel: (n: number) => `${n} of 3 stars`,
     chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,

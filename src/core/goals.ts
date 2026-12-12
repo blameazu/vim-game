@@ -27,6 +27,3 @@ export function goalProgress(level: Level, frames: readonly Frame[]): number[] {
   });
 }
 
-export function goalCount(level: Level): number {
-  return level.kind === 'edit' ? 1 : level.goals.length;
-}

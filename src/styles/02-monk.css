@@ -1,0 +1,343 @@
+/* ---------- Stage 4: the Modal monk (original pixel art, see docs/art.md) ---------- */
+:root {
+  --monk-outline: #0d1014;
+  --monk-hair: #2b2018;
+  --monk-skin: #e9b98f;
+  --monk-collar: #f2f2f2;
+  --monk-brush: #a0703c;
+  --gi: #3b4a9c;
+  --gi-shade: #2b366f;
+  --belt: #e8e8e8;
+}
+html[data-cursor='jade'] {
+  --cursor-bg: #7ee7b0;
+}
+html[data-cursor='ember'] {
+  --cursor-bg: #ffb38a;
+}
+
+.monk[data-gi='crimson'] { --gi: #a3303a; --gi-shade: #7a2229; }
+.monk[data-gi='forest'] { --gi: #2f7a4a; --gi-shade: #215636; }
+.monk[data-gi='sky'] { --gi: #3b8fc4; --gi-shade: #2a6a92; }
+.monk[data-gi='violet'] { --gi: #7a4cb0; --gi-shade: #583680; }
+.monk[data-gi='gold'] { --gi: #c9a227; --gi-shade: #937519; }
+.monk[data-gi='ink'] { --gi: #3a3f48; --gi-shade: #24282e; }
+
+.monk[data-belt='white'] { --belt: #e8e8e8; }
+.monk[data-belt='yellow'] { --belt: #e8c547; }
+.monk[data-belt='orange'] { --belt: #e88a3c; }
+.monk[data-belt='green'] { --belt: #4caf50; }
+.monk[data-belt='blue'] { --belt: #3f7fd8; }
+.monk[data-belt='purple'] { --belt: #8e5bd0; }
+.monk[data-belt='brown'] { --belt: #8a5a2b; }
+.monk[data-belt='black'] { --belt: #15171b; }
+
+.monk {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.monk-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.monk-stats {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.monk-rank {
+  margin: 0 0 var(--space-2);
+}
+.xp-bar {
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-editor);
+}
+.xp-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Dojo backdrops: CSS only, behind the monk. */
+.dojo-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5) 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: #10182b;
+  overflow: hidden;
+}
+.dojo-stage::after {
+  /* tatami floor */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, #6b6a3a 0 22px, #57562f 22px 24px);
+}
+.dojo-stage .monk {
+  position: relative;
+  z-index: 1;
+}
+.dojo-night {
+  background: radial-gradient(circle at 80% 22%, #e9e4c8 0 7px, transparent 8px), linear-gradient(#0d1426, #1b2540);
+}
+.dojo-dawn {
+  background: radial-gradient(circle at 22% 70%, #ffd27a 0 12px, transparent 13px), linear-gradient(#3a2a4a, #b0604a);
+}
+.dojo-bamboo {
+  background: repeating-linear-gradient(90deg, transparent 0 18px, #2f6b3c 18px 22px, transparent 22px 40px), linear-gradient(#173222, #22452e);
+}
+.dojo-snow {
+  background: radial-gradient(#ffffff 1px, transparent 1.5px) 0 0 / 14px 14px, linear-gradient(#56657a, #8796aa);
+}
+
+.area-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--space-3);
+}
+.area {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.area-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1em;
+}
+.skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.skill-key {
+  display: inline-block;
+  min-width: 2.5em;
+}
+.skill-dots {
+  color: var(--warn);
+  letter-spacing: 1px;
+}
+.dim .skill-dots {
+  color: var(--text-dim);
+}
+.tag {
+  color: var(--warn);
+}
+
+.reward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.reward-kind {
+  min-width: 9em;
+}
+.reward-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.reward[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border: 1px solid var(--border);
+  vertical-align: -0.05em;
+}
+.reward-gi-indigo .swatch { background: #3b4a9c; }
+.reward-gi-crimson .swatch { background: #a3303a; }
+.reward-gi-forest .swatch { background: #2f7a4a; }
+.reward-gi-sky .swatch { background: #3b8fc4; }
+.reward-gi-violet .swatch { background: #7a4cb0; }
+.reward-gi-gold .swatch { background: #c9a227; }
+.reward-gi-ink .swatch { background: #3a3f48; }
+.reward-dojo-night .swatch { background: #1b2540; }
+.reward-dojo-dawn .swatch { background: #b0604a; }
+.reward-dojo-bamboo .swatch { background: #2f6b3c; }
+.reward-dojo-snow .swatch { background: #8796aa; }
+.reward-cursor-classic .swatch { background: #d7dde5; }
+.reward-cursor-jade .swatch { background: #7ee7b0; }
+.reward-cursor-ember .swatch { background: #ffb38a; }
+
+.growth-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.growth-note p {
+  margin: 0;
+}
+.xp-gain {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+/* Achievements */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ach-group + .ach-group {
+  margin-top: var(--space-3);
+}
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-2);
+}
+.ach {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+.ach.got {
+  border-color: var(--warn);
+}
+.ach-how {
+  display: block;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.achievement-new strong {
+  color: var(--warn);
+}
+
+/* Weekly quests */
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.quest {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.quest-text {
+  flex: 1;
+}
+.quest-mark {
+  color: var(--text-dim);
+}
+.quest.done .quest-mark {
+  color: var(--accent);
+}
+
+/* Stage 5: a little celebration on the result screen. Off with reduced motion and in pure terminal mode. */
+.stars-large .star {
+  display: inline-block;
+  animation: star-pop 200ms ease-out both;
+}
+/* Stage 18: earned stars land one by one like a stamp, in pixel steps. */
+.stars-large .star-on {
+  animation: star-stamp 280ms steps(4, end) both;
+}
+.stars-large .star:nth-child(2) {
+  animation-delay: 220ms;
+}
+.stars-large .star:nth-child(3) {
+  animation-delay: 440ms;
+}
+@keyframes star-stamp {
+  0% {
+    transform: scale(1.8) rotate(-12deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.9) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes star-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.celebrate {
+  animation: celebrate-in 200ms ease-out both;
+  animation-delay: 250ms;
+}
+@keyframes celebrate-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.monk-cheer {
+  animation: monk-cheer 240ms steps(2, end) 1 both;
+  animation-delay: 250ms;
+}
+@keyframes monk-cheer {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.xp-gain {
+  display: inline-block;
+  animation: xp-rise 250ms ease-out both;
+}
+@keyframes xp-rise {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stars-large .star,
+  .celebrate,
+  .monk-cheer,
+  .xp-gain {
+    animation: none;
+  }
+}
+html[data-terminal='true'] .stars-large .star,
+html[data-terminal='true'] .celebrate,
+html[data-terminal='true'] .xp-gain {
+  animation: none;
+}

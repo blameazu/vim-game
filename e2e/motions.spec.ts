@@ -18,7 +18,7 @@ const TEXTS: string[][] = [
   ['let total = sum(items);', 'total += 1; Total -= 2;', '', 'return total; // totals', '  ... -> ...'],
   ['foo.bar(foo, foobar)', '  foo_bar = bar.foo', '', 'x x  xx x'],
 ];
-const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#'];
+const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|'];
 const FIND: MotionName[] = ['f', 'F', 't', 'T'];
 
 function rng(seed: number) {

@@ -13,7 +13,7 @@ import type { Key, Pos } from './types';
  * Playwright compares this model with the real editor (e2e/motions.spec.ts).
  */
 
-export type LastMotion = 'none' | 'chars' | 'lines' | 'words' | 'startOfLine' | 'eol' | 'other';
+export type LastMotion = 'none' | 'chars' | 'lines' | 'words' | 'startOfLine' | 'eol' | 'column' | 'other';
 
 export interface CharSearch {
   forward: boolean;
@@ -39,7 +39,8 @@ export interface CursorState {
 
 export type MotionName =
   | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '0' | '^' | '$'
-  | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n' | '*' | '#';
+  | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n' | '*' | '#'
+  | 'ge' | 'gE' | '_' | '+' | '-' | '|';
 
 export interface MotionCommand {
   motion: MotionName;
@@ -140,6 +141,11 @@ function moveToWord(lines: readonly string[], start: Pos, repeatIn: number, forw
     return lastWord ? { line: lastWord.line, ch: lastWord.from } : null;
   }
   if (forward && wordEnd) return lastWord ? { line: lastWord.line, ch: lastWord.to - 1 } : null;
+  if (!forward && wordEnd) {
+    // ge, gE: like w, the extra word found first is dropped unless the cursor started on it.
+    if (!shortCircuit && (firstWord.to !== start.ch || firstWord.line !== start.line)) lastWord = words.pop();
+    return lastWord ? { line: lastWord.line, ch: lastWord.to } : null;
+  }
   return lastWord ? { line: lastWord.line, ch: lastWord.from } : null;
 }
 
@@ -313,7 +319,8 @@ function clip(lines: readonly string[], p: Pos): Pos {
   return { line, ch: Math.max(ch, 0) };
 }
 
-const STICKY: ReadonlySet<LastMotion> = new Set(['lines', 'eol']);
+// codemirror-vim keeps the remembered column after j/k, $ and | (moveToColumn).
+const STICKY: ReadonlySet<LastMotion> = new Set(['lines', 'eol', 'column']);
 export function isSticky(s: CursorState): boolean {
   return STICKY.has(s.lastMotion);
 }
@@ -349,6 +356,37 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
     case 'e':
       next = moveToWord(lines, head, repeat, cmd.motion !== 'b', cmd.motion === 'e');
       lastMotion = 'words';
+      break;
+    case 'ge':
+    case 'gE':
+      // Back to the end of the previous word (codemirror-vim moveByWords, forward false, wordEnd true).
+      next = moveToWord(lines, head, repeat, false, true, cmd.motion === 'gE');
+      lastMotion = 'words';
+      break;
+    case '+':
+    case '-':
+    case '_': {
+      // moveByLines with toFirstChar, as patched in vimSetup.ts: clamped to the document,
+      // no move at an edge, and _ counts one line less (repeatOffset -1).
+      if (!STICKY.has(s.lastMotion)) lastHPos = head.ch;
+      const r = cmd.motion === '_' ? repeat - 1 : repeat;
+      let line = head.line + (cmd.motion === '-' ? -r : r);
+      line = Math.min(Math.max(line, 0), lines.length - 1);
+      lastMotion = 'lines';
+      if (line === head.line && r !== 0) {
+        next = head;
+        break;
+      }
+      const ch = firstNonBlank(lines[line]!);
+      lastHPos = ch;
+      next = { line, ch };
+      break;
+    }
+    case '|':
+      // moveToColumn: column = count, remembered even past the end of the line.
+      next = { line: head.line, ch: repeat - 1 };
+      lastHPos = repeat - 1;
+      lastMotion = 'column';
       break;
     case 'W':
     case 'B':
@@ -428,6 +466,8 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
     case '*':
     case '#': {
       // Search the word under (or after) the cursor, as a whole word, ignoring case.
+      // codemirror-vim sets the direction first (processSearch), so n follows it even when no word is found.
+      searchBack = cmd.motion === '#';
       const w = wordUnderCursor(text, head.ch);
       if (!w) {
         next = null;
@@ -454,7 +494,7 @@ export type ParseResult =
 
 const SINGLE: Record<string, MotionName> = {
   h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', W: 'W', B: 'B', E: 'E', '0': '0', '^': '^', $: '$',
-  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#',
+  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#', _: '_', '+': '+', '-': '-', '|': '|',
 };
 
 /** Parse a (partial) motion command: [count] motion. */
@@ -469,7 +509,9 @@ export function parseMotion(keys: readonly Key[]): ParseResult {
   const rest = keys.slice(i + 1);
   if (k === 'g') {
     if (rest.length === 0) return { status: 'pending' };
-    return rest[0] === 'g' ? { status: 'motion', cmd: withCount({ motion: 'gg' }) } : { status: 'other' };
+    if (rest[0] === 'g') return { status: 'motion', cmd: withCount({ motion: 'gg' }) };
+    if (rest[0] === 'e' || rest[0] === 'E') return { status: 'motion', cmd: withCount({ motion: rest[0] === 'e' ? 'ge' : 'gE' }) };
+    return { status: 'other' };
   }
   if (k === 'f' || k === 'F' || k === 't' || k === 'T') {
     if (rest.length === 0) return { status: 'pending' };

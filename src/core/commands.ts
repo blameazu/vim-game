@@ -11,11 +11,11 @@ export type GateResult =
   | { ok: false; reason: 'exNotAllowed'; command: string }
   | { ok: false; reason: 'insertKey' };
 
-const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU']);
-/** The doubled (whole line) form of an operator: dd, >>, guu, gUU. */
+const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU', 'g~']);
+/** The doubled (whole line) form of an operator: dd, >>, guu, gUU, g~~. */
 const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
-const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#']);
-const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V']);
+const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#', '_', '+', '-', '|']);
+const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y']);
 /** Keys that act on a Visual selection at once (no motion after them). */
 const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
 /** Visual keys that start typing. */
@@ -51,6 +51,7 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
   if (k === 'g') {
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'g'] };
     if (keys[i + 1] === 'n') return { status: 'complete', parts: [...parts, 'gn'] };
+    if (keys[i + 1] === 'e' || keys[i + 1] === 'E') return { status: 'complete', parts: [...parts, 'g' + keys[i + 1]] };
     return keys[i + 1] === 'g' ? { status: 'complete', parts: [...parts, 'gg'] } : { status: 'invalid' };
   }
   if (k === 'f' || k === 'F' || k === 't' || k === 'T') {
@@ -58,10 +59,10 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, k] } : { status: 'invalid' };
   }
   if (k === '/' || k === '?') return { status: 'complete', parts: [...parts, k] };
-  if (k === "'") {
-    // A jump to a mark: 'a goes to the line of mark a.
-    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, "'"] };
-    return isMark(keys[i + 1]!) ? { status: 'complete', parts: [...parts, "'"] } : { status: 'invalid' };
+  if (k === "'" || k === '`') {
+    // A jump to a mark: 'a goes to the line of mark a, `a to its exact place.
+    if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, k] };
+    return isMark(keys[i + 1]!) ? { status: 'complete', parts: [...parts, k] } : { status: 'invalid' };
   }
   if (MOTION_SINGLE.has(k)) return { status: 'complete', parts: [...parts, k] };
   return { status: 'invalid' };
@@ -102,9 +103,12 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
   if (k === 'g' && !visual) {
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'g'] };
     const n = keys[i + 1]!;
-    if (n === 'u' || n === 'U') {
+    if (n === 'u' || n === 'U' || n === '~') {
       k = 'g' + n;
       i++;
+    } else if (n === 'v') {
+      // gv selects the last selection again.
+      return { status: 'complete', parts: [...parts, 'gv'] };
     }
   }
   if (k === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
@@ -160,6 +164,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, '@'] };
     const n = keys[i + 1]!;
     if (n === '@') return { status: 'complete', parts: [...parts, '@@'] };
+    if (n === ':') return { status: 'complete', parts: [...parts, '@:'] };
     return isRegister(n) ? { status: 'complete', parts: [...parts, '@'] } : { status: 'invalid' };
   }
   if (ACTIONS.has(k)) return { status: 'complete', parts: [...parts, k] };
@@ -185,7 +190,7 @@ export class CommandGate {
 
   private isAllowed(part: string): boolean {
     if (part === '<Esc>') return true;
-    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn'].some((a) => this.allowed.has(a));
+    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'g~', 'g~~'].some((a) => this.allowed.has(a));
     if (part === ':') return this.exCommands.length > 0;
     return this.allowed.has(part);
   }
@@ -218,10 +223,11 @@ export class CommandGate {
     const r = parseNormal(next, this.recording, isVisual(mode));
     if (r.status === 'invalid') return { ok: false, reason: 'unknown' };
     // A lone operator may still become a doubled one (d -> dd), so it can wait.
-    // Likewise c + i may still become ciw.
+    // Likewise c + i may still become ciw, and @ may become @@ or @:.
     const waitsForDouble = (p: string) =>
       r.status === 'pending' &&
       ((OPERATORS.has(p) && this.allowed.has(doubled(p))) ||
+        (p === '@' && (this.allowed.has('@@') || this.allowed.has('@:'))) ||
         ((p === 'i' || p === 'a') && [...this.allowed].some((a) => a.length === 2 && a[0] === p)));
     const bad = r.parts.find((p) => !this.isAllowed(p) && !waitsForDouble(p));
     if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' ? key : bad };
@@ -259,7 +265,7 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
   }
   if (last === '<Esc>') return 'normal';
   if (last === ':' || last === '/' || last === '?') return 'prompt';
-  if (last === 'v') return 'visual';
+  if (last === 'v' || last === 'gv') return 'visual';
   // gn on its own selects the next match.
   if (last === 'gn' && parts.length === 1) return 'visual';
   if (last === 'V') return 'visual line';

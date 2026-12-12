@@ -42,6 +42,9 @@ export function checkLevel(level: Level) {
     });
 
     it('recommended and best paths use only allowed commands', () => {
+      // A space is written <Space>, as the game records it.
+      expect(level.recommended.keys, 'recommended').not.toContain(' ');
+      expect(level.best.keys, 'best').not.toContain(' ');
       expect(gateAccepts(level, level.recommended.keys)).toBeNull();
       expect(gateAccepts(level, level.best.keys)).toBeNull();
     });

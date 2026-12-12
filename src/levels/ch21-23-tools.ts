@@ -1,0 +1,252 @@
+import type { EditLevel, MoveLevel } from '../core/types';
+import { FIND, JUMP, LINE, L, at, cmd, keys, known, proven } from './helpers';
+
+// ---------- Chapter 21: Finer moves ----------
+
+const ge1 = ['// sum the price of everything in the cart', '// add shipping_and_handling to the total'];
+const pm1 = ['def area(w, h):', '    if w < 0:', '        return 0', '    return w * h'];
+const col1 = [
+  'src/cart.ts:2:21 and 3:4 unknown names',
+  'const shippingFeeTotal = 0;',
+  'const discountedSubtotal = price;',
+];
+const fch = [
+  'class Cart:',
+  '    def total(self):',
+  '        return sum(item.price for item in self.items)',
+  '    def count(self):',
+  '        return len(self.items)',
+];
+
+export const CH21: MoveLevel[] = [
+  {
+    kind: 'move',
+    id: 'move-ge',
+    version: 1,
+    chapter: 21,
+    title: L('Back to the end of a word'),
+    intro: [
+      L('`e` goes forward to the end of a word. `ge` goes back to the end of the previous one.'),
+      L('From the middle of a word, `ge` is one move where `b` needs two or three.'),
+    ],
+    newCommands: [cmd('ge', 'end of the previous word'), cmd('gE', 'end of the previous big word')],
+    text: ge1,
+    start: at(ge1, 0, 'everything', 0, 8),
+    goals: [at(ge1, 0, 'of', 0, 1), at(ge1, 0, 'price', 0, 4), at(ge1, 1, 'add', 0, 2)],
+    allowed: [...LINE, 'ge', 'gE'],
+    recommended: { keys: keys('gegejge'), reason: L('Each target is the last letter of the word before the cursor: one ge each.') },
+    best: proven('gegejge'),
+    hints: [L('Every target is the last letter of the word just before the cursor.'), L('`ge` twice. Then `j` and `ge`.')],
+  },
+  {
+    kind: 'move',
+    id: 'move-plus-minus',
+    version: 1,
+    chapter: 21,
+    title: L('Next line, first letter'),
+    intro: [
+      L('`+` goes down one line and lands on its first letter, after the spaces. `-` does the same going up.'),
+      L('In indented code that is one key instead of `j` and `^`. `_` is the first letter of this line, like `^`.'),
+    ],
+    newCommands: [cmd('+', 'first letter of the next line'), cmd('-', 'first letter of the line above'), cmd('_', 'first letter of this line')],
+    text: pm1,
+    start: at(pm1, 0, 'h'),
+    goals: [at(pm1, 1, 'if'), at(pm1, 2, 'return'), at(pm1, 1, 'if'), at(pm1, 0, 'def')],
+    allowed: [...LINE, '+', '-', '_'],
+    recommended: { keys: keys('++--'), reason: L('Every target is the first letter of a line. + and - land there directly, whatever the indent.') },
+    best: proven('++--'),
+    hints: [L('Every target is the first letter of its line.'), L('`+` twice, then `-` twice.')],
+  },
+  {
+    kind: 'move',
+    id: 'move-column',
+    version: 1,
+    chapter: 21,
+    title: L('Go to a column'),
+    intro: [
+      L('Error messages give a line and a column: `cart.ts:2:21` is line 2, column 21.'),
+      L('A number before `|` goes to that column of the line: `21|`. Columns count from 1.'),
+    ],
+    newCommands: [cmd('|', 'go to the column of the number before it')],
+    text: col1,
+    start: { line: 0, ch: 0 },
+    goals: [{ line: 1, ch: 20 }, { line: 2, ch: 3 }],
+    allowed: [...LINE, 'count', 'gg', 'G', '|'],
+    recommended: { keys: keys('j21|j4|'), reason: L('The column is in the message. A number and | goes there, even in the middle of a long name.') },
+    best: proven('j20lj4|'),
+    hints: [L('The first target is line 2, column 21. The second is column 4 of the next line.'), L('`j` and `21|`. Then `j` and `4|`.')],
+  },
+  {
+    kind: 'move',
+    id: 'move-fine-challenge',
+    version: 1,
+    chapter: 21,
+    title: L('Challenge: around the class'),
+    intro: [L('No new commands. Use `ge`, `+`, `-` and what you know.')],
+    newCommands: [],
+    text: fch,
+    start: { line: 0, ch: 0 },
+    goals: [at(fch, 1, 'def'), at(fch, 2, 'sum', 0, 2), at(fch, 4, 'return'), at(fch, 3, 'def')],
+    allowed: [...JUMP, 'ge', 'gE', '+', '-', '_', '|'],
+    recommended: {
+      keys: keys('+jeeG-'),
+      reason: L('+ and - go straight to the first letter of indented lines, and e reaches the end of a word.'),
+      whyLonger: L('7e is one key shorter, but counting seven words ahead is hard; j and ee are easy to see.'),
+    },
+    best: known('+7eG-'),
+    hints: [L('Targets 1, 3 and 4 are the first letters of their lines.'), L('`+`, `j` and `ee`. Then `G` and `-`.')],
+  },
+];
+
+// ---------- Chapter 22: Small tools ----------
+
+const xs1 = ['print(valuee)', 'let n = 0;'];
+const y1 = ['import os', 'import sys', '', 'print(os.name)'];
+const gt1 = ['hELLO wORLD', 'tHE cAPS lOCK was on'];
+const tch = ['def greet(namee):', '    print("hi " + x)', '', 'GREET("bob")'];
+
+export const CH22: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'tool-x-s',
+    version: 1,
+    chapter: 22,
+    title: L('X and s'),
+    intro: [
+      L('`X` deletes the letter before the cursor. Handy right after `f` lands on the letter after a typo.'),
+      L('`s` deletes the letter under the cursor and starts typing: one key to turn a letter into a word.'),
+    ],
+    newCommands: [cmd('X', 'delete the letter before the cursor'), cmd('s', 'replace the letter and type')],
+    text: xs1,
+    start: { line: 0, ch: 0 },
+    target: ['print(value)', 'let total = 0;'],
+    allowed: [...FIND, 'i', 'x', 'X', 'u', 'a', 's', 'r'],
+    recommended: {
+      keys: keys('f)XjFnstotal<Esc>'),
+      reason: L('f) lands on the bracket, so X takes the extra e behind it. s turns the one-letter name into a word.'),
+    },
+    best: known('f)XjFnstotal<Esc>'),
+    hints: [L('Delete the second e, then turn n into total.'), L('`f)` and `X`. Then `j`, `Fn`, `s`, total and Esc.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tool-y',
+    version: 1,
+    chapter: 22,
+    title: L('Y copies the line'),
+    intro: [L('`Y` copies the whole line, like `yy`, in one key.')],
+    newCommands: [cmd('Y', 'copy the whole line')],
+    text: y1,
+    start: { line: 0, ch: 0 },
+    target: ['import os', 'import os', 'import sys', 'import sys', '', 'print(os.name)'],
+    allowed: [...LINE, 'gg', 'G', 'i', 'x', 'u', 'y', 'yy', 'Y', 'p', 'P', 'dd'],
+    recommended: { keys: keys('YpjYp'), reason: L('Y is yy in one key. Copy, paste below, and the cursor is ready for the next line.') },
+    best: known('YpjYp'),
+    hints: [L('Each import line should appear twice.'), L('`Yp`, then `j` and `Yp`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tool-g-tilde',
+    version: 1,
+    chapter: 22,
+    title: L('Caps Lock was on'),
+    intro: [
+      L('`g~` switches upper and lower case over a motion, like `~` for many letters. `g~~` does the whole line.'),
+      L('Text typed with Caps Lock on is fixed in one go.'),
+    ],
+    newCommands: [cmd('g~', 'switch case over a motion'), cmd('g~~', 'switch case of the line')],
+    text: gt1,
+    start: { line: 0, ch: 0 },
+    target: ['Hello World', 'The Caps Lock was on'],
+    allowed: [...LINE, 'count', 'i', 'x', 'u', '~', 'g~', 'g~~'],
+    recommended: { keys: keys('g~~jg~3w'), reason: L('Every letter of line 1 has the wrong case: g~~. On line 2 only the first three words: g~3w.') },
+    best: known('g~~jg~3w'),
+    hints: [L('Line 1 is all wrong. On line 2, was on is already right.'), L('`g~~`. Then `j` and `g~3w`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tool-challenge',
+    version: 1,
+    chapter: 22,
+    title: L('Challenge: fix the greeting'),
+    intro: [L('No new commands. Fix the typo, the short name and the shouting call, then call it once more for amy.')],
+    newCommands: [],
+    text: tch,
+    start: { line: 0, ch: 0 },
+    target: ['def greet(name):', '    print("hi " + name)', '', 'greet("bob")', 'greet("amy")'],
+    allowed: [...JUMP, 'i', 'x', 'X', 'u', 'a', 's', 'r', 'c', 'd', 'y', 'yy', 'Y', 'p', 'P', '~', 'g~', 'g~~', 'gu', 'guu', 'iw', 'dd'],
+    recommended: {
+      keys: keys('f)Xjfxsname<Esc>Gg~eYpfbcwamy<Esc>'),
+      reason: L('Each fix uses the smallest tool: X for the extra letter, s for the name, g~e for the word, Y and p for the copy.'),
+    },
+    best: known('f)Xjfxsname<Esc>Gg~eYpfbcwamy<Esc>'),
+    hints: [L('Four fixes, top to bottom, then copy the last line.'), L('`f)X`, `jfx` and `s`, `G` and `g~e`, then `Yp` and change bob.')],
+  },
+];
+
+// ---------- Chapter 23: Do it again ----------
+
+const ac1 = ['f(a,b)', 'g(x,y,z)', 'h(1,2,3,4)'];
+const cd1 = ['outline: red;', 'border: 1px solid black;'];
+const ach = ['DEBUG = True', 'msg = "a,b"', 'VERBOSE = True', 'CACHE = True', 'trace()'];
+
+export const CH23: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'again-at-colon',
+    version: 1,
+    chapter: 23,
+    title: L('Repeat the last : command'),
+    intro: [
+      L('`.` repeats Normal-mode changes, but not `:` commands. `@:` runs your last `:` command again.'),
+      L('After `@:`, `@@` repeats it once more.'),
+    ],
+    newCommands: [cmd('@:', 'run the last : command again')],
+    text: ac1,
+    start: { line: 0, ch: 0 },
+    target: ['f(a, b)', 'g(x, y, z)', 'h(1, 2, 3, 4)'],
+    allowed: [...LINE, 'count', 'gg', 'G', 'i', 'a', 'x', 'u', ':s', '@:', '@@'],
+    recommended: { keys: keys(':s/,/,<Space>/g<CR>j@:j@@'), reason: L('Type the :s command once. Every next line is j and two keys.') },
+    best: known(':s/,/,<Space>/g<CR>j@:j@@'),
+    hints: [L('Put a space after every comma, on every line.'), L('`:s/,/, /g` and Enter. Then `j@:` and `j@@`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'again-count-dot',
+    version: 1,
+    chapter: 23,
+    title: L('A number before the dot'),
+    intro: [
+      L('A number before `.` repeats the last change with that count instead.'),
+      L('After `cw` and typing none, `3.` changes three words to none.'),
+    ],
+    newCommands: [cmd('1-9', 'before . it sets a new count')],
+    text: cd1,
+    start: at(cd1, 0, 'red'),
+    target: ['outline: none;', 'border: none;'],
+    allowed: [...LINE, 'f', 'F', ';', ',', '+', '-', 'count', 'c', 'x', 'u', 'i', '.'],
+    recommended: { keys: keys('cwnone<Esc>+f13.'), reason: L('The word none is typed once. 3. changes the next three words to it.') },
+    best: known('cwnone<Esc>+f13.'),
+    hints: [L('Both values should be none.'), L('`cw`, none and Esc. Then `+f1` and `3.`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'again-challenge',
+    version: 1,
+    chapter: 23,
+    title: L('Challenge: switch it all off'),
+    intro: [L('No new commands. Turn every True into False, leave msg alone and delete the trace() line.')],
+    newCommands: [],
+    text: ach,
+    start: { line: 0, ch: 0 },
+    target: ['DEBUG = False', 'msg = "a,b"', 'VERBOSE = False', 'CACHE = False'],
+    allowed: [...JUMP, '+', '-', 'i', 'a', 'x', 'u', 'c', 'd', 'dd', 'iw', ':s', '@:', '@@'],
+    recommended: {
+      keys: keys(':s/True/False/<CR>jj@:j@@jdd'),
+      reason: L('Type the :s command once; @: and @@ repeat it on the lines that need it.'),
+      whyLonger: L('Tru and Fals save three keys and still work, but whole words are easier to read and check.'),
+    },
+    best: known(':s/Tru/Fals<CR>jj@:j@@jdd'),
+    hints: [L('Three lines need False, and trace() goes.'), L('`:s/True/False/` on line 1, then `jj@:`, `j@@` and `jdd`.')],
+  },
+];

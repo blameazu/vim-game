@@ -57,6 +57,12 @@ export const EMBLEMS: Record<number, readonly string[]> = {
   19: ['.........', '.........', '.aa..aa..', '.aa..aa..', '..a...a..', '.a...a...', '.........', '.........', '.........'],
   // Ex commands: a prompt with a colon.
   20: ['ddddddddd', 'dbbbbbbbd', 'd.......d', 'd.a.....d', 'd.......d', 'd.a.aaa.d', 'd.......d', 'd.......d', 'ddddddddd'],
+  // Finer moves: a ruler with one column marked.
+  21: ['.........', '.....w...', '.....w...', 'ttttttttt', 't.t.twt.t', 't.t.t.t.t', 't...t...t', 'ttttttttt', '.........'],
+  // Small tools: a wrench.
+  22: ['.tt...tt.', '.tt...tt.', '.ttttttt.', '..ttttt..', '....w....', '....w....', '....w....', '....w....', '...www...'],
+  // Do it again: a circular arrow.
+  23: ['.........', '..aaaa.a.', '.a....aa.', 'a....aaa.', 'a........', 'a.......a', '.a.....a.', '..aaaaa..', '.........'],
 };
 
 export const EMBLEM_SIZE = 9;

@@ -40,6 +40,9 @@ export const en = {
     18: 'Search and change',
     19: 'More text objects',
     20: 'Ex commands',
+    21: 'Finer moves',
+    22: 'Small tools',
+    23: 'Do it again',
   } as Record<number, string>,
 
   select: {
@@ -570,6 +573,18 @@ export const en = {
       "'": "jumps to the line of a mark, for example `'a`; after `d` it deletes up to the mark",
       '"': 'picks a register for the next yank or paste; `"0p` pastes your last yank even after a delete',
       ':': 'opens the command line, for example `:wq` to save and quit',
+      ge: 'goes back to the end of the previous word',
+      gE: 'goes back to the end of the previous big word, where only spaces count',
+      '+': 'goes down a line to its first letter, after the spaces',
+      '-': 'goes up a line to its first letter, after the spaces',
+      _: 'goes to the first letter of the line, like `^`',
+      '|': 'goes to a column: `21|` is column 21 of the line',
+      X: 'deletes the letter before the cursor',
+      s: 'deletes the letter under the cursor and starts typing',
+      Y: 'copies the whole line, like `yy`',
+      'g~': 'switches upper and lower case over a motion, for example `g~w`',
+      'g~~': 'switches upper and lower case of the whole line',
+      '@:': 'runs your last `:` command again; `@@` repeats it after that',
     } as Record<string, string>,
     /** The technique the better path uses and the player did not, with what it does. */
     missed(names: readonly string[]): string {

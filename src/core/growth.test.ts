@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goodUses, growthChange, masteryOf, rankOf, syncGrowth, xpForRank, xpOf, isRewardOpen, effectiveLook, AREAS, areaProgress } from './growth';
+import { goodUses, growthChange, masteryOf, rankOf, syncGrowth, xpForRank, xpOf, isRewardOpen, effectiveLook, AREAS, BELTS, areaProgress } from './growth';
 import { addRecord, emptySave, migrate, type SaveData } from './storage';
 import type { Level, PlayRecord } from './types';
 import { parseKeys } from './keys';
@@ -111,14 +111,16 @@ describe('ranks and rewards', () => {
     expect(effectiveLook({ gi: 'crimson', dojo: 'night', cursor: 'ember' }, 3)).toEqual({ gi: 'crimson', dojo: 'night', cursor: 'classic' });
   });
 
-  it('can reach every belt with the real game: main levels and tasks alone reach blue', () => {
+  it('can reach every belt with the real game: main levels and tasks alone reach blue or above, but not black', () => {
     let s = emptySave();
     for (const l of [...LEVELS, ...TASKS]) s = addRecord(s, { ...play(l.id, ''), keys: l.recommended.keys.map((key, t) => ({ key, t })), totalKeys: l.recommended.keys.length, levelVersion: l.version });
     s = syncGrowth(s, levelById);
     const xp = xpOf(s, LEVELS, TASKS);
     expect(xp.levels).toBe(LEVELS.length * 25);
     expect(xp.tasks).toBe(TASKS.length * 35);
-    expect(rankOf(xp.total).belt).toBe('blue');
+    const belt = BELTS.indexOf(rankOf(xp.total).belt);
+    expect(belt).toBeGreaterThanOrEqual(BELTS.indexOf('blue'));
+    expect(belt).toBeLessThan(BELTS.indexOf('black'));
     // Every dojo command appears in some recommended path, so every area can grow.
     for (const area of AREAS) expect(areaProgress(s, area), area.id).toBeGreaterThan(0);
   });

@@ -8,7 +8,7 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#'];
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);
@@ -17,6 +17,7 @@ export function motionKeys(cmd: MotionCommand): Key[] {
   const count = cmd.count !== undefined ? [...String(cmd.count)] : [];
   let body: Key[];
   if (cmd.motion === 'gg') body = ['g', 'g'];
+  else if (cmd.motion === 'ge' || cmd.motion === 'gE') body = ['g', cmd.motion[1]!];
   else if (cmd.motion === '/') body = ['/', ...[...(cmd.pattern ?? '')].map((c) => (c === ' ' ? '<Space>' : c)), '<CR>'];
   else if (cmd.char !== undefined) body = [cmd.motion, cmd.char === ' ' ? '<Space>' : cmd.char];
   else body = [cmd.motion];
@@ -63,7 +64,7 @@ export function solveShortest(
       let prev = applyMotion(lines, s, { motion: m });
       out.push({ cmd: { motion: m }, ns: prev });
       if (!counts || m === '0' || m === '%') continue;
-      const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' ? lines.length : 200;
+      const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' || m === '+' || m === '-' || m === '_' ? lines.length : 200;
       const step = REPEATABLE.has(m);
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
         // A count on these motions is the same as pressing them k times (checked in tests).

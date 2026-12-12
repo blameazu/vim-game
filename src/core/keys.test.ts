@@ -246,3 +246,47 @@ describe('stage 17 commands: ? N gn cc, more text objects, :norm :sort', () => {
     expect(modes.map((u) => u.parts.join(' '))).toEqual(['cc', 'gn', '?', 'N']);
   });
 });
+
+describe('stage 20 commands: ge _ + - |, Y gv g~, @:, backtick', () => {
+  const parts = (s: string, visual = false) => {
+    const r = parseNormal(parseKeys(s), false, visual);
+    return r.status === 'invalid' ? 'invalid' : `${r.status}:${r.parts.join(' ')}`;
+  };
+  it('parses the new motions, alone, with counts and after operators', () => {
+    expect(parts('ge')).toBe('complete:ge');
+    expect(parts('3gE')).toBe('complete:count gE');
+    expect(parts('dge')).toBe('complete:d ge');
+    expect(parts('_')).toBe('complete:_');
+    expect(parts('2+')).toBe('complete:count +');
+    expect(parts('-')).toBe('complete:-');
+    expect(parts('12|')).toBe('complete:count |');
+    expect(parts('d|')).toBe('complete:d |');
+    expect(parts('`a')).toBe('complete:`');
+    expect(parts('d`a')).toBe('complete:d `');
+    expect(parts('`')).toBe('pending:`');
+    expect(parts('ge', true)).toBe('complete:ge');
+  });
+  it('parses the new actions and the g~ operator', () => {
+    expect(parts('Y')).toBe('complete:Y');
+    expect(parts('@:')).toBe('complete:@:');
+    expect(parts('gv')).toBe('complete:gv');
+    expect(parts('g~w')).toBe('complete:g~ w');
+    expect(parts('g~~')).toBe('complete:g~~');
+    expect(parts('g~g~')).toBe('complete:g~~');
+    expect(parts('g~')).toBe('pending:g~');
+    expect(parts('dgv')).toBe('invalid');
+  });
+  it('knows which mode they leave', () => {
+    // gv selects, so d acts at once; @: is one command.
+    const uses = splitCommands(parseKeys('gvdY@:'));
+    expect(uses.map((u) => u.parts.join(' '))).toEqual(['gv', 'd', 'Y', '@:']);
+  });
+  it('lets the gate pass g only into allowed g commands', () => {
+    const gate = new CommandGate(['ge', 'h']);
+    expect(gate.feed('g', 'normal').ok).toBe(true);
+    expect(gate.feed('e', 'normal', false).ok).toBe(true);
+    const g2 = new CommandGate(['ge', 'h']);
+    expect(g2.feed('g', 'normal').ok).toBe(true);
+    expect(g2.feed('v', 'normal', false)).toMatchObject({ ok: false, command: 'gv' });
+  });
+});

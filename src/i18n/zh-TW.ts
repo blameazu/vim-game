@@ -488,6 +488,8 @@ export const zhTW: Strings = {
           const verb = tip.habit === 'repeatX' ? '刪掉同樣的文字只要' : '到同一個地方只要';
           return `${did}${k(tip.suggestion)} ${verb} ${keysText(tip.suggestion.length)}。`;
         }
+        case 'editLine':
+          return `改第 ${tip.line} 行時，你用了 ${keysText(tip.playerKeys.length)}（${k(tip.playerKeys)}）。推薦解在那裡用 ${keysText(tip.betterKeys.length)}：${k(tip.betterKeys)}。`;
         case 'compare':
           return `你用了 ${tip.player} 鍵。推薦解用 ${tip.recommended} 鍵：${k(tip.betterKeys)}。`;
       }

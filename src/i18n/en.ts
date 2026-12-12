@@ -489,6 +489,8 @@ export const en = {
           const verb = tip.habit === 'repeatX' ? 'deletes the same text in' : 'gets there in';
           return `${did} ${k(tip.suggestion)} ${verb} ${keysText(tip.suggestion.length)}.`;
         }
+        case 'editLine':
+          return `To change line ${tip.line}, you used ${keysText(tip.playerKeys.length)} (${k(tip.playerKeys)}). The recommended path uses ${keysText(tip.betterKeys.length)} there: ${k(tip.betterKeys)}.`;
         case 'compare':
           return `You used ${tip.player} keys. The recommended path uses ${tip.recommended}: ${k(tip.betterKeys)}.`;
       }

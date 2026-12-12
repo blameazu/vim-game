@@ -40,6 +40,15 @@ export type CoachTip =
       why: WhyCode;
       missed: string[];
     }
+  | {
+      kind: 'editLine';
+      /** 1-based line where the changes happened. */
+      line: number;
+      playerKeys: Key[];
+      betterKeys: Key[];
+      why: WhyCode;
+      missed: string[];
+    }
   | { kind: 'compare'; player: number; recommended: number; betterKeys: Key[]; missed: string[] };
 
 export interface KeyRange {
@@ -335,6 +344,70 @@ function deleteThenType(input: CoachInput): Candidate[] {
   ];
 }
 
+/** Commands that end a piece of an edit path: any change, a repeat, a macro or an Ex command. */
+const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort']);
+
+export interface EditPiece extends KeyRange {
+  /** Line of the cursor when the change starts (0-based). */
+  line: number;
+}
+
+/** Cut an edit path into pieces that each end with one change: the moves to get there and the change itself. */
+export function editPieces(keys: readonly Key[], frames: readonly Frame[]): EditPiece[] {
+  const out: EditPiece[] = [];
+  let start = 0;
+  for (const use of splitCommands(keys)) {
+    if (!use.parts.some((p) => PIECE_ENDS.has(p))) continue;
+    let to = use.to;
+    if (use.parts.some((p) => TYPES.has(p))) {
+      const esc = keys.indexOf('<Esc>', use.to);
+      to = esc < 0 ? keys.length : esc + 1;
+    }
+    if (to <= start) continue;
+    out.push({ line: frames[use.from]?.cursor.line ?? 0, from: start, to });
+    start = to;
+  }
+  return out;
+}
+
+/** On edit levels: the line where the player spent the most keys more than the better path. */
+function editLineCandidate(input: CoachInput): Candidate | null {
+  const { level, player, better } = input;
+  if (level.kind !== 'edit') return null;
+  const byLine = (path: PathData) => {
+    const m = new Map<number, EditPiece[]>();
+    for (const p of editPieces(path.keys, path.frames)) m.set(p.line, [...(m.get(p.line) ?? []), p]);
+    return m;
+  };
+  const mine = byLine(player);
+  const ref = byLine(better);
+  // With every change on one line, this would only repeat the whole-path comparison.
+  if (ref.size < 2) return null;
+  const cost = (ps: EditPiece[]) => ps.reduce((n, p) => n + p.to - p.from, 0);
+  const keysOf = (path: PathData, ps: EditPiece[]) => ps.flatMap((p) => path.keys.slice(p.from, p.to));
+  let best: { line: number; diff: number } | null = null;
+  for (const [line, ps] of mine) {
+    const rs = ref.get(line);
+    if (!rs) continue;
+    const diff = cost(ps) - cost(rs);
+    if (diff > 0 && (!best || diff > best.diff)) best = { line, diff };
+  }
+  if (!best) return null;
+  const ps = mine.get(best.line)!;
+  const rs = ref.get(best.line)!;
+  const playerKeys = keysOf(player, ps);
+  const betterKeys = keysOf(better, rs);
+  const missed = missedCommands(player.keys, betterKeys);
+  return {
+    saving: best.diff,
+    report: {
+      tip: { kind: 'editLine', line: best.line + 1, playerKeys, betterKeys, why: explainKeys(betterKeys), missed },
+      playerRange: { from: ps[0]!.from, to: ps.at(-1)!.to },
+      betterRange: { from: rs[0]!.from, to: rs.at(-1)!.to },
+    },
+  };
+}
+
 /** The same change typed out again right after itself, when `.` would repeat it. */
 function repeatedChanges(input: CoachInput): Candidate[] {
   const { player, learned } = input;
@@ -454,7 +527,7 @@ export function coach(input: CoachInput): CoachReport {
   if (p === r) return { tip: { kind: 'matched', player: p, isShortest } };
 
   const all = habitCandidates(input);
-  const seg = segmentCandidate(input);
+  const seg = segmentCandidate(input) ?? editLineCandidate(input);
   if (seg) all.push({ ...seg, saving: seg.saving + 0.5 }); // prefer the path comparison on ties
   // Teach what the level is about: skip tips whose missed commands are all outside the
   // recommended path (9x when the level teaches c). The whole-path comparison remains.
@@ -466,6 +539,11 @@ export function coach(input: CoachInput): CoachReport {
     const missed = 'missed' in c.report.tip ? c.report.tip.missed : [];
     return missed.length === 0 || missed.some((m) => own.has(m));
   });
+  // A habit names the exact keys; the line comparison is for when no habit applies.
+  if (candidates.some((c) => c.report.tip.kind === 'habit' && c.saving > 0)) {
+    const i = candidates.findIndex((c) => c.report.tip.kind === 'editLine');
+    if (i >= 0) candidates.splice(i, 1);
+  }
   candidates.sort((a, b) => b.saving - a.saving);
   // Name the level's own topic first among the missed commands.
   const allMissed = missedCommands(input.player.keys, input.better.keys, 99);

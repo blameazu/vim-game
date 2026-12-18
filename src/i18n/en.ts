@@ -489,6 +489,12 @@ export const en = {
             return `You deleted and then started typing with ${k(tip.playerKeys)}. ${k(tip.suggestion)} does both in ${keysText(tip.suggestion.length)}.${again}`;
           if (tip.habit === 'repeatChange' && tip.playerKeys)
             return `You typed the same change (${k(tip.playerKeys)}, ${keysText(tip.playerKeys.length)}) ${tip.count} times in a row. After the first one, ${k('.')} repeats it in 1 key.`;
+          if (tip.habit === 'visualOp' && tip.suggestion && tip.playerKeys)
+            return `You selected first and then used it: ${k(tip.playerKeys)} (${keysText(tip.playerKeys.length)}). ${k(tip.suggestion)} does the same in ${keysText(tip.suggestion.length)}.${again}`;
+          if (tip.habit === 'earlyWq' && tip.playerKeys)
+            return `You saved with ${k(':wq')} before the text matched, so the level did not end (${keysText(tip.playerKeys.length)}).${again}`;
+          if (tip.habit === 'undone' && tip.playerKeys)
+            return `You made a change and then undid it with ${k('u')} (${k(tip.playerKeys)}).${again}`;
           const did = `You pressed ${k(tip.key)} ${tip.count} times in a row.`;
           if (!tip.suggestion) return `${did} That deletes one letter at a time.`;
           const verb = tip.habit === 'repeatX' ? 'deletes the same text in' : 'gets there in';
@@ -623,6 +629,9 @@ export const en = {
       dollar: '`$` goes to the end of the line in one key, however far it is.',
       zero: '`0` goes to the start of the line in one key.',
       caret: '`^` goes to the first letter of the line, skipping the spaces.',
+      visualOp: 'An operator like `d` takes a motion directly, so there is no need to select first.',
+      saveOnce: '`:wq` ends the level only when the text matches. Fix everything first, then save once.',
+      undone: 'Look where the cursor is before a change. `u` fixes mistakes, but the change and the `u` both count.',
       keepColumn: '`j` and `k` remember your column across a short line. An `h` or `l` on the way makes Vim forget it.',
       sticky: 'After `$`, `j` and `k` stay at the end of each line, even when the lines have different lengths.',
       wrapW: 'At the end of a line, `w` goes on to the first word of the next line.',

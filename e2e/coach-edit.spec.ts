@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { parseKeys } from '../src/core/keys';
 import { ALL_LEVELS, LEVELS } from '../src/levels';
 import { coach } from '../src/core/coach';
 import { naiveEditPath } from '../src/core/naive';
@@ -57,4 +58,46 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
   }
   await test.info().attach('coach texts', { body: report.join('\n') });
   expect(checked).toBeGreaterThanOrEqual(20);
+});
+
+// Stage 27: the habits that read the real editor's frames. Each suggestion must give the same
+// text as the player's keys when typed into the real editor.
+test('coach spots select-then-operate, early :wq and undone changes, and the suggestion edits the same', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const base = ALL_LEVELS.find((l) => l.id === 'survive-x') as EditLevel;
+  const text = ['one two three', 'alpha', 'beta', 'gamma', 'delta'];
+  const learned = new Set(['h', 'j', 'k', 'l', 'e', 'f', 'G', 'gg', 'v', 'V', 'd', 'x', 'u', 'i', 'count', ':wq', '>']);
+  const setup = { text, start: { line: 0, ch: 0 }, editable: true };
+  const record = (keys: string[]) => page.evaluate(([s, k]) => (window as any).record(s, k), [setup, keys] as const);
+  const run = async (player: string, better: string) => {
+    const pk = parseKeys(player);
+    const bk = parseKeys(better);
+    const level: EditLevel = { ...base, text, start: setup.start, target: text, allowed: [...learned], recommended: { keys: bk, reason: base.recommended.reason } };
+    const [pf, bf] = [await record(pk), await record(bk)];
+    return { pf, tip: coach({ level, learned, player: { keys: pk, frames: pf }, better: { keys: bk, frames: bf }, bestLength: bk.length, bestProven: false, topic: new Set() }).tip };
+  };
+  const cases: [string, string][] = [
+    ['Vjjd', 'd2j'],
+    ['Vjjjjd', 'dG'],
+    ['jjVkkd', 'd2k'],
+    ['veed', 'd2e'],
+    ['vfwd', 'dfw'],
+    ['Vj>', '>j'],
+  ];
+  for (const [player, suggestion] of cases) {
+    const { pf, tip } = await run(player, suggestion);
+    expect.soft(tip, player).toMatchObject({ kind: 'habit', habit: 'visualOp', suggestion: parseKeys(suggestion) });
+    // Same text in the real editor (after the same moves before the selection).
+    const lead = player.match(/^[^vV]*/)![0];
+    const after = await record(parseKeys(lead + suggestion));
+    expect.soft(after.at(-1).text, `${player} vs ${lead}${suggestion}`).toEqual(pf.at(-1).text);
+  }
+  // A charwise selection across lines is not the same as d + j.
+  expect.soft((await run('vjjd', 'dj')).tip).not.toMatchObject({ habit: 'visualOp' });
+
+  const wq = await run(':wq<CR>x', 'x');
+  expect.soft(wq.tip).toMatchObject({ habit: 'earlyWq', playerKeys: parseKeys(':wq<CR>') });
+  const undo = await run('xux', 'x');
+  expect.soft(undo.tip).toMatchObject({ habit: 'undone', playerKeys: ['x', 'u'] });
 });

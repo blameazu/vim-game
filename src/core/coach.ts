@@ -9,9 +9,11 @@ export type WhyCode =
   | 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'caret' | 'sticky' | 'wrapW' | 'direct'
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
-  | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn';
+  | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone';
 
-export type Habit = 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange';
+export type Habit =
+  | 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange'
+  | 'visualOp' | 'earlyWq' | 'undone';
 
 export type CoachTip =
   | { kind: 'beat'; player: number; recommended: number; isShortest: boolean; newBest: boolean }
@@ -35,7 +37,7 @@ export type CoachTip =
       key: Key;
       count: number;
       suggestion?: Key[];
-      /** The player's keys the tip is about (deleteThenType, repeatChange). */
+      /** The player's keys the tip is about (deleteThenType, repeatChange, visualOp, earlyWq, undone). */
       playerKeys?: Key[];
       why: WhyCode;
       missed: string[];
@@ -285,8 +287,160 @@ function habitCandidates(input: CoachInput): Candidate[] {
       report: { tip: { kind: 'habit', habit: 'insertBackspace', key: '<BS>', count: n, why, missed: [] }, playerRange: { from: r.from, to: r.to } },
     });
   }
-  out.push(...deleteThenType(input), ...repeatedChanges(input));
+  out.push(...deleteThenType(input), ...repeatedChanges(input), ...visualOps(input), ...earlyWq(input), ...undone(input));
   return out;
+}
+
+/** Visual operators and the Normal operator (keys) that does the same with a motion. */
+const LINE_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], X: ['d'], D: ['d'], c: ['c'], s: ['c'], S: ['c'], C: ['c'], y: ['y'], Y: ['y'], '>': ['>'], '<': ['<'], '~': ['g', '~'], u: ['g', 'u'], U: ['g', 'U'] };
+const CHAR_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], c: ['c'], s: ['c'], y: ['y'], '~': ['g', '~'], u: ['g', 'u'], U: ['g', 'U'] };
+/** Motions whose end is part of the change, like the end of a Visual selection. */
+const INCLUSIVE = new Set(['e', 'E', 'f', 't']);
+
+/**
+ * Selecting first and then pressing an operator, when the operator with a motion is shorter:
+ * Vjjd -> d2j, Vggd -> dgg, veed -> d2e, vfxd -> dfx. Charwise selections across lines
+ * (vjjd) are left alone: dj deletes whole lines, which is not the same.
+ */
+function visualOps(input: CoachInput): Candidate[] {
+  const { player, learned } = input;
+  const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
+  if (own.has('v') || own.has('V')) return []; // the level is teaching Visual mode
+  const keys = player.keys;
+  const frames = player.frames;
+  const cmds = splitCommands(keys);
+  const found: { range: KeyRange; suggestion: Key[] }[] = [];
+  for (let i = 0; i < cmds.length; i++) {
+    const v = cmds[i]!;
+    const kind = v.parts.length === 1 ? v.parts[0] : '';
+    if ((kind !== 'v' && kind !== 'V') || frames[v.from]?.mode !== 'normal') continue;
+    let j = i + 1;
+    while (j < cmds.length && (frames[cmds[j]!.to]?.mode === 'visual' || frames[cmds[j]!.to]?.mode === 'visual line')) j++;
+    const op = cmds[j];
+    if (!op || op.parts.length !== 1) continue;
+    const inner = cmds.slice(i + 1, j);
+    if (inner.length === 0) continue;
+    const start = frames[v.from]!.cursor;
+    const head = frames[op.from]!.cursor;
+    const text = frames[v.from]!.text;
+    const used = op.to - v.from;
+    let options: Key[][] = [];
+    const ok = (ks: Key[]) => splitCommands(ks).flatMap((c) => c.parts).every((p) => learned.has(p));
+    if (kind === 'V') {
+      const opKeys = LINE_OPS[op.parts[0]!];
+      if (!opKeys) continue;
+      const n = Math.abs(head.line - start.line);
+      if (n === 0) continue;
+      const dir: Key = head.line > start.line ? 'j' : 'k';
+      if (n === 1) options.push([...opKeys, dir]);
+      else if (n <= 9) options.push([...opKeys, String(n), dir]);
+      if (dir === 'j' && head.line === text.length - 1) options.push([...opKeys, 'G']);
+      if (dir === 'k' && head.line === 0) options.push([...opKeys, 'g', 'g']);
+    } else {
+      const opKeys = CHAR_OPS[op.parts[0]!];
+      if (!opKeys) continue;
+      const first = inner[0]!;
+      const motion = first.parts[0]!;
+      if (!INCLUSIVE.has(motion)) continue;
+      const char = motion === 'f' || motion === 't' ? keys[first.to - 1] : undefined;
+      const same = inner.every((c) => c.parts.length === 1 && c.parts[0] === motion && keys[c.to - 1] === keys[first.to - 1]);
+      if (!same) continue;
+      const n = inner.length;
+      if (n > 9) continue;
+      const cmd: MotionCommand = { motion: motion as MotionName, ...(n > 1 ? { count: n } : {}), ...(char ? { char } : {}) };
+      const end = applyMotion(text, initialCursor(start), cmd);
+      // The editor may report a forward Visual head one past the last selected character.
+      if (end.line !== head.line || (head.ch !== end.ch && head.ch !== end.ch + 1)) continue;
+      // Where the text shows the result (d, x, c), it must be exactly that range deleted.
+      const after = frames[op.to]!.text;
+      if (['d', 'x', 'c', 's'].includes(op.parts[0]!) && start.line === end.line) {
+        const line = text[start.line]!;
+        const expected = line.slice(0, start.ch) + line.slice(end.ch + 1);
+        if (after[start.line] !== expected) continue;
+      }
+      options.push([...opKeys, ...(n > 1 ? [String(n)] : []), motion, ...(char ? [char] : [])]);
+    }
+    options = options.filter(ok).sort((a, b) => a.length - b.length);
+    const best = options[0];
+    if (best && best.length < used) found.push({ range: { from: v.from, to: op.to }, suggestion: best });
+  }
+  if (found.length === 0) return [];
+  const first = found[0]!;
+  const saving = found.reduce((n, f) => n + (f.range.to - f.range.from - f.suggestion.length), 0);
+  return [
+    {
+      saving,
+      report: {
+        tip: {
+          kind: 'habit',
+          habit: 'visualOp',
+          key: keys[first.range.from]!,
+          count: found.length,
+          suggestion: first.suggestion,
+          playerKeys: keys.slice(first.range.from, first.range.to),
+          why: 'visualOp',
+          missed: missedCommands(keys, first.suggestion),
+        },
+        playerRange: first.range,
+      },
+    },
+  ];
+}
+
+/** `:wq` before the text matches: it does not end the level, so every key of it is spent. */
+function earlyWq(input: CoachInput): Candidate[] {
+  const { keys, frames } = input.player;
+  const early = splitCommands(keys).filter((c) => c.parts[0] === ':wq' && c.to < keys.length && frames[c.to]?.wq);
+  if (early.length === 0) return [];
+  const first = early[0]!;
+  return [
+    {
+      saving: early.reduce((n, c) => n + c.to - c.from, 0),
+      report: {
+        tip: { kind: 'habit', habit: 'earlyWq', key: ':', count: early.length, playerKeys: keys.slice(first.from, first.to), why: 'saveOnce', missed: [] },
+        playerRange: { from: first.from, to: first.to },
+      },
+    },
+  ];
+}
+
+/** A change undone by `u` right after it (only moves in between): the change and the `u` were spent. */
+function undone(input: CoachInput): Candidate[] {
+  const { keys, frames } = input.player;
+  const cmds = splitCommands(keys);
+  const found: KeyRange[] = [];
+  let spent = 0;
+  for (let i = 0; i < cmds.length; i++) {
+    const c = cmds[i]!;
+    if (!c.parts.some((p) => CHANGES.has(p) && p !== 'u') || frames[c.from]?.mode !== 'normal') continue;
+    // The change runs to the next command (typing after i or c belongs to it).
+    let j = i + 1;
+    let moves = 0;
+    while (j < cmds.length && !cmds[j]!.parts.some((p) => CHANGES.has(p)) && cmds[j]!.parts[0] !== ':wq') {
+      moves += cmds[j]!.to - cmds[j]!.from;
+      j++;
+    }
+    const u = cmds[j];
+    // In Visual mode u is lowercase, not undo.
+    if (!u || u.parts.length !== 1 || u.parts[0] !== 'u' || frames[u.from]?.mode !== 'normal') continue;
+    const before = frames[c.from]!.text;
+    const after = frames[u.to]!.text;
+    if (before.length !== after.length || before.some((l, n) => l !== after[n])) continue;
+    found.push({ from: c.from, to: u.to });
+    spent += u.to - c.from - moves;
+    i = j;
+  }
+  if (found.length === 0) return [];
+  const first = found[0]!;
+  return [
+    {
+      saving: spent,
+      report: {
+        tip: { kind: 'habit', habit: 'undone', key: 'u', count: found.length, playerKeys: keys.slice(first.from, first.to), why: 'undone', missed: [] },
+        playerRange: first,
+      },
+    },
+  ];
 }
 
 /** Keys that start typing; the change they begin runs to the next Esc. */
@@ -545,7 +699,7 @@ export function coach(input: CoachInput): CoachReport {
   // Delete-then-type and repeated changes are about the player's own keys, so they always apply.
   const candidates = all.filter((c) => {
     const t = c.report.tip;
-    if (t.kind === 'habit' && (t.habit === 'deleteThenType' || t.habit === 'repeatChange')) return true;
+    if (t.kind === 'habit' && ['deleteThenType', 'repeatChange', 'visualOp', 'earlyWq', 'undone'].includes(t.habit)) return true;
     const missed = 'missed' in c.report.tip ? c.report.tip.missed : [];
     return missed.length === 0 || missed.some((m) => own.has(m));
   });

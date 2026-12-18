@@ -329,3 +329,73 @@ describe('coach on edit levels, line by line (stage 24)', () => {
     expect(r.tip.kind).toBe('habit');
   });
 });
+
+describe('coach habits from stage 27', () => {
+  const l = byId('survive-x'); // any edit level whose recommended path does not use Visual mode
+  type S = [Frame['mode'], number, number, string[]?, boolean?];
+  const lines = ['one two three', 'b', 'c', 'd', 'e'];
+  /** One state per frame: mode, cursor, and the text when it changed. */
+  function framesOf(states: S[]): Frame[] {
+    let text = lines;
+    return states.map(([mode, line, ch, t, wq]) => {
+      if (t) text = t;
+      return { text, cursor: { line, ch }, mode, ...(wq ? { wq: true } : {}) };
+    });
+  }
+  const learned = new Set(['h', 'j', 'k', 'l', 'e', 'f', 'G', 'gg', 'v', 'V', 'd', 'x', 'u', 'i', 'count', ':wq']);
+  function runFrames(player: string, states: S[], better = 'xxx') {
+    const keys = parseKeys(player);
+    const frames = framesOf(states);
+    const b = parseKeys(better);
+    return coach({
+      level: l,
+      learned,
+      player: { keys, frames },
+      better: { keys: b, frames: [...b, ''].map(() => frames[0]!) },
+      bestLength: 3,
+      bestProven: false,
+      topic: new Set(), // no level topic to put first
+    });
+  }
+
+  it('suggests an operator with a count instead of a line selection', () => {
+    const r = runFrames('Vjjd', [['normal', 0, 0], ['visual line', 0, 0], ['visual line', 1, 0], ['visual line', 2, 0], ['normal', 0, 0, ['d', 'e']]]);
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'visualOp', suggestion: ['d', '2', 'j'], playerKeys: ['V', 'j', 'j', 'd'] });
+    expect(en.coach.tip(r.tip)).toContain('`d2j` does the same in 3 keys');
+  });
+
+  it('suggests dG for a selection to the last line', () => {
+    const r = runFrames('VjjjjD', [['normal', 0, 0], ['visual line', 0, 0], ['visual line', 1, 0], ['visual line', 2, 0], ['visual line', 3, 0], ['visual line', 4, 0], ['normal', 0, 0, ['']]]);
+    expect(r.tip).toMatchObject({ habit: 'visualOp', suggestion: ['d', 'G'] });
+  });
+
+  it('suggests d2e for a selection made with e', () => {
+    const r = runFrames('veed', [['normal', 0, 0], ['visual', 0, 0], ['visual', 0, 2], ['visual', 0, 6], ['normal', 0, 0, [' three', 'b', 'c', 'd', 'e']]]);
+    expect(r.tip).toMatchObject({ habit: 'visualOp', suggestion: ['d', '2', 'e'] });
+  });
+
+  it('leaves charwise selections across lines, and levels that teach Visual mode, alone', () => {
+    const across = runFrames('vjjd', [['normal', 0, 0], ['visual', 0, 0], ['visual', 1, 0], ['visual', 2, 0], ['normal', 0, 0, ['d', 'e']]]);
+    expect(across.tip).not.toMatchObject({ habit: 'visualOp' });
+    const teaching = runFrames('Vjjd', [['normal', 0, 0], ['visual line', 0, 0], ['visual line', 1, 0], ['visual line', 2, 0], ['normal', 0, 0, ['d', 'e']]], 'Vjd');
+    expect(teaching.tip).not.toMatchObject({ habit: 'visualOp' });
+  });
+
+  it('spots :wq before the text matched', () => {
+    const r = runFrames(':wq<CR>x:wq<CR>', [
+      ['normal', 0, 0], ['prompt', 0, 0], ['prompt', 0, 0], ['prompt', 0, 0], ['normal', 0, 0, undefined, true],
+      ['normal', 0, 0, ['ne two three']], ['prompt', 0, 0], ['prompt', 0, 0], ['prompt', 0, 0], ['normal', 0, 0, undefined, true],
+    ]);
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'earlyWq', count: 1, playerKeys: parseKeys(':wq<CR>'), why: 'saveOnce' });
+  });
+
+  it('spots a change undone right after, but not Visual u or an undo that restores nothing', () => {
+    const r = runFrames('xuu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['three']]], 'u');
+    expect(r.tip).toMatchObject({ kind: 'habit', habit: 'undone', playerKeys: ['x', 'u'], why: 'undone' });
+    expect(en.coach.tip(r.tip)).toContain('undid it');
+    const visual = runFrames('xvu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['visual', 0, 0], ['normal', 0, 0, lines]]);
+    expect(visual.tip).not.toMatchObject({ habit: 'undone' });
+    const other = runFrames('xu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, ['x']]]);
+    expect(other.tip).not.toMatchObject({ habit: 'undone' });
+  });
+});

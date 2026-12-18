@@ -487,6 +487,12 @@ export const zhTW: Strings = {
             return `你用 ${k(tip.playerKeys)} 先刪掉再開始打字。${k(tip.suggestion)} 兩件事一起做，只要 ${keysText(tip.suggestion.length)}。${again}`;
           if (tip.habit === 'repeatChange' && tip.playerKeys)
             return `同一個修改（${k(tip.playerKeys)}，${keysText(tip.playerKeys.length)}）你連續打了 ${tip.count} 次。第一次之後，${k('.')} 一鍵就能重複。`;
+          if (tip.habit === 'visualOp' && tip.suggestion && tip.playerKeys)
+            return `你先選取再操作：${k(tip.playerKeys)}（${keysText(tip.playerKeys.length)}）。${k(tip.suggestion)} 結果一樣，只要 ${keysText(tip.suggestion.length)}。${again}`;
+          if (tip.habit === 'earlyWq' && tip.playerKeys)
+            return `文字還沒改好你就按了 ${k(':wq')}，所以沒有過關（${keysText(tip.playerKeys.length)}）。${again}`;
+          if (tip.habit === 'undone' && tip.playerKeys)
+            return `你做了一個修改，又用 ${k('u')} 復原（${k(tip.playerKeys)}）。${again}`;
           const did = `你連按了 ${tip.count} 次 ${k(tip.key)}。`;
           if (!tip.suggestion) return `${did}這樣一次只刪一個字母。`;
           const verb = tip.habit === 'repeatX' ? '刪掉同樣的文字只要' : '到同一個地方只要';
@@ -616,6 +622,9 @@ export const zhTW: Strings = {
       dollar: '`$` 一鍵就到行尾，不管有多遠。',
       zero: '`0` 一鍵就到行首。',
       caret: '`^` 到這行的第一個字母，跳過空白。',
+      visualOp: '`d` 這類運算子可以直接接移動，不用先選取。',
+      saveOnce: '`:wq` 只有在文字和目標一樣時才會過關。先全部改好，再存一次就好。',
+      undone: '修改前先看游標在哪裡。`u` 能救回錯誤，但修改和 `u` 都算鍵數。',
       keepColumn: '`j` 和 `k` 經過短行時會記住你原本的欄位。途中按了 `h` 或 `l`，Vim 就會忘掉它。',
       sticky: '按 `$` 之後，`j` 和 `k` 會停在每一行的結尾，即使每行長度不同。',
       wrapW: '在行尾時，`w` 會繼續跳到下一行的第一個字。',

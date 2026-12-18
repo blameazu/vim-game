@@ -18,6 +18,8 @@ const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E',
 const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y']);
 /** Keys that act on a Visual selection at once (no motion after them). */
 const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
+/** Case keys in Visual mode, named as the Normal operators that do the same. */
+const VISUAL_CASE: Record<string, string> = { u: 'gu', U: 'gU', '~': 'g~' };
 /** Visual keys that start typing. */
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
 const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
@@ -123,7 +125,8 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
       if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'r'] };
       return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
     }
-    if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, k] };
+    // u U ~ change case here: name them like the operators they match, not undo.
+    if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, VISUAL_CASE[k] ?? k] };
     if (k === ':') return { status: 'invalid' };
     return parseMotionTail(keys, i, parts);
   }
@@ -230,7 +233,8 @@ export class CommandGate {
         (p === '@' && (this.allowed.has('@@') || this.allowed.has('@:'))) ||
         ((p === 'i' || p === 'a') && [...this.allowed].some((a) => a.length === 2 && a[0] === p)));
     const bad = r.parts.find((p) => !this.isAllowed(p) && !waitsForDouble(p));
-    if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' ? key : bad };
+    // Name what was pressed: a count digit, or u / U / ~ in Visual mode.
+    if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' || (isVisual(mode) && VISUAL_CASE[key] === bad) ? key : bad };
     this.pending = r.status === 'complete' ? [] : next;
     if (r.status === 'complete' && r.parts.at(-1) === 'q') this.recording = !this.recording;
     return { ok: true };
@@ -260,7 +264,7 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
     if (last === 'V') return mode === 'visual line' ? 'normal' : 'visual line';
     if (VISUAL_TO_INSERT.has(last)) return 'insert';
     if (last === 'o' || last === 'O') return mode;
-    if (VISUAL_ACTIONS.has(last) || last === 'r') return 'normal';
+    if (VISUAL_ACTIONS.has(last) || last === 'r' || last === 'gu' || last === 'gU' || last === 'g~') return 'normal';
     return mode;
   }
   if (last === '<Esc>') return 'normal';

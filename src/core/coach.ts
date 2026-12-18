@@ -292,8 +292,8 @@ function habitCandidates(input: CoachInput): Candidate[] {
 }
 
 /** Visual operators and the Normal operator (keys) that does the same with a motion. */
-const LINE_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], X: ['d'], D: ['d'], c: ['c'], s: ['c'], S: ['c'], C: ['c'], y: ['y'], Y: ['y'], '>': ['>'], '<': ['<'], '~': ['g', '~'], u: ['g', 'u'], U: ['g', 'U'] };
-const CHAR_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], c: ['c'], s: ['c'], y: ['y'], '~': ['g', '~'], u: ['g', 'u'], U: ['g', 'U'] };
+const LINE_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], X: ['d'], D: ['d'], c: ['c'], s: ['c'], S: ['c'], C: ['c'], y: ['y'], Y: ['y'], '>': ['>'], '<': ['<'], 'g~': ['g', '~'], gu: ['g', 'u'], gU: ['g', 'U'] };
+const CHAR_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], c: ['c'], s: ['c'], y: ['y'], 'g~': ['g', '~'], gu: ['g', 'u'], gU: ['g', 'U'] };
 /** Motions whose end is part of the change, like the end of a Visual selection. */
 const INCLUSIVE = new Set(['e', 'E', 'f', 't']);
 

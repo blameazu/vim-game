@@ -290,3 +290,23 @@ describe('stage 20 commands: ge _ + - |, Y gv g~, @:, backtick', () => {
     expect(g2.feed('v', 'normal', false)).toMatchObject({ ok: false, command: 'gv' });
   });
 });
+
+describe('stage 28: case keys in Visual mode', () => {
+  it('needs gu, gU or g~ for u, U or ~ in Visual mode, and names the key pressed', () => {
+    const gate = new CommandGate(['v', 'V', 'e', 'u', '~', 'd']);
+    expect(gate.feed('u', 'visual')).toEqual({ ok: false, reason: 'notAllowed', command: 'u' });
+    expect(gate.feed('U', 'visual line')).toEqual({ ok: false, reason: 'notAllowed', command: 'U' });
+    expect(gate.feed('~', 'visual')).toEqual({ ok: false, reason: 'notAllowed', command: '~' });
+    expect(gate.feed('d', 'visual')).toEqual({ ok: true });
+    // In Normal mode u is still undo and ~ still flips one letter.
+    expect(gate.feed('u', 'normal')).toEqual({ ok: true });
+    expect(gate.feed('~', 'normal')).toEqual({ ok: true });
+    const open = new CommandGate(['v', 'gu', 'gU', 'g~']);
+    for (const k of ['u', 'U', '~']) expect(open.feed(k, 'visual')).toEqual({ ok: true });
+  });
+
+  it('names them as the matching operators', () => {
+    expect(splitCommands(parseKeys('veU')).map((c) => c.parts)).toEqual([['v'], ['e'], ['gU']]);
+    expect(splitCommands(parseKeys('Vuu')).map((c) => c.parts)).toEqual([['V'], ['gu'], ['u']]);
+  });
+});

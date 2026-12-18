@@ -8,15 +8,35 @@ import { CH15, CH16 } from './ch15-16-new';
 import { CH17, CH18, CH19, CH20 } from './ch17-20-more';
 import { CH21, CH22, CH23 } from './ch21-23-tools';
 import { DAILY_POOL } from './daily';
-import { TASKS } from './tasks';
+import { TASKS as BASE_TASKS } from './tasks';
 
 export { DAILY_POOL, DAILY_BEGINNER, DAILY_ADVANCED } from './daily';
-export { TASKS } from './tasks';
+
+/** Visual mode is taught in chapter 13. */
+export const VISUAL_CHAPTER = 13;
+
+/**
+ * Once learned, Visual mode stays usable where everything learned is asked for: the chapter
+ * challenges after its chapter (the last level of each chapter) and the real tasks. Teaching and
+ * practice levels keep their lists: V can tie or beat what they teach (Vu vs guu, jVdp vs jddp,
+ * VGkkd vs marks).
+ */
+export function withVisual(level: Level): Level {
+  if (level.kind !== 'edit' || level.chapter <= VISUAL_CHAPTER || level.newCommands.length > 0 || level.practice) return level;
+  const add = ['v', 'V'].filter((c) => !level.allowed.includes(c));
+  return add.length ? { ...level, allowed: [...level.allowed, ...add] } : level;
+}
+
+/** The last level of each chapter: its challenge. */
+const challengeOnly = (levels: readonly Level[]): Level[] =>
+  levels.map((l, i) => (levels[i + 1]?.chapter !== l.chapter ? withVisual(l) : l));
+
+export const TASKS = BASE_TASKS.map(withVisual) as typeof BASE_TASKS;
 
 const [hjkl, wb, e, zeroDollar, mix] = STAGE1_LEVELS as [Level, Level, Level, Level, Level];
 
 /** Every level in play order. */
-export const LEVELS: readonly Level[] = [
+export const LEVELS: readonly Level[] = challengeOnly([
   ...CH0,
   hjkl,
   ...CH1,
@@ -47,7 +67,7 @@ export const LEVELS: readonly Level[] = [
   ...CH21,
   ...CH22,
   ...CH23,
-];
+]);
 
 /** Every playable level: the main path, the daily pool and the real tasks. */
 export const ALL_LEVELS: readonly Level[] = [...LEVELS, ...DAILY_POOL, ...TASKS];

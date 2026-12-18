@@ -10,6 +10,9 @@ export const en = {
   appTitle: 'Vim Path Coach',
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
   loading: 'Loading…',
+  /** Punctuation between a label and its value, and after a sentence. */
+  colon: ': ',
+  stop: '. ',
   error: {
     heading: 'Something went wrong',
     body: 'Your progress is saved. Reloading the page usually fixes this (a new version may have been installed).',
@@ -396,6 +399,7 @@ export const en = {
     lineDiffers: 'line is different',
     extraLines: (n: number) => `${plural(n, 'line', 'lines')} too many`,
     editGoal: 'Match the target, then go back to Normal mode',
+    editGoalWq: 'Match the target, then save with :wq',
     keys: 'Keys',
     keyLog: 'Key log',
     keyLogEmpty: 'No keys yet.',
@@ -421,6 +425,7 @@ export const en = {
     typeInNormal: (key: string, insert: string) => `You are in Normal mode, where ${k(key)} is a command, not a letter. To type, press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
+    laterGoal: (goal: number, current: number) => `This is target ${goal}. Targets count in order: go to target ${current} first.`,
     modified: 'Shortcut keys are not used in this game.',
     ime: 'Your keyboard is in another input mode. Switch to English input to play.',
     mouse: 'The mouse does not move the cursor here. Use the keyboard.',
@@ -618,6 +623,7 @@ export const en = {
       dollar: '`$` goes to the end of the line in one key, however far it is.',
       zero: '`0` goes to the start of the line in one key.',
       caret: '`^` goes to the first letter of the line, skipping the spaces.',
+      keepColumn: '`j` and `k` remember your column across a short line. An `h` or `l` on the way makes Vim forget it.',
       sticky: 'After `$`, `j` and `k` stay at the end of each line, even when the lines have different lengths.',
       wrapW: 'At the end of a line, `w` goes on to the first word of the next line.',
       direct: 'Each key should bring you closer. Plan the route before you move.',

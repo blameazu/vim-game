@@ -343,6 +343,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           level={level}
           filterKey={filterKey}
           onGoalsDone={onGoalsDone}
+          onLaterGoal={(goal) => setHint(t.laterGoal(goal, goalsDone + 1))}
           onState={onState}
           onWq={onWq}
           onFocusChange={setFocused}
@@ -369,10 +370,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
         </span>
         <span data-testid="goal-progress">
-          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : t.editGoal}
+          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : level.kind === 'edit' && level.requireWq ? t.editGoalWq : t.editGoal}
         </span>
         <span>
-          {t.keys}: <strong data-testid="key-count">{keys.length}</strong>
+          {t.keys}{strings.colon}<strong data-testid="key-count">{keys.length}</strong>
           {!practice && <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>}
           {ghost && ghostOn && (
             <span className="dim ghost-label" data-testid="ghost-keys">
@@ -408,7 +409,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           <KeyChips keys={keys.map((k) => k.key)} testId="key-log" />
         )}
         <p className="allowed">
-          <span className="dim">{t.allowed}:</span>{' '}
+          <span className="dim">{t.allowed}{strings.colon.trim()}</span>{' '}
           {level.allowed.map((a) => (
             <kbd key={a} className={newKeys.has(a) ? 'kbd-new' : undefined}>
               {a === 'count' ? '1-9' : a}

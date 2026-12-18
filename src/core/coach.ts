@@ -9,7 +9,7 @@ export type WhyCode =
   | 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'caret' | 'sticky' | 'wrapW' | 'direct'
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
-  | 'ge' | 'lineStart' | 'column' | 'deleteThenType';
+  | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn';
 
 export type Habit = 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange';
 
@@ -148,6 +148,12 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (keys.some((k) => /^[1-9]$/.test(k))) return 'count';
   const jk = keys.findIndex((k) => k === 'j' || k === 'k');
   if (jk !== -1 && (keys.slice(0, jk).includes('$') || (jk === 0 && prevKey === '$'))) return 'sticky';
+  // Only j and k, crossing a short line: Vim keeps the column, so no h or l is needed.
+  if (frames && keys.length > 1 && keys.every((k) => k === 'j' || k === 'k')) {
+    const seg = frames.slice(offset, offset + keys.length + 1);
+    const end = seg[seg.length - 1]?.cursor.ch;
+    if (seg.slice(1, -1).some((f) => f.cursor.ch !== end)) return 'keepColumn';
+  }
   if (frames) {
     for (let i = 0; i < keys.length; i++) {
       const a = frames[offset + i];
@@ -492,11 +498,15 @@ function segmentCandidate(input: CoachInput): Candidate | null {
     seen.add(key);
     prev = key;
   }
+  const betterKeys = better.keys.slice(br.from, br.to);
+  // When the better path also only steps with h j k l, using the same key, the waste is the route,
+  // not the repeats: "you pressed h 4 times" would blame keys the better path uses too.
+  const sameSteps = !!run && betterKeys.includes(run.key) && betterKeys.every((k) => k.length === 1 && 'hjkl'.includes(k));
   let pattern: 'repeat' | 'backtrack' | 'generic' = 'generic';
-  if (run && run.count >= 4) pattern = 'repeat';
+  if (sameSteps) pattern = backtrack ? 'backtrack' : 'generic';
+  else if (run && run.count >= 4) pattern = 'repeat';
   else if (backtrack) pattern = 'backtrack';
   else if (run && run.count >= 3) pattern = 'repeat';
-  const betterKeys = better.keys.slice(br.from, br.to);
   return {
     saving: bestDiff,
     report: {

@@ -14,6 +14,8 @@ export interface VimEditorProps {
   filterKey: (e: KeyboardEvent, engine: Engine) => KeyDecision;
   /** Move levels: goals reached so far. */
   onGoalsDone: (done: number) => void;
+  /** Move levels: the cursor landed on a later target (1-based) before the current one. */
+  onLaterGoal?: (goal: number) => void;
   /** Called after any change: current text and mode. */
   onState: (lines: string[], mode: EngineMode) => void;
   onWq: (lines: string[]) => void;
@@ -194,6 +196,13 @@ export function VimEditor(props: VimEditorProps) {
           const before = u.startState.field(field);
           const after = u.state.field(field);
           if (after !== before) cb.current.onGoalsDone(after);
+          else if (u.selectionSet && level.kind === 'move') {
+            const head = u.state.selection.main.head;
+            const line = u.state.doc.lineAt(head);
+            const at = { line: line.number - 1, ch: head - line.from };
+            const later = level.goals.findIndex((g, i) => i > after && samePos(at, g));
+            if (later > after) cb.current.onLaterGoal?.(later + 1);
+          }
         }
         // A change can land before Vim switches mode (c deletes, then enters Insert), so
         // report the state once Vim has finished handling the key.

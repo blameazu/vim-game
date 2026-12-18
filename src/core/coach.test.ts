@@ -56,8 +56,19 @@ describe('coach', () => {
     expect(text).toContain('`www` gets there in 3 keys');
   });
 
+  it('does not blame a run of h when the better path also only steps with h j k l', () => {
+    // Went toward target 3 first, then came back for target 2 with a run of h.
+    const route = byId('hjkl-route');
+    expect(run(route, 'lllll' + 'jlljhhhh' + 'kllll').tip).toMatchObject({ kind: 'segment', goal: 2, pattern: 'generic' });
+  });
+
   it('reports backtracking when there is no long run', () => {
     expect(run(e, 'eeeeb' + 'eeeje').tip).toMatchObject({ kind: 'segment', goal: 2, pattern: 'backtrack', why: 'e' });
+  });
+
+  it('explains that j keeps the column across a short line', () => {
+    const col = byId('hjkl-column');
+    expect(run(col, 'jlj' + 'l'.repeat(11) + 'kk').tip).toMatchObject({ kind: 'segment', goal: 1, why: 'keepColumn', betterKeys: ['j', 'j'] });
   });
 
   it('explains $ + j (sticky column)', () => {

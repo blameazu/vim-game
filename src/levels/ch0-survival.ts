@@ -33,7 +33,7 @@ export const CH0: Level[] = [
     version: 1,
     chapter: 0,
     title: L('Delete a letter'),
-    intro: [L('In Normal mode, x deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.')],
+    intro: [L('In Normal mode, x deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.'), L('Deleted too much? Restart (F2) brings the text back.')],
     newCommands: [cmd('x', 'delete the letter under the cursor')],
     text: t2,
     start: at(t2, 0, '!', 1),

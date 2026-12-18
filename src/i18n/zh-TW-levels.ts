@@ -13,6 +13,7 @@ export const ZH_LEVELS: Record<string, string> = {
   "Delete a letter": "刪除一個字母",
   "In Normal mode, x deletes the letter under the cursor.": "在 Normal 模式，x 會刪除游標下的字母。",
   "Remove the extra marks so only one ! is left.": "刪掉多餘的符號，只留下一個 !。",
+  "Deleted too much? Restart (F2) brings the text back.": "刪太多了？按重來（F2）文字就會回來。",
   "delete the letter under the cursor": "刪除游標下的字母",
   "Each x removes one letter. Three extra marks, three keys.": "每個 x 刪一個字母。多了三個符號，就按三次。",
   "Stay in Normal mode. You only need to delete.": "留在 Normal 模式，只需要刪除。",

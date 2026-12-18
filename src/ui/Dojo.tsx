@@ -94,7 +94,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
         </dl>
         {!terminal && (
           <p className="dim small">
-            {t.stances[pose]}. {t.stance}
+            {t.stances[pose]}{strings.stop}{t.stance}
           </p>
         )}
       </section>

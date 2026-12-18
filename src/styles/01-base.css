@@ -325,7 +325,7 @@ kbd.kbd-new {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: var(--font-size-editor);
-  padding: var(--space-4) var(--space-2) var(--space-2);
+  padding: var(--space-2);
 }
 .editor-host .cm-editor.cm-focused {
   outline: 2px solid var(--focus);
@@ -338,6 +338,8 @@ kbd.kbd-new {
 }
 .editor-host .cm-content {
   caret-color: transparent;
+  /* Room for the target labels above the first line: the scroller clips anything higher. */
+  padding-top: 1em;
 }
 .editor-host .cm-fat-cursor {
   background: var(--cursor-bg) !important;

@@ -112,15 +112,15 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
   const tip = report.tip;
   const why = coachWhy(tip, loc(level.recommended.reason));
   const rec = recommended.length;
+  // When 2 and 3 stars need the same keys (very short levels), name the 3 stars.
+  const goal = record.stars === 1 && keysForStars(2, rec) === keysForStars(3, rec) ? 3 : record.stars + 1;
   const nextStar =
-    record.stars < 3 && record.hintsUsed === 0
-      ? t.nextStar(record.stars + 1, keysForStars((record.stars + 1) as 2 | 3, rec))
-      : null;
+    record.stars < 3 && record.hintsUsed === 0 ? t.nextStar(goal, keysForStars(goal as 2 | 3, rec)) : null;
 
   return (
     <main className="result" data-testid="result">
       <h1 className="result-title">
-        {t.heading}: <span className="dim">{loc(level.title)}</span>
+        {t.heading}{strings.colon}<span className="dim">{loc(level.title)}</span>
       </h1>
 
       <div className="score-row">

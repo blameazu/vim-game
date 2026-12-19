@@ -121,3 +121,20 @@ test('home on a phone-sized screen', async ({ page }) => {
   await expect(page.getByTestId('continue')).toBeVisible();
   await check(page, 'home (375 px)');
 });
+
+test('endless practice, after a round, and the end of a sprint', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.clock.install();
+  await page.goto('/endless');
+  const main = page.getByTestId('endless');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  const id = await main.getAttribute('data-round');
+  await pressKeys(page, (await main.getAttribute('data-best'))!.split(' '));
+  await expect(main).not.toHaveAttribute('data-round', id!);
+  await check(page, 'endless');
+  await page.getByTestId('endless-mode-sprint').click();
+  await pressKeys(page, (await main.getAttribute('data-best'))!.split(' '));
+  await page.clock.runFor(61_000);
+  await expect(page.getByTestId('endless-sprint-end')).toBeVisible();
+  await check(page, 'endless (sprint over)');
+});

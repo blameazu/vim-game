@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DAILY_GOAL,
+  LADDER,
+  MAX_MISSES,
+  MIN_SAMPLES,
+  START,
+  TARGET_MS_PER_KEY,
+  addRound,
+  addSession,
+  addToSession,
+  dayStreak,
+  emptyEndless,
+  emptySession,
+  kpmOf,
+  makeRound,
+  mastery,
+  openCommands,
+  parseEndless,
+  pickFocus,
+  summarize,
+  type EndlessData,
+  type Round,
+} from './endless';
+import { solveShortest } from './solver';
+import { KATA_TEXTS, rng } from '../levels/kata';
+
+const round = (uses: string[], best = ['w', 'w'], focus = uses[0]!): Round => ({ text: ['a b c'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 4 }, best, uses, focus });
+const good = { used: 2, ms: 2 * (TARGET_MS_PER_KEY - 100) };
+
+describe('endless practice', () => {
+  it('starts with the first moves open and reads bad data as fresh', () => {
+    expect(openCommands(emptyEndless())).toEqual(LADDER.slice(0, START));
+    expect(parseEndless('not json')).toEqual(emptyEndless());
+    expect(parseEndless(JSON.stringify({ v: 2 }))).toEqual(emptyEndless());
+    const kept = parseEndless(JSON.stringify({ ...emptyEndless(), open: 999, totalRounds: 7 }));
+    expect(kept.open).toBe(LADDER.length);
+    expect(kept.totalRounds).toBe(7);
+  });
+
+  it('mastery needs efficiency, speed and a few rounds', () => {
+    expect(mastery([])).toBe(0);
+    const fast = { e: 1, t: TARGET_MS_PER_KEY - 100 };
+    expect(mastery(Array(MIN_SAMPLES).fill(fast))).toBe(1);
+    expect(mastery([fast])).toBeCloseTo(1 / MIN_SAMPLES);
+    expect(mastery(Array(MIN_SAMPLES).fill({ e: 0.5, t: 100 }))).toBeLessThan(1);
+    expect(mastery(Array(MIN_SAMPLES).fill({ e: 1, t: TARGET_MS_PER_KEY * 2 }))).toBeCloseTo(0.5);
+  });
+
+  it('opens the next move once every open move is mastered', () => {
+    let d: EndlessData = emptyEndless();
+    let opened: string | null = null;
+    for (let i = 0; i < MIN_SAMPLES; i++) ({ data: d, opened } = addRound(d, round(LADDER.slice(0, START)), good, '2026-12-19'));
+    expect(opened).toBe(LADDER[START]);
+    expect(d.open).toBe(START + 1);
+    expect(d.days['2026-12-19']).toBe(MIN_SAMPLES);
+  });
+
+  it('a slow or wasteful round does not open anything', () => {
+    let d: EndlessData = emptyEndless();
+    for (let i = 0; i < MIN_SAMPLES; i++) d = addRound(d, round(LADDER.slice(0, START)), { used: 6, ms: 1000 }, '2026-12-19').data;
+    expect(d.open).toBe(START);
+  });
+
+  it('a move that is rarely the shortest way stops holding the ladder back', () => {
+    let d: EndlessData = emptyEndless();
+    const others = LADDER.slice(0, START - 1);
+    for (let i = 0; i < MIN_SAMPLES; i++) d = addRound(d, round(others), good, 'd').data;
+    expect(d.open).toBe(START);
+    const missing = LADDER[START - 1]!;
+    for (let i = 0; i < MAX_MISSES; i++) d = addRound(d, round(['h'], ['h', 'h'], missing), good, 'd').data;
+    expect(d.open).toBe(START + 1);
+  });
+
+  it('focus goes to the weakest open move', () => {
+    let d: EndlessData = emptyEndless();
+    for (let i = 0; i < MIN_SAMPLES; i++) d = addRound(d, round(LADDER.slice(0, START - 1)), good, 'd').data;
+    // A random draw above 0.2 always takes the weakest.
+    expect(pickFocus(d, () => 0.5)).toBe(LADDER[START - 1]);
+  });
+
+  it('rounds are short, reachable, and their path is the proven shortest', () => {
+    const r = rng(3);
+    const allowed = LADDER.slice(0, 12);
+    for (let i = 0; i < 25; i++) {
+      const text = KATA_TEXTS[i % KATA_TEXTS.length]!;
+      const focus = allowed[i % allowed.length]!;
+      const rd = makeRound(text, { line: 0, ch: 0 }, allowed, focus, r)!;
+      expect(rd).not.toBeNull();
+      expect(rd.best.length).toBeGreaterThan(0);
+      expect(rd.best.length).toBeLessThanOrEqual(8);
+      expect(solveShortest(text, rd.start, [rd.goal], allowed)!.keys.length).toBe(rd.best.length);
+    }
+  });
+
+  it('a round asks for its focus move when it can', () => {
+    const r = rng(11);
+    let hits = 0;
+    for (let i = 0; i < 20; i++) {
+      const rd = makeRound(KATA_TEXTS[i % KATA_TEXTS.length]!, { line: 1, ch: 2 }, LADDER.slice(0, 11), 'f', r)!;
+      if (rd.uses.includes('f')) hits++;
+    }
+    expect(hits).toBeGreaterThanOrEqual(15);
+  });
+
+  it('session numbers: keys per minute, streaks and the day streak', () => {
+    let s = emptySession();
+    s = addToSession(s, round(['w']), { used: 2, ms: 3000 });
+    s = addToSession(s, round(['w']), { used: 2, ms: 3000 });
+    s = addToSession(s, round(['w']), { used: 5, ms: 6000 });
+    expect(s.streak).toBe(0);
+    expect(s.maxStreak).toBe(2);
+    expect(kpmOf(s)).toBe(Math.round((6 * 60_000) / 12_000));
+    expect(kpmOf(s, 60_000)).toBe(6);
+    const d = addSession(emptyEndless(), summarize(s, 'sprint', '2026-12-19', 60_000));
+    expect(d.bestSprint).toBe(6);
+    expect(d.bestStreak).toBe(2);
+    expect(addSession(d, summarize(emptySession(), 'endless', 'x'))).toBe(d);
+
+    const days = { ...emptyEndless(), days: { '2026-12-17': DAILY_GOAL, '2026-12-18': DAILY_GOAL, '2026-12-19': 3 } };
+    expect(dayStreak(days, '2026-12-19')).toBe(2);
+    expect(dayStreak({ ...days, days: { ...days.days, '2026-12-19': DAILY_GOAL } }, '2026-12-19')).toBe(3);
+    expect(dayStreak(days, '2026-12-21')).toBe(0);
+  });
+});

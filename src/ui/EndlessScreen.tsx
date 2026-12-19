@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { MoveLevel } from '../core/types';
+import type { KeyValueStore } from '../core/storage';
+import { CommandGate } from '../core/commands';
+import { classifyKeyEvent } from '../core/keys';
+import { rng, KATA_TEXTS } from '../levels/kata';
+import {
+  DAILY_GOAL,
+  LADDER,
+  ROUNDS_PER_TEXT,
+  SPRINT_SECONDS,
+  STORAGE_KEY,
+  accuracyOf,
+  addRound,
+  addSession,
+  addToSession,
+  dayStreak,
+  emptySession,
+  kpmOf,
+  makeRound,
+  openCommands,
+  parseEndless,
+  pickFocus,
+  settled,
+  skillView,
+  summarize,
+  type EndlessData,
+  type EndlessModeName,
+  type Round,
+  type SessionStats,
+} from '../core/endless';
+import { VimEditor, type KeyDecision } from '../editor/VimEditor';
+import type { Engine } from '../editor/engine';
+import { strings } from '../i18n';
+import { CodeText } from './CodeText';
+
+const t = strings.endless;
+const tg = strings.game;
+
+/** A round longer than this (the player walked away) counts as this long. */
+const MAX_ROUND_MS = 20_000;
+
+const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+
+export interface EndlessScreenProps {
+  store: KeyValueStore | null;
+  today: string;
+  /** What a command does, in the player's language. */
+  describe: (command: string) => string;
+  onExit: () => void;
+}
+
+interface Playing {
+  round: Round;
+  /** Counts rounds on the current text. */
+  onText: number;
+  textIndex: number;
+  /** Remounts the editor. */
+  id: number;
+  shownAt: number;
+}
+
+interface Feedback {
+  used: number;
+  best: string;
+  bestLength: number;
+}
+
+const label = (c: string) => (c === 'count' ? '1-9' : c);
+
+function load(store: KeyValueStore | null): EndlessData {
+  try {
+    return parseEndless(store?.getItem(STORAGE_KEY) ?? null);
+  } catch {
+    return parseEndless(null);
+  }
+}
+
+export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenProps) {
+  const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
+  const [data, setDataState] = useState<EndlessData>(() => load(store));
+  const dataRef = useRef(data);
+  const [storeOk, setStoreOk] = useState(store !== null);
+  const setData = useCallback(
+    (next: EndlessData) => {
+      dataRef.current = next;
+      setDataState(next);
+      try {
+        store?.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        setStoreOk(false);
+      }
+    },
+    [store],
+  );
+
+  const [mode, setMode] = useState<EndlessModeName>('endless');
+  const [session, setSessionState] = useState<SessionStats>(emptySession);
+  const sessionRef = useRef(session);
+  const setSession = (s: SessionStats) => {
+    sessionRef.current = s;
+    setSessionState(s);
+  };
+
+  const newPlaying = useCallback(
+    (prev: Playing | null, opts: { skip?: boolean } = {}): Playing => {
+      const d = dataRef.current;
+      const focus = pickFocus(d, random);
+      const changeText = !prev || prev.onText + 1 >= ROUNDS_PER_TEXT;
+      let textIndex = prev?.textIndex ?? Math.floor(random() * KATA_TEXTS.length);
+      if (changeText && prev) textIndex = (textIndex + 1 + Math.floor(random() * (KATA_TEXTS.length - 1))) % KATA_TEXTS.length;
+      const text = KATA_TEXTS[textIndex]!;
+      // The cursor stays where the last round ended, unless the text changed or the round was skipped.
+      const start = prev && !changeText && !opts.skip ? prev.round.goal : (text.flatMap((l, line) => (l.trim() ? [{ line, ch: l.search(/\S/) }] : []))[0] ?? { line: 0, ch: 0 });
+      const round = makeRound(text, start, openCommands(d), focus, random) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
+      return { round, onText: changeText ? 0 : prev!.onText + 1, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+    },
+    [random],
+  );
+
+  const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [focused, setFocused] = useState(true);
+  const [keyCount, setKeyCount] = useState(0);
+  const keysRef = useRef(0);
+  const doneRef = useRef(false);
+
+  // Sprint clock: starts on the first key, ends the sprint at zero.
+  const [sprintStart, setSprintStart] = useState<number | null>(null);
+  const [now, setNow] = useState(() => performance.now());
+  const [sprintEnd, setSprintEnd] = useState<{ kpm: number; rounds: number; acc: number; streak: number; best: boolean } | null>(null);
+  const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
+
+  const level: MoveLevel = useMemo(() => {
+    const r = playing.round;
+    return {
+      kind: 'move',
+      id: `endless-${playing.id}`,
+      version: 1,
+      chapter: 0,
+      title: { en: t.title },
+      intro: [],
+      newCommands: [],
+      text: [...r.text],
+      start: r.start,
+      goals: [r.goal],
+      allowed: openCommands(dataRef.current),
+      recommended: { keys: r.best, reason: { en: '' } },
+      best: { keys: r.best, proven: true },
+      hints: [{ en: '' }, { en: '' }],
+    };
+  }, [playing]);
+  const gate = useMemo(() => new CommandGate(level.allowed), [level]);
+
+  // Store a session when it ends: switching mode, leaving, or the sprint clock running out.
+  const endSession = useCallback(
+    (m: EndlessModeName, ms?: number) => {
+      const s = sessionRef.current;
+      if (s.rounds > 0) setData(addSession(dataRef.current, summarize(s, m, today, ms)));
+      setSession(emptySession());
+    },
+    [setData, today],
+  );
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => () => {
+    if (modeRef.current === 'endless') endSession('endless');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const restart = useCallback(
+    (skip = true) => {
+      keysRef.current = 0;
+      setKeyCount(0);
+      doneRef.current = false;
+      setHint(null);
+      setPlaying((p) => newPlaying(p, { skip }));
+    },
+    [newPlaying],
+  );
+
+  const switchMode = (m: EndlessModeName) => {
+    if (m === mode) return;
+    if (mode === 'endless') endSession('endless');
+    else setSession(emptySession());
+    setMode(m);
+    setSprintStart(null);
+    setSprintEnd(null);
+    setFeedback(null);
+    restart(true);
+  };
+
+  useEffect(() => {
+    if (mode !== 'sprint' || sprintStart === null || sprintEnd) return;
+    const id = window.setInterval(() => setNow(performance.now()), 200);
+    return () => window.clearInterval(id);
+  }, [mode, sprintStart, sprintEnd]);
+
+  useEffect(() => {
+    if (mode !== 'sprint' || sprintStart === null || sprintEnd || sprintLeft > 0) return;
+    const s = sessionRef.current;
+    const kpm = kpmOf(s, SPRINT_SECONDS * 1000);
+    const best = s.rounds > 0 && kpm > dataRef.current.bestSprint;
+    setSprintEnd({ kpm, rounds: s.rounds, acc: Math.round(accuracyOf(s) * 100), streak: s.maxStreak, best });
+    endSession('sprint', SPRINT_SECONDS * 1000);
+  }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
+
+  const again = useCallback(() => {
+    setSprintEnd(null);
+    setSprintStart(null);
+    setFeedback(null);
+    restart(true);
+  }, [restart]);
+
+  // F2: a new target. Enter after a sprint: go again.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        if (sprintEnd) again();
+        else {
+          setSession({ ...sessionRef.current, streak: 0 });
+          restart(true);
+        }
+      } else if (e.key === 'Enter' && sprintEnd) {
+        e.preventDefault();
+        again();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [restart, again, sprintEnd]);
+
+  const finishRound = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    const round = playing.round;
+    const result = { used: keysRef.current, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
+    const { data: next, opened: newCmd } = addRound(dataRef.current, round, result, today);
+    setData(next);
+    setSession(addToSession(sessionRef.current, round, result));
+    setFeedback({ used: result.used, best: round.best.join(''), bestLength: round.best.length });
+    if (newCmd) setOpened(newCmd);
+    restart(false);
+  }, [playing, today, setData, restart]);
+
+  const filterKey = useCallback(
+    (e: KeyboardEvent, engine: Engine): KeyDecision => {
+      const c = classifyKeyEvent(e);
+      const block = (message: string | null, preventDefault = true): KeyDecision => {
+        if (preventDefault) e.preventDefault();
+        if (message) setHint(message);
+        return 'block';
+      };
+      switch (c.kind) {
+        case 'ignore':
+          return 'pass';
+        case 'restart':
+        case 'hint':
+          // F2 is handled by the window listener; there are no hints here.
+          e.preventDefault();
+          return 'block';
+        case 'ime':
+          return block(tg.ime);
+        case 'arrow':
+          return block(tg.arrows);
+        case 'modified':
+          return block(tg.modified, false);
+        case 'other':
+          if (/^F\d+$/.test(c.name)) return block(null, false);
+          return block(tg.blockedOther(c.name));
+        case 'key': {
+          if (doneRef.current || sprintEnd) return block(null);
+          const m = engine.mode();
+          const r = gate.feed(c.key, m, engine.idle(), m === 'prompt' ? (engine.prompt() ?? undefined) : undefined);
+          if (!r.ok) {
+            if (r.reason === 'notAllowed') return block(tg.blocked(r.command, level.allowed.map(label)));
+            return block(tg.unknown(c.key));
+          }
+          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey();
+          if (mode === 'sprint' && sprintStart === null) {
+            setSprintStart(performance.now());
+            setNow(performance.now());
+          }
+          keysRef.current += 1;
+          setKeyCount(keysRef.current);
+          setHint(null);
+          return 'pass';
+        }
+      }
+    },
+    [gate, level, mode, sprintStart, sprintEnd],
+  );
+
+  const s = session;
+  const streakDays = dayStreak(data, today);
+  const todayRounds = data.days[today] ?? 0;
+  const open = openCommands(data);
+  const focusCmd = playing.round.focus;
+  const focusUsed = playing.round.uses.includes(focusCmd);
+
+  return (
+    <main className="game endless" data-testid="endless" data-best={playing.round.best.join(' ')} data-round={playing.id}>
+      <header className="game-header">
+        <button type="button" className="btn btn-quiet" onClick={onExit}>
+          ← {t.back}
+        </button>
+        <h1 className="game-title">{t.title}</h1>
+        <span className="header-actions">
+          <span className="segmented" role="group" aria-label={t.title}>
+            {(['endless', 'sprint'] as const).map((m) => (
+              <button key={m} type="button" className="btn" aria-pressed={mode === m} onMouseDown={keepFocus} onClick={() => switchMode(m)} data-testid={`endless-mode-${m}`}>
+                {t.modes[m]}
+              </button>
+            ))}
+          </span>
+          <button type="button" className="btn" onMouseDown={keepFocus} onClick={() => restart(true)} data-testid="endless-skip">
+            {t.skip}
+          </button>
+        </span>
+      </header>
+
+      <section className="endless-stats" aria-label={t.title} data-testid="endless-stats">
+        <div className="stat" title={t.kpmHelp}>
+          <strong data-testid="endless-kpm">{mode === 'sprint' && sprintStart !== null ? kpmOf(s, Math.max(1000, now - sprintStart)) : kpmOf(s)}</strong>
+          <span>{t.kpm}</span>
+        </div>
+        <div className="stat">
+          <strong data-testid="endless-acc">{Math.round(accuracyOf(s) * 100)}%</strong>
+          <span>{t.accuracy}</span>
+        </div>
+        <div className="stat">
+          <strong data-testid="endless-streak">{s.streak}</strong>
+          <span>
+            {t.streak} · {t.best(Math.max(data.bestStreak, s.maxStreak))}
+          </span>
+        </div>
+        {mode === 'sprint' ? (
+          <div className="stat stat-clock">
+            <strong data-testid="endless-clock">{t.left(sprintLeft)}</strong>
+            <span>{sprintStart === null ? t.sprintReady : t.bestSprint(data.bestSprint)}</span>
+          </div>
+        ) : (
+          <div className="stat">
+            <strong data-testid="endless-today">{t.today(Math.min(todayRounds, 9999), DAILY_GOAL)}</strong>
+            <span>
+              <span className="meter" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, (todayRounds / DAILY_GOAL) * 100)}%` }} />
+              </span>
+              {streakDays > 0 ? t.days(streakDays) : ' '}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {opened && (
+        <p className="endless-opened" role="status" data-testid="endless-opened">
+          ★ <CodeText text={t.opened(label(opened), describe(opened))} />
+        </p>
+      )}
+
+      {sprintEnd ? (
+        <section className="panel endless-sprint-end" data-testid="endless-sprint-end">
+          <h2 className="panel-title">{t.sprintDone}</h2>
+          <p className="endless-score">{t.sprintScore(sprintEnd.kpm)}</p>
+          <p>{t.sprintLine(sprintEnd.rounds, sprintEnd.acc, sprintEnd.streak)}</p>
+          {sprintEnd.best && <p className="endless-best">★ {t.newBest}</p>}
+          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" autoFocus>
+            {t.again}
+          </button>
+        </section>
+      ) : (
+        <>
+          <p className="endless-focus" data-testid="endless-focus">
+            <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
+          </p>
+          <div className="editor-wrap">
+            <VimEditor
+              key={playing.id}
+              level={level}
+              filterKey={filterKey}
+              onGoalsDone={(done) => done >= 1 && finishRound()}
+              onState={() => {}}
+              onWq={() => {}}
+              onFocusChange={setFocused}
+              onMouse={() => setHint(tg.mouse)}
+              onComposition={() => setHint(tg.ime)}
+            />
+            {!focused && (
+              <div className="focus-overlay" aria-live="polite">
+                {t.focusLost}
+              </div>
+            )}
+          </div>
+          <div className="status-bar" role="status">
+            <span>
+              {t.keys}
+              {strings.colon}
+              <strong data-testid="endless-keys">{keyCount}</strong>
+              <span className="dim"> · {t.shortest(playing.round.best.length)}</span>
+            </span>
+            <span className="dim">{t.rounds(s.rounds)}</span>
+          </div>
+        </>
+      )}
+
+      <p className="hint" data-testid="endless-feedback" aria-live="polite">
+        {hint ? (
+          <>
+            ⓘ <CodeText text={hint} />
+          </>
+        ) : feedback ? (
+          feedback.used <= feedback.bestLength ? (
+            <span className="endless-perfect">{t.perfect(feedback.used)}</span>
+          ) : (
+            <CodeText text={t.longer(feedback.used, feedback.best)} />
+          )
+        ) : (
+          ' '
+        )}
+      </p>
+
+      <section className="panel" aria-labelledby="skills-h" data-testid="endless-skills">
+        <h2 id="skills-h" className="panel-title" title={t.skillsHelp}>
+          {t.skillsHeading}
+        </h2>
+        <p className="dim small">{t.skillsHelp}</p>
+        <ul className="endless-skills">
+          {LADDER.map((c, i) => {
+            const isOpen = i < open.length;
+            const v = skillView(data, c);
+            const pct = Math.round(v.mastery * 100);
+            const done = isOpen && settled(data, c);
+            const state = !isOpen ? (i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
+            return (
+              <li key={c} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focusCmd ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
+                <kbd>{label(c)}</kbd>
+                <span className="meter" aria-hidden="true">
+                  <span style={{ width: `${isOpen ? (done ? 100 : pct) : 0}%` }} />
+                </span>
+                <span className="skill-state">
+                  {!isOpen ? '🔒 ' : done ? '✓ ' : ''}
+                  {state}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <History data={data} />
+      {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}
+    </main>
+  );
+}
+
+/** Recent sessions: a line of keys/min, with the numbers in text too. */
+function History({ data }: { data: EndlessData }) {
+  const list = data.sessions.slice(-20);
+  return (
+    <section className="panel" aria-labelledby="history-h" data-testid="endless-history">
+      <h2 id="history-h" className="panel-title">
+        {t.historyHeading}
+      </h2>
+      {list.length === 0 ? (
+        <p className="dim">{t.historyEmpty}</p>
+      ) : (
+        <>
+          <Spark values={list.map((x) => x.kpm)} />
+          <ol className="endless-history">
+            {list
+              .slice(-5)
+              .reverse()
+              .map((x, i) => (
+                <li key={i}>
+                  <span className="dim">{x.date}</span> {t.modes[x.mode]} · {t.sprintScore(x.kpm)} · {Math.round(x.accuracy * 100)}% · {t.rounds(x.rounds)}
+                </li>
+              ))}
+          </ol>
+          {data.bestSprint > 0 && <p className="dim small">{t.bestSprint(data.bestSprint)}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Spark({ values }: { values: number[] }) {
+  const w = 300;
+  const h = 48;
+  const max = Math.max(1, ...values);
+  const step = values.length > 1 ? w / (values.length - 1) : 0;
+  const pts = values.map((v, i) => `${(i * step).toFixed(1)},${(h - 4 - (v / max) * (h - 8)).toFixed(1)}`).join(' ');
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={values.join(', ')}>
+      <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2" />
+      {values.length > 0 && <circle cx={(values.length - 1) * step} cy={h - 4 - (values.at(-1)! / max) * (h - 8)} r="3" fill="var(--accent)" />}
+    </svg>
+  );
+}

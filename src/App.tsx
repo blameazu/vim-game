@@ -14,10 +14,11 @@ import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { extraOpen } from './ui/Home';
-import { strings } from './i18n';
+import { loc, strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // The editor (CodeMirror) is only needed once a level starts: load it then.
 const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.GameScreen));
+const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => m.EndlessScreen));
 const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
 import { ContinueBar, Home, Tasks } from './ui/Home';
@@ -74,6 +75,17 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
   if (mode?.kind === 'golf') return '';
   return `${LEVELS.indexOf(level) + 1}.`;
 }
+
+/** What a command does, from the level that teaches it (endless practice). */
+const COMMAND_TEXT = new Map<string, import('./core/types').Localized>();
+for (const l of LEVELS) for (const c of l.newCommands) {
+  const k = c.keys === '1-9' ? 'count' : c.keys;
+  if (!COMMAND_TEXT.has(k)) COMMAND_TEXT.set(k, c.description);
+}
+const describeCommand = (cmd: string) => {
+  const d = COMMAND_TEXT.get(cmd);
+  return d ? loc(d) : '';
+};
 
 function isTouchOnly(): boolean {
   if (typeof matchMedia !== 'function') return false;
@@ -235,6 +247,8 @@ export function App() {
         )}
       </ProfileScreen>
     );
+  } else if (screen.name === 'endless') {
+    body = <EndlessScreen store={store} today={today} describe={describeCommand} onExit={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
     body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
@@ -253,7 +267,7 @@ export function App() {
         side={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
-            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} />
+            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={() => go({ name: 'endless' }, 'push')} />
           </>
         }
         bottom={<Tasks save={save} onPlay={play} />}

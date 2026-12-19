@@ -8,7 +8,7 @@ import { NextUnlock } from './Home';
 const t = strings.kata;
 
 /** Practice beside the path: the three kata sets and free practice. */
-export function PracticePanel({ save, today, onPlay, onSandbox }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void }) {
+export function PracticePanel({ save, today, onPlay, onSandbox, onEndless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void }) {
   const todayRounds = Math.min(XP.kataPerDay, save.growth.kata[today] ?? 0);
   const sandboxOpen = Object.keys(save.best).length > 0;
   // Nothing to practice before the first level: the panel waits.
@@ -20,6 +20,12 @@ export function PracticePanel({ save, today, onPlay, onSandbox }: { save: SaveDa
       <h2 id="practice-h" className="side-title">
         {strings.home.practiceHeading}
       </h2>
+      <div className="side-part" data-testid="endless-entry">
+        <button type="button" className="row-btn row-btn-lead" onClick={onEndless} data-testid="endless-open">
+          <span>∞ {strings.endless.entry}</span>
+          <span className="row-sub">{strings.endless.entryHelp}</span>
+        </button>
+      </div>
       <div className="side-part" data-testid="kata">
         {openSets.length > 0 && (
           <>

@@ -220,10 +220,8 @@ export function patchVim(): void {
   const dialog = proto.openDialog;
   const openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
     // Clicking elsewhere used to close the prompt without a key, so the keys no longer told the whole story.
-    const close = dialog.call(this, template, callback, { ...options, closeOnBlur: false });
-    const input = template.querySelector('input');
-    if (input) onlyTypedText(input);
-    return close;
+    // What may be typed into it is decided in VimEditor.tsx.
+    return dialog.call(this, template, callback, { ...options, closeOnBlur: false });
   };
   proto.openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
     const label = template.textContent ?? '';
@@ -313,27 +311,6 @@ export function deleteBefore(view: EditorView): boolean {
   const head = view.state.selection.main.head;
   if (head > 0) view.dispatch({ changes: { from: head - 1, to: head }, userEvent: 'delete.backward', scrollIntoView: true });
   return true;
-}
-
-/**
- * Text gets into the prompt one key at a time, like the rest of the game: pasted or dropped text and
- * text from an input method was never counted as keys, so it is taken out again.
- */
-function onlyTypedText(input: HTMLInputElement): void {
-  let kept = input.value;
-  let typed = false;
-  input.addEventListener('keydown', () => {
-    kept = input.value;
-    typed = true;
-    // Always type at the end: a click or Ctrl-A in the prompt moves nothing that was counted.
-    input.setSelectionRange(kept.length, kept.length);
-  });
-  input.addEventListener('input', (e) => {
-    const data = (e as InputEvent).data ?? '';
-    if (typed && data.length <= 1) kept = input.value;
-    else input.value = kept;
-    typed = false;
-  });
 }
 
 /** Add keys to the macro being recorded. */

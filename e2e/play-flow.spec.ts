@@ -2,6 +2,7 @@ import { test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fi
 import { LEVELS } from '../src/levels';
 
 const first = LEVELS[0]!;
+const exLevel = LEVELS.find((l) => l.kind === 'edit' && l.allowed.includes(':s'))!;
 const upTo = (id: string) => LEVELS.findIndex((l) => l.id === id) + 1;
 
 test('leaving right after the last key keeps the finish and does not pull the player back to the result', async ({ page }) => {
@@ -87,4 +88,47 @@ test('on the result screen Enter and Space work on the focused link or fold, not
   await page.getByTestId('nav-profile').focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/profile$/);
+});
+
+test('paste and shortcut deletes do not change the : line: only counted keys do', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await unlockLevels(page, upTo(exLevel.id));
+  await openLevel(page, exLevel.id);
+  await page.evaluate(() => navigator.clipboard.writeText('PASTED'));
+  await pressKeys(page, [':', 's', '/', 'a']);
+  const input = page.locator('.cm-vim-panel input');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(input).toHaveValue('s/a');
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  await expect(input).toHaveValue('s/a');
+  await pressKeys(page, ['b', '<BS>']);
+  await expect(input).toHaveValue('s/a');
+  await expect(page.getByTestId('key-count')).toHaveText('6');
+});
+
+test('an input method does not write into the : line', async ({ page, context }) => {
+  await unlockLevels(page, upTo(exLevel.id));
+  await openLevel(page, exLevel.id);
+  await pressKeys(page, [':', 's', '/', 'a']);
+  const input = page.locator('.cm-vim-panel input');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 });
+  await cdp.send('Input.insertText', { text: '你' });
+  await expect(input).toHaveValue('s/a');
+  await expect(page.getByTestId('hint')).toContainText('another input mode');
+  await pressKeys(page, ['b']);
+  await expect(input).toHaveValue('s/ab');
+});
+
+test('keys go to the end of the : line, after a click in it or select all', async ({ page }) => {
+  await unlockLevels(page, upTo(exLevel.id));
+  await openLevel(page, exLevel.id);
+  await pressKeys(page, [':', 's', '/', 'a']);
+  const input = page.locator('.cm-vim-panel input');
+  await input.click({ position: { x: 1, y: 5 } });
+  await pressKeys(page, ['b']);
+  await expect(input).toHaveValue('s/ab');
+  await page.keyboard.press('ControlOrMeta+a');
+  await pressKeys(page, ['c']);
+  await expect(input).toHaveValue('s/abc');
 });

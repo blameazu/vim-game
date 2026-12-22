@@ -248,6 +248,11 @@ export function VimEditor(props: VimEditorProps) {
 
     // A key still held from the page before (R on the result screen, F2) is not a key of this try.
     let pressed = false;
+    // The : and / line is a plain input. Only a key that was counted may change it, always at its end
+    // (the way the replay types it): no paste, word delete, input method or moved caret.
+    let promptKey = false;
+    let beforeComposition = '';
+    const promptInput = (e: Event) => (e.target instanceof HTMLInputElement && e.target.closest('.cm-vim-panel') ? e.target : null);
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.repeat) pressed = true;
       else if (!pressed) {
@@ -255,8 +260,16 @@ export function VimEditor(props: VimEditorProps) {
         e.stopPropagation();
         return;
       }
+      promptKey = false;
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
-      else if (classifyKeyEvent(e).kind === 'key') sfx.key();
+      else {
+        if (classifyKeyEvent(e).kind === 'key') sfx.key();
+        const input = promptInput(e);
+        if (input) {
+          promptKey = true;
+          input.setSelectionRange(input.value.length, input.value.length);
+        }
+      }
     };
     const onMouseDown = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest('.cm-vim-panel')) return;
@@ -267,7 +280,16 @@ export function VimEditor(props: VimEditorProps) {
       else if (!eng.view.hasFocus) eng.view.focus();
       else cb.current.onMouse();
     };
+    const onBeforeInput = (e: InputEvent) => {
+      if (promptInput(e) && !e.isComposing && !promptKey) e.preventDefault();
+      promptKey = false;
+    };
+    const onCompositionEnd = (e: Event) => {
+      const input = promptInput(e);
+      if (input) input.value = beforeComposition;
+    };
     const onComposition = (e: Event) => {
+      beforeComposition = promptInput(e)?.value ?? '';
       e.stopPropagation();
       cb.current.onComposition();
     };
@@ -278,6 +300,8 @@ export function VimEditor(props: VimEditorProps) {
     host.addEventListener('keydown', onKeyDown, true);
     host.addEventListener('mousedown', onMouseDown, true);
     host.addEventListener('compositionstart', onComposition, true);
+    host.addEventListener('compositionend', onCompositionEnd, true);
+    host.addEventListener('beforeinput', onBeforeInput, true);
     eng.view.focus();
     cb.current.onFocusChange(true);
 
@@ -287,6 +311,8 @@ export function VimEditor(props: VimEditorProps) {
       host.removeEventListener('keydown', onKeyDown, true);
       host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('compositionstart', onComposition, true);
+      host.removeEventListener('compositionend', onCompositionEnd, true);
+      host.removeEventListener('beforeinput', onBeforeInput, true);
       viewRef.current = null;
       eng.destroy();
     };

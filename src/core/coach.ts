@@ -478,6 +478,23 @@ const TYPES = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc', 'c']);
 const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u']);
 
 /**
+ * Whether typing after a delete lands where c would have put it. Not when the delete did nothing (dfx without
+ * an x), took whole lines (dj; c keeps an empty line), or reached the line end: there the cursor steps back
+ * onto the letter before, so i types one place too early. For dd then O: not when the last line was deleted.
+ */
+function typesInPlace(before: Frame | undefined, after: Frame | undefined, name: string): boolean {
+  if (!before || !after || before.cursor.line !== after.cursor.line) return false;
+  if (name === 'cc') return before.text.length - 1 === after.text.length;
+  if (before.text.length !== after.text.length) return false;
+  const was = before.text[before.cursor.line]!;
+  const now = after.text[after.cursor.line]!;
+  if (now === was) return false;
+  if (name === 'C') return true; // a and A type after the letter the cursor stepped back to
+  const steppedBack = after.cursor.ch !== before.cursor.ch && after.cursor.ch === now.length - 1 && was.startsWith(now);
+  return !steppedBack;
+}
+
+/**
  * Deleting and then starting to type at once: c + motion (or s, cc, C) does both.
  * dw i -> cw, x i -> s, dd O -> cc, D a -> C.
  */
@@ -509,7 +526,7 @@ function deleteThenType(input: CoachInput): Candidate[] {
       suggestion = ['C'];
       name = 'C';
     }
-    if (suggestion && learned.has(name)) found.push({ from: a.from, to: b.to, suggestion, name });
+    if (suggestion && learned.has(name) && typesInPlace(player.frames[a.from], player.frames[a.to], name)) found.push({ from: a.from, to: b.to, suggestion, name });
   }
   const first = found[0];
   if (!first) return [];

@@ -3,6 +3,7 @@ import { coach, editPieces, explainKeys, segmentByGoal, type CoachInput } from '
 import { parseKeys } from './keys';
 import { simulate, type Frame } from './motions';
 import { learnedCommands } from './progress';
+import { splitCommands } from './commands';
 import { ALL_LEVELS, LEVELS } from '../levels';
 import { en } from '../i18n/en';
 import { coachWhy } from '../ui/coachText';
@@ -232,10 +233,16 @@ describe('coach', () => {
 });
 
 describe('coach habits from stage 21', () => {
-  // These habits read only the keys, so the frames can stay plain.
+  // The cursor stays at the start of the text; each delete there takes a letter, or its line (dd).
   function runKeys(l: Level, player: string, learned: ReadonlySet<string> = learnedFor(l), topic?: ReadonlySet<string>) {
     const keys = parseKeys(player);
-    const frames: Frame[] = [...keys, ''].map(() => ({ text: l.text, cursor: { line: 0, ch: 0 }, mode: 'normal' as const }));
+    const deletes = splitCommands(keys).filter((c) => c.parts.some((p) => ['d', 'dd', 'D', 'x'].includes(p)));
+    let text = l.text;
+    const frames: Frame[] = [...keys, ''].map((_, i) => {
+      const d = deletes.find((c) => c.to === i);
+      if (d) text = d.parts.includes('dd') ? text.slice(1) : [text[0]!.slice(1), ...text.slice(1)];
+      return { text, cursor: { line: 0, ch: 0 }, mode: 'normal' as const };
+    });
     return coach({
       level: l,
       learned,
@@ -260,6 +267,30 @@ describe('coach habits from stage 21', () => {
     const cc = [...LEVELS].reverse().find((l) => l.allowed.includes('cc') && l.allowed.includes('dd') && l.allowed.includes('O') && l.allowed.includes('C') && l.allowed.includes('D'))!;
     expect(runKeys(cc, 'hlhlhlhlhlhlhlhlhlhlddOnew<Esc>', learnedFor(cc), new Set()).tip).toMatchObject({ habit: 'deleteThenType', suggestion: ['c', 'c'] });
     expect(runKeys(cc, 'hlhlhlhlhlhlhlhlhlhlDanew<Esc>', learnedFor(cc), new Set()).tip).toMatchObject({ habit: 'deleteThenType', suggestion: ['C'] });
+  });
+
+  it('says nothing when c would type somewhere else than the delete and i did', () => {
+    const l = byId('op-change');
+    const tipFor = (player: string, start: [string[], number, number], deleted: [string[], number, number]) => {
+      const keys = parseKeys(player);
+      const at = keys.findIndex((k, i) => i > 0 && (k === 'i' || k === 'a'));
+      const frames: Frame[] = [...keys, ''].map((_, i) => {
+        const [text, line, ch] = i < at ? start : deleted;
+        return { text, cursor: { line, ch }, mode: 'normal' as const };
+      });
+      return coach({ level: l, learned: new Set(['c', 's', 'd', 'x', 'C']), player: { keys, frames }, better: { keys: ['.'], frames: frames.slice(0, 2) }, bestLength: 1, bestProven: true, topic: new Set() }).tip;
+    };
+    const habit = { habit: 'deleteThenType' };
+    expect(tipFor('dwiX<Esc>', [['a bc d'], 0, 2], [['a d'], 0, 2])).toMatchObject(habit);
+    // dw and x at the line end leave the cursor one letter back: i types before that letter.
+    expect(tipFor('dwiX<Esc>', [['a bcd'], 0, 2], [['a '], 0, 1])).not.toMatchObject(habit);
+    expect(tipFor('xiX<Esc>', [['abc'], 0, 2], [['ab'], 0, 1])).not.toMatchObject(habit);
+    // dj takes whole lines; cj would leave an empty one.
+    expect(tipFor('djiX<Esc>', [['a', 'b', 'c'], 0, 0], [['c'], 0, 0])).not.toMatchObject(habit);
+    // After D the cursor steps back too, but a types after that letter: the same place as C.
+    expect(tipFor('DaX<Esc>', [['abc'], 0, 1], [['a'], 0, 0])).toMatchObject(habit);
+    // No z in the line: nothing was deleted.
+    expect(tipFor('dfziX<Esc>', [['abc'], 0, 0], [['abc'], 0, 0])).not.toMatchObject(habit);
   });
 
   it('does not suggest a command the player has not learned, or when typing does not follow at once', () => {

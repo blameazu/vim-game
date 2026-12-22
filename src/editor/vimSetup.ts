@@ -1,6 +1,7 @@
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { Annotation } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { findCharacter } from '../core/motions';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -43,8 +44,8 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   handles `dd` on the last line and leaves an empty line otherwise).
  * - Backspace is repeated by `.` and macros with the rest of the typing.
  * - `:wq` exists and tells the level it ran.
- * - `*` on a symbol run with a dash (`->`), and `di<` outside a < > block, search instead of
- *   throwing: codemirror-vim writes `\-` and `\<`, which unicode regexes reject.
+ * - `*` on a symbol run with a dash (`->`) and `/]` search instead of throwing, and `di<` outside
+ *   a < > block does nothing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
  *
  * src/core/motions.ts models the same motions for the solver.
  */
@@ -70,7 +71,8 @@ export function patchVim(): void {
     const repeat = motionArgs.repeat + (motionArgs.repeatOffset || 0);
     let line = motionArgs.forward ? head.line + repeat : head.line - repeat;
     line = Math.min(Math.max(line, cm.firstLine()), cm.lastLine());
-    if (line === head.line && repeat !== 0) return new Pos(head.line, head.ch);
+    // No move at the first or last line; null also stops an operator (dj there does nothing).
+    if (line === head.line && repeat !== 0) return null;
     if (motionArgs.toFirstChar) {
       const text: string = cm.getLine(line);
       const first = text.search(/\S/);
@@ -93,6 +95,32 @@ export function patchVim(): void {
     const first = text.search(/\S/);
     return new Pos(line, first === -1 ? text.length : first);
   });
+
+  // f F t T ; and %. A letter that is not there cancels the operator too: codemirror-vim deleted the
+  // letter under the cursor for a df that found nothing.
+  const charMotion = (increment: number) => (cm: any, head: any, args: any) => {
+    Object.assign(V.getVimGlobalState_().lastCharacterSearch, { increment, forward: args.forward, selectedCharacter: args.selectedCharacter });
+    const ch = findCharacter(cm.getLine(head.line), head.ch, args.repeat, args.forward, args.selectedCharacter);
+    return ch === -1 ? null : new Pos(head.line, ch + increment);
+  };
+  V.defineMotion('moveToCharacter', charMotion(0));
+  V.defineMotion('moveTillCharacter', (cm: any, head: any, args: any) => charMotion(args.forward ? -1 : 1)(cm, head, args));
+  V.defineMotion('repeatLastCharacterSearch', (cm: any, head: any, args: any) => {
+    const last = V.getVimGlobalState_().lastCharacterSearch;
+    const forward = args.forward === last.forward;
+    const increment = last.increment ? (forward ? -1 : 1) : 0;
+    args.inclusive = forward;
+    const ch = findCharacter(cm.getLine(head.line), head.ch - increment, args.repeat, forward, last.selectedCharacter);
+    return ch === -1 ? null : new Pos(head.line, ch + increment);
+  });
+  V.defineMotion('moveToMatchedSymbol', (cm: any, head: any) => {
+    const ahead = (cm.getLine(head.line) as string).slice(head.ch).search(/[()[\]{}]/);
+    return ahead === -1 ? null : cm.findMatchingBracket(new Pos(head.line, head.ch + ahead)).to;
+  });
+  // + - and _ take whole lines after an operator, like j and k.
+  V.mapCommand('+', 'motion', 'moveByLines', { forward: true, toFirstChar: true, linewise: true });
+  V.mapCommand('-', 'motion', 'moveByLines', { forward: false, toFirstChar: true, linewise: true });
+  V.mapCommand('_', 'motion', 'moveByLines', { forward: true, toFirstChar: true, repeatOffset: -1, linewise: true });
 
   V.defineOperator('delete', (cm: any, args: any, ranges: any[]) => {
     const vim = cm.state.vim;
@@ -144,7 +172,8 @@ export function patchVim(): void {
   };
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
-    const source = dropNeedlessEscapes(query.source);
+    // di< with no < > around the cursor: nothing to find, as in Vim (codemirror-vim goes to the next < after it).
+    const source = query.source === '\\<' || query.source === '\\>' ? '(?!)' : dropNeedlessEscapes(query.source);
     return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
   };
 
@@ -176,6 +205,21 @@ export function patchVim(): void {
         return handleKey.call(this, cm, key, origin);
       } finally {
         macro.isRecording = true;
+      }
+    }
+    const state = cm.state.vim;
+    if (state?.visualMode && state.inputState.keyBuffer.length === 0 && (key === 'S' || key === 'C' || (state.visualLine && (key === 'c' || key === 's')))) {
+      // Changing whole selected lines leaves one empty line to type on. codemirror-vim does that for R
+      // only: Vc glued the next line on, and VS broke off half way. The indent stays, as it does for cc.
+      cm.setSelection = (from: { line: number; ch: number }, to: unknown) => {
+        delete cm.setSelection;
+        from.ch = Math.max(0, (cm.getLine(from.line) as string).search(/\S|$/));
+        cm.setSelection(from, to);
+      };
+      try {
+        return handleKey.call(this, cm, 'R', origin);
+      } finally {
+        delete cm.setSelection;
       }
     }
     if (key === '/' || key === '?') wasReversed = !!V.getVimGlobalState_().isReversed;
@@ -272,7 +316,7 @@ export function patchVim(): void {
 
 /**
  * Outside a character class, a backslash before a plain symbol goes: `\-` becomes `-`, `\<` becomes `<`.
- * It is the same match, and valid with the `u` flag, which rejects escapes of symbols that need none.
+ * A lone `]` gets one. It is the same match, and valid with the `u` flag, which rejects the other forms.
  */
 export function dropNeedlessEscapes(source: string): string {
   let out = '';
@@ -283,6 +327,9 @@ export function dropNeedlessEscapes(source: string): string {
       const next = source[i + 1] ?? '';
       out += !inClass && /[^\w\s^$\\.*+?()[\]{}|/]/.test(next) ? next : c + next;
       i++;
+    } else if (c === ']' && !inClass) {
+      // A lone ] is itself, but the `u` flag wants it escaped.
+      out += '\\]';
     } else {
       if (c === '[') inClass = true;
       else if (c === ']') inClass = false;

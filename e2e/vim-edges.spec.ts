@@ -187,3 +187,52 @@ test('p over a selection works at the end of the text, and with nothing copied',
   await pressKeys(page, parseKeys('G$vbyvbp'));
   await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
 });
+
+// What real Vim (9.1, autoindent, shiftwidth=2) does with the same text and keys.
+const REAL_VIM: { name: string; cases: [text: string[], start: [number, number], keys: string, text: string[], cursor?: [number, number]][] }[] = [
+  {
+    name: 'a motion that goes nowhere cancels the operator',
+    cases: [
+      [['foo bar'], [0, 0], 'dfz', ['foo bar']],
+      [['foo bar'], [0, 1], 'cfzx', ['fo bar']],
+      [['foo bar'], [0, 0], 'gU;', ['foo bar']],
+      [['foo bar'], [0, 0], 'd%', ['foo bar']],
+      [['a', 'b'], [1, 0], 'dj', ['a', 'b']],
+      [['a', 'b'], [0, 0], 'dk', ['a', 'b']],
+    ],
+  },
+  {
+    name: 'T and F do not find the letter in column 0 from column 0',
+    cases: [
+      [['foo'], [0, 0], 'Tf', ['foo'], [0, 0]],
+      [['a b a b'], [0, 4], '3Fa', ['a b a b'], [0, 4]],
+      [['a b a b'], [0, 4], 'Fa', ['a b a b'], [0, 0]],
+    ],
+  },
+  { name: 'd+ and d- take whole lines', cases: [[['one', 'two', 'three'], [0, 1], 'd+', ['three']], [['one', 'two', 'three'], [2, 1], 'd-', ['one']]] },
+  {
+    name: 'c and S on selected lines leave one line, with its indent',
+    cases: [
+      [['one', '  two', 'three'], [1, 3], 'Vcx<Esc>', ['one', '  x', 'three'], [1, 2]],
+      [['one', 'two', 'three'], [0, 1], 'Vjcx<Esc>', ['x', 'three'], [0, 0]],
+      [['one', 'two', 'three'], [0, 1], 'VjSx<Esc>', ['x', 'three'], [0, 0]],
+      [['one', 'two', 'three'], [0, 1], 'vSx<Esc>', ['x', 'two', 'three'], [0, 0]],
+      [['one', 'two', 'three'], [0, 1], 'vlcx<Esc>', ['ox', 'two', 'three'], [0, 1]],
+    ],
+  },
+];
+
+for (const { name, cases } of REAL_VIM) {
+  test(`like Vim: ${name}`, async ({ page }) => {
+    await page.goto('/harness.html');
+    await expect(page).toHaveTitle('harness ready');
+    for (const [text, [line, ch], keys, want, at] of cases) {
+      const last = await page.evaluate(
+        ([setup, k]) => (window as any).record(setup, k).at(-1),
+        [{ text, start: { line, ch }, editable: true }, parseKeys(keys)] as const,
+      );
+      expect.soft(last.text, keys).toEqual(want);
+      if (at) expect.soft([last.cursor.line, last.cursor.ch], keys).toEqual(at);
+    }
+  });
+}

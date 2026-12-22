@@ -156,17 +156,25 @@ function firstNonBlank(text: string): number {
   return i === -1 ? text.length : i;
 }
 
-/** codemirror-vim's moveToCharacter: repeat times, same line, including the char. */
-function moveToCharacter(line: string, pos: Pos, repeat: number, forward: boolean, char: string): Pos | null {
-  if (!char) return null;
-  let start = pos.ch;
-  let idx = -1;
+/**
+ * The column of the count-th `char` to the right or left of a column, or -1.
+ * The editor uses this too: codemirror-vim found a letter in column 0 from column 0 itself
+ * (lastIndexOf takes -1 as 0), so `Tx` there went right.
+ */
+export function findCharacter(line: string, ch: number, repeat: number, forward: boolean, char: string): number {
+  if (!char) return -1;
+  let at = ch;
   for (let i = 0; i < repeat; i++) {
-    idx = forward ? line.indexOf(char, start + 1) : line.lastIndexOf(char, start - 1);
-    if (idx === -1) return null;
-    start = idx;
+    if (!forward && at <= 0) return -1;
+    at = forward ? line.indexOf(char, at + 1) : line.lastIndexOf(char, at - 1);
+    if (at === -1) return -1;
   }
-  return { line: pos.line, ch: idx };
+  return at;
+}
+
+function moveToCharacter(line: string, pos: Pos, repeat: number, forward: boolean, char: string): Pos | null {
+  const ch = findCharacter(line, pos.ch, repeat, forward, char);
+  return ch === -1 ? null : { line: pos.line, ch };
 }
 
 /** Forward paragraph motion, patched like real Vim: past the last paragraph goes to the end of the document. */

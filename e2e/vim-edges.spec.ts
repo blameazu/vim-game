@@ -183,6 +183,7 @@ test('p over a selection works at the end of the text, and with nothing copied',
   await open(page, 'register-zero');
   await pressKeys(page, parseKeys('vp'));
   await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
-  await pressKeys(page, parseKeys('yjG$vbp'));
+  // The fixture fails the test on any error the editor throws.
+  await pressKeys(page, parseKeys('G$vbyvbp'));
   await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
 });

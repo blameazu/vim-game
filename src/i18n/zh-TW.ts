@@ -68,6 +68,8 @@ export const zhTW: Strings = {
     terminal: '純終端機',
     stats: '匿名統計',
     terminalHelp: '不顯示角色美術。',
+    sound: '音效',
+    sounds: { off: '關', effects: '只有效果音', all: '效果音和按鍵聲' },
     reset: '重設進度',
     resetHelp: '刪除這個瀏覽器裡的所有關卡、星星和紀錄；登入時也會刪除帳號裡的進度。',
     resetConfirm: '要刪除所有進度嗎？刪除後無法復原。',
@@ -75,6 +77,8 @@ export const zhTW: Strings = {
     resetDone: '進度已刪除。',
     cancel: '取消',
   },
+
+  sound: { on: '音效：開', off: '音效：關' },
 
   anonStats: {
     ask: '幫忙讓關卡變得更好？',
@@ -461,6 +465,8 @@ export const zhTW: Strings = {
     stuck: '卡住了嗎？F4 會給提示（這次最多 2 顆星），F2 可以重來。',
     levels: '關卡',
     goalProgress: (done: number, total: number) => `目標 ${Math.min(done + 1, total)} / ${total}`,
+    streak: (n: number) => `連續 ${n} 個目標都沒有多按`,
+    streakShort: '沒多按',
     stars3: (n: number) => `3 顆星：${keysText(n)}以內`,
     focusLost: '點一下編輯器就能繼續玩。',
     blocked: (key: string, allowed: readonly string[]) => `這一關不用 ${k(key)}。試試：${allowed.join(' ')}`,

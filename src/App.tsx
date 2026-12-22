@@ -42,6 +42,8 @@ import { NavBar, ProfileScreen } from './ui/Profile';
 import { LeaderboardScreen } from './ui/LeaderboardScreen';
 import { LevelBoardPanel } from './ui/LevelBoardPanel';
 import { Monk } from './ui/Monk';
+import { SoundButton } from './ui/SoundButton';
+import { initSound, sfx } from './ui/sound';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
@@ -121,6 +123,8 @@ export function App() {
     document.documentElement.dataset.cursor = settings.terminal ? 'classic' : look.cursor;
     document.documentElement.dataset.terminal = String(settings.terminal);
   }, [look.cursor, settings.terminal]);
+  // Buttons outside this component change the sound setting through here.
+  useEffect(() => initSound(settings.sound, (sound) => updateSettings({ sound })), [settings.sound, updateSettings]);
   // Screens read their text when they load, so a new language needs a reload (progress is already saved).
   const setLanguage = useCallback(
     (language: LanguagePref) => {
@@ -236,6 +240,11 @@ export function App() {
             onTextSize={setTextSize}
             language={settings.language}
             onLanguage={setLanguage}
+            sound={settings.sound}
+            onSound={(sound) => {
+              updateSettings({ sound });
+              if (sound !== 'off') window.setTimeout(() => sfx.hit(0), 50);
+            }}
             terminal={settings.terminal}
             onTerminal={(terminal) => updateSettings({ terminal })}
             {...(cloud.enabled ? { stats: settings.stats, onStats: answerStats } : {})}
@@ -375,6 +384,7 @@ export function App() {
           &gt;_
         </span>
         <span className="app-title">{strings.appTitle}</span>
+        {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless') && <SoundButton />}
         <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} />
       </header>
       {touchOnly && (

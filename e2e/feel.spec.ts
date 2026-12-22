@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test';
+import { test, expect, openLevel, pressKeys, settle, unlockLevels } from './fixtures';
+import { LEVELS } from '../src/levels';
+
+const index = (id: string) => LEVELS.findIndex((l) => l.id === id);
+const find = LEVELS[index('find-f')]!;
+const edit = LEVELS[index('delete-dd')]!;
+
+/** Counts every sound source that starts, and what the effect layer ever held. */
+async function watch(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { sounds: number; effects: string[] };
+    w.sounds = 0;
+    w.effects = [];
+    for (const type of [OscillatorNode, AudioBufferSourceNode]) {
+      const start = type.prototype.start;
+      type.prototype.start = function (this: AudioScheduledSourceNode, ...args: []) {
+        w.sounds++;
+        return start.apply(this, args);
+      };
+    }
+    new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && /^fx-/.test(n.className)) w.effects.push(`${n.className}|${n.textContent}`);
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+const sounds = (page: Page) => page.evaluate(() => (window as unknown as { sounds: number }).sounds);
+const effects = (page: Page) => page.evaluate(() => (window as unknown as { effects: string[] }).effects);
+
+test('targets burst, the streak counts targets without a wasted key, and effects clean up', async ({ page }) => {
+  await watch(page);
+  await unlockLevels(page, index('find-f'));
+  await openLevel(page, find.id);
+  // f y (recommended), then two wasted keys before f m, then F a.
+  await pressKeys(page, find.recommended.keys.slice(0, 2));
+  await expect(page.getByTestId('streak')).toHaveCount(0);
+  await pressKeys(page, ['f', 'm']);
+  await expect(page.getByTestId('streak')).toContainText('×2');
+  await pressKeys(page, ['h', 'F', 'a']);
+  await expect(page.getByTestId('goal-progress')).toHaveText('Level complete!');
+  await expect(page.getByTestId('streak')).toHaveCount(0);
+  expect(await effects(page)).toEqual(['fx-burst|', 'fx-burst|×2', 'fx-burst fx-burst-big|']);
+  await expect(page.locator('#fx > *')).toHaveCount(0);
+  await expect(page.getByTestId('result')).toBeVisible();
+});
+
+test('a line that becomes right lights up', async ({ page }) => {
+  await watch(page);
+  await unlockLevels(page, index('delete-dd'));
+  await openLevel(page, edit.id);
+  await pressKeys(page, edit.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  expect((await effects(page)).filter((e) => e.startsWith('fx-line')).length).toBeGreaterThan(0);
+});
+
+test('reduced motion: no effects and no sliding cursor, and the game still says what happened', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watch(page);
+  await unlockLevels(page, index('find-f'));
+  await openLevel(page, find.id);
+  await pressKeys(page, find.recommended.keys.slice(0, 4));
+  await expect(page.getByTestId('streak')).toContainText('×2');
+  expect(await effects(page)).toEqual([]);
+  expect(await page.locator('.cm-fat-cursor').first().evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+});
+
+test('sound plays, turns off from the header without leaving the editor, and stays off', async ({ page }) => {
+  await watch(page);
+  await unlockLevels(page, index('find-f'));
+  await openLevel(page, find.id);
+  await pressKeys(page, ['l']);
+  expect(await sounds(page)).toBeGreaterThan(0);
+  await page.getByTestId('sound-button').click();
+  await expect(page.getByTestId('sound-button')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  const before = await sounds(page);
+  await pressKeys(page, ['l', 'w', 'x']);
+  expect(await sounds(page)).toBe(before);
+  await page.reload();
+  await expect(page.getByTestId('sound-button')).toHaveText('♪ Sound off');
+
+  // Settings has the choice between: effects without the key clicks.
+  await page.goto('/profile/settings');
+  await expect(page.getByTestId('sound-off')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('sound-effects').click();
+  await page.goto(`/levels/${find.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, ['l']);
+  expect(await sounds(page)).toBe(0);
+  await pressKeys(page, ['x']);
+  expect(await sounds(page)).toBe(1);
+  await settle(page);
+});

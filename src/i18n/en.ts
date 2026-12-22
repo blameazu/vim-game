@@ -67,6 +67,8 @@ export const en = {
     language: 'Language',
     // Each language names itself, so a player who cannot read the current one still finds theirs.
     languages: { auto: 'Auto', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
+    sound: 'Sound',
+    sounds: { off: 'Off', effects: 'Effects only', all: 'Effects and keys' } as Record<'off' | 'effects' | 'all', string>,
     terminal: 'Pure terminal',
     terminalHelp: 'No character art.',
     stats: 'Anonymous stats',
@@ -77,6 +79,8 @@ export const en = {
     resetDone: 'Progress deleted.',
     cancel: 'Cancel',
   },
+
+  sound: { on: 'Sound on', off: 'Sound off' },
 
   anonStats: {
     ask: 'Help make the levels better?',
@@ -463,6 +467,8 @@ export const en = {
     stuck: 'Taking a while? F4 shows a hint (at most 2 stars this try), and F2 starts over.',
     levels: 'Levels',
     goalProgress: (done: number, total: number) => `Target ${Math.min(done + 1, total)} of ${total}`,
+    streak: (n: number) => `${n} targets in a row without a wasted key`,
+    streakShort: 'no wasted keys',
     stars3: (n: number) => `3 stars: ${keysText(n)} or fewer`,
     focusLost: 'Click the editor to keep playing.',
     blocked: (key: string, allowed: readonly string[]) => `${k(key)} is not used in this level. Try: ${allowed.join(' ')}`,

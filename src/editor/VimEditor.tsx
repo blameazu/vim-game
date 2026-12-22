@@ -4,6 +4,10 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, typ
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
 import { samePos } from '../core/motions';
+import { classifyKeyEvent } from '../core/keys';
+import { newlyMatched } from '../core/feel';
+import { sfx } from '../ui/sound';
+import { burst, lineGlow } from './effects';
 import { createEngine, type Engine, type EngineMode } from './engine';
 
 export type KeyDecision = 'pass' | 'block';
@@ -12,8 +16,10 @@ export interface VimEditorProps {
   level: Level;
   /** Called for every keydown before Vim sees it. Return 'block' to stop it. */
   filterKey: (e: KeyboardEvent, engine: Engine) => KeyDecision;
-  /** Move levels: goals reached so far. */
-  onGoalsDone: (done: number) => void;
+  /** Move levels: goals reached so far. Returning a short text makes it float up from the target ("×3"). */
+  onGoalsDone: (done: number) => unknown;
+  /** Edit levels: a change made these target lines right (0-based). */
+  onLinesFixed?: (lines: number[]) => void;
   /** Move levels: the cursor landed on a later target (1-based) before the current one. */
   onLaterGoal?: (goal: number) => void;
   /** Called after any change: current text and mode. */
@@ -195,7 +201,11 @@ export function VimEditor(props: VimEditorProps) {
         if (field) {
           const before = u.startState.field(field);
           const after = u.state.field(field);
-          if (after !== before) cb.current.onGoalsDone(after);
+          if (after !== before) {
+            const label = cb.current.onGoalsDone(after);
+            const last = level.kind === 'move' && after >= level.goals.length;
+            burst(u.view, u.state.selection.main.head, { ...(typeof label === 'string' ? { label } : {}), big: last });
+          }
           else if (u.selectionSet && level.kind === 'move') {
             const head = u.state.selection.main.head;
             const line = u.state.doc.lineAt(head);
@@ -206,6 +216,13 @@ export function VimEditor(props: VimEditorProps) {
         }
         // A change can land before Vim switches mode (c deletes, then enters Insert), so
         // report the state once Vim has finished handling the key.
+        if (u.docChanged && level.kind === 'edit' && !level.practice) {
+          const fixed = newlyMatched(u.startState.doc.toJSON(), u.state.doc.toJSON(), level.target);
+          if (fixed.length > 0) {
+            fixed.forEach((line) => lineGlow(u.view, line));
+            cb.current.onLinesFixed?.(fixed);
+          }
+        }
         if (u.docChanged && engine) {
           const eng = engine;
           window.setTimeout(() => cb.current.onState(eng.lines(), eng.mode()));
@@ -229,6 +246,7 @@ export function VimEditor(props: VimEditorProps) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
+      else if (classifyKeyEvent(e).kind === 'key') sfx.key();
     };
     const onMouseDown = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest('.cm-vim-panel')) return;

@@ -1,0 +1,155 @@
+/* Stage 32: how playing feels. Everything that moves is inside the no-preference block at the end. */
+
+/* The effect layer covers the page and never catches the mouse (src/editor/effects.ts). */
+#fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10;
+}
+.fx-burst,
+.fx-line {
+  position: absolute;
+}
+.fx-burst {
+  --far: 26px;
+  --bit: 4px;
+  width: 0;
+  height: 0;
+}
+.fx-burst-big {
+  --far: 58px;
+  --bit: 6px;
+}
+.fx-burst i {
+  position: absolute;
+  width: var(--bit);
+  height: var(--bit);
+  margin: calc(var(--bit) / -2);
+  background: var(--accent);
+}
+.fx-burst i:nth-child(even) {
+  background: var(--warn);
+}
+.fx-burst b {
+  position: absolute;
+  left: 0.8em;
+  top: -2.6em;
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+.fx-line {
+  background: var(--accent);
+}
+
+.streak {
+  color: var(--accent);
+  font-weight: 700;
+}
+.streak-pop,
+.hint-bump {
+  display: inline-block;
+}
+.sound-button {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.sound-button + .nav {
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The cursor slides to its new place; short enough that it never lags behind held keys. */
+  .editor-host .cm-vimCursorLayer .cm-fat-cursor,
+  .editor-host .cm-cursorLayer .cm-cursor {
+    transition: left 70ms ease-out, top 70ms ease-out;
+  }
+  .fx-burst {
+    animation: fx-life 520ms linear both;
+  }
+  .fx-burst i {
+    animation: fx-fly 420ms steps(7, end) both;
+  }
+  .fx-burst b {
+    animation: fx-float 520ms ease-out both;
+  }
+  .fx-line {
+    animation: fx-glow 420ms ease-out both;
+    transform-origin: left;
+  }
+  .key-chips-live .chip:last-child {
+    animation: key-down 110ms ease-out;
+  }
+  .streak-pop {
+    animation: pop 180ms steps(4, end);
+  }
+  .hint-bump {
+    animation: nudge 160ms linear;
+  }
+}
+@keyframes fx-life {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes fx-fly {
+  from {
+    transform: translate(calc(var(--x) * 6px), calc(var(--y) * 6px));
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(var(--x) * var(--far)), calc(var(--y) * var(--far)));
+    opacity: 0;
+  }
+}
+@keyframes fx-float {
+  from {
+    transform: translateY(8px);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+@keyframes fx-glow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes key-down {
+  from {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(1.7);
+  }
+}
+@keyframes nudge {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}

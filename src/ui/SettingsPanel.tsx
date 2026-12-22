@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { LanguagePref, TextSize } from '../core/settings';
+import type { LanguagePref, SoundPref, TextSize } from '../core/settings';
 import { strings } from '../i18n';
 
 const t = strings.settings;
@@ -12,6 +12,8 @@ export interface SettingsProps {
   onTextSize: (size: TextSize) => void;
   language: LanguagePref;
   onLanguage: (language: LanguagePref) => void;
+  sound: SoundPref;
+  onSound: (sound: SoundPref) => void;
   terminal: boolean;
   onTerminal: (on: boolean) => void;
   /** Anonymous stats; undefined when there is no server. */
@@ -37,7 +39,7 @@ function Choice<T extends string>({ id, label, value, options, names, onChange }
   );
 }
 
-export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, terminal, onTerminal, stats, onStats, onReset }: SettingsProps) {
+export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, sound, onSound, terminal, onTerminal, stats, onStats, onReset }: SettingsProps) {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   return (
@@ -50,6 +52,7 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
         </h2>
         <Choice id="language" label={t.language} value={language} options={['auto', 'en', 'zh-TW'] as const} names={t.languages} onChange={onLanguage} />
         <Choice id="text-size" label={t.textSize} value={textSize} options={['s', 'm', 'l'] as const} names={t.sizes} onChange={onTextSize} />
+        <Choice id="sound" label={t.sound} value={sound} options={['off', 'effects', 'all'] as const} names={t.sounds} onChange={onSound} />
         <label className="setting">
           <span className="setting-name">{t.terminal}</span>
           <span>

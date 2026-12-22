@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5199;
+// Several checkouts can run at once: give each its own port, or one tests the other's code.
+const PORT = Number(process.env.E2E_PORT ?? 5199);
 /** Production build (vite preview), for the offline test: the service worker only exists there. */
-const PREVIEW_PORT = 4199;
+const PREVIEW_PORT = PORT - 1000;
 
 export default defineConfig({
   testDir: 'e2e',

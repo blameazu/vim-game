@@ -6,6 +6,8 @@ export const SETTINGS_KEY = 'vim-path-coach/settings';
 export type TextSize = 's' | 'm' | 'l';
 /** 'auto' follows the browser language. */
 export type LanguagePref = 'auto' | 'en' | 'zh-TW';
+/** 'effects' leaves out the click on every key. */
+export type SoundPref = 'off' | 'effects' | 'all';
 /** Cosmetic choices (stage 4). Whether a choice is unlocked is checked where it is used. */
 export interface Look {
   gi: string;
@@ -23,13 +25,15 @@ export interface Settings {
   ghost: boolean;
   /** Anonymous level stats (stage 13): null until the player answers. */
   stats: boolean | null;
+  sound: SoundPref;
 }
 
 export const defaultLook = (): Look => ({ gi: 'indigo', dojo: 'night', cursor: 'classic' });
-export const defaultSettings = (): Settings => ({ version: 1, textSize: 'm', language: 'auto', terminal: false, look: defaultLook(), ghost: false, stats: null });
+export const defaultSettings = (): Settings => ({ version: 1, textSize: 'm', language: 'auto', terminal: false, look: defaultLook(), ghost: false, stats: null, sound: 'all' });
 
 const isSize = (v: unknown): v is TextSize => v === 's' || v === 'm' || v === 'l';
 const isLanguage = (v: unknown): v is LanguagePref => v === 'auto' || v === 'en' || v === 'zh-TW';
+const isSound = (v: unknown): v is SoundPref => v === 'off' || v === 'effects' || v === 'all';
 
 export function loadSettings(store: KeyValueStore | null): Settings {
   try {
@@ -47,6 +51,7 @@ export function loadSettings(store: KeyValueStore | null): Settings {
         look: { gi: word(look.gi, d.look.gi), dojo: word(look.dojo, d.look.dojo), cursor: word(look.cursor, d.look.cursor) },
         ghost: typeof raw.ghost === 'boolean' ? raw.ghost : d.ghost,
         stats: typeof raw.stats === 'boolean' ? raw.stats : d.stats,
+        sound: isSound(raw.sound) ? raw.sound : d.sound,
       };
     }
   } catch {

@@ -6,6 +6,7 @@ import { starsFor } from '../core/scoring';
 import { textEquals } from '../core/goals';
 import { lineDiff } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
+import { nextStreak, recommendedLegs } from '../core/feel';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
@@ -13,6 +14,7 @@ import { KeyChips } from './KeyChips';
 import { CodeText } from './CodeText';
 import { Monk } from './Monk';
 import { Emblem } from './Emblem';
+import { sfx } from './sound';
 import type { Belt } from '../core/growth';
 
 const t = strings.game;
@@ -59,6 +61,13 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const [mode, setMode] = useState<EngineMode>('normal');
   const [lines, setLines] = useState<string[]>(level.text);
   const [hint, setHint] = useState<string | null>(null);
+  // Counts blocked keys, so the same message moves again when it is the answer to a new key.
+  const [bump, setBump] = useState(0);
+  // Targets reached in a row without a wasted key, and the key count at the last target.
+  const [streak, setStreak] = useState(0);
+  const streakRef = useRef(0);
+  const legStart = useRef(0);
+  const legs = useMemo(() => (level.kind === 'move' ? recommendedLegs(level) : []), [level]);
   // Stage 14: the first time this try uses a command the level teaches, say what it did.
   const [firstUse, setFirstUse] = useState<string | null>(null);
   const usedNew = useRef(new Set<string>());
@@ -94,6 +103,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     finished.current = true;
     setGoalsDone(goalTotal);
     const record = makeRecord(true);
+    sfx.clear(record.stars);
     window.setTimeout(() => onComplete(record), FINISH_DELAY_MS);
   }, [goalTotal, makeRecord, onComplete]);
 
@@ -136,7 +146,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
       const c = classifyKeyEvent(e);
       const block = (message: string | null, preventDefault = true): KeyDecision => {
         if (preventDefault) e.preventDefault();
-        if (message) setHint(message);
+        if (message) {
+          setHint(message);
+          setBump((n) => n + 1);
+          sfx.blocked();
+        }
         return 'block';
       };
       switch (c.kind) {
@@ -200,9 +214,15 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const onGoalsDone = useCallback(
     (done: number) => {
       setGoalsDone(done);
+      const n = nextStreak(streakRef.current, keysRef.current.length - legStart.current, legs[done - 1] ?? 0);
+      legStart.current = keysRef.current.length;
+      streakRef.current = n;
+      setStreak(n);
       if (done >= goalTotal) finish();
+      else sfx.hit(Math.max(0, n - 1));
+      return n > 1 ? `×${n}` : undefined;
     },
-    [goalTotal, finish],
+    [goalTotal, finish, legs],
   );
 
   const onState = useCallback(
@@ -343,6 +363,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           level={level}
           filterKey={filterKey}
           onGoalsDone={onGoalsDone}
+          onLinesFixed={(fixed) => sfx.hit(fixed[fixed.length - 1]!)}
           onLaterGoal={(goal) => setHint(t.laterGoal(goal, goalsDone + 1))}
           onState={onState}
           onWq={onWq}
@@ -372,6 +393,14 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         <span data-testid="goal-progress">
           {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : level.kind === 'edit' && level.requireWq ? t.editGoalWq : t.editGoal}
         </span>
+        {streak > 1 && (
+          <span className="streak" title={t.streak(streak)} data-testid="streak">
+            <span key={streak} className="streak-pop">
+              ×{streak}
+            </span>
+            {' '}{t.streakShort}
+          </span>
+        )}
         <span>
           {t.keys}{strings.colon}<strong data-testid="key-count">{keys.length}</strong>
           {!practice && <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>}
@@ -387,9 +416,9 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
 
       <p className="hint" data-testid="hint" aria-live="polite">
         {hint ? (
-          <>
+          <span key={bump} className="hint-bump">
             ⓘ <CodeText text={hint} />
-          </>
+          </span>
         ) : firstUse ? (
           <span className="first-use" data-testid="first-use">
             <CodeText text={firstUse} />
@@ -406,7 +435,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         {keys.length === 0 ? (
           <p className="dim">{t.keyLogEmpty}</p>
         ) : (
-          <KeyChips keys={keys.map((k) => k.key)} testId="key-log" />
+          <KeyChips keys={keys.map((k) => k.key)} testId="key-log" live />
         )}
         <p className="allowed">
           <span className="dim">{t.allowed}{strings.colon.trim()}</span>{' '}

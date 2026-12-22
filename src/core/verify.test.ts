@@ -68,4 +68,11 @@ describe('checkScore', () => {
     expect(checkScore(edit, parseKeys('v/end<CR>dfe'))).toBe('unverified');
     expect(checkScore(edit, parseKeys('/end<CR>R'))).toBe('rejected');
   });
+
+  it('stays in Normal mode after gn when nothing was searched for', () => {
+    const l = level('cgn-dot');
+    expect(checkScore(l, parseKeys('gnxgnix<Esc>'))).toBe('unverified');
+    expect(checkScore(l, parseKeys('*gnd'))).toBe('unverified');
+    expect(checkScore(l, parseKeys('*gnix'))).toBe('rejected');
+  });
 });

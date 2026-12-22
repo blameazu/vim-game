@@ -383,7 +383,7 @@ describe('coach habits from stage 27', () => {
       return { text, cursor: { line, ch }, mode, ...(wq ? { wq: true } : {}) };
     });
   }
-  const learned = new Set(['h', 'j', 'k', 'l', 'e', 'f', 'G', 'gg', 'v', 'V', 'd', 'x', 'u', 'i', 'count', ':wq']);
+  const learned = new Set(['h', 'j', 'k', 'l', 'e', 'f', 'G', 'gg', 'v', 'V', 'd', 'x', 'u', 'i', 'count', ':wq', 'c', '.']);
   function runFrames(player: string, states: S[], better = 'xxx') {
     const keys = parseKeys(player);
     const frames = framesOf(states);
@@ -408,6 +408,12 @@ describe('coach habits from stage 27', () => {
   it('says nothing for a selection with a letter that is not in the line', () => {
     const r = runFrames('vfzd', [['normal', 0, 0], ['visual', 0, 0], ['visual', 0, 0], ['visual', 0, 0], ['normal', 0, 0, ['ne two three', 'b', 'c', 'd', 'e']]]);
     expect(r.tip).not.toMatchObject({ habit: 'visualOp' });
+  });
+
+  it('does not offer . for the same change on two Visual selections', () => {
+    const keys = 'vec1<Esc>jvec1<Esc>';
+    const states: S[] = [...parseKeys(keys), ''].map((_, i) => [i === 2 || i === 8 ? 'visual' : 'normal', 0, 0]);
+    expect(runFrames(keys, states, 'xxx').tip).not.toMatchObject({ habit: 'repeatChange' });
   });
 
   it('suggests dG for a selection to the last line', () => {

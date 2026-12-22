@@ -655,7 +655,9 @@ function repeatedChanges(input: CoachInput): Candidate[] {
       to = esc + 1;
     }
     const slice = keys.slice(use.from, to);
-    changes.push({ from: use.from, to, text: use.parts.includes('u') ? '' : slice.join('\u0000') });
+    // After a Visual change . takes the same number of letters, not the next word: vec on foo, then on total.
+    const visual = player.frames[use.from]?.mode === 'visual';
+    changes.push({ from: use.from, to, text: use.parts.includes('u') || visual ? '' : slice.join('\u0000') });
   }
   const out: Candidate[] = [];
   for (let i = 0; i < changes.length; ) {

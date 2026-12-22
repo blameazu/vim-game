@@ -136,6 +136,11 @@ export function patchVim(): void {
   commands.redo = () => {};
 
   const proto = (CodeMirror as any).prototype;
+  // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.
+  const posFromIndex = proto.posFromIndex;
+  proto.posFromIndex = function (this: any, offset: number) {
+    return posFromIndex.call(this, Math.min(offset, viewOf(this).state.doc.length));
+  };
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
     const source = dropNeedlessEscapes(query.source);
@@ -188,7 +193,10 @@ export function patchVim(): void {
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
     handling++;
     try {
+      const wasVisual = !!cm.state.vim?.visualMode && cm.state.vim.inputState.keyBuffer.length === 0;
       const handled = patchedKey.call(this, cm, key, origin);
+      // p with an empty register gives up in codemirror-vim, but forgets to leave Visual mode.
+      if (wasVisual && (key === 'p' || key === 'P') && cm.state.vim?.visualMode) V.exitVisualMode(cm);
       // The Normal-mode cursor stands on a letter. After D then p, or v$ then Esc, it was left past the last one.
       const vim = cm.state.vim;
       if (vim && !vim.insertMode && !vim.visualMode && !vim.inputState.operator) {

@@ -178,3 +178,11 @@ test('a Mac keyboard that needs Option for } can use it', async ({ page }) => {
   await expect(page.getByTestId('key-count')).toHaveText('1');
   expect(await cursor(page)).toBe('4:0');
 });
+
+test('p over a selection works at the end of the text, and with nothing copied', async ({ page }) => {
+  await open(page, 'register-zero');
+  await pressKeys(page, parseKeys('vp'));
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+  await pressKeys(page, parseKeys('yjG$vbp'));
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+});

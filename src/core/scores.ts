@@ -15,6 +15,12 @@ export interface ScorePlay {
 
 export const SENT_KEY = 'vim-path-coach/scores-sent';
 
+/**
+ * Plays per upload. The server looks each one up in its database, and the free plan allows
+ * 50 lookups per request: a first upload of many levels at once failed every time.
+ */
+export const PLAYS_PER_UPLOAD = 20;
+
 /** The fewest-keys finished play of each main level, current version only. Main-path plays only (no daily or review mode). */
 export function bestPlays(save: SaveData, levels: readonly Level[]): ScorePlay[] {
   const byId = new Map(levels.map((l) => [l.id, l]));
@@ -71,6 +77,16 @@ export function doneChanged(store: KeyValueStore | null, username: string, done:
 export function unsentPlays(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[]): ScorePlay[] {
   const mine = readSent(store)[username] ?? {};
   return plays.filter((p) => mine[p.level] !== tag(p));
+}
+
+/** A new or deleted account has nothing on the server, even if an earlier account had the same name. */
+export function forgetSent(store: KeyValueStore | null, username: string): void {
+  try {
+    const { [username]: _gone, ...rest } = readSent(store);
+    store?.setItem(SENT_KEY, JSON.stringify(rest));
+  } catch {
+    // Without storage nothing was remembered either.
+  }
 }
 
 export function markSent(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[], done?: readonly string[]): void {

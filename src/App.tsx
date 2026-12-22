@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, PlayMode, PlayRecord } from './core/types';
-import { addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
+import { STORAGE_KEY, addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
+import { mergeSaves } from './core/merge';
+import { sameSave } from './core/cloud';
 import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, parseEndless } from './core/endless';
 import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
@@ -165,6 +167,22 @@ export function App() {
     // Store the growth evidence found on start (no-op for an unchanged save).
     if (store && JSON.stringify(saveRef.current.growth) !== JSON.stringify(loadSave(store).growth)) writeSave(store, saveRef.current);
   }, [store]);
+  // Another tab saved: take its progress in, or the next save from this tab would drop it.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      const theirs = loadSave(store);
+      // A save with nothing played is a reset, which counts here too.
+      const reset = theirs.records.length === 0 && Object.keys(theirs.best).length === 0;
+      const next = reset ? theirs : mergeSaves(saveRef.current, theirs);
+      if (sameSave(next, saveRef.current)) return;
+      saveRef.current = next;
+      setSave(next);
+      if (!sameSave(next, theirs)) writeSave(store, next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [store]);
   const commit = useCallback(
     (next: SaveData) => {
       saveRef.current = next;
@@ -217,9 +235,14 @@ export function App() {
   // The daily shortest opens after chapter 4, for today (and yesterday, for a play across midnight).
   const golfDay = found ? golfDate(found.id) : null;
   const golfClosed = golfDay !== null && (!save.best[GOLF_AFTER] || (golfDay !== today && golfDay !== addDays(today, -1)));
+  // Daily puzzles, real tasks and kata open with their level too, and tomorrow's daily is not out yet.
+  const extraClosed = !!found && mainIndex < 0 && !practiceLevel && !extraOpen(found, save);
+  const inFuture = (screen.name === 'play' || screen.name === 'result') && screen.mode?.kind === 'daily' && screen.mode.date > utcDate(new Date());
   const badAddress =
     (screen.name === 'play' || screen.name === 'result') &&
-    (!found || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0) || golfClosed);
+    (!found ||
+      extraClosed ||
+      inFuture || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0) || golfClosed);
   // Without a server there is no leaderboard.
   const noBoard = screen.name === 'leaderboard' && !cloud.enabled;
   useEffect(() => {
@@ -263,7 +286,7 @@ export function App() {
               const saved = grow(emptySave(), today);
               commit(saved);
               // A reset replaces the cloud copy too; a merge would bring the old progress back.
-              cloud.replace(saved);
+              cloud.replace();
             }}
           />
         )}
@@ -297,6 +320,16 @@ export function App() {
     );
   } else if (screen.name === 'play') {
     const mode = screen.mode;
+    const finishPlay = (raw: PlayRecord) => {
+      const r = withMode(raw, mode);
+      const before = saveRef.current;
+      const { save: played, known } = saveFinishedPlay(before, level, r);
+      const next = grow(applyReview(played, r, new Date()), todayNow());
+      commit(next);
+      cloud.sync();
+      if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'finish', keys: r.totalKeys, stars: r.stars, hint: r.hintsUsed > 0 });
+      return { r, before, next, known };
+    };
     const hasBoard = cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf');
     body = (
       <GameScreen
@@ -305,14 +338,7 @@ export function App() {
         levelLabel={practiceIndex === null ? modeLabel(level, mode, today) : ''}
         {...(practiceIndex === null ? {} : { onAnotherText: () => play(sandboxId(practiceIndex + 1)) })}
         onComplete={(raw) => {
-          const r = withMode(raw, mode);
-          const before = saveRef.current;
-          let { save: next, known } = saveFinishedPlay(before, level, r);
-          next = applyReview(next, r, new Date());
-          next = grow(next, todayNow());
-          commit(next);
-          cloud.sync();
-          if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'finish', keys: r.totalKeys, stars: r.stars, hint: r.hintsUsed > 0 });
+          const { r, before, next, known } = finishPlay(raw);
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
@@ -322,6 +348,11 @@ export function App() {
           go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
         onAbandon={(r) => {
+          // Left in the moment between the last key and the result screen: a finish like any other.
+          if (r.completed) {
+            finishPlay(r);
+            return;
+          }
           commit(addRecord(saveRef.current, withMode(r, mode)));
           if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'quit' });
         }}

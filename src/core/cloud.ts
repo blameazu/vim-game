@@ -62,6 +62,25 @@ export class ApiError extends Error {
   }
 }
 
+/** A reset that has not reached the server yet: the account whose cloud copy must be replaced, not merged. */
+const RESET_KEY = 'vim-path-coach/reset-pending';
+
+export function resetPending(store: KeyValueStore | null): string | null {
+  try {
+    return store?.getItem(RESET_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setResetPending(store: KeyValueStore | null, username: string | null): void {
+  try {
+    store?.setItem(RESET_KEY, username ?? '');
+  } catch {
+    // The reset still goes up now, if the server can be reached.
+  }
+}
+
 export type Fetch = typeof fetch;
 
 export class Api {

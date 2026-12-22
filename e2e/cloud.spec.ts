@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { BASE_URL, test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
-import { LEVELS } from '../src/levels';
+import { DAILY_BEGINNER, LEVELS, TASKS } from '../src/levels';
 import { handle } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
 import { golfForDate } from '../src/levels/golf';
@@ -37,6 +37,11 @@ async function finishFirstLevel(page: Page) {
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, LEVELS[0]!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
+}
+
+async function resetProgress(page: Page) {
+  await page.getByTestId('reset').click();
+  await page.getByTestId('confirm-yes').click();
 }
 
 test('two devices share progress through an account', async ({ page, browser }) => {
@@ -166,7 +171,7 @@ test('each level shows its fewest keys, the new finish included; the map shows w
   // Another player, already in chapter 1.
   const other = (await store.createUser('zoe', 'x', 'x'))!;
   const ch1 = LEVELS.findIndex((l) => l.chapter === 1);
-  await store.putScore(other, { level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: 99, verified: true, at: 0 });
+  await store.putScores(other, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: 99, verified: true, at: 0 }]);
   await store.setProgress(other, ch1 + 1, ch1, 0);
   await serve(page, store);
   await page.goto('/profile/settings');
@@ -273,4 +278,80 @@ test('anonymous stats: asked once after a level; yes sends totals with no accoun
   await expect(page.getByTestId('result')).toBeVisible();
   await page.waitForTimeout(500);
   expect((await store.listStats()).map((s) => s.level)).toEqual([LEVELS[1]!.id]);
+});
+
+test('a wrong password when changing it or deleting the account does not sign out', async ({ page, errors }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'dee', 'first password');
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('confirm-password').fill('not it at all');
+  await page.getByTestId('account-confirm').click();
+  await expect(page.getByTestId('account-error')).toHaveText('Wrong username or password.');
+  await expect(page.getByTestId('signed-in')).toContainText('dee');
+  const other = errors.filter((e) => !e.includes('status of 401'));
+  errors.length = 0;
+  expect(other).toEqual([]);
+});
+
+test('progress reset while the server is away stays reset once it is back', async ({ page, errors }) => {
+  const store = new MemoryStore();
+  const state = { down: false };
+  await serve(page, store, state);
+  await page.clock.install();
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'eve', 'long password');
+  await page.getByTestId('recovery-done').click();
+  await finishFirstLevel(page);
+  const cloudBest = async () => Object.keys(JSON.parse((await store.getSave(1))?.data ?? '{}').best ?? {});
+  await expect.poll(cloudBest).toEqual([LEVELS[0]!.id]);
+  state.down = true;
+  await page.keyboard.press('l');
+  await page.getByTestId('nav-profile').click();
+  await page.getByTestId('profile-tab-settings').click();
+  await resetProgress(page);
+  await expect(page.getByTestId('sync-status')).toContainText('Cannot reach the server');
+  state.down = false;
+  await page.clock.runFor(RETRY_EVERY_MS * 2);
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  expect(await cloudBest()).toEqual([]);
+  expect((await readSave(page)).best).toEqual({});
+  errors.length = 0;
+});
+
+test('two tabs keep each other’s progress, and a reset counts in both', async ({ page, context }) => {
+  await unlockLevels(page, 0);
+  await page.goto('/');
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.getByTestId('continue').waitFor();
+  await finishFirstLevel(page);
+  // The second tab was open before: it knows the first level now, and plays the next one.
+  await second.bringToFront();
+  await second.getByTestId('continue').click();
+  await expect(second).toHaveURL(new RegExp(`/levels/${LEVELS[1]!.id}$`));
+  await expect(second.locator('.cm-content')).toBeFocused();
+  await pressKeys(second, LEVELS[1]!.recommended.keys);
+  await expect(second.getByTestId('result')).toBeVisible();
+  const save = await readSave(second);
+  expect(Object.keys(save.best).sort()).toEqual([LEVELS[0]!.id, LEVELS[1]!.id].sort());
+  expect(save.records).toHaveLength(2);
+  await page.goto('/profile/settings');
+  await resetProgress(page);
+  await second.keyboard.press('l');
+  await expect(second.getByTestId('continue')).toBeVisible();
+  await second.getByTestId('continue').click();
+  await expect(second).toHaveURL(new RegExp(`/levels/${LEVELS[0]!.id}$`));
+  expect((await readSave(second)).best).toEqual({});
+});
+
+test('extras that are not open yet do not open by address', async ({ page }) => {
+  await page.goto('/');
+  for (const path of [`/levels/${TASKS[0]!.id}?task=1`, `/levels/${DAILY_BEGINNER[0]!.id}`]) {
+    await page.goto(path);
+    await expect(page.getByTestId('level-select')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  }
 });

@@ -429,3 +429,39 @@ describe('a suggestion for a run of steps', () => {
     expect(JSON.stringify(only)).not.toContain('"6"');
   });
 });
+
+describe('a suggestion for a run of x', () => {
+  /** x pressed n times at a place in one line of text, as the editor does it. */
+  const pressX = (line: string, ch: number, n: number, learned: string[]) => {
+    const frames: Frame[] = [{ text: [line], cursor: { line: 0, ch }, mode: 'normal' }];
+    for (let i = 1; i <= n; i++) {
+      const text = line.slice(0, ch) + line.slice(ch + i);
+      frames.push({ text: [text], cursor: { line: 0, ch: Math.min(ch, Math.max(0, text.length - 1)) }, mode: 'normal' });
+    }
+    const l = byId('op-delete');
+    const tip = coach({
+      level: l,
+      learned: new Set(['x', 'd', ...learned]),
+      player: { keys: Array<Key>(n).fill('x'), frames },
+      better: { keys: ['d', 'w'], frames: frames.slice(0, 3) },
+      bestLength: 2,
+      bestProven: true,
+      topic: new Set(),
+    }).tip;
+    return tip.kind === 'habit' ? tip.suggestion?.join('') : undefined;
+  };
+
+  it('d% takes the closing bracket too', () => {
+    expect(pressX('(ab) {', 0, 4, ['%'])).toBe('d%');
+    expect(pressX('(ab) {', 0, 3, ['%'])).not.toBe('d%');
+  });
+
+  it('dw on the last word of the text takes its last letter too', () => {
+    expect(pressX('a word', 2, 3, ['w'])).not.toBe('dw');
+  });
+
+  it('never suggests a motion that deletes the whole line', () => {
+    expect(pressX('    total', 0, 4, ['_', 'G', '+'])).toBeUndefined();
+    expect(pressX('    total', 0, 4, ['_', '^'])).toBe('d^');
+  });
+});

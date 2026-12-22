@@ -189,6 +189,9 @@ function learnedMotions(learned: ReadonlySet<string>): string[] {
   return [...MOTION_NAMES.filter((m) => learned.has(m)), ...(learned.has('count') ? ['count'] : [])];
 }
 
+/** Motions that delete to the right within one line. The others go left, or make d take whole lines (d_, dG). */
+const DELETE_RIGHT: readonly MotionName[] = ['w', 'e', '$', '^', '%'];
+
 interface Candidate {
   saving: number;
   report: CoachReport;
@@ -262,17 +265,18 @@ function habitCandidates(input: CoachInput): Candidate[] {
       const options: Key[][] = [];
       if (learned.has('d')) {
         const s0 = initialCursor(before.cursor);
-        const cmds: MotionCommand[] = MOTION_NAMES.filter((m) => learned.has(m) && !'fFtT;,n'.includes(m)).map((m) => ({ motion: m }));
+        const cmds: MotionCommand[] = DELETE_RIGHT.filter((m) => learned.has(m)).map((m) => ({ motion: m }));
         if (learned.has('count')) for (const m of ['w', 'e'] as const) if (learned.has(m)) for (let k = 2; k <= 9; k++) cmds.push({ motion: m, count: k });
         if (learned.has('f')) for (const c of new Set(line)) cmds.push({ motion: 'f', char: c });
         if (learned.has('t')) for (const c of new Set(line)) cmds.push({ motion: 't', char: c });
         for (const cmd of cmds) {
           const s = applyMotion(before.text, s0, cmd);
           if (s.line !== before.cursor.line) continue;
-          const inclusive = ['e', '$', 'f', 't'].includes(cmd.motion);
+          // w has nowhere to go from the last word of the text: the cursor stops on its last letter, but dw takes that one too.
+          if (cmd.motion === 'w' && s.line === before.text.length - 1 && s.ch === line.length - 1) continue;
+          const inclusive = ['e', '$', '%', 'f', 't'].includes(cmd.motion);
           const end = inclusive ? s.ch + 1 : s.ch;
-          const exclusiveAtEol = cmd.motion === 'w' && end === ch; // dw on the last word stops at the line end
-          if (end - ch === n || (exclusiveAtEol && ch + n === line.length)) options.push(['d', ...motionKeys(cmd)]);
+          if (s.ch > ch && end - ch === n) options.push(['d', ...motionKeys(cmd)]);
         }
       }
       // On a tie, prefer d + motion (stable sort): it names what is deleted.

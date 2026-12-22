@@ -7,6 +7,11 @@ import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 let patched = false;
 
+/** How many Vim keys are being handled right now (a macro handles keys inside a key). */
+let handling = 0;
+/** True while Vim itself handles a key, so a text change now is Vim's own, not typed text. */
+export const vimHandling = (): boolean => handling > 0;
+
 /** Marks the move to the start of the word that `*` and `#` make before they search. The cursor never stops there. */
 export const searchHop = Annotation.define<boolean>();
 
@@ -144,7 +149,7 @@ export function patchVim(): void {
   let wasReversed = false;
   // The `:` command a macro is typing while it plays: its text so far, and what runs it.
   let macroEx: { text: string; run: (text: string) => void } | null = null;
-  V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+  const patchedKey = function (this: any, cm: any, key: string, origin: string) {
     const macro = V.getVimGlobalState_().macroModeState;
     if (macroEx && origin === 'macro') {
       const ex = macroEx;
@@ -175,6 +180,21 @@ export function patchVim(): void {
     } finally {
       delete cm.setCursor;
     }
+  };
+  V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+    handling++;
+    try {
+      return patchedKey.call(this, cm, key, origin);
+    } finally {
+      handling--;
+    }
+  };
+
+  // `.` and counts repeat a Backspace typed in Insert mode through this; the game has no other keymap for it.
+  (CodeMirror as any).keys.Backspace = (cm: any) => {
+    const view = viewOf(cm);
+    const head = view.state.selection.main.head;
+    if (head > 0) view.dispatch({ changes: { from: head - 1, to: head } });
   };
 
   // While you type a search, codemirror-vim already keeps the half-typed text as the last search.

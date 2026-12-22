@@ -3,7 +3,7 @@ import { EditorView, drawSelection } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { patchVim, registerHooks, resetVimGlobals } from './vimSetup';
+import { patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -157,7 +157,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           }),
         ),
         EditorState.transactionFilter.of((tr) => {
-          if (!tr.docChanged || internal > 0 || !cmRef || cmRef.curOp) return tr;
+          // Esc after 3ix writes the other two x outside a Vim operation, but while Vim handles the key.
+          if (!tr.docChanged || internal > 0 || !cmRef || cmRef.curOp || vimHandling()) return tr;
           const fresh = typedKeys > 0 && performance.now() - lastTypedAt <= TYPED_KEY_WINDOW_MS;
           const ok = setup.editable && fresh && !!cmRef.state?.vim?.insertMode && !viewRef?.composing;
           if (ok) typedKeys--;
@@ -249,6 +250,8 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     }
     const head = view.state.selection.main.head;
     if (key === '<BS>') {
+      // Vim notes a Backspace from its key event, to repeat it with `.`.
+      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
       if (head > 0) dispatchInternal(view, { changes: { from: head - 1, to: head }, userEvent: 'delete.backward' });
       return;
     }

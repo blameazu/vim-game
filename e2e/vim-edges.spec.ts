@@ -77,3 +77,29 @@ test('a q to find or replace with does not end a recording', async ({ page }) =>
   await expect(page.locator('.cm-line')).toHaveText(['qovelace Ada', 'qopper Grace', 'Turing Alan', 'Ritchie Dennis', 'Liskov Barbara']);
   expect(await cursor(page)).toBe('3:0');
 });
+
+test('a count before an Insert command repeats the typed text', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  const first = page.locator('.cm-line').first();
+  await pressKeys(page, parseKeys('3iab<Esc>'));
+  await expect(first).toHaveText('abababLovelace Ada');
+  await pressKeys(page, parseKeys('u'));
+  await expect(first).toHaveText('Lovelace Ada');
+  await pressKeys(page, parseKeys('2ohi<Esc>'));
+  await expect(page.locator('.cm-line')).toHaveText(['Lovelace Ada', 'hi', 'hi', 'Hopper Grace', 'Turing Alan', 'Ritchie Dennis', 'Liskov Barbara']);
+});
+
+test('. repeats typed text without the letters taken back', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  await pressKeys(page, parseKeys('ihex<BS>y<Esc>j0.'));
+  await expect(page.locator('.cm-line')).toHaveText(['heyLovelace Ada', 'heyHopper Grace', 'Turing Alan', 'Ritchie Dennis', 'Liskov Barbara']);
+});
+
+test('the recorder (replays, coach) types counts and Backspace like the live game', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const last = (keys: string) =>
+    page.evaluate((k) => (window as any).record({ text: ['foo', 'bar'], start: { line: 0, ch: 0 }, editable: true }, k).at(-1).text, parseKeys(keys));
+  expect(await last('3iab<Esc>')).toEqual(['abababfoo', 'bar']);
+  expect(await last('ihex<BS>y<Esc>j0.')).toEqual(['heyfoo', 'heybar']);
+});

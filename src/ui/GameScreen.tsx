@@ -265,7 +265,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
 
   const onWq = useCallback(
     (current: string[]) => {
-      if (level.kind !== 'edit') return;
+      if (level.kind !== 'edit' || level.practice) return; // free practice has nothing to finish
       if (textEquals(current, level.target)) finish();
       else setHint(t.wqNotYet);
     },

@@ -418,3 +418,14 @@ describe('repeated keys are counted as whole commands', () => {
     expect(run(wb, 'fllll' + 'jwwbbwbwbwb').tip).not.toMatchObject({ repeatKey: 'l', repeatCount: 5 });
   });
 });
+
+describe('a suggestion for a run of steps', () => {
+  it('never jumps over a target the run landed on', () => {
+    // Targets on the way: j j (target 1) j j j j (target 2). 6j or G would miss the first one.
+    const l: Level = { ...byId('counts'), kind: 'move', text: Array.from({ length: 9 }, () => 'abc'), start: { line: 0, ch: 0 }, goals: [{ line: 2, ch: 0 }, { line: 6, ch: 0 }], recommended: { keys: parseKeys('2j4j'), reason: { en: '' } } } as Level;
+    const tip = run(l, 'jjjjjj', { topic: new Set(), learned: new Set(['h', 'j', 'k', 'l', 'count']) }).tip;
+    expect(tip).toMatchObject({ kind: 'segment', goal: 2, repeatCount: 4, betterKeys: ['4', 'j'] });
+    const only = run({ ...l, recommended: { ...l.recommended, keys: parseKeys('jj4j') } }, 'jjjjjj', { topic: new Set(), learned: new Set(['j', 'count']) }).tip;
+    expect(JSON.stringify(only)).not.toContain('"6"');
+  });
+});

@@ -204,7 +204,19 @@ function habitCandidates(input: CoachInput): Candidate[] {
   const alone = lone(keys);
 
   // Repeated single steps or word steps: ask the solver for a better learned motion.
-  for (const r of runs(keys, (k, i) => modeBefore(i) === 'normal' && 'hjklwbe'.includes(k) && k.length === 1 && alone.has(i))) {
+  // A run that lands on a target is cut there: one jump over the target would miss it.
+  const reached = input.level.kind === 'move' ? goalProgress(input.level, frames) : [];
+  const steps = runs(keys, (k, i) => modeBefore(i) === 'normal' && 'hjklwbe'.includes(k) && k.length === 1 && alone.has(i)).flatMap((r) => {
+    const parts = [];
+    let from = r.from;
+    for (let i = r.from + 1; i <= r.to; i++) {
+      if (i < r.to && (reached[i] ?? 0) === (reached[i - 1] ?? 0)) continue;
+      parts.push({ key: r.key, from, to: i });
+      from = i;
+    }
+    return parts;
+  });
+  for (const r of steps) {
     const n = r.to - r.from;
     const isStep = 'hjkl'.includes(r.key);
     if (n < 4) continue;

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
+import { BASE_URL, test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
 import { addDays, dailyPuzzle } from '../src/core/daily';
 import { starsFor } from '../src/core/scoring';
@@ -138,7 +138,7 @@ test('daily puzzles open after their chapter; the result can be shared without t
   await pressKeys(page, beginner.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   const n = beginner.recommended.keys.length;
-  const text = `Vim Path Coach daily ${BASE_DATE} (beginner)\n★★★ ${n} keys · 3 stars at ${n} or fewer\nhttp://localhost:5199/`;
+  const text = `Vim Path Coach daily ${BASE_DATE} (beginner)\n★★★ ${n} keys · 3 stars at ${n} or fewer\n${BASE_URL}/`;
   await expect(page.getByTestId('share-text')).toHaveText(text);
   await page.getByTestId('share-copy').click();
   await expect(page.getByTestId('share')).toContainText('Copied');

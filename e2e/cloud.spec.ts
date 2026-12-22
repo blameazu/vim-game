@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { BASE_URL, test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { handle } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
@@ -17,7 +17,7 @@ async function serve(target: Page | BrowserContext, store: MemoryStore, state = 
     const res = await handle(
       new Request(req.url(), { method: req.method(), headers: req.headers(), ...(req.postData() ? { body: req.postData()! } : {}) }),
       store,
-      { origins: ['http://localhost:5199'], iterations: 1000 },
+      { origins: [BASE_URL], iterations: 1000 },
     );
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: res.status === 204 ? '' : await res.text() });
   });

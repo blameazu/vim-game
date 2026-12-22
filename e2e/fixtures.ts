@@ -2,6 +2,9 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 
+/** Where playwright.config.ts serves the game. */
+export const BASE_URL = `http://localhost:${process.env.E2E_PORT ?? 5199}`;
+
 /** Fails the test on any console error or uncaught page error. */
 export const test = base.extend<{ errors: string[] }>({
   errors: [

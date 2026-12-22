@@ -25,7 +25,7 @@ export interface GameScreenProps {
   /** Shown before the title: the level number, or the mode ("Daily"). */
   levelLabel: string;
   onComplete: (record: PlayRecord) => void;
-  /** Called when an unfinished attempt with at least one key ends. */
+  /** Called when an attempt with at least one key ends without the result screen: unfinished, or left just after the finish. */
   onAbandon: (record: PlayRecord) => void;
   onRestart: () => void;
   onExit: () => void;
@@ -89,6 +89,8 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const finished = useRef(false);
   /** Opens the result now; set while the finish is being shown. */
   const finishNow = useRef<(() => void) | null>(null);
+  /** The finish that is waiting for the result screen (see FINISH_DELAY_MS). */
+  const waiting = useRef<{ timer: number; record: PlayRecord } | null>(null);
   const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
@@ -114,21 +116,27 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     setGoalsDone(goalTotal);
     const record = makeRecord(true);
     sfx.clear(record.stars);
-    let opened = false;
-    finishNow.current = () => {
-      if (opened) return;
-      opened = true;
+    const open = () => {
+      if (waiting.current?.record !== record) return;
+      window.clearTimeout(waiting.current.timer);
+      waiting.current = null;
       onComplete(record);
     };
-    window.setTimeout(finishNow.current, FINISH_DELAY_MS);
+    waiting.current = { timer: window.setTimeout(open, FINISH_DELAY_MS), record };
+    finishNow.current = open;
   }, [goalTotal, makeRecord, onComplete]);
 
-  // Save unfinished attempts when leaving or restarting.
+  // Save unfinished attempts when leaving or restarting. A finish left before the result screen
+  // is saved too, and that screen no longer opens over the page the player went to.
   const abandonRef = useRef(onAbandon);
   abandonRef.current = onAbandon;
   useEffect(
     () => () => {
-      if (!finished.current && keysRef.current.length > 0 && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
+      if (waiting.current) {
+        window.clearTimeout(waiting.current.timer);
+        abandonRef.current(waiting.current.record);
+        waiting.current = null;
+      } else if (!finished.current && keysRef.current.length > 0 && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
     },
     [makeRecord, level],
   );

@@ -1,8 +1,10 @@
 import { test, expect, pressKeys, unlockLevels } from './fixtures';
 import { LADDER, STORAGE_KEY as ENDLESS_KEY, emptyEndless } from '../src/core/endless';
 import { parseKeys } from '../src/core/keys';
+import { EDIT_LADDER, EDIT_START } from '../src/core/endlessEdit';
 
 const ROUNDS = Number(process.env.ENDLESS_ROUNDS ?? 25);
+const EDIT_ROUNDS = Number(process.env.ENDLESS_EDIT_ROUNDS ?? 30);
 
 async function seedEndless(page: import('@playwright/test').Page, open: number) {
   await page.addInitScript(
@@ -86,4 +88,38 @@ test('a sprint ends after 60 seconds with a score and a personal best', async ({
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
   expect(saved.bestSprint).toBeGreaterThan(0);
   expect(saved.sessions.at(-1).mode).toBe('sprint');
+});
+
+test('edit rounds: the suggested path fixes the text in the real editor, round after round', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId('endless-target')).toBeVisible();
+  for (let i = 0; i < EDIT_ROUNDS; i++) {
+    await playRound(page);
+    await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+  }
+  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
+  expect(saved.totalRounds).toBe(EDIT_ROUNDS);
+});
+
+test('edit rounds open with x, dd and r; mastering them opens the next edit', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId(`skill-${EDIT_LADDER[EDIT_START]}`)).toContainText('🔒');
+  for (let i = 0; i < 80; i++) {
+    await playRound(page);
+    if (await page.getByTestId('endless-opened').isVisible()) break;
+  }
+  await expect(page.getByTestId('endless-opened')).toContainText(EDIT_LADDER[EDIT_START]!);
 });

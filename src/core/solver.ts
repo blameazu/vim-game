@@ -28,6 +28,39 @@ interface Options {
   /** Extra `/` patterns to try (search is never proven shortest). */
   searchPatterns?: readonly string[];
   maxStates?: number;
+  /** Internal: called for each settled state in cost order; 'stop' ends the search. */
+  visit?: (pos: Pos, cost: number, path: () => Key[]) => 'go' | 'stop';
+}
+
+/** A path that ends where finishing costs least: `finish` gives the extra keys at a position, or null where it cannot finish. */
+export interface FinishSolution {
+  /** The motion keys. */
+  keys: Key[];
+  at: Pos;
+  /** Motion keys plus the finish cost. */
+  total: number;
+  proven: boolean;
+}
+
+/**
+ * The cheapest motion path plus finish (edit rounds: move, then an edit whose
+ * length depends on where it starts). Same search as `solveShortest` with no goals.
+ */
+export function solveToFinish(
+  lines: readonly string[],
+  start: Pos,
+  finish: (p: Pos) => number | null,
+  allowed: readonly string[],
+  opts: Options = {},
+): FinishSolution | null {
+  let found: FinishSolution | null = null;
+  solveShortest(lines, start, [], allowed, { ...opts, visit: (pos, cost, path) => {
+    if (found && cost >= found.total) return 'stop';
+    const f = finish(pos);
+    if (f !== null && (!found || cost + f < found.total)) found = { keys: path(), at: { line: pos.line, ch: pos.ch }, total: cost + f, proven: true };
+    return 'go';
+  } });
+  return found;
 }
 
 /**
@@ -42,7 +75,7 @@ export function solveShortest(
   allowed: readonly string[],
   opts: Options = {},
 ): Solution | null {
-  if (goals.length === 0) return { keys: [], length: 0, proven: true };
+  if (goals.length === 0 && !opts.visit) return { keys: [], length: 0, proven: true };
   const A = new Set(allowed);
   const counts = A.has('count');
   const useFind = A.has(';') || A.has(',');
@@ -117,7 +150,7 @@ export function solveShortest(
     for (let bi = 0; bi < bucket.length; bi++) {
       const { s, goal, key } = bucket[bi]!;
       if (dist.get(key) !== cost) continue;
-      if (goal === goals.length) {
+      const pathTo = () => {
         const cmds: MotionCommand[] = [];
         let at: string | undefined = key;
         for (;;) {
@@ -127,11 +160,16 @@ export function solveShortest(
           at = p.prev;
         }
         cmds.reverse();
-        const keys = cmds.flatMap(motionKeys);
+        return cmds.flatMap(motionKeys);
+      };
+      if (opts.visit) {
+        if (opts.visit(s, cost, pathTo) === 'stop') return null;
+      } else if (goal === goals.length) {
+        const keys = pathTo();
         return { keys, length: keys.length, proven: !exceeded && !A.has('/') };
       }
       for (const { cmd, ns } of edges(s)) {
-        const ng = samePos(ns, goals[goal]!) ? goal + 1 : goal;
+        const ng = goal < goals.length && samePos(ns, goals[goal]!) ? goal + 1 : goal;
         const nk = keyOf(ns, ng);
         const nc = cost + motionKeys(cmd).length;
         const old = dist.get(nk);

@@ -83,6 +83,8 @@ for (const l of LEVELS) for (const c of l.newCommands) {
   if (!COMMAND_TEXT.has(k)) COMMAND_TEXT.set(k, c.description);
 }
 const describeCommand = (cmd: string) => {
+  const own = strings.endless.editSkills[cmd];
+  if (own) return own;
   const d = COMMAND_TEXT.get(cmd);
   return d ? loc(d) : '';
 };

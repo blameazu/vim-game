@@ -1,6 +1,7 @@
 import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
 import { splitCommands } from './commands';
+import { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessEdit';
 
 /**
  * Endless practice: short movement rounds, one target at a time, chosen for
@@ -17,6 +18,14 @@ export const START = 6;
 
 /** A round counts as mastered speed when it took at most this long per key of the shortest path. */
 export const TARGET_MS_PER_KEY = 900;
+/** Edit rounds: reading the target takes longer. */
+export const TARGET_MS_PER_KEY_EDIT = 1100;
+
+/** Movement rounds or edit rounds: each has its own ladder. */
+export type Track = 'move' | 'edit';
+export const ladderOf = (track: Track): readonly string[] => (track === 'move' ? LADDER : EDIT_LADDER);
+const isEditSkill = (c: string) => (EDIT_LADDER as readonly string[]).includes(c);
+const msTarget = (c: string) => (isEditSkill(c) ? TARGET_MS_PER_KEY_EDIT : TARGET_MS_PER_KEY);
 /** Efficiency (shortest / used keys) that counts as mastered. */
 export const TARGET_EFFICIENCY = 0.9;
 /** Recent rounds kept per command. */
@@ -45,6 +54,8 @@ export interface SessionSummary {
   /** UTC date. */
   date: string;
   mode: EndlessModeName;
+  /** Missing in sessions from before stage 30: movement. */
+  track?: Track;
   rounds: number;
   /** Shortest-path keys per minute of finished rounds: the "WPM" of this mode. */
   kpm: number;
@@ -57,6 +68,8 @@ export interface EndlessData {
   v: 1;
   /** How many ladder commands are open (at least START). */
   open: number;
+  /** How many edit moves are open (at least EDIT_START). */
+  editOpen: number;
   skills: Record<string, Sample[]>;
   /** Rounds asked to practice a command whose shortest path did not use it (some commands rarely are the shortest way). */
   misses: Record<string, number>;
@@ -64,8 +77,9 @@ export interface EndlessData {
   days: Record<string, number>;
   totalRounds: number;
   bestStreak: number;
-  /** Best sprint score (kpm). */
+  /** Best sprint score (kpm), movement and edit. */
   bestSprint: number;
+  bestEditSprint: number;
   /** Most recent last, at most 30. */
   sessions: SessionSummary[];
 }
@@ -73,7 +87,7 @@ export interface EndlessData {
 export const STORAGE_KEY = 'vim-path-coach/endless';
 const MAX_SESSIONS = 30;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, sessions: [] });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [] });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
@@ -89,12 +103,14 @@ export function parseEndless(text: string | null): EndlessData {
     return {
       v: 1,
       open: Math.min(LADDER.length, Math.max(START, num(raw.open, START))),
+      editOpen: Math.min(EDIT_LADDER.length, Math.max(EDIT_START, num(raw.editOpen, EDIT_START))),
       skills,
       misses: raw.misses && typeof raw.misses === 'object' ? { ...raw.misses } : {},
       days: raw.days && typeof raw.days === 'object' ? { ...raw.days } : {},
       totalRounds: num(raw.totalRounds),
       bestStreak: num(raw.bestStreak),
       bestSprint: num(raw.bestSprint),
+      bestEditSprint: num(raw.bestEditSprint),
       sessions: Array.isArray(raw.sessions) ? raw.sessions.slice(-MAX_SESSIONS) : [],
     };
   } catch {
@@ -103,17 +119,19 @@ export function parseEndless(text: string | null): EndlessData {
 }
 
 export const openCommands = (d: EndlessData): string[] => LADDER.slice(0, d.open);
+export const openEdits = (d: EndlessData): EditSkill[] => EDIT_LADDER.slice(0, d.editOpen);
+export const openOf = (d: EndlessData, track: Track): string[] => (track === 'move' ? openCommands(d) : openEdits(d));
 
 /**
  * Mastery of a command, 0 to 1: efficiency and speed of its recent rounds,
  * each measured against its target, scaled down while there are few rounds.
  */
-export function mastery(samples: readonly Sample[] | undefined): number {
+export function mastery(samples: readonly Sample[] | undefined, target = TARGET_MS_PER_KEY): number {
   if (!samples || samples.length === 0) return 0;
   const n = samples.length;
   const e = samples.reduce((a, s) => a + s.e, 0) / n;
   const t = samples.reduce((a, s) => a + s.t, 0) / n;
-  const score = Math.min(1, e / TARGET_EFFICIENCY) * Math.min(1, TARGET_MS_PER_KEY / Math.max(1, t));
+  const score = Math.min(1, e / TARGET_EFFICIENCY) * Math.min(1, target / Math.max(1, t));
   return score * Math.min(1, n / MIN_SAMPLES);
 }
 
@@ -132,7 +150,7 @@ export function skillView(d: EndlessData, command: string): SkillView {
   const n = s.length;
   return {
     command,
-    mastery: mastery(s),
+    mastery: mastery(s, msTarget(command)),
     rounds: n,
     efficiency: n ? s.reduce((a, x) => a + x.e, 0) / n : null,
     msPerKey: n ? s.reduce((a, x) => a + x.t, 0) / n : null,
@@ -144,10 +162,10 @@ export function skillView(d: EndlessData, command: string): SkillView {
 export const MAX_MISSES = 12;
 
 /** Whether a command no longer holds back the next one: mastered, or rarely the shortest way. */
-export const settled = (d: EndlessData, c: string) => mastery(d.skills[c]) >= 1 || (d.misses[c] ?? 0) >= MAX_MISSES;
+export const settled = (d: EndlessData, c: string) => mastery(d.skills[c], msTarget(c)) >= 1 || (d.misses[c] ?? 0) >= MAX_MISSES;
 
-export function pickFocus(d: EndlessData, random: () => number): string {
-  const all = openCommands(d);
+export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move'): string {
+  const all = openOf(d, track);
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
   const open = hard.length > 0 ? hard : all;
   if (random() < 0.2) return open[Math.floor(random() * open.length)]!;
@@ -155,7 +173,7 @@ export function pickFocus(d: EndlessData, random: () => number): string {
   let low = Infinity;
   for (const c of open) {
     // Ties go to the newest command, so a new command gets practiced first.
-    const m = mastery(d.skills[c]);
+    const m = mastery(d.skills[c], msTarget(c));
     if (m <= low) {
       low = m;
       best = c;
@@ -167,7 +185,10 @@ export function pickFocus(d: EndlessData, random: () => number): string {
 export interface Round {
   text: readonly string[];
   start: Pos;
+  /** Movement: the target. Edit: where the suggested edit starts. */
   goal: Pos;
+  /** Edit rounds: the text to make. */
+  target?: readonly string[];
   /** A shortest path with the open commands. */
   best: Key[];
   /** Commands the shortest path uses (names as in the allowed list). */
@@ -238,7 +259,12 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   const misses = round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
   let data: EndlessData = { ...d, skills, misses, days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
-  if (data.open < LADDER.length && openCommands(data).every((c) => settled(data, c))) {
+  if (round.target) {
+    if (data.editOpen < EDIT_LADDER.length && openEdits(data).every((c) => settled(data, c))) {
+      opened = EDIT_LADDER[data.editOpen]!;
+      data = { ...data, editOpen: data.editOpen + 1 };
+    }
+  } else if (data.open < LADDER.length && openCommands(data).every((c) => settled(data, c))) {
     opened = LADDER[data.open]!;
     data = { ...data, open: data.open + 1 };
   }
@@ -251,7 +277,8 @@ export function addSession(d: EndlessData, s: SessionSummary): EndlessData {
     ...d,
     sessions: [...d.sessions, s].slice(-MAX_SESSIONS),
     bestStreak: Math.max(d.bestStreak, s.streak),
-    bestSprint: s.mode === 'sprint' ? Math.max(d.bestSprint, s.kpm) : d.bestSprint,
+    bestSprint: s.mode === 'sprint' && s.track !== 'edit' ? Math.max(d.bestSprint, s.kpm) : d.bestSprint,
+    bestEditSprint: s.mode === 'sprint' && s.track === 'edit' ? Math.max(d.bestEditSprint, s.kpm) : d.bestEditSprint,
   };
 }
 
@@ -298,6 +325,6 @@ export function addToSession(s: SessionStats, round: Round, r: RoundResult): Ses
 export const kpmOf = (s: SessionStats, ms = s.ms) => (ms > 0 ? Math.round((s.bestKeys * 60_000) / ms) : 0);
 export const accuracyOf = (s: SessionStats) => (s.usedKeys > 0 ? s.bestKeys / s.usedKeys : 1);
 
-export function summarize(s: SessionStats, mode: EndlessModeName, date: string, ms = s.ms): SessionSummary {
-  return { date, mode, rounds: s.rounds, kpm: kpmOf(s, ms), accuracy: Math.round(accuracyOf(s) * 100) / 100, streak: s.maxStreak };
+export function summarize(s: SessionStats, mode: EndlessModeName, date: string, ms = s.ms, track: Track = 'move'): SessionSummary {
+  return { date, mode, track, rounds: s.rounds, kpm: kpmOf(s, ms), accuracy: Math.round(accuracyOf(s) * 100) / 100, streak: s.maxStreak };
 }

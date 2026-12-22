@@ -132,6 +132,10 @@ test('endless practice, after a round, and the end of a sprint', async ({ page }
   await pressKeys(page, (await main.getAttribute('data-best'))!.split(' '));
   await expect(main).not.toHaveAttribute('data-round', id!);
   await check(page, 'endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId('endless-target')).toBeVisible();
+  await check(page, 'endless (edit rounds)');
+  await page.getByTestId('endless-track-move').click();
   await page.getByTestId('endless-mode-sprint').click();
   await pressKeys(page, (await main.getAttribute('data-best'))!.split(' '));
   await page.clock.runFor(61_000);

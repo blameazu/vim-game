@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MoveLevel } from '../core/types';
+import type { Level } from '../core/types';
+import { textEquals } from '../core/goals';
+import { lineDiff } from '../core/diff';
+import { editAllowed, makeEditRound, type EditSkill } from '../core/endlessEdit';
 import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { rng, KATA_TEXTS } from '../levels/kata';
 import {
   DAILY_GOAL,
-  LADDER,
   ROUNDS_PER_TEXT,
   SPRINT_SECONDS,
   STORAGE_KEY,
@@ -17,6 +19,8 @@ import {
   dayStreak,
   emptySession,
   kpmOf,
+  ladderOf,
+  openEdits,
   makeRound,
   openCommands,
   parseEndless,
@@ -27,6 +31,7 @@ import {
   type EndlessData,
   type EndlessModeName,
   type Round,
+  type Track,
   type SessionStats,
 } from '../core/endless';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
@@ -61,6 +66,7 @@ interface Playing {
 }
 
 interface Feedback {
+  edit: boolean;
   used: number;
   best: string;
   bestLength: number;
@@ -95,6 +101,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   );
 
   const [mode, setMode] = useState<EndlessModeName>('endless');
+  const [track, setTrack] = useState<Track>('move');
+  const trackRef = useRef(track);
+  trackRef.current = track;
   const [session, setSessionState] = useState<SessionStats>(emptySession);
   const sessionRef = useRef(session);
   const setSession = (s: SessionStats) => {
@@ -102,9 +111,27 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     setSessionState(s);
   };
 
+  /** An edit round for the weakest edit move (another open one if no text suits it). */
+  const newEditPlaying = useCallback(
+    (prev: Playing | null, d: EndlessData): Playing => {
+      const first = pickFocus(d, random, 'edit') as EditSkill;
+      const order = [first, ...openEdits(d).filter((e) => e !== first)];
+      for (const focus of order) {
+        const r = makeEditRound(KATA_TEXTS, focus, openEdits(d), openCommands(d), random);
+        if (!r) continue;
+        const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
+        return { round, onText: 0, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+      }
+      // Every text suits x; this is not reached.
+      throw new Error('no edit round');
+    },
+    [random],
+  );
+
   const newPlaying = useCallback(
     (prev: Playing | null, opts: { skip?: boolean } = {}): Playing => {
       const d = dataRef.current;
+      if (trackRef.current === 'edit') return newEditPlaying(prev, d);
       const focus = pickFocus(d, random);
       const changeText = !prev || prev.onText + 1 >= ROUNDS_PER_TEXT;
       let textIndex = prev?.textIndex ?? Math.floor(random() * KATA_TEXTS.length);
@@ -115,7 +142,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const round = makeRound(text, start, openCommands(d), focus, random) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
       return { round, onText: changeText ? 0 : prev!.onText + 1, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
-    [random],
+    [random, newEditPlaying],
   );
 
   const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
@@ -133,10 +160,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const [sprintEnd, setSprintEnd] = useState<{ kpm: number; rounds: number; acc: number; streak: number; best: boolean } | null>(null);
   const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
 
-  const level: MoveLevel = useMemo(() => {
+  const level: Level = useMemo(() => {
     const r = playing.round;
-    return {
-      kind: 'move',
+    const d = dataRef.current;
+    const base = {
       id: `endless-${playing.id}`,
       version: 1,
       chapter: 0,
@@ -145,12 +172,12 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       newCommands: [],
       text: [...r.text],
       start: r.start,
-      goals: [r.goal],
-      allowed: openCommands(dataRef.current),
+      allowed: r.target ? editAllowed(openEdits(d), openCommands(d)) : openCommands(d),
       recommended: { keys: r.best, reason: { en: '' } },
       best: { keys: r.best, proven: true },
-      hints: [{ en: '' }, { en: '' }],
+      hints: [{ en: '' }, { en: '' }] as [{ en: string }, { en: string }],
     };
+    return r.target ? { ...base, kind: 'edit', target: [...r.target] } : { ...base, kind: 'move', goals: [r.goal] };
   }, [playing]);
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
 
@@ -158,7 +185,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const endSession = useCallback(
     (m: EndlessModeName, ms?: number) => {
       const s = sessionRef.current;
-      if (s.rounds > 0) setData(addSession(dataRef.current, summarize(s, m, today, ms)));
+      if (s.rounds > 0) setData(addSession(dataRef.current, summarize(s, m, today, ms, trackRef.current)));
       setSession(emptySession());
     },
     [setData, today],
@@ -180,11 +207,13 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     [newPlaying],
   );
 
-  const switchMode = (m: EndlessModeName) => {
-    if (m === mode) return;
+  const switchMode = (m: EndlessModeName, t: Track = track) => {
+    if (m === mode && t === track) return;
     if (mode === 'endless') endSession('endless');
     else setSession(emptySession());
     setMode(m);
+    setTrack(t);
+    trackRef.current = t;
     setSprintStart(null);
     setSprintEnd(null);
     setFeedback(null);
@@ -201,7 +230,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     if (mode !== 'sprint' || sprintStart === null || sprintEnd || sprintLeft > 0) return;
     const s = sessionRef.current;
     const kpm = kpmOf(s, SPRINT_SECONDS * 1000);
-    const best = s.rounds > 0 && kpm > dataRef.current.bestSprint;
+    const best = s.rounds > 0 && kpm > (trackRef.current === 'edit' ? dataRef.current.bestEditSprint : dataRef.current.bestSprint);
     setSprintEnd({ kpm, rounds: s.rounds, acc: Math.round(accuracyOf(s) * 100), streak: s.maxStreak, best });
     endSession('sprint', SPRINT_SECONDS * 1000);
   }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
@@ -240,10 +269,26 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     const { data: next, opened: newCmd } = addRound(dataRef.current, round, result, today);
     setData(next);
     setSession(addToSession(sessionRef.current, round, result));
-    setFeedback({ used: result.used, best: round.best.join(''), bestLength: round.best.length });
+    setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length });
     if (newCmd) setOpened(newCmd);
     restart(false);
   }, [playing, today, setData, restart]);
+
+  // Edit rounds end when the text matches the target, back in Normal mode.
+  const [lines, setLines] = useState<string[]>(() => [...playing.round.text]);
+  useEffect(() => setLines([...playing.round.text]), [playing]);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const onState = useCallback(
+    (current: string[], m: string) => {
+      // A late report from the editor of a finished round (it reports after a timeout) is not this round's.
+      if (playingRef.current.id !== playing.id) return;
+      setLines(current);
+      const target = playing.round.target;
+      if (target && m === 'normal' && textEquals(current, target)) finishRound();
+    },
+    [playing, finishRound],
+  );
 
   const filterKey = useCallback(
     (e: KeyboardEvent, engine: Engine): KeyDecision => {
@@ -275,6 +320,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           const m = engine.mode();
           const r = gate.feed(c.key, m, engine.idle(), m === 'prompt' ? (engine.prompt() ?? undefined) : undefined);
           if (!r.ok) {
+            if (level.kind === 'edit' && m === 'normal' && engine.idle() && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown')) return block(tg.typeInNormal(c.key, 'i'));
+            if (r.reason === 'insertKey') return block(tg.insertKey);
             if (r.reason === 'notAllowed') return block(tg.blocked(r.command, level.allowed.map(label)));
             return block(tg.unknown(c.key));
           }
@@ -296,7 +343,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const s = session;
   const streakDays = dayStreak(data, today);
   const todayRounds = data.days[today] ?? 0;
-  const open = openCommands(data);
+  const ladder = ladderOf(track);
+  const open = track === 'move' ? openCommands(data) : openEdits(data);
+  const bestSprint = track === 'edit' ? data.bestEditSprint : data.bestSprint;
+  const isEdit = !!playing.round.target;
   const focusCmd = playing.round.focus;
   const focusUsed = playing.round.uses.includes(focusCmd);
 
@@ -308,7 +358,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         </button>
         <h1 className="game-title">{t.title}</h1>
         <span className="header-actions">
-          <span className="segmented" role="group" aria-label={t.title}>
+          <span className="segmented" role="group" aria-label={t.trackLabel}>
+            {(['move', 'edit'] as const).map((x) => (
+              <button key={x} type="button" className="btn" aria-pressed={track === x} onMouseDown={keepFocus} onClick={() => switchMode(mode, x)} data-testid={`endless-track-${x}`}>
+                {t.tracks[x]}
+              </button>
+            ))}
+          </span>
+          <span className="segmented" role="group" aria-label={t.modeLabel}>
             {(['endless', 'sprint'] as const).map((m) => (
               <button key={m} type="button" className="btn" aria-pressed={mode === m} onMouseDown={keepFocus} onClick={() => switchMode(m)} data-testid={`endless-mode-${m}`}>
                 {t.modes[m]}
@@ -339,7 +396,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         {mode === 'sprint' ? (
           <div className="stat stat-clock">
             <strong data-testid="endless-clock">{t.left(sprintLeft)}</strong>
-            <span>{sprintStart === null ? t.sprintReady : t.bestSprint(data.bestSprint)}</span>
+            <span>{sprintStart === null ? t.sprintReady : t.bestSprint(bestSprint)}</span>
           </div>
         ) : (
           <div className="stat">
@@ -375,13 +432,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           <p className="endless-focus" data-testid="endless-focus">
             <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
           </p>
+          {isEdit && <Target target={playing.round.target!} lines={lines} />}
           <div className="editor-wrap">
             <VimEditor
               key={playing.id}
               level={level}
               filterKey={filterKey}
               onGoalsDone={(done) => done >= 1 && finishRound()}
-              onState={() => {}}
+              onState={onState}
               onWq={() => {}}
               onFocusChange={setFocused}
               onMouse={() => setHint(tg.mouse)}
@@ -398,7 +456,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
               {t.keys}
               {strings.colon}
               <strong data-testid="endless-keys">{keyCount}</strong>
-              <span className="dim"> · {t.shortest(playing.round.best.length)}</span>
+              <span className="dim"> · {isEdit ? t.suggested(playing.round.best.length) : t.shortest(playing.round.best.length)}</span>
             </span>
             <span className="dim">{t.rounds(s.rounds)}</span>
           </div>
@@ -412,9 +470,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           </>
         ) : feedback ? (
           feedback.used <= feedback.bestLength ? (
-            <span className="endless-perfect">{t.perfect(feedback.used)}</span>
+            <span className="endless-perfect">{feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
           ) : (
-            <CodeText text={t.longer(feedback.used, feedback.best)} />
+            <CodeText text={feedback.edit ? t.longerEdit(feedback.used, feedback.best) : t.longer(feedback.used, feedback.best)} />
           )
         ) : (
           ' '
@@ -422,12 +480,12 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       </p>
 
       <section className="panel" aria-labelledby="skills-h" data-testid="endless-skills">
-        <h2 id="skills-h" className="panel-title" title={t.skillsHelp}>
-          {t.skillsHeading}
+        <h2 id="skills-h" className="panel-title">
+          {track === 'edit' ? t.editSkillsHeading : t.skillsHeading}
         </h2>
-        <p className="dim small">{t.skillsHelp}</p>
+        <p className="dim small">{track === 'edit' ? t.editSkillsHelp : t.skillsHelp}</p>
         <ul className="endless-skills">
-          {LADDER.map((c, i) => {
+          {ladder.map((c, i) => {
             const isOpen = i < open.length;
             const v = skillView(data, c);
             const pct = Math.round(v.mastery * 100);
@@ -496,5 +554,43 @@ function Spark({ values }: { values: number[] }) {
       <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2" />
       {values.length > 0 && <circle cx={(values.length - 1) * step} cy={h - 4 - (values.at(-1)! / max) * (h - 8)} r="3" fill="var(--accent)" />}
     </svg>
+  );
+}
+
+/** The text to make, line by line, with what still differs marked (not only by color). */
+function Target({ target, lines }: { target: readonly string[]; lines: readonly string[] }) {
+  return (
+    <section className="panel target" aria-labelledby="endless-target-h" data-testid="endless-target">
+      <h2 id="endless-target-h" className="panel-title">
+        {tg.target}
+      </h2>
+      <pre className="target-text">
+        {target.map((line, i) => {
+          const d = lineDiff(lines[i], line);
+          return (
+            <div key={i} className={d ? 'target-line target-line-diff' : 'target-line'}>
+              <span className="target-mark" aria-label={d ? tg.lineDiffers : tg.lineMatches}>
+                {d ? '✗' : '✓'}
+              </span>
+              {d ? (
+                <>
+                  {line.slice(0, d.from)}
+                  <mark>{line.slice(d.from, d.to) || ' '}</mark>
+                  {line.slice(d.to)}
+                </>
+              ) : (
+                line || ' '
+              )}
+            </div>
+          );
+        })}
+        {lines.length > target.length && (
+          <div className="target-line target-line-diff">
+            <span className="target-mark">✗</span>
+            <span className="dim">{tg.extraLines(lines.length - target.length)}</span>
+          </div>
+        )}
+      </pre>
+    </section>
   );
 }

@@ -125,3 +125,36 @@ test('Insert mode has a caret that can be seen, and the frame follows the mode',
   expect(await outline()).not.toBe(normal);
   expect(await page.locator('.cm-cursorLayer .cm-cursor-primary').evaluate((el) => getComputedStyle(el).borderLeft)).toBe('2px solid rgb(215, 221, 229)');
 });
+
+test('the status bar shows an unfinished command, and the stars still in reach', async ({ page }) => {
+  await unlockLevels(page, index('find-f'));
+  await openLevel(page, find.id);
+  const rec = find.recommended.keys.length;
+  const now = page.getByTestId('stars-now');
+  await expect(now).toContainText(`3 stars: ${rec} or fewer`);
+  await pressKeys(page, ['f']);
+  await expect(page.getByTestId('waiting')).toHaveText('f…');
+  await pressKeys(page, ['<Esc>']);
+  await expect(page.getByTestId('waiting')).toHaveCount(0);
+  await pressKeys(page, Array.from({ length: rec - 2 }, () => 'l'));
+  await expect(now).toHaveAttribute('data-stars', '3');
+  await pressKeys(page, ['l']);
+  await expect(now).toContainText(`2 stars: ${Math.floor(rec * 1.5)} or fewer`);
+  await pressKeys(page, Array.from({ length: rec }, () => 'h'));
+  await expect(now).toContainText('finish for 1 star');
+});
+
+test('edit levels count the right lines, then say how to finish', async ({ page }) => {
+  const level = LEVELS[index('append-a')]!;
+  if (level.kind !== 'edit') throw new Error('append-a is an edit level');
+  await unlockLevels(page, index('append-a'));
+  await openLevel(page, level.id);
+  const goal = page.getByTestId('goal-progress');
+  await expect(goal).toHaveText(/^\d of \d+ lines? right$/);
+  // Everything but the last Esc.
+  expect(level.recommended.keys.at(-1)).toBe('<Esc>');
+  await pressKeys(page, level.recommended.keys.slice(0, -1));
+  await expect(goal).toHaveText('Text matches. Press Esc.');
+  await pressKeys(page, ['<Esc>']);
+  await expect(page.getByTestId('result')).toBeVisible();
+});

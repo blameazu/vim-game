@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyStroke, Level, PlayRecord } from '../core/types';
+import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
 import { CommandGate, splitCommands } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
-import { starsFor } from '../core/scoring';
+import { keysForStars, starsFor } from '../core/scoring';
 import { textEquals } from '../core/goals';
 import { lineDiff } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
@@ -53,6 +53,12 @@ export const stuckAfter = (recommended: number) => Math.max(recommended * 3, rec
 /** Commands that start typing, in the order to suggest them. */
 const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
 
+/** Edit levels: how many lines are right, then what is left to do once all are. */
+function editStatus(level: EditLevel, lines: readonly string[]): string {
+  if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : t.nowEsc;
+  return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
+}
+
 export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
@@ -63,6 +69,8 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const [hint, setHint] = useState<string | null>(null);
   // Counts blocked keys, so the same message moves again when it is the answer to a new key.
   const [bump, setBump] = useState(0);
+  // The start of a command Vim is waiting to finish, like `d`.
+  const [waiting, setWaiting] = useState('');
   // Targets reached in a row without a wasted key, and the key count at the last target.
   const [streak, setStreak] = useState(0);
   const streakRef = useRef(0);
@@ -205,6 +213,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);
+          setWaiting(gate.waiting);
           setHint(null);
           if (level.newCommands.length > 0) {
             const parts = new Set(splitCommands(keysRef.current.map((s) => s.key)).flatMap((u) => u.parts));
@@ -256,6 +265,8 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   );
 
   const complete = goalsDone >= goalTotal;
+  // The stars this try still earns, and the key count that keeps them.
+  const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
   const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
@@ -399,11 +410,19 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         </span>
       )}
       <div className="status-bar" role="status">
-        <span className="mode" data-testid="mode">
-          {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
+        <span className="mode-group">
+          <span className="mode" data-testid="mode">
+            {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
+          </span>
+          {waiting && (
+            <span className="waiting" title={t.waiting} data-testid="waiting">
+              {' '}
+              {waiting}…
+            </span>
+          )}
         </span>
         <span data-testid="goal-progress">
-          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : level.kind === 'edit' && level.requireWq ? t.editGoalWq : t.editGoal}
+          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : editStatus(level, lines)}
         </span>
         {streak > 1 && (
           <span className="streak" title={t.streak(streak)} data-testid="streak">
@@ -415,7 +434,12 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         )}
         <span>
           {t.keys}{strings.colon}<strong data-testid="key-count">{keys.length}</strong>
-          {!practice && <span className="dim"> · {t.stars3(level.recommended.keys.length)}</span>}
+          {!practice && (
+            <span className="dim" data-testid="stars-now" data-stars={starsNow}>
+              {' '}
+              · {starsNow >= 2 ? t.starsNow(starsNow, keysForStars(starsNow as 2 | 3, level.recommended.keys.length)) : t.oneStar}
+            </span>
+          )}
           {ghost && ghostOn && (
             <span className="dim ghost-label" data-testid="ghost-keys">
               {' '}

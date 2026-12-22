@@ -117,6 +117,16 @@
   color: var(--mode);
 }
 
+/* Wide enough for an unfinished command, so the rest of the bar stays still while it comes and goes. */
+.mode-group {
+  min-width: 15ch;
+  white-space: nowrap;
+}
+.waiting {
+  color: var(--warn);
+  font-weight: 700;
+}
+
 /* One bar under the editor: the monk stands on its left end. */
 .status-row {
   align-items: flex-end;

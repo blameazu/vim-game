@@ -191,6 +191,11 @@ export class CommandGate {
     this.exCommands = allowed.filter((a) => a.startsWith(':')).map((a) => a.slice(1));
   }
 
+  /** Keys of a command that is not finished yet, like `2d` (what Vim's showcmd shows). */
+  get waiting(): string {
+    return this.pending.join('');
+  }
+
   private isAllowed(part: string): boolean {
     if (part === '<Esc>') return true;
     if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'g~', 'g~~'].some((a) => this.allowed.has(a));

@@ -42,8 +42,8 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   end) removes those lines completely, like real Vim (codemirror-vim only
  *   handles `dd` on the last line and leaves an empty line otherwise).
  * - `:wq` exists and tells the level it ran.
- * - `*` on a symbol run with a dash (`->`) searches for it instead of throwing:
- *   codemirror-vim escapes `-` as `\-`, which unicode regexes reject.
+ * - `*` on a symbol run with a dash (`->`), and `di<` outside a < > block, search instead of
+ *   throwing: codemirror-vim writes `\-` and `\<`, which unicode regexes reject.
  *
  * src/core/motions.ts models the same motions for the solver.
  */
@@ -138,7 +138,7 @@ export function patchVim(): void {
   const proto = (CodeMirror as any).prototype;
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
-    const source = unescapeDashes(query.source);
+    const source = dropNeedlessEscapes(query.source);
     return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
   };
 
@@ -157,6 +157,10 @@ export function patchVim(): void {
       if (key === '<CR>') ex.run(ex.text);
       else ex.text += key;
       return true;
+    }
+    if (key === '@' && !macro.latestRegister && (cm.state.vim?.inputState?.keyBuffer ?? []).at(-1) === '@') {
+      // @@ before any macro: codemirror-vim would run the last deleted or copied text as keys.
+      return handleKey.call(this, cm, '<Esc>', origin);
     }
     if (key === 'q' && macro.isRecording && (cm.state.vim?.inputState?.keyBuffer ?? []).length > 0) {
       // fq, rq...: this q is the letter to find, not the end of the recording.
@@ -184,7 +188,15 @@ export function patchVim(): void {
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
     handling++;
     try {
-      return patchedKey.call(this, cm, key, origin);
+      const handled = patchedKey.call(this, cm, key, origin);
+      // The Normal-mode cursor stands on a letter. After D then p, or v$ then Esc, it was left past the last one.
+      const vim = cm.state.vim;
+      if (vim && !vim.insertMode && !vim.visualMode && !vim.inputState.operator) {
+        const at = cm.getCursor();
+        const last = Math.max(0, cm.getLine(at.line).length - 1);
+        if (at.ch > last) cm.setCursor(at.line, last);
+      }
+      return handled;
     } finally {
       handling--;
     }
@@ -202,7 +214,13 @@ export function patchVim(): void {
     const label = template.textContent ?? '';
     if (label.startsWith(':')) {
       const macro = V.getVimGlobalState_().macroModeState;
-      const run = (text: string) => callback?.(jsExCommand(text));
+      const run = (text: string) => {
+        try {
+          callback?.(jsExCommand(text));
+        } catch {
+          // Already shown under the editor: a broken pattern, or :s// with no pattern before it.
+        }
+      };
       if (macro.isPlaying) {
         macroEx = { text: '', run };
         return () => {};
@@ -238,15 +256,18 @@ export function patchVim(): void {
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());
 }
 
-/** `\-` outside a character class becomes `-` (the same match, valid with the `u` flag). */
-export function unescapeDashes(source: string): string {
+/**
+ * Outside a character class, a backslash before a plain symbol goes: `\-` becomes `-`, `\<` becomes `<`.
+ * It is the same match, and valid with the `u` flag, which rejects escapes of symbols that need none.
+ */
+export function dropNeedlessEscapes(source: string): string {
   let out = '';
   let inClass = false;
   for (let i = 0; i < source.length; i++) {
     const c = source[i]!;
     if (c === '\\') {
       const next = source[i + 1] ?? '';
-      out += next === '-' && !inClass ? '-' : c + next;
+      out += !inClass && /[^\w\s^$\\.*+?()[\]{}|/]/.test(next) ? next : c + next;
       i++;
     } else {
       if (c === '[') inClass = true;

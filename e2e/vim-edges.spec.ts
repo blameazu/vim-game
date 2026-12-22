@@ -112,3 +112,31 @@ test('taking back a new last line with Backspace leaves no empty line behind', a
   await pressKeys(page, parseKeys('<Esc>o<BS>?<Esc>'));
   await expect(page.locator('.cm-line')).toHaveText([...lines, 'Liskov Barbara!?']);
 });
+
+test('the Normal-mode cursor never stands past the last letter', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  await pressKeys(page, parseKeys('Dp'));
+  expect(await cursor(page)).toBe('1:11');
+  // x deletes the letter under it.
+  await pressKeys(page, parseKeys('x'));
+  await expect(page.locator('.cm-line').first()).toHaveText('Lovelace Ad');
+});
+
+test(':s with nothing to look for says so and closes the prompt', async ({ page }) => {
+  await open(page, 'sub-all');
+  await pressKeys(page, parseKeys(':%s//x/g<CR>'));
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+  await pressKeys(page, parseKeys('j'));
+  expect(await cursor(page)).toBe('2:0');
+});
+
+test('@@ before any macro does nothing, and di< outside < > throws no error', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await openLevel(page, 'macro-challenge');
+  await pressKeys(page, parseKeys('xjyyk@@'));
+  await expect(page.locator('.cm-line').first()).toHaveText('ovelace Ada');
+  expect(await cursor(page)).toBe('1:0');
+  await openLevel(page, 'obj-more-challenge');
+  await pressKeys(page, parseKeys('di<'));
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+});

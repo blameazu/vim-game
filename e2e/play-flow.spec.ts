@@ -73,3 +73,18 @@ test('R held on the result screen does not play into the new try', async ({ page
   await expect(page.getByTestId('key-count')).toHaveText('1');
   await page.keyboard.up('r');
 });
+
+test('on the result screen Enter and Space work on the focused link or fold, not as shortcuts', async ({ page }) => {
+  await openLevel(page, first.id);
+  await pressKeys(page, first.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  const fold = page.locator('main summary').first();
+  await fold.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main details').first()).toHaveAttribute('open', '');
+  await page.keyboard.press('Space');
+  await expect(page.locator('main details').first()).not.toHaveAttribute('open', '');
+  await page.getByTestId('nav-profile').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/profile$/);
+});

@@ -103,7 +103,8 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       // Typing in a form (the feedback box) is not a shortcut.
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
-      const onButton = (e.target as HTMLElement | null)?.tagName === 'BUTTON';
+      // Enter and Space belong to a focused button, link or fold.
+      const onButton = !!(e.target as HTMLElement | null)?.closest?.('button, a, summary');
       if (e.key === 'Enter' && !onButton) {
         e.preventDefault();
         if (hasNext) onNext();

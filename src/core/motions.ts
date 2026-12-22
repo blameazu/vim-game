@@ -497,6 +497,17 @@ const SINGLE: Record<string, MotionName> = {
   G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#', _: '_', '+': '+', '-': '-', '|': '|',
 };
 
+/** What stands in a prompt after these keys, or null once it is given up (Esc, or Backspace when it is empty). */
+function promptText(keys: readonly Key[]): string | null {
+  let text = '';
+  for (const k of keys) {
+    if (k === '<Esc>' || (k === '<BS>' && text === '')) return null;
+    if (k === '<BS>') text = text.slice(0, -1);
+    else if (k !== '<CR>') text += k === '<Space>' ? ' ' : k;
+  }
+  return text;
+}
+
 /** Parse a (partial) motion command: [count] motion. */
 export function parseMotion(keys: readonly Key[]): ParseResult {
   let i = 0;
@@ -519,13 +530,9 @@ export function parseMotion(keys: readonly Key[]): ParseResult {
     return c.length === 1 ? { status: 'motion', cmd: withCount({ motion: k, char: c }) } : { status: 'other' };
   }
   if (k === '/') {
-    const end = rest.indexOf('<CR>');
-    if (rest.includes('<Esc>')) return { status: 'other' };
-    if (end === -1) return { status: 'pending' };
-    const pattern = rest
-      .slice(0, end)
-      .map((x) => (x === '<Space>' ? ' ' : x))
-      .join('');
+    const pattern = promptText(rest);
+    if (pattern === null) return { status: 'other' };
+    if (rest.at(-1) !== '<CR>') return { status: 'pending' };
     return { status: 'motion', cmd: withCount({ motion: '/', pattern }) };
   }
   const m = SINGLE[k];
@@ -565,7 +572,7 @@ export function simulate(lines: readonly string[], start: Pos, keys: readonly Ke
     } else if (r.status === 'other') pending = [];
     else {
       const slash = pending.indexOf('/');
-      if (slash !== -1) prompt = '/' + pending.slice(slash + 1).join('');
+      if (slash !== -1) prompt = '/' + (promptText(pending.slice(slash + 1)) ?? '');
     }
     frames.push({
       text: lines,

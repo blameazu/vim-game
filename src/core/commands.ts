@@ -80,6 +80,8 @@ const isNamedRegister = (k: Key) => /^[a-z0-9]$/.test(k);
  * While a macro is being recorded, a lone `q` stops it; otherwise `q` needs a register (`qa`).
  */
 export function parseNormal(keys: readonly Key[], recording = false, visual = false): NormalParse {
+  // Esc gives up a half-typed command: 2<Esc>, d<Esc>, f<Esc>.
+  if (keys.at(-1) === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
   let i = 0;
   const parts: string[] = [];
   // A register first: "a yy, "0p.
@@ -113,7 +115,6 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
       return { status: 'complete', parts: [...parts, 'gv'] };
     }
   }
-  if (k === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
   if (visual) {
     // In Visual mode motions and text objects grow the selection; d c y act on it at once.
     if (k === 'i' || k === 'a') {
@@ -260,7 +261,16 @@ export interface CommandUse {
 
 const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc']);
 
-/** The mode after a complete command (from parseNormal) in a mode. Prompt and Insert end on <CR> or <Esc>. */
+/**
+ * The mode once a `:` or `/` prompt closes. `ran` is true for <CR>, false when it was given up.
+ * `c/word<CR>` starts typing, and a search in Visual mode keeps the selection.
+ */
+export function modeAfterPrompt(before: GateMode, parts: readonly string[], ran: boolean): GateMode {
+  if (isVisual(before)) return before;
+  return ran && parts.includes('c') ? 'insert' : 'normal';
+}
+
+/** The mode after a complete command (from parseNormal) in a mode. A prompt ends as modeAfterPrompt says, Insert on <Esc>. */
 export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
   const last = parts.at(-1)!;
   if (isVisual(mode)) {
@@ -269,6 +279,7 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
     if (last === 'V') return mode === 'visual line' ? 'normal' : 'visual line';
     if (VISUAL_TO_INSERT.has(last)) return 'insert';
     if (last === 'o' || last === 'O') return mode;
+    if (last === '/' || last === '?') return 'prompt';
     if (VISUAL_ACTIONS.has(last) || last === 'r' || last === 'gu' || last === 'gU' || last === 'g~') return 'normal';
     return mode;
   }
@@ -291,23 +302,27 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
   let mode: GateMode = 'normal';
   let pending: Key[] = [];
   let start = 0;
-  let exText: string | null = null;
+  // The text in an open prompt, and what it goes back to.
+  let promptText = '';
+  let before: GateMode = 'normal';
   let recording = false;
   keys.forEach((k, i) => {
-    if (mode === 'insert' || mode === 'prompt') {
-      if (exText !== null && mode === 'prompt') {
-        if (k === '<CR>') {
-          // Name the `:` command by what was typed: `:s/a/b/` is ":s".
-          const use = out.at(-1)!;
-          use.parts = [...use.parts.slice(0, -1), exName(exText)];
-          use.to = i + 1;
-        } else if (k === '<BS>') exText = exText.slice(0, -1);
-        else if (k !== '<Esc>') exText += k === '<Space>' ? ' ' : k;
+    if (mode === 'insert') {
+      if (k === '<Esc>') mode = 'normal';
+      return;
+    }
+    if (mode === 'prompt') {
+      const use = out.at(-1)!;
+      const ran = k === '<CR>';
+      if (ran && use.parts.at(-1) === ':') {
+        // Name the `:` command by what was typed: `:s/a/b/` is ":s".
+        use.parts = [...use.parts.slice(0, -1), exName(promptText)];
+        use.to = i + 1;
       }
-      if (k === '<Esc>' || (mode === 'prompt' && k === '<CR>')) {
-        mode = 'normal';
-        exText = null;
-      }
+      // Backspace on an empty prompt closes it, like Esc.
+      if (ran || k === '<Esc>' || (k === '<BS>' && promptText === '')) mode = modeAfterPrompt(before, use.parts, ran);
+      else if (k === '<BS>') promptText = promptText.slice(0, -1);
+      else promptText += k === '<Space>' ? ' ' : k;
       return;
     }
     if (pending.length === 0) start = i;
@@ -316,12 +331,13 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
     if (r.status === 'pending') return;
     pending = [];
     if (r.status === 'invalid') return;
+    before = mode;
     mode = modeAfter(mode, r.parts);
     if (r.parts[0] === '<Esc>') return;
     out.push({ parts: r.parts, from: start, to: i + 1 });
     const last = r.parts.at(-1)!;
     if (last === 'q') recording = !recording;
-    if (last === ':') exText = '';
+    if (mode === 'prompt') promptText = '';
   });
   return out;
 }

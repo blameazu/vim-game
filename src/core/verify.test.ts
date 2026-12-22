@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { checkScore, MAX_SCORE_KEYS } from './verify';
-import type { MoveLevel } from './types';
+import { parseKeys } from './keys';
+import type { Level, MoveLevel } from './types';
 
 const moves = LEVELS.filter((l): l is MoveLevel => l.kind === 'move');
 
@@ -38,5 +39,33 @@ describe('checkScore', () => {
     const edit = LEVELS.find((l) => l.kind === 'edit')!;
     expect(checkScore(edit, edit.recommended.keys)).toBe('unverified');
     expect(checkScore(edit, ['Z', 'Z'])).toBe('rejected');
+  });
+
+  const level = (id: string): Level => LEVELS.find((l) => l.id === id)!;
+
+  it('accepts a finish after a half-typed command was given up with Esc', () => {
+    const l = level('jump-challenge');
+    for (const detour of ['3<Esc>', 'f<Esc>', '2t<Esc>', 'g<Esc>', '/x<Esc>', '3/<Esc>']) {
+      expect(checkScore(l, [...parseKeys(detour), ...l.best.keys]), detour).toBe('verified');
+    }
+    const edit = LEVELS.find((x) => x.kind === 'edit' && x.allowed.includes('d') && x.allowed.includes('gg'))!;
+    for (const detour of ['d<Esc>', 'd2<Esc>', 'dg<Esc>', 'df<Esc>']) expect(checkScore(edit, [...parseKeys(detour), 'j']), detour).toBe('unverified');
+  });
+
+  it('follows Backspace in the search prompt, which closes the prompt when it is empty', () => {
+    const l = level('jump-challenge');
+    expect(checkScore(l, [...parseKeys('/<BS>'), ...l.best.keys])).toBe('verified');
+    expect(checkScore(l, [...parseKeys('/ab<BS><BS><BS>'), ...l.best.keys])).toBe('verified');
+    const s = level('search');
+    const at = s.recommended.keys.indexOf('<CR>');
+    expect(checkScore(s, [...s.recommended.keys.slice(0, at), 'q', '<BS>', ...s.recommended.keys.slice(at)])).toBe('verified');
+  });
+
+  it('knows that c with a search starts typing, and that Visual mode survives a search', () => {
+    const edit = LEVELS.find((x) => x.kind === 'edit' && ['c', '/', 'v', 'd', 'f'].every((a) => x.allowed.includes(a)))!;
+    expect(edit.allowed).not.toContain('R');
+    expect(checkScore(edit, parseKeys('c/end<CR>RRR<Esc>j'))).toBe('unverified');
+    expect(checkScore(edit, parseKeys('v/end<CR>dfe'))).toBe('unverified');
+    expect(checkScore(edit, parseKeys('/end<CR>R'))).toBe('rejected');
   });
 });

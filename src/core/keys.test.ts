@@ -148,6 +148,22 @@ describe('splitCommands', () => {
   });
 });
 
+describe('splitCommands around prompts', () => {
+  const parts = (s: string) => splitCommands(parseKeys(s)).map((c) => c.parts.join(' '));
+  it('closes an empty prompt on Backspace', () => {
+    expect(parts('/a<BS><BS>w')).toEqual(['/', 'w']);
+    expect(parts(':<BS>x')).toEqual([':', 'x']);
+  });
+  it('skips the text typed after c and a search', () => {
+    expect(parts('c/end<CR>wide<Esc>x')).toEqual(['c /', 'x']);
+    expect(parts('c/end<Esc>x')).toEqual(['c /', 'x']);
+  });
+  it('stays in Visual mode after a search', () => {
+    expect(parts('v/end<CR>dw')).toEqual(['v', '/', 'd', 'w']);
+    expect(parts('v/end<Esc>dw')).toEqual(['v', '/', 'd', 'w']);
+  });
+});
+
 describe('missedCommands', () => {
   it('lists commands the better path uses that the player did not', () => {
     expect(missedCommands(parseKeys('F,'), parseKeys(','))).toEqual([',']);

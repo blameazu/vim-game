@@ -79,6 +79,8 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const keysRef = useRef<KeyStroke[]>([]);
   const hintsRef = useRef(0);
   const finished = useRef(false);
+  /** Opens the result now; set while the finish is being shown. */
+  const finishNow = useRef<(() => void) | null>(null);
   const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
@@ -104,7 +106,13 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     setGoalsDone(goalTotal);
     const record = makeRecord(true);
     sfx.clear(record.stars);
-    window.setTimeout(() => onComplete(record), FINISH_DELAY_MS);
+    let opened = false;
+    finishNow.current = () => {
+      if (opened) return;
+      opened = true;
+      onComplete(record);
+    };
+    window.setTimeout(finishNow.current, FINISH_DELAY_MS);
   }, [goalTotal, makeRecord, onComplete]);
 
   // Save unfinished attempts when leaving or restarting.
@@ -175,7 +183,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           if (/^F\d+$/.test(c.name)) return block(null, false);
           return block(t.blockedOther(c.name));
         case 'key': {
-          if (finished.current) return block(null);
+          if (finished.current) {
+            // Enter skips the short pause before the result.
+            if (c.key === '<CR>' && !e.repeat) finishNow.current?.();
+            return block(null);
+          }
           const m = engine.mode();
           const prompt = m === 'prompt' ? engine.prompt() ?? undefined : undefined;
           const r = gate.feed(c.key, m, engine.idle(), prompt);
@@ -247,7 +259,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
-    <main className="game" data-testid="game" data-level={level.id}>
+    <main className="game" data-testid="game" data-level={level.id} data-mode={mode}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.levels}
@@ -358,7 +370,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         </section>
       )}
 
-      <div className="editor-wrap">
+      <div className={complete ? 'editor-wrap editor-cleared' : 'editor-wrap'}>
         <VimEditor
           level={level}
           filterKey={filterKey}

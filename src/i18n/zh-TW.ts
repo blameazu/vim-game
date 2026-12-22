@@ -519,6 +519,7 @@ export const zhTW: Strings = {
       `只用 ${kind === 'move' ? 'h j k l' : 'h j k l、x、i'} 要 ${naive} 鍵${you < naive ? `，你省了 ${naive - you} 鍵。` : '。'}`,
     hintUsed: '你看了提示，所以這次最多 2 顆星。',
     nextStar: (stars: number, keys: number) => `用 ${keysText(keys)}以內就能拿到 ${stars} 顆星。`,
+    improved: (from: number, to: number) => `你在這關的新紀錄：${from} → ${keysText(to)}。`,
     replayHint: '標示出來的按鍵，就是教練在說的那一段。',
     whyLonger: (best: readonly Key[], why: string) => `有更短的走法：${k(best)}。${why}`,
   },

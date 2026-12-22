@@ -11,9 +11,13 @@ import { Replay } from './Replay';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+import { sfx } from './sound';
+import '../styles/07-feel.css';
 
 const t = strings.result;
 const STEP_MS = 450;
+/** When each star has landed (02-monk.css: 220 ms apart, on the card at 60% of 280 ms). */
+const STAR_LANDS_MS = (i: number) => i * 220 + 170;
 
 export interface ResultScreenProps {
   level: Level;
@@ -23,6 +27,10 @@ export interface ResultScreenProps {
   topic?: ReadonlySet<string>;
   /** Best known path before this play. */
   known: { keys: Key[]; proven: boolean; mine: boolean };
+  /** Your fewest keys here before this play, when this one beat it. */
+  improvedFrom?: number;
+  /** This play raised your rank. */
+  rankUp?: boolean;
   hasNext: boolean;
   /** Text for the next button, when it does not go to the next level. */
   nextLabel?: string;
@@ -33,7 +41,7 @@ export interface ResultScreenProps {
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, topic, known, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, topic, known, improvedFrom, rankUp, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(
@@ -60,6 +68,13 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
       }),
     [level, learned, topic, playerKeys, playerFrames, recommended, recFrames, known],
   );
+  // The stars are heard as they land; a rank up follows them.
+  const { stars } = record;
+  useEffect(() => {
+    const ids = Array.from({ length: stars }, (_, i) => window.setTimeout(() => sfx.star(i), STAR_LANDS_MS(i)));
+    if (rankUp) ids.push(window.setTimeout(() => sfx.fanfare(), STAR_LANDS_MS(stars) + 150));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [stars, rankUp]);
   const reduced = usePrefersReducedMotion();
   const maxStep = Math.max(playerKeys.length, recommended.length);
   const [step, setStep] = useState(reduced ? maxStep : 0);
@@ -143,6 +158,11 @@ export function ResultScreen({ level, record, learned, topic, known, hasNext, ne
           </div>
         </dl>
       </div>
+      {improvedFrom !== undefined && (
+        <p className="improved" data-testid="improved">
+          {t.improved(improvedFrom, record.totalKeys)}
+        </p>
+      )}
       {naive && naive.keys > rec && (
         <p className="dim naive-keys" data-testid="naive-keys">
           {t.naive(naive.kind, naive.keys, record.totalKeys)}

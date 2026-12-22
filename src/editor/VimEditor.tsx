@@ -8,6 +8,7 @@ import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
 import { sfx } from '../ui/sound';
 import { burst, lineGlow } from './effects';
+import '../styles/07-feel.css';
 import { createEngine, type Engine, type EngineMode } from './engine';
 
 export type KeyDecision = 'pass' | 'block';

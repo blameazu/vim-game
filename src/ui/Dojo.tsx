@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { SaveData } from '../core/storage';
 import type { Look } from '../core/settings';
 import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, rankOf, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
@@ -223,6 +223,13 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
               {t.gained(change.xp)}
             </span>{' '}
             <span className="dim small">{t.toNext(r.into, r.span)}</span>
+            {/* The bar fills by what this play gave; after a rank up it starts empty. The numbers are in the text. */}
+            <span className="xp-track" aria-hidden="true">
+              <span
+                className="xp-fill"
+                style={{ '--from': change.rankAfter > change.rankBefore ? 0 : Math.max(0, r.into - change.xp) / r.span, '--to': r.into / r.span } as CSSProperties}
+              />
+            </span>
           </p>
         ) : (
           <p className="dim small">{t.noXp}</p>

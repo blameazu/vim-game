@@ -386,3 +386,14 @@ details.quests > summary:focus-visible {
 details.quests > summary .side-note {
   margin-left: auto;
 }
+
+/* Stage 32: sound on/off, in the page header while playing. */
+.sound-button {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.sound-button + .nav {
+  margin-left: 0;
+}

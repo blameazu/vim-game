@@ -91,3 +91,37 @@ test('sound plays, turns off from the header without leaving the editor, and sta
   expect(await sounds(page)).toBe(1);
   await settle(page);
 });
+
+test('the finish: Enter skips the pause, stars are heard, and a new best says what it beat', async ({ page }) => {
+  await watch(page);
+  // Finished before with 99 keys.
+  await unlockLevels(page, index('find-f') + 1);
+  await openLevel(page, find.id);
+  await pressKeys(page, find.recommended.keys);
+  await expect(page.locator('.editor-cleared')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('improved')).toHaveText(`New best for you here: 99 → ${find.recommended.keys.length} keys.`);
+  // Enter opened the result once and did not go on to the next level.
+  const before = await sounds(page);
+  await expect.poll(() => sounds(page)).toBeGreaterThan(before);
+  await expect(page).toHaveURL(/find-f\/result$/);
+  // The same play again beats nothing.
+  await page.keyboard.press('r');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, find.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('improved')).toHaveCount(0);
+});
+
+test('Insert mode has a caret that can be seen, and the frame follows the mode', async ({ page }) => {
+  const level = LEVELS[index('append-a')]!;
+  await unlockLevels(page, index('append-a'));
+  await openLevel(page, level.id);
+  const outline = () => page.locator('.cm-editor').evaluate((el) => getComputedStyle(el).outlineColor);
+  const normal = await outline();
+  await pressKeys(page, ['a']);
+  await expect(page.getByTestId('mode')).toHaveText('-- INSERT --');
+  expect(await outline()).not.toBe(normal);
+  expect(await page.locator('.cm-cursorLayer .cm-cursor-primary').evaluate((el) => getComputedStyle(el).borderLeft)).toBe('2px solid rgb(215, 221, 229)');
+});

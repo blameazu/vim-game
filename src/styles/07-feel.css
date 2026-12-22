@@ -51,16 +51,6 @@
 .hint-bump {
   display: inline-block;
 }
-.sound-button {
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-.sound-button + .nav {
-  margin-left: 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   /* The cursor slides to its new place; short enough that it never lags behind held keys. */
   .editor-host .cm-vimCursorLayer .cm-fat-cursor,
@@ -89,6 +79,79 @@
   .hint-bump {
     animation: nudge 160ms linear;
   }
+  /* The level is done: a light crosses the editor while the last move lands. */
+  .editor-cleared::after {
+    animation: sweep 480ms ease-out both;
+  }
+  .xp-fill {
+    animation: xp-fill 700ms ease-out 300ms both;
+  }
+}
+.editor-cleared::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat -14% 0 / 12% 100%;
+  pointer-events: none;
+}
+
+/* The editor frame says which mode Vim is in, along with the name in the status bar. */
+.game {
+  --mode: var(--focus);
+}
+.game[data-mode='insert'] {
+  --mode: var(--accent);
+}
+.game[data-mode^='visual'] {
+  --mode: var(--warn);
+}
+.game .editor-host .cm-editor.cm-focused {
+  outline: 2px solid var(--mode);
+  outline-offset: -1px;
+}
+.game .editor-cleared .cm-editor.cm-focused {
+  outline-color: var(--accent);
+}
+.game .mode {
+  color: var(--mode);
+}
+
+/* One bar under the editor: the monk stands on its left end. */
+.status-row {
+  align-items: flex-end;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.status-row > .companion {
+  margin: 4px 0 0 var(--space-3);
+}
+.status-row > .status-bar {
+  align-self: center;
+  border: none;
+  background: transparent;
+}
+.improved {
+  color: var(--accent);
+  margin: var(--space-1) 0 0;
+}
+.xp-track {
+  display: block;
+  position: relative;
+  height: 8px;
+  margin: var(--space-2) 0;
+  max-width: 22rem;
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+}
+.xp-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: scaleX(var(--to));
+  transform-origin: left;
 }
 @keyframes fx-life {
   to {
@@ -151,5 +214,20 @@
   }
   75% {
     transform: translateX(4px);
+  }
+}
+@keyframes sweep {
+  from {
+    background-position-x: -14%;
+    opacity: 0.3;
+  }
+  to {
+    background-position-x: 114%;
+    opacity: 0.3;
+  }
+}
+@keyframes xp-fill {
+  from {
+    transform: scaleX(var(--from));
   }
 }

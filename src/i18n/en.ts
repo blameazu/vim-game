@@ -521,6 +521,7 @@ export const en = {
       `With only ${kind === 'move' ? 'h j k l' : 'h j k l, x and i'} this takes ${naive} keys${you < naive ? `. You saved ${naive - you}.` : '.'}`,
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',
     nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${keysText(keys)} or fewer.`,
+    improved: (from: number, to: number) => `New best for you here: ${from} → ${keysText(to)}.`,
     replayHint: 'Highlighted keys are the part the coach talks about.',
     whyLonger: (best: readonly Key[], why: string) => `A shorter path exists: ${k(best)}. ${why}`,
   },

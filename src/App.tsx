@@ -316,7 +316,10 @@ export function App() {
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
-          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(mode ? { mode } : {}) }, 'replace');
+          // Only against this version of the level: an older one may have needed other keys.
+          const old = before.best[level.id];
+          const improvedFrom = old && old.levelVersion === level.version && r.totalKeys < old.keys ? old.keys : undefined;
+          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
         onAbandon={(r) => {
           commit(addRecord(saveRef.current, withMode(r, mode)));
@@ -369,6 +372,8 @@ export function App() {
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
         known={screen.known}
+        {...(screen.improvedFrom === undefined ? {} : { improvedFrom: screen.improvedFrom })}
+        rankUp={mode?.kind !== 'golf' && screen.growth.rankAfter > screen.growth.rankBefore}
         hasNext={mode ? true : !!next}
         {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
         extra={

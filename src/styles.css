@@ -5,4 +5,4 @@
 @import './styles/04-frames.css';
 @import './styles/05-pixel-art.css';
 @import './styles/06-endless.css';
-@import './styles/07-feel.css';
+/* 07-feel.css loads with the editor and the result screen, not with the home page. */

@@ -188,6 +188,7 @@ summary.chapter-head:focus-visible .panel-title {
   margin-left: var(--space-2);
 }
 .level-row .level-best {
+  white-space: nowrap;
   color: var(--text-dim);
   font-size: var(--fs-small);
   text-align: right;

@@ -204,6 +204,8 @@ kbd.kbd-new {
   font-weight: 700;
 }
 .allowed kbd {
+  /* A block each: lines break between commands, never inside one (1-9). */
+  display: inline-block;
   margin-right: var(--space-1);
 }
 
@@ -220,6 +222,10 @@ kbd.kbd-new {
 .btn:hover:not(:disabled) {
   border-color: var(--text-dim);
   background-color: var(--bg-hover);
+}
+.btn:active:not(:disabled) {
+  background-color: var(--bg-editor);
+  border-color: var(--accent);
 }
 .btn-primary {
   border-color: var(--accent);
@@ -344,6 +350,10 @@ kbd.kbd-new {
 .editor-host .cm-fat-cursor {
   background: var(--cursor-bg) !important;
   color: var(--cursor-fg) !important;
+}
+/* Insert mode's caret: the editor's own is black, which disappears here. */
+.editor-host .cm-cursorLayer .cm-cursor {
+  border-left: 2px solid var(--cursor-bg);
 }
 .editor-host .cm-vimMode .cm-line ::selection,
 .editor-host .cm-vimMode .cm-line::selection {
@@ -762,7 +772,18 @@ kbd.kbd-new {
 }
 .earlier summary {
   cursor: pointer;
+  list-style: none;
   color: var(--text);
+}
+.earlier summary::-webkit-details-marker {
+  display: none;
+}
+.earlier summary::before {
+  content: '▸ ';
+  color: var(--text-dim);
+}
+.earlier[open] summary::before {
+  content: '▾ ';
 }
 .earlier summary:focus-visible {
   outline: 2px solid var(--focus);

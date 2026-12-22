@@ -197,6 +197,9 @@ interface Candidate {
   report: CoachReport;
 }
 
+/** Runs of steps to look for a shorter way for, per play. */
+const MAX_RUNS = 12;
+
 function habitCandidates(input: CoachInput): Candidate[] {
   const { player, learned } = input;
   const keys = player.keys;
@@ -219,10 +222,11 @@ function habitCandidates(input: CoachInput): Candidate[] {
     }
     return parts;
   });
-  for (const r of steps) {
+  // The longest runs waste the most. Solving takes time, so a very long play does not ask about every one.
+  const longest = steps.filter((r) => r.to - r.from >= 4).sort((a, b) => b.to - b.from - (a.to - a.from)).slice(0, MAX_RUNS);
+  for (const r of longest) {
     const n = r.to - r.from;
     const isStep = 'hjkl'.includes(r.key);
-    if (n < 4) continue;
     const from = frames[r.from]!.cursor;
     const to = frames[r.to]!.cursor;
     if (samePos(from, to)) continue;

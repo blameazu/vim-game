@@ -1,6 +1,7 @@
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { Annotation } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -149,9 +150,14 @@ export function patchVim(): void {
   // While you type a search, codemirror-vim already keeps the half-typed text as the last search.
   // In Vim a prompt that is given up (Esc, or Backspace when it is empty) changes nothing for `n`,
   // and an empty or broken pattern leaves the last one in place.
+  // Patterns are read the way Vim reads them (src/core/vimPattern.ts).
   const openDialog = proto.openDialog;
-  proto.openDialog = function (this: any, template: HTMLElement, callback: unknown, options: any) {
-    if (!/^[/?]/.test(template.textContent ?? '')) return openDialog.call(this, template, callback, options);
+  proto.openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
+    const label = template.textContent ?? '';
+    if (label.startsWith(':')) return openDialog.call(this, template, (text: string) => callback?.(jsExCommand(text)), options);
+    if (!/^[/?]/.test(label)) return openDialog.call(this, template, callback, options);
+    // The label "(JavaScript regexp: set pcre)" switches the pattern language when clicked.
+    template.children[1]?.remove();
     const search = V.getVimGlobalState_();
     const before = search.query;
     const reversed = wasReversed;
@@ -162,7 +168,8 @@ export function patchVim(): void {
       if (givenUp || e.key === 'Enter') search.query = before;
       return handled;
     };
-    return openDialog.call(this, template, callback, { ...options, onKeyDown });
+    const onKeyUp = (e: KeyboardEvent, value: string, close: unknown) => options.onKeyUp?.(e, jsPattern(value), close);
+    return openDialog.call(this, template, (text: string) => callback?.(jsPattern(text)), { ...options, onKeyDown, onKeyUp });
   };
 
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());

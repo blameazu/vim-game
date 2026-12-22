@@ -1,4 +1,5 @@
 import type { Key, Pos } from './types';
+import { searchPattern } from './vimPattern';
 
 /**
  * A pure model of the Normal-mode motions used by the game.
@@ -457,13 +458,14 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       if (cmd.motion === '/') {
         // Even an empty / goes forward from now on.
         searchBack = false;
-        if (cmd.pattern) {
+        const typed = searchPattern(cmd.pattern ?? '');
+        if (typed) {
           // A broken pattern finds nothing and leaves the last one in place.
-          if (!makeRegExp(cmd.pattern)) {
+          if (!makeRegExp(typed)) {
             next = null;
             break;
           }
-          lastSearch = cmd.pattern;
+          lastSearch = typed;
           searchIgnoreCase = false;
         }
       }

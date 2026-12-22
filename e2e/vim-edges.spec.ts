@@ -40,3 +40,16 @@ test('a search that is given up or left empty does not change what n looks for',
   await pressKeys(page, parseKeys('/if<BS><BS><CR>'));
   expect(await cursor(page)).toBe('2:18');
 });
+
+test('brackets in / and :s patterns are plain text, as in Vim', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await openLevel(page, 'search');
+  await pressKeys(page, parseKeys('/user)<CR>'));
+  expect(await cursor(page)).toBe('3:7');
+  await openLevel(page, 'sub-all');
+  await pressKeys(page, parseKeys(':%s/sum(/total(/<CR>'));
+  await expect(page.locator('.cm-line').first()).toHaveText('function total(arr) {');
+  await openLevel(page, 'global-delete');
+  await pressKeys(page, parseKeys(':g/debug(/d<CR>'));
+  await expect(page.locator('.cm-line')).toHaveCount(6);
+});

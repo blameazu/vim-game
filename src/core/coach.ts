@@ -102,6 +102,11 @@ export function segmentByGoal(level: Level, frames: readonly Frame[]): KeyRange[
   return ranges;
 }
 
+/** Positions of keys that are a whole command by themselves: not the j of dj, the l of fl, or the first j of 3j. */
+function lone(keys: readonly Key[]): Set<number> {
+  return new Set(splitCommands(keys).filter((c) => c.to - c.from === 1).map((c) => c.from));
+}
+
 function runs(keys: readonly Key[], pred: (k: Key, i: number) => boolean): { key: Key; from: number; to: number }[] {
   const out: { key: Key; from: number; to: number }[] = [];
   let i = 0;
@@ -196,9 +201,10 @@ function habitCandidates(input: CoachInput): Candidate[] {
   const modeBefore = (i: number) => frames[i]?.mode ?? 'normal';
   const out: Candidate[] = [];
   const motions = learnedMotions(learned);
+  const alone = lone(keys);
 
   // Repeated single steps or word steps: ask the solver for a better learned motion.
-  for (const r of runs(keys, (k, i) => modeBefore(i) === 'normal' && 'hjklwbe'.includes(k) && k.length === 1)) {
+  for (const r of runs(keys, (k, i) => modeBefore(i) === 'normal' && 'hjklwbe'.includes(k) && k.length === 1 && alone.has(i))) {
     const n = r.to - r.from;
     const isStep = 'hjkl'.includes(r.key);
     if (n < 4) continue;
@@ -231,7 +237,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
   }
 
   // Repeated x: same text in fewer keys with a count or d + motion.
-  for (const r of runs(keys, (k, i) => k === 'x' && modeBefore(i) === 'normal')) {
+  for (const r of runs(keys, (k, i) => k === 'x' && modeBefore(i) === 'normal' && alone.has(i))) {
     const n = r.to - r.from;
     if (n < 3) continue;
     const before = frames[r.from]!;
@@ -647,7 +653,8 @@ function segmentCandidate(input: CoachInput): Candidate | null {
   const pr = mine[focus]!;
   const br = ref[focus]!;
   const segKeys = player.keys.slice(pr.from, pr.to);
-  const stepRuns = runs(segKeys, (k) => 'hjklwbe'.includes(k) && k.length === 1);
+  const alone = lone(player.keys);
+  const stepRuns = runs(segKeys, (k, i) => 'hjklwbe'.includes(k) && k.length === 1 && alone.has(pr.from + i));
   const run = stepRuns.reduce<{ key: Key; count: number } | null>(
     (best, r) => (!best || r.to - r.from > best.count ? { key: r.key, count: r.to - r.from } : best),
     null,

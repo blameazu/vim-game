@@ -145,3 +145,28 @@ test('a click beside the editor does not close the : line without a key', async 
   await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
   await expect(page.locator('.cm-content')).toBeFocused();
 });
+
+test('a command that finds nothing never breaks the result screen: di< outside angle brackets', async ({ page }) => {
+  const l = LEVELS.find((x) => x.newCommands.some((c) => c.keys === 'i<'))!;
+  await unlockLevels(page, upTo(l.id));
+  await openLevel(page, l.id);
+  await pressKeys(page, ['$', 'd', 'i', '<', '0']);
+  await expect(page.locator('.cm-line').first()).toHaveText(l.text[0]!);
+  await pressKeys(page, l.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('result-keys')).toContainText(String(l.recommended.keys.length + 5));
+});
+
+test('searching for ] } { - and < finds them, in the real editor', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const text = ['none', 'a[1] {b} (c) d-e <f> g.h'];
+  for (const c of [']', '}', '{', '-', '<', '} .c']) {
+    const query = [...c].map((k) => (k === ' ' ? '<Space>' : k));
+    const end = await page.evaluate(
+      ([t, q]) => (window as any).record({ text: t, start: { line: 0, ch: 0 }, editable: true }, ['/', ...q, '<CR>']).at(-1).cursor,
+      [text, query] as const,
+    );
+    expect.soft(end, c).toEqual({ line: 1, ch: text[1]!.indexOf(c === '} .c' ? '} (c' : c) });
+  }
+});

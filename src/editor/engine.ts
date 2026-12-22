@@ -291,7 +291,11 @@ export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] 
   try {
     for (const k of keys) {
       const wqBefore = engine.wqCount();
-      feedKey(engine, k, ps);
+      try {
+        feedKey(engine, k, ps);
+      } catch {
+        // codemirror-vim drops the command and goes on, and so did the live game.
+      }
       frames.push(snapshot(engine, ps, wqBefore));
     }
   } finally {

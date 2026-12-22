@@ -13,6 +13,8 @@ export default defineConfig({
   // CI machines are slower and shared; one retry keeps a slow start from failing the deploy.
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
+  // The first page of a cold dev server, or a busy machine, takes longer than the default 5 s.
+  expect: { timeout: 10_000 },
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,

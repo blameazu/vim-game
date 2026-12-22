@@ -17,8 +17,10 @@ const TEXTS: string[][] = [
   ['user.name = "Ada";', '', 'x.y(z) a-b  c', '   ...', 'end();'],
   ['let total = sum(items);', 'total += 1; Total -= 2;', '', 'return total; // totals', '  ... -> ...'],
   ['foo.bar(foo, foobar)', '  foo_bar = bar.foo', '', 'x x  xx x'],
+  // Longer than two half screens, for Ctrl-d and Ctrl-u.
+  Array.from({ length: 21 }, (_, i) => ' '.repeat(i % 4) + 'line ' + 'ab '.repeat(i % 3) + i),
 ];
-const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|'];
+const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>'];
 const FIND: MotionName[] = ['f', 'F', 't', 'T'];
 
 function rng(seed: number) {
@@ -45,7 +47,7 @@ function randomCommand(rand: () => number, text: string[]): MotionCommand | '<Es
     if (pattern.trim()) return { motion: '/', pattern: pattern.trimEnd(), ...(count ? { count } : {}) };
   }
   const m = pick(SIMPLE);
-  if (m === '%' || m === '0') return { motion: m };
+  if (m === '%' || m === '0' || m === '<C-d>' || m === '<C-u>') return { motion: m };
   return { motion: m, ...(count ? { count } : {}) };
 }
 

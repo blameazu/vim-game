@@ -41,7 +41,12 @@ export interface CursorState {
 export type MotionName =
   | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '0' | '^' | '$'
   | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n' | '*' | '#'
-  | 'ge' | 'gE' | '_' | '+' | '-' | '|';
+  | 'ge' | 'gE' | '_' | '+' | '-' | '|' | '<C-d>' | '<C-u>';
+
+/** Long files (level.scroll) are shown in a window this many lines high. */
+export const SCREEN_ROWS = 12;
+/** Lines Ctrl-d and Ctrl-u move: half a window, the same everywhere so paths can be compared. */
+export const HALF_SCREEN = SCREEN_ROWS / 2;
 
 export interface MotionCommand {
   motion: MotionName;
@@ -391,6 +396,22 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       next = { line, ch };
       break;
     }
+    case '<C-d>':
+    case '<C-u>': {
+      // Half a window, to the first letter of the line (Vim's default, 'startofline'). No move at an edge.
+      if (!STICKY.has(s.lastMotion)) lastHPos = head.ch;
+      let line = head.line + (cmd.motion === '<C-d>' ? HALF_SCREEN : -HALF_SCREEN);
+      line = Math.min(Math.max(line, 0), lines.length - 1);
+      lastMotion = 'lines';
+      if (line === head.line) {
+        next = head;
+        break;
+      }
+      const ch = firstNonBlank(lines[line]!);
+      lastHPos = ch;
+      next = { line, ch };
+      break;
+    }
     case '|':
       // moveToColumn: column = count, remembered even past the end of the line.
       next = { line: head.line, ch: repeat - 1 };
@@ -512,7 +533,7 @@ export type ParseResult =
 
 const SINGLE: Record<string, MotionName> = {
   h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', W: 'W', B: 'B', E: 'E', '0': '0', '^': '^', $: '$',
-  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#', _: '_', '+': '+', '-': '-', '|': '|',
+  G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#', _: '_', '+': '+', '-': '-', '|': '|', '<C-d>': '<C-d>', '<C-u>': '<C-u>',
 };
 
 /** What stands in a prompt after these keys, or null once it is given up (Esc, or Backspace when it is empty). */
@@ -565,7 +586,7 @@ export function samePos(a: Pos, b: Pos): boolean {
 export interface Frame {
   text: readonly string[];
   cursor: Pos;
-  mode: 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
+  mode: 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
   /** Text typed into the `:` or `/` prompt, when it is open. */
   prompt?: string;
   /** True if `:wq` ran on this key. */

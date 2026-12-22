@@ -8,7 +8,7 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|'];
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);
@@ -96,7 +96,7 @@ export function solveShortest(
       if (!A.has(m)) continue;
       let prev = applyMotion(lines, s, { motion: m });
       out.push({ cmd: { motion: m }, ns: prev });
-      if (!counts || m === '0' || m === '%') continue;
+      if (!counts || m === '0' || m === '%' || m === '<C-d>' || m === '<C-u>') continue;
       const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' || m === '+' || m === '-' || m === '_' ? lines.length : 200;
       const step = REPEATABLE.has(m);
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {

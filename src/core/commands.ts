@@ -1,8 +1,11 @@
 import type { Key } from './types';
 
-export type GateMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
+export type GateMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
 
-const isVisual = (m: string) => m === 'visual' || m === 'visual line';
+export const isVisual = (m: string | undefined) => m === 'visual' || m === 'visual line' || m === 'visual block';
+/** How parseNormal should read keys in a mode: not Visual, Visual, or Visual block (where I and A type). */
+export type VisualKind = boolean | 'block';
+export const visualKind = (m: string): VisualKind => (m === 'visual block' ? 'block' : isVisual(m));
 
 export type GateResult =
   | { ok: true }
@@ -15,9 +18,13 @@ const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU', 'g~']);
 /** The doubled (whole line) form of an operator: dd, >>, guu, gUU, g~~. */
 const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
 const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#', '_', '+', '-', '|']);
-const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y']);
+const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y', '<C-r>', '<C-a>', '<C-x>', '<C-v>']);
+/** Half-screen moves. A count would change the scroll size for good in Vim, so none is taken. */
+const SCROLLS = new Set(['<C-d>', '<C-u>']);
 /** Keys that act on a Visual selection at once (no motion after them). */
-const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V']);
+const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V', '<C-v>']);
+/** Keys that type on every line of a Visual block. */
+const BLOCK_INSERT = new Set(['I', 'A']);
 /** Case keys in Visual mode, named as the Normal operators that do the same. */
 const VISUAL_CASE: Record<string, string> = { u: 'gu', U: 'gU', '~': 'g~' };
 /** Visual keys that start typing. */
@@ -79,7 +86,7 @@ const isNamedRegister = (k: Key) => /^[a-z0-9]$/.test(k);
  * Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)).
  * While a macro is being recorded, a lone `q` stops it; otherwise `q` needs a register (`qa`).
  */
-export function parseNormal(keys: readonly Key[], recording = false, visual = false): NormalParse {
+export function parseNormal(keys: readonly Key[], recording = false, visual: VisualKind = false): NormalParse {
   // Esc gives up a half-typed command: 2<Esc>, d<Esc>, f<Esc>.
   if (keys.at(-1) === '<Esc>') return { status: 'complete', parts: ['<Esc>'] };
   let i = 0;
@@ -115,6 +122,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
       return { status: 'complete', parts: [...parts, 'gv'] };
     }
   }
+  if (SCROLLS.has(k)) return parts.length ? { status: 'invalid' } : { status: 'complete', parts: [k] };
   if (visual) {
     // In Visual mode motions and text objects grow the selection; d c y act on it at once.
     if (k === 'i' || k === 'a') {
@@ -126,6 +134,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual = fa
       if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'r'] };
       return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
     }
+    if (visual === 'block' && BLOCK_INSERT.has(k)) return { status: 'complete', parts: [...parts, k] };
     // u U ~ change case here: name them like the operators they match, not undo.
     if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, VISUAL_CASE[k] ?? k] };
     if (k === ':') return { status: 'invalid' };
@@ -229,7 +238,7 @@ export class CommandGate {
       return { ok: true };
     }
     const next = [...this.pending, key];
-    const r = parseNormal(next, this.recording, isVisual(mode));
+    const r = parseNormal(next, this.recording, visualKind(mode));
     if (r.status === 'invalid') return { ok: false, reason: 'unknown' };
     // A lone operator may still become a doubled one (d -> dd), so it can wait.
     // Likewise c + i may still become ciw, and @ may become @@ or @:.
@@ -277,6 +286,8 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
     if (last === '<Esc>') return 'normal';
     if (last === 'v') return mode === 'visual' ? 'normal' : 'visual';
     if (last === 'V') return mode === 'visual line' ? 'normal' : 'visual line';
+    if (last === '<C-v>') return mode === 'visual block' ? 'normal' : 'visual block';
+    if (mode === 'visual block' && BLOCK_INSERT.has(last)) return 'insert';
     if (VISUAL_TO_INSERT.has(last)) return 'insert';
     if (last === 'o' || last === 'O') return mode;
     if (last === '/' || last === '?') return 'prompt';
@@ -289,6 +300,7 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
   // gn on its own selects the next match.
   if (last === 'gn' && parts.length === 1) return 'visual';
   if (last === 'V') return 'visual line';
+  if (last === '<C-v>') return 'visual block';
   if (INSERT_ENTRY.has(last) || (parts.includes('c') && last !== 'cc')) return 'insert';
   return 'normal';
 }
@@ -327,7 +339,7 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
     }
     if (pending.length === 0) start = i;
     pending = [...pending, k];
-    const r = parseNormal(pending, recording, isVisual(mode));
+    const r = parseNormal(pending, recording, visualKind(mode));
     if (r.status === 'pending') return;
     pending = [];
     if (r.status === 'invalid') return;

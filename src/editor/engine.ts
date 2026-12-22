@@ -1,7 +1,7 @@
-import { EditorState, Prec, type Extension } from '@codemirror/state';
-import { EditorView, drawSelection, keymap } from '@codemirror/view';
+import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
+import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
-import type { Key, Pos } from '../core/types';
+import type { EditHistory, Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
 import { deleteBefore, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
@@ -14,60 +14,131 @@ export interface EngineSetup {
   editable: boolean;
   /** Text to put in the undo history before the level starts. */
   undoFrom?: readonly string[];
+  /** Changes already made or undone when the level starts. */
+  history?: EditHistory;
   extensions?: Extension[];
 }
 
-interface Snapshot {
+interface Step {
+  /** The text to go back (or forward) to. */
   doc: string;
-  head: number;
+  /** Where the cursor was before the change; none for changes made before the level starts. */
+  cursor: Pos | null;
 }
 
 /**
- * The game's undo: one step per Normal-mode command (including the Insert-mode
+ * The game's undo and redo: one step per Normal-mode command (including the Insert-mode
  * text it leads to), like Vim. A snapshot is taken before each Normal-mode key;
- * the first change after it pushes the snapshot.
+ * the first change after it pushes the snapshot. A new change empties the redo list.
  */
 class UndoSteps {
-  private stack: Snapshot[];
-  private candidate: Snapshot | null = null;
+  private undos: Step[];
+  /** The next step to redo is last. */
+  private redos: Step[];
+  private candidate: Step | null = null;
   private applying = false;
 
-  constructor(initial: Snapshot | null) {
-    this.stack = initial ? [initial] : [];
+  constructor(undos: Step[], redos: Step[]) {
+    this.undos = undos;
+    this.redos = redos;
   }
 
   beforeNormalKey(view: EditorView): void {
-    this.candidate = { doc: view.state.doc.toString(), head: view.state.selection.main.head };
+    const { state } = view;
+    // On a selection, Vim works from its start.
+    const { main, ranges } = state.selection;
+    const head = ranges.length > 1 || !main.empty ? Math.min(...ranges.map((x) => x.from)) : main.head;
+    const line = state.doc.lineAt(head);
+    this.candidate = { doc: state.doc.toString(), cursor: { line: line.number - 1, ch: head - line.from } };
   }
 
-  onChange(): void {
+  onChange(u: ViewUpdate, typing: boolean): void {
     if (this.applying) return;
+    this.redos = [];
     if (this.candidate) {
-      this.stack.push(this.candidate);
+      this.candidate.cursor = cursorBeforeChange(u, this.candidate.cursor!, typing);
+      this.undos.push(this.candidate);
       this.candidate = null;
     }
   }
 
   undo(view: EditorView): void {
-    const snap = this.stack.pop();
+    this.step(view, this.undos, this.redos);
+  }
+
+  redo(view: EditorView): void {
+    this.step(view, this.redos, this.undos);
+  }
+
+  private step(view: EditorView, from: Step[], to: Step[]): void {
+    const step = from.pop();
     this.candidate = null;
-    if (!snap) return;
+    if (!step) return;
     const cur = view.state.doc.toString();
-    let from = 0;
-    while (from < cur.length && from < snap.doc.length && cur[from] === snap.doc[from]) from++;
-    let endCur = cur.length;
-    let endSnap = snap.doc.length;
-    while (endCur > from && endSnap > from && cur[endCur - 1] === snap.doc[endSnap - 1]) {
-      endCur--;
-      endSnap--;
-    }
+    to.push({ doc: cur, cursor: step.cursor });
+    const { start, endA, endB } = changedRange(cur, step.doc);
+    const lines = step.doc.split('\n');
     this.applying = true;
     dispatchInternal(view, {
-      changes: { from, to: endCur, insert: snap.doc.slice(from, endSnap) },
-      selection: { anchor: Math.min(from, snap.doc.length) },
+      changes: { from: start, to: endA, insert: step.doc.slice(start, endB) },
+      selection: { anchor: offsetOf(lines, cursorAfterStep(cur.split('\n'), lines, step.cursor)) },
+      scrollIntoView: true,
     });
     this.applying = false;
   }
+}
+
+/**
+ * The cursor position Vim saves with a change. Commands first move to the start of what they
+ * change (db, ciw, A, dk), so undo comes back there and not to where the key was pressed.
+ */
+function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean): Pos {
+  const doc = u.startState.doc;
+  let from = -1;
+  let to = -1;
+  u.changes.iterChanges((a, b) => {
+    from = from < 0 ? a : Math.min(from, a);
+    to = Math.max(to, b);
+  });
+  if (from < 0) return pressedAt;
+  const line = doc.lineAt(from);
+  const at = { line: line.number - 1, ch: from - line.from };
+  const removed = doc.lines - u.state.doc.lines;
+  // A moves to the line end to type. Otherwise a change after the cursor (p, J, dj) leaves it in place.
+  if (at.line > pressedAt.line || (at.line === pressedAt.line && at.ch >= pressedAt.ch)) return typing && removed === 0 ? at : pressedAt;
+  // Opening a line above, or deleting lines up to the end of the text, only touches the line before.
+  if (removed < 0 || (removed > 0 && at.ch === line.length && to === doc.length)) return pressedAt;
+  if (at.ch > 0) return at;
+  const indent = Math.max(0, line.text.search(/\S/));
+  if (at.line < pressedAt.line) return { line: at.line, ch: pressedAt.ch };
+  return removed > 1 ? pressedAt : { line: at.line, ch: indent };
+}
+
+/** The part that differs between two lists or strings, as [start, endA) and [start, endB). */
+function changedRange(a: ArrayLike<unknown>, b: ArrayLike<unknown>): { start: number; endA: number; endB: number } {
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--;
+    endB--;
+  }
+  return { start, endA, endB };
+}
+
+/**
+ * Where Vim puts the cursor after undo or redo (u_undoredo in undo.c): back where it was before
+ * the change when that is in or right next to the changed lines, else the first changed line.
+ */
+function cursorAfterStep(before: readonly string[], after: readonly string[], saved: Pos | null): Pos {
+  const { start, endA, endB } = changedRange(before, after);
+  if (start === endA && start === endB) return saved ?? { line: 0, ch: 0 };
+  const at = saved && saved.line >= start - 1 && saved.line <= endB ? saved : { line: start, ch: -1 };
+  const line = Math.min(at.line, after.length - 1);
+  const text = after[line]!;
+  const ch = at.ch >= 0 && line === at.line ? at.ch : Math.max(0, text.search(/\S/));
+  return { line, ch: Math.max(0, Math.min(ch, text.length - 1)) };
 }
 
 /** Changes made by the engine itself (undo, recorder typing) skip the input guard. */
@@ -81,7 +152,7 @@ function dispatchInternal(view: EditorView, spec: Parameters<EditorView['dispatc
   }
 }
 
-export type EngineMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line';
+export type EngineMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
 
 export interface Engine {
   view: EditorView;
@@ -94,7 +165,9 @@ export interface Engine {
   /** How many times :wq has run. */
   wqCount(): number;
   /** Call before a Normal-mode key reaches Vim (for undo steps). */
-  beforeNormalKey(): void;
+  beforeNormalKey(key: Key): void;
+  /** Give Vim a Ctrl command directly, so the browser never acts on it. */
+  pressCtrl(key: Key): void;
   onWq(fn: () => void): void;
   destroy(): void;
 }
@@ -110,7 +183,11 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   resetVimGlobals();
   const startOffset = offsetOf(setup.text, setup.start);
   const undo = new UndoSteps(
-    setup.undoFrom ? { doc: setup.undoFrom.join('\n'), head: offsetOf(setup.undoFrom, setup.start) } : null,
+    [
+      ...(setup.undoFrom ? [{ doc: setup.undoFrom.join('\n'), cursor: setup.start }] : []),
+      ...(setup.history?.undo ?? []).map((t) => ({ doc: t.join('\n'), cursor: null })),
+    ],
+    (setup.history?.redo ?? []).map((t) => ({ doc: t.join('\n'), cursor: null })).reverse(),
   );
   let wq = 0;
   let promptKind: ':' | '/' = ':';
@@ -131,6 +208,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       selection: { anchor: startOffset },
       extensions: [
         vim({ status: false }),
+        // Visual block mode is one selection per line.
+        EditorState.allowMultipleSelections.of(true),
         // Visual mode needs a drawn selection: the browser's own one is hidden.
         drawSelection({ cursorBlinkRate: 0 }),
         // Backspace in Insert mode is the editor's job. Left to the browser, one on an empty last
@@ -168,7 +247,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           return ok ? tr : [];
         }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) undo.onChange();
+          if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
         }),
         EditorView.contentAttributes.of({ 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
         setup.extensions ?? [],
@@ -180,6 +259,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   viewRef = view;
   registerHooks(view, {
     undo: () => undo.undo(view),
+    redo: () => undo.redo(view),
     wq: () => {
       wq++;
       wqListeners.forEach((f) => f());
@@ -187,6 +267,13 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   });
 
   const state = () => cm.state.vim;
+  // After typing on every line of a Visual block (I or A), Vim goes back to the block's first corner.
+  let blockStart: Pos | null = null;
+  cm.on('vim-mode-change', (e: { mode: string }) => {
+    if (e.mode !== 'normal' || !blockStart) return;
+    cm.setCursor(blockStart.line, blockStart.ch);
+    blockStart = null;
+  });
   const dialogInput = (): HTMLInputElement | null => (cm.state.dialog as HTMLElement | null)?.querySelector('input') ?? null;
 
   return {
@@ -195,7 +282,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       if (dialogInput()) return 'prompt';
       const v = state();
       if (v?.insertMode) return 'insert';
-      if (v?.visualMode) return v.visualLine ? 'visual line' : 'visual';
+      if (v?.visualMode) return v.visualBlock ? 'visual block' : v.visualLine ? 'visual line' : 'visual';
       return 'normal';
     },
     idle: () => {
@@ -216,13 +303,25 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
     },
     lines: () => view.state.doc.toString().split('\n'),
     wqCount: () => wq,
-    beforeNormalKey: () => undo.beforeNormalKey(view),
+    beforeNormalKey: (key) => {
+      const v = state();
+      blockStart = null;
+      if (v?.visualBlock && v.visualMode && (key === 'I' || key === 'A')) {
+        const { anchor, head } = v.sel;
+        blockStart = { line: Math.min(anchor.line, head.line), ch: Math.min(anchor.ch, head.ch) };
+      }
+      undo.beforeNormalKey(view);
+    },
+    pressCtrl: (key) => handleVimKey(cm, key),
     onWq: (fn) => wqListeners.push(fn),
     destroy: () => view.destroy(),
   };
 }
 
-const VIM_KEY: Record<string, string> = { '<Space>': '<Space>' };
+/** Hand a key to Vim the way its own key listener does (Visual block needs the multi-selection version). */
+function handleVimKey(cm: any, key: Key): void {
+  (Vim as any).multiSelectHandleKey(cm, key, 'user');
+}
 
 /** Feed one game key to an engine the way the live game would. Used by the recorder and the test harness. */
 export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/' }): void {
@@ -248,21 +347,24 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
   }
   if (mode === 'insert') {
     if (key === '<Esc>') {
-      Vim.handleKey(cm, '<Esc>', 'user');
+      handleVimKey(cm, '<Esc>');
       return;
     }
-    const head = view.state.selection.main.head;
     if (key === '<BS>') {
       // Vim notes a Backspace from its key event, to repeat it with `.`.
       view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
       return;
     }
     const text = key === '<CR>' ? '\n' : key === '<Space>' ? ' ' : key;
-    dispatchInternal(view, { changes: { from: head, insert: text }, selection: { anchor: head + text.length }, userEvent: 'input.type' });
+    // After a Visual block I or A there is one cursor per line.
+    dispatchInternal(view, {
+      ...view.state.changeByRange((r) => ({ range: EditorSelection.cursor(r.head + text.length), changes: { from: r.head, insert: text } })),
+      userEvent: 'input.type',
+    });
     return;
   }
-  engine.beforeNormalKey();
-  Vim.handleKey(cm, VIM_KEY[key] ?? key, 'user');
+  engine.beforeNormalKey(key);
+  handleVimKey(cm, key);
   if (key === ':' || key === '/') promptState.kind = key;
   if (key === '?') promptState.kind = '/';
 }

@@ -1,4 +1,4 @@
-import { CommandGate, modeAfter, modeAfterPrompt, parseNormal, type GateMode } from './commands';
+import { CommandGate, modeAfter, modeAfterPrompt, parseNormal, visualKind, type GateMode } from './commands';
 import { simulate } from './motions';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
@@ -39,7 +39,7 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
       continue;
     }
     pending = [...pending, k];
-    const p = parseNormal(pending, recording, mode === 'visual' || mode === 'visual line');
+    const p = parseNormal(pending, recording, visualKind(mode));
     if (p.status === 'pending') continue;
     pending = [];
     if (p.status === 'invalid') return `${k}: invalid`;

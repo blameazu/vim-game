@@ -347,6 +347,20 @@ kbd.kbd-new {
   /* Room for the target labels above the first line: the scroller clips anything higher. */
   padding-top: 1em;
 }
+/* A long file (stage 35): a window of --screen-rows lines that scrolls, with line numbers. */
+.editor-host[data-scroll] {
+  --font-size-editor: 1.05rem;
+  --line-height-editor: 1.9;
+}
+.editor-host[data-scroll] .cm-scroller {
+  height: calc(var(--screen-rows) * var(--line-height-editor) * var(--font-size-editor));
+  overflow-y: auto;
+}
+.editor-host .cm-gutters {
+  background: transparent;
+  color: var(--text-dim);
+  border-right: 1px solid var(--border);
+}
 .editor-host .cm-fat-cursor {
   background: var(--cursor-bg) !important;
   color: var(--cursor-fg) !important;
@@ -545,7 +559,13 @@ kbd.kbd-new {
   line-height: 2.1;
   overflow-x: auto;
 }
+.replay-window {
+  height: 20rem;
+  overflow-y: auto;
+}
 .replay-line {
+  /* An empty line keeps its height. */
+  min-height: 2.1em;
   white-space: pre;
 }
 .r-goal {

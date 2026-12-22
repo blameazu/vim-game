@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { StateEffect, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { Decoration, EditorView, lineNumbers, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
-import { samePos } from '../core/motions';
+import { samePos, SCREEN_ROWS } from '../core/motions';
 import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
 import { sfx } from '../ui/sound';
@@ -67,7 +67,7 @@ const trailPlugin = ViewPlugin.fromClass(
       if (!u.selectionSet || u.docChanged) return;
       if (u.transactions.some((t) => t.effects.some((e) => e.is(setTrail)))) return;
       const sel = u.state.selection.main;
-      if (!sel.empty && sel.to - sel.from > 1) return;
+      if (u.state.selection.ranges.length > 1 || (!sel.empty && sel.to - sel.from > 1)) return;
       const a = u.startState.selection.main.head;
       const b = sel.head;
       if (Math.abs(a - b) < 2) return;
@@ -190,6 +190,7 @@ export function VimEditor(props: VimEditorProps) {
     const host = hostRef.current!;
     const { level } = props;
     const extensions: Extension[] = [ghostField, trailField, trailPlugin];
+    if (level.scroll) extensions.push(lineNumbers());
     let field: StateField<number> | null = null;
     if (level.kind === 'move') {
       field = goalField(level.goals);
@@ -236,6 +237,7 @@ export function VimEditor(props: VimEditorProps) {
       start: level.start,
       editable: level.kind === 'edit',
       ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
+      ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
       extensions,
     });
     const eng = engine;
@@ -263,7 +265,14 @@ export function VimEditor(props: VimEditorProps) {
       promptKey = false;
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
       else {
-        if (classifyKeyEvent(e).kind === 'key') sfx.key();
+        const c = classifyKeyEvent(e);
+        if (c.kind === 'key' || c.kind === 'ctrl') sfx.key();
+        if (c.kind === 'ctrl') {
+          // The browser has its own use for this key (reload, bookmark, paste...): only Vim gets it.
+          e.preventDefault();
+          e.stopPropagation();
+          eng.pressCtrl(c.key);
+        }
         const input = promptInput(e);
         if (input) {
           promptKey = true;
@@ -332,5 +341,5 @@ export function VimEditor(props: VimEditorProps) {
     viewRef.current?.dispatch({ effects: setGhost.of(g) });
   }, [g?.line, g?.ch, g === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div className="editor-host" ref={hostRef} data-testid="editor" />;
+  return <div className="editor-host" ref={hostRef} data-testid="editor" data-scroll={props.level.scroll || undefined} style={{ '--screen-rows': SCREEN_ROWS } as React.CSSProperties} />;
 }

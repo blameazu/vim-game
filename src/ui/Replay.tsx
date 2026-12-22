@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { Key, Level } from '../core/types';
 import type { KeyRange } from '../core/coach';
 import type { Frame } from '../core/motions';
@@ -23,13 +24,22 @@ export function Replay({ level, keys, frames, progress, label, step, highlight, 
   const done = progress[i] ?? 0;
   const insert = frame.mode === 'insert';
 
+  // A long file is shown in a small window: keep the cursor line in the middle of it.
+  const box = useRef<HTMLPreElement>(null);
+  const row = frame.cursor.line;
+  useEffect(() => {
+    const pre = box.current;
+    const line = pre?.children[row] as HTMLElement | undefined;
+    if (pre && line && level.scroll) pre.scrollTop = line.offsetTop - pre.offsetTop - (pre.clientHeight - line.offsetHeight) / 2;
+  }, [row, level]);
+
   return (
     <figure className="replay" data-testid={testId}>
       <figcaption>
         <strong>{label}</strong> <span className="dim">· {keys.length}</span>
         <span className="dim small replay-mode"> {frame.mode === 'prompt' ? 'COMMAND' : frame.mode.toUpperCase()}</span>
       </figcaption>
-      <pre className="replay-text" aria-hidden="true">
+      <pre ref={box} className={level.scroll ? 'replay-text replay-window' : 'replay-text'} aria-hidden="true">
         {frame.text.map((line, ln) => {
           const chars = [...line, ' '];
           return (

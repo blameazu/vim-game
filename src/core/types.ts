@@ -24,6 +24,14 @@ export interface KnownSolution {
   proven: boolean;
 }
 
+/** Earlier and later versions of a text, for levels about undo and redo. */
+export interface EditHistory {
+  /** Older texts, oldest first: `u` goes back through them from the end. */
+  undo: string[][];
+  /** Newer texts that were undone: `Ctrl-r` goes forward through them from the start. */
+  redo: string[][];
+}
+
 interface LevelBase {
   id: string;
   /** Bump when text, goals, allowed commands or the recommended path change. */
@@ -54,6 +62,8 @@ interface LevelBase {
   hints: [Localized, Localized];
   /** Daily puzzles and real tasks: open once this level is finished. */
   unlockAfter?: string;
+  /** A long file, shown in a window of SCREEN_ROWS lines with line numbers. */
+  scroll?: boolean;
 }
 
 /** Move the cursor onto targets, in order. */
@@ -70,6 +80,8 @@ export interface EditLevel extends LevelBase {
   requireWq?: boolean;
   /** Start with this text in the undo history (so `u` brings it back). */
   undoFrom?: string[];
+  /** Start with changes already made or undone. */
+  history?: EditHistory;
   /** Free practice: no goal, no score, nothing saved. */
   practice?: boolean;
 }

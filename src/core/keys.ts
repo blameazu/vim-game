@@ -25,7 +25,8 @@ export type KeyEventClass =
   | { kind: 'arrow' }
   | { kind: 'restart' }
   | { kind: 'hint' }
-  | { kind: 'modified' } // Ctrl/Alt/Meta combos
+  | { kind: 'ctrl'; key: Key } // a Ctrl command the game teaches (stage 35)
+  | { kind: 'modified' } // other Ctrl/Alt/Meta combos
   | { kind: 'other'; name: string };
 
 export interface KeyEventLike {
@@ -35,17 +36,30 @@ export interface KeyEventLike {
   ctrlKey?: boolean;
   altKey?: boolean;
   metaKey?: boolean;
+  shiftKey?: boolean;
 }
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'OS']);
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 
+/**
+ * Vim's Ctrl commands the game teaches. A page can catch all of these in an ordinary tab
+ * (checked with real key presses in Chromium). Ctrl-W, Ctrl-N and Ctrl-T never reach a
+ * page outside full screen, so they are not here.
+ */
+export const CTRL_KEYS: readonly Key[] = ['<C-r>', '<C-d>', '<C-u>', '<C-a>', '<C-x>', '<C-v>'];
+
 /** Classify a keyboard event for the game. Pure: works on plain objects in tests. */
 export function classifyKeyEvent(e: KeyEventLike, mac = IS_MAC): KeyEventClass {
   if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return { kind: 'ime' };
   if (MODIFIER_KEYS.has(e.key)) return { kind: 'ignore' };
   if (e.key === 'F2') return { kind: 'restart' };
+  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    // Lower case even with Caps Lock on: Ctrl-R and Ctrl-r are the same key.
+    const key = `<C-${e.key.toLowerCase()}>`;
+    if (CTRL_KEYS.includes(key)) return { kind: 'ctrl', key };
+  }
   // On a Mac many keyboards need Option for symbols such as { [ | @ (codemirror-vim reads them the same way).
   const optionSymbol = mac && !!e.altKey && !e.ctrlKey && !e.metaKey && /^[!-/:-@[-`{-~]$/.test(e.key);
   if ((e.ctrlKey || e.metaKey || e.altKey) && !optionSymbol) return { kind: 'modified' };

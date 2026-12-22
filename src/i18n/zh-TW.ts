@@ -45,6 +45,7 @@ export const zhTW: Strings = {
     21: '更細的移動',
     22: '省鍵小工具',
     23: '再做一次',
+    24: 'Ctrl 指令',
   } as Record<number, string>,
 
   select: {
@@ -489,7 +490,8 @@ export const zhTW: Strings = {
     wqNotYet: '還不行：文字和目標不一樣。改好後再 :wq 一次。',
     arrows: '這裡不能用方向鍵，請用 h j k l。',
     laterGoal: (goal: number, current: number) => `這是目標 ${goal}。目標要照順序到：先去目標 ${current}。`,
-    modified: '這個遊戲不用快捷鍵。',
+    modified: '這裡用不到這個 Ctrl、Alt 或 ⌘ 組合鍵。Vim 的 Ctrl 指令在第 24 章會教。',
+    onLine: (n: number) => `第 ${n} 行`,
     ime: '你的鍵盤在其他輸入法。請切換成英文輸入再玩。',
     mouse: '這裡不能用滑鼠移動游標，請用鍵盤。',
     done: '過關！',
@@ -673,6 +675,12 @@ export const zhTW: Strings = {
       'g~': '互換移動範圍內的大小寫，例如 `g~w`',
       'g~~': '互換整行的大小寫',
       '@:': '再執行一次上一個 `:` 指令；之後用 `@@` 再重複',
+      '<C-r>': '重做：把用 `u` 復原掉的變更拿回來',
+      '<C-d>': '往下移半個畫面',
+      '<C-u>': '往上移半個畫面',
+      '<C-a>': '把游標上或後面的數字加 1；`10<C-a>` 加 10',
+      '<C-x>': '把游標上或後面的數字減 1；`5<C-x>` 減 5',
+      '<C-v>': '選取一個矩形；接著 `d` 刪掉它，`I` 或 `A` 在每一行打字',
     } as Record<string, string>,
     missed(names) {
       // A count is words, not a key, so it reads as its own clause: 「…，也沒有在指令前加數字」.
@@ -719,6 +727,10 @@ export const zhTW: Strings = {
       lineStart: '`+` 和 `-` 直接到下一行或上一行的第一個字母，不管縮排多少。',
       column: '數字加 `|` 直接跳到這一行的那一欄。',
       deleteThenType: '`c` 加移動、`s`、`cc` 和 `C` 刪掉後直接開始打字，之後不用再按 `i`。',
+      redo: '`<C-r>` 會把 `u` 復原掉的變更拿回來，不用重打。',
+      halfScreen: '`<C-d>` 和 `<C-u>` 一次移半個畫面，一鍵就跨過好幾行。',
+      number: '`<C-a>` 和 `<C-x>` 會自己找到這行的數字並算好，不用打數字。',
+      block: '`<C-v>` 選取一個矩形，一次就改到每一行的同樣幾欄。',
     },
   },
 };

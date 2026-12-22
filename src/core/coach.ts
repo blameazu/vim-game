@@ -2,14 +2,15 @@ import { applyMotion, initialCursor, samePos, type Frame, type MotionCommand, ty
 import { motionKeys, solveShortest } from './solver';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
-import { missedCommands, splitCommands } from './commands';
+import { isVisual, missedCommands, splitCommands } from './commands';
 
 /** Why a better path works. Each code maps to one short sentence in i18n. */
 export type WhyCode =
   | 'w' | 'b' | 'e' | 'dollar' | 'zero' | 'caret' | 'sticky' | 'wrapW' | 'direct'
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
-  | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone';
+  | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone'
+  | 'redo' | 'halfScreen' | 'number' | 'block';
 
 export type Habit =
   | 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange'
@@ -125,7 +126,7 @@ function runs(keys: readonly Key[], pred: (k: Key, i: number) => boolean): { key
 
 const MOTION_NAMES: readonly MotionName[] = [
   'h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%', 'f', 'F', 't', 'T', ';', ',', 'n',
-  'ge', 'gE', '+', '-', '_', '|',
+  'ge', 'gE', '+', '-', '_', '|', '<C-d>', '<C-u>',
 ];
 
 /** Explain a key sequence by its most useful command. */
@@ -146,10 +147,14 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   const has = (k: Key) => commands.includes(k);
   const joined = normal.join('');
   if (has('.')) return 'dot';
+  if (has('<C-v>')) return 'block';
+  if (has('<C-a>') || has('<C-x>')) return 'number';
+  if (has('<C-r>')) return 'redo';
   if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
   if (has('c')) return 'changeOp';
   if (has('d')) return 'deleteOp';
   if (has('/')) return 'search';
+  if (has('<C-d>') || has('<C-u>')) return 'halfScreen';
   if (has('%')) return 'percent';
   if (has('{') || has('}')) return 'paragraph';
   if (has('G') || joined.includes('gg')) return 'fileEdge';
@@ -342,7 +347,7 @@ const INCLUSIVE = new Set(['e', 'E', 'f', 't']);
 function visualOps(input: CoachInput): Candidate[] {
   const { player, learned } = input;
   const own = new Set(splitCommands(input.better.keys).flatMap((c) => c.parts));
-  if (own.has('v') || own.has('V')) return []; // the level is teaching Visual mode
+  if (own.has('v') || own.has('V') || own.has('<C-v>')) return []; // the level is teaching Visual mode
   const keys = player.keys;
   const frames = player.frames;
   const cmds = splitCommands(keys);
@@ -352,7 +357,7 @@ function visualOps(input: CoachInput): Candidate[] {
     const kind = v.parts.length === 1 ? v.parts[0] : '';
     if ((kind !== 'v' && kind !== 'V') || frames[v.from]?.mode !== 'normal') continue;
     let j = i + 1;
-    while (j < cmds.length && (frames[cmds[j]!.to]?.mode === 'visual' || frames[cmds[j]!.to]?.mode === 'visual line')) j++;
+    while (j < cmds.length && isVisual(frames[cmds[j]!.to]?.mode)) j++;
     const op = cmds[j];
     if (!op || op.parts.length !== 1) continue;
     const inner = cmds.slice(i + 1, j);
@@ -450,7 +455,7 @@ function undone(input: CoachInput): Candidate[] {
   let spent = 0;
   for (let i = 0; i < cmds.length; i++) {
     const c = cmds[i]!;
-    if (!c.parts.some((p) => CHANGES.has(p) && p !== 'u') || frames[c.from]?.mode !== 'normal') continue;
+    if (!c.parts.some((p) => CHANGES.has(p) && p !== 'u' && p !== '<C-r>') || frames[c.from]?.mode !== 'normal') continue;
     // The change runs to the next command (typing after i or c belongs to it).
     let j = i + 1;
     let moves = 0;
@@ -483,8 +488,8 @@ function undone(input: CoachInput): Candidate[] {
 
 /** Keys that start typing; the change they begin runs to the next Esc. */
 const TYPES = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc', 'c']);
-/** Commands that change the text (u included: it breaks a run of equal changes). */
-const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u']);
+/** Commands that change the text (u and Ctrl-r included: they break a run of equal changes). */
+const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u', '<C-r>', '<C-a>', '<C-x>']);
 
 /**
  * Whether typing after a delete lands where c would have put it. Not when the delete did nothing (dfx without
@@ -664,8 +669,9 @@ function repeatedChanges(input: CoachInput): Candidate[] {
     }
     const slice = keys.slice(use.from, to);
     // After a Visual change . takes the same number of letters, not the next word: vec on foo, then on total.
-    const visual = player.frames[use.from]?.mode === 'visual';
-    changes.push({ from: use.from, to, text: use.parts.includes('u') || visual ? '' : slice.join('\u0000') });
+    const mode = player.frames[use.from]?.mode;
+    const visual = mode === 'visual' || mode === 'visual block';
+    changes.push({ from: use.from, to, text: use.parts.includes('u') || use.parts.includes('<C-r>') || visual ? '' : slice.join('\u0000') });
   }
   const out: Candidate[] = [];
   for (let i = 0; i < changes.length; ) {

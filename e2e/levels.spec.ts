@@ -51,6 +51,7 @@ test('recorder replays every path to the level goal', async ({ page }) => {
             start: level.start,
             editable: level.kind === 'edit',
             ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
+            ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
           },
           keys,
         ] as const,

@@ -1,7 +1,7 @@
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
-import { Annotation } from '@codemirror/state';
+import { Annotation, EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { findCharacter } from '../core/motions';
+import { findCharacter, HALF_SCREEN } from '../core/motions';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,6 +19,7 @@ export const searchHop = Annotation.define<boolean>();
 /** Per-editor hooks that the global Vim patches call back into. */
 export interface EditorHooks {
   undo: () => void;
+  redo: () => void;
   wq: () => void;
 }
 const hooks = new WeakMap<EditorView, EditorHooks>();
@@ -43,6 +44,9 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   end) removes those lines completely, like real Vim (codemirror-vim only
  *   handles `dd` on the last line and leaves an empty line otherwise).
  * - Backspace is repeated by `.` and macros with the rest of the typing.
+ * - Ctrl-r redoes with the same steps.
+ * - Ctrl-d and Ctrl-u move HALF_SCREEN lines and land on the first letter, like Vim's default
+ *   (codemirror-vim measures pixels and keeps the column).
  * - `:wq` exists and tells the level it ran.
  * - `*` on a symbol run with a dash (`->`), `/]`, and `di<` before a < > block search instead of
  *   throwing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
@@ -80,6 +84,21 @@ export function patchVim(): void {
       vim.lastHPos = endCh;
     }
     return new Pos(line, endCh);
+  });
+
+  V.defineMotion('moveByScroll', function (this: any, cm: any, head: any, motionArgs: any, vim: any) {
+    const line = Math.min(Math.max(head.line + (motionArgs.forward ? HALF_SCREEN : -HALF_SCREEN), cm.firstLine()), cm.lastLine());
+    if (line === head.line) {
+      const sticky = [this.moveByLines, this.moveByDisplayLines, this.moveByScroll, this.moveToColumn, this.moveToEol];
+      if (!sticky.includes(vim.lastMotion)) vim.lastHPos = head.ch;
+      return new Pos(head.line, head.ch);
+    }
+    // The window moves with the cursor, so it keeps its place on the screen.
+    cm.scrollTo(null, cm.getScrollInfo().top + (line - head.line) * cm.defaultTextHeight());
+    const text: string = cm.getLine(line);
+    const first = text.search(/\S/);
+    vim.lastHPos = first === -1 ? text.length : first;
+    return new Pos(line, vim.lastHPos);
   });
 
   V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any) {
@@ -162,7 +181,7 @@ export function patchVim(): void {
 
   const commands = (CodeMirror as any).commands;
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
-  commands.redo = () => {};
+  commands.redo = (cm: any) => hooks.get(viewOf(cm))?.redo();
 
   const proto = (CodeMirror as any).prototype;
   // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.
@@ -355,8 +374,12 @@ function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: numbe
 
 /** Backspace in Insert mode: one letter, or the line break at the start of a line. */
 export function deleteBefore(view: EditorView): boolean {
-  const head = view.state.selection.main.head;
-  if (head > 0) view.dispatch({ changes: { from: head - 1, to: head }, userEvent: 'delete.backward', scrollIntoView: true });
+  // A Visual block I or A has one cursor per line.
+  const change = view.state.changeByRange((r) => ({
+    range: EditorSelection.cursor(Math.max(0, r.head - 1)),
+    changes: r.head > 0 ? { from: r.head - 1, to: r.head } : [],
+  }));
+  if (!change.changes.empty) view.dispatch({ ...change, userEvent: 'delete.backward', scrollIntoView: true });
   return true;
 }
 

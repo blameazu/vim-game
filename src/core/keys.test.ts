@@ -34,6 +34,15 @@ describe('classifyKeyEvent', () => {
     expect(classifyKeyEvent({ key: '[', altKey: true, metaKey: true }, true).kind).toBe('modified');
     expect(classifyKeyEvent({ key: '[', altKey: true }, false).kind).toBe('modified');
   });
+  it('names the Ctrl commands the game teaches, and leaves other combos alone', () => {
+    expect(classifyKeyEvent({ key: 'r', ctrlKey: true })).toEqual({ kind: 'ctrl', key: '<C-r>' });
+    // Caps Lock on: still the same key. With Shift held it is another browser shortcut.
+    expect(classifyKeyEvent({ key: 'R', ctrlKey: true })).toEqual({ kind: 'ctrl', key: '<C-r>' });
+    expect(classifyKeyEvent({ key: 'R', ctrlKey: true, shiftKey: true }).kind).toBe('modified');
+    expect(classifyKeyEvent({ key: 'v', ctrlKey: true, altKey: true }).kind).toBe('modified');
+    expect(classifyKeyEvent({ key: 'v', metaKey: true }).kind).toBe('modified');
+    for (const key of ['w', 'n', 't', 'c']) expect(classifyKeyEvent({ key, ctrlKey: true }).kind).toBe('modified');
+  });
   it('keeps shifted characters', () => {
     expect(classifyKeyEvent({ key: '$' })).toEqual({ kind: 'key', key: '$' });
   });
@@ -51,6 +60,34 @@ describe('parseNormal', () => {
     expect(parseNormal(['g', 'x'])).toEqual({ status: 'invalid' });
     expect(parseNormal(['0'])).toEqual({ status: 'complete', parts: ['0'] });
     expect(parseNormal(['1', '0', 'j'])).toEqual({ status: 'complete', parts: ['count', 'j'] });
+  });
+});
+
+describe('Ctrl commands', () => {
+  const parts = (s: string, visual: boolean | 'block' = false) => {
+    const r = parseNormal(parseKeys(s), false, visual);
+    return r.status === 'invalid' ? 'invalid' : `${r.status}:${r.parts.join(' ')}`;
+  };
+  it('parses them as single keys, with counts where Vim repeats them', () => {
+    expect(parseKeys('10<C-a>j')).toEqual(['1', '0', '<C-a>', 'j']);
+    expect(parts('<C-r>')).toBe('complete:<C-r>');
+    expect(parts('10<C-a>')).toBe('complete:count <C-a>');
+    expect(parts('<C-d>')).toBe('complete:<C-d>');
+    // In Vim a count changes the scroll size for good, and Ctrl-d is no motion for d.
+    expect(parts('3<C-d>')).toBe('invalid');
+    expect(parts('d<C-d>')).toBe('invalid');
+    expect(parts('<C-d>', true)).toBe('complete:<C-d>');
+    expect(parts('<C-a>', true)).toBe('invalid');
+  });
+  it('follows Visual block mode: I and A type, and only there', () => {
+    expect(parts('I', 'block')).toBe('complete:I');
+    expect(parts('I', true)).toBe('invalid');
+    const uses = splitCommands(parseKeys('<C-v>3jIdd<Esc>x<C-v>jd'));
+    expect(uses.map((u) => u.parts.join(' '))).toEqual(['<C-v>', 'count j', 'I', 'x', '<C-v>', 'j', 'd']);
+  });
+  it('are blocked where the level does not open them', () => {
+    expect(new CommandGate(['j', '<C-d>']).feed('<C-u>', 'normal')).toEqual({ ok: false, reason: 'notAllowed', command: '<C-u>' });
+    expect(new CommandGate(['j', '<C-d>']).feed('<C-d>', 'insert')).toEqual({ ok: false, reason: 'insertKey' });
   });
 });
 

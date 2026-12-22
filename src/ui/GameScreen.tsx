@@ -82,6 +82,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const [hintsShown, setHintsShown] = useState(0);
   const [focused, setFocused] = useState(true);
 
+  const usesCtrl = useMemo(() => level.allowed.some((a) => a.startsWith('<C-')), [level]);
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
   const startedAt = useRef({ wall: new Date().toISOString(), perf: performance.now() });
   const keysRef = useRef<KeyStroke[]>([]);
@@ -198,7 +199,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         case 'other':
           if (/^F\d+$/.test(c.name)) return block(null, false);
           return block(t.blockedOther(c.name));
+        case 'ctrl':
         case 'key': {
+          // Where no Ctrl command is taught, the browser keeps its shortcuts (Ctrl-R reloads).
+          if (c.kind === 'ctrl' && !usesCtrl) return block(t.modified, false);
           if (finished.current) {
             // Enter skips the short pause before the result.
             if (c.key === '<CR>' && !e.repeat) finishNow.current?.();
@@ -217,7 +221,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             if (r.reason === 'insertKey') return block(t.insertKey);
             return block(t.unknown(c.key));
           }
-          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey();
+          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey(c.key);
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);
@@ -237,7 +241,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         }
       }
     },
-    [gate, level, onRestart, showHint, allowedText],
+    [gate, level, usesCtrl, onRestart, showHint, allowedText],
   );
 
   const onGoalsDone = useCallback(
@@ -430,7 +434,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           )}
         </span>
         <span data-testid="goal-progress">
-          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) : editStatus(level, lines)}
+          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines)}
         </span>
         {streak > 1 && (
           <span className="streak" title={t.streak(streak)} data-testid="streak">

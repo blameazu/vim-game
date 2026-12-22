@@ -30,7 +30,7 @@ export { expect };
 const PLAYWRIGHT_KEY: Record<string, string> = { '<Esc>': 'Escape', '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace' };
 
 export async function pressKeys(page: Page, keys: readonly string[]): Promise<void> {
-  for (const k of keys) await page.keyboard.press(PLAYWRIGHT_KEY[k] ?? k);
+  for (const k of keys) await page.keyboard.press(PLAYWRIGHT_KEY[k] ?? k.replace(/^<C-(.)>$/, 'Control+$1'));
 }
 
 /** Pretend the first `count` levels are finished so later levels are unlocked. */

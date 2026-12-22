@@ -46,6 +46,7 @@ export const en = {
     21: 'Finer moves',
     22: 'Small tools',
     23: 'Do it again',
+    24: 'Ctrl commands',
   } as Record<number, string>,
 
   select: {
@@ -492,7 +493,8 @@ export const en = {
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
     laterGoal: (goal: number, current: number) => `This is target ${goal}. Targets count in order: go to target ${current} first.`,
-    modified: 'Shortcut keys are not used in this game.',
+    modified: 'That Ctrl, Alt or ⌘ shortcut is not used here. Chapter 24 teaches the Ctrl commands of Vim.',
+    onLine: (n: number) => `line ${n}`,
     ime: 'Your keyboard is in another input mode. Switch to English input to play.',
     mouse: 'The mouse does not move the cursor here. Use the keyboard.',
     done: 'Level complete!',
@@ -677,6 +679,12 @@ export const en = {
       'g~': 'switches upper and lower case over a motion, for example `g~w`',
       'g~~': 'switches upper and lower case of the whole line',
       '@:': 'runs your last `:` command again; `@@` repeats it after that',
+      '<C-r>': 'redoes: it brings back a change you undid with `u`',
+      '<C-d>': 'moves half a screen down',
+      '<C-u>': 'moves half a screen up',
+      '<C-a>': 'adds 1 to the number under the cursor or after it; `10<C-a>` adds 10',
+      '<C-x>': 'subtracts 1 from the number under the cursor or after it; `5<C-x>` subtracts 5',
+      '<C-v>': 'selects a rectangle; then `d` deletes it, and `I` or `A` types on every line',
     } as Record<string, string>,
     /** The technique the better path uses and the player did not, with what it does. */
     missed(names: readonly string[]): string {
@@ -724,6 +732,10 @@ export const en = {
       lineStart: '`+` and `-` go to the first letter of the next or previous line, whatever the indent.',
       column: 'A number and `|` goes straight to that column of the line.',
       deleteThenType: '`c` with a motion, `s`, `cc` and `C` delete and start typing at once, so no `i` is needed after.',
+      redo: '`<C-r>` brings back what `u` undid, so nothing has to be typed again.',
+      halfScreen: '`<C-d>` and `<C-u>` move half a screen at a time, many lines in one key.',
+      number: '`<C-a>` and `<C-x>` find the number on the line and do the sum, so you do not type digits.',
+      block: '`<C-v>` selects a rectangle, so one change reaches the same columns on every line.',
     } satisfies Record<WhyCode, string>,
   },
 };

@@ -1,0 +1,230 @@
+import type { Level } from '../core/types';
+import { FIND, JUMP, L, LINE, at, cmd, keys, known, proven } from './helpers';
+
+// ---------- Chapter 24: Ctrl commands ----------
+// Every path here gives the same text and cursor in real Vim 9.1 (docs/decisions.md).
+// Avoid what codemirror-vim does differently: `.` after a block I or A, and I on lines shorter than the block.
+
+const redo0 = ['def total(prices):', '    return sum(prices)'];
+const redo1 = ['def total(prices, tax):', '    return sum(prices)'];
+const redo2 = ['def total(prices, tax):', '    return sum(prices) * (1 + tax)'];
+const redo3 = ['def total(prices, tax):', '    return 0'];
+
+const past0 = ['const TAX_RATE = 0.0825;', 'const total = 40;', 'show(total);'];
+const past1 = ['const total = 40;', 'show(total);'];
+const past2 = ['const total = sum(cart.items);', 'show(total);'];
+
+const log = [
+  'app:',
+  '  name: shop',
+  '  port: 8080',
+  '  debug: false',
+  '',
+  'database:',
+  '  host: db.local',
+  '  user: shop',
+  '  pool: 10',
+  '  timeout: 30',
+  '',
+  'cache:',
+  '  host: cache.local',
+  '  size: 256',
+  '  ttl: 600',
+  '',
+  'mail:',
+  '  host: mail.local',
+  '  from: hello@shop.test',
+  '  retries: 3',
+  '',
+  'jobs:',
+  '  workers: 4',
+  '  queue: default',
+  '',
+  'logs:',
+  '  level: info',
+  '  keep: 14',
+];
+
+const num = ['retry = 3', 'port = 8080', 'timeout = 30'];
+const mail = ['> Hi Ana,', '> the build is green again.', '> Can you try it?', '> Thanks,', '> Bo'];
+const comment = ['function start() {', '  connect();', '  migrate();', '  seed();', '  listen();', '}'];
+const comma = ['const colors = [', '  "red"', '  "yellow"', '  "green"', '  "blue"', '  "violet"', '];'];
+const challenge = ['VERSION = 9', '', '# start_db()', '# start_web()', '# start_jobs()', '# start_mail()', '', 'TIMEOUT = 30'];
+
+export const CH24: Level[] = [
+  {
+    kind: 'edit',
+    id: 'ctrl-redo',
+    version: 1,
+    chapter: 24,
+    title: L('Too many undos'),
+    intro: [
+      L('Someone pressed `u` too many times. Hold Ctrl and press `r` to redo: it brings back one undone change at a time.'),
+      L('Vim writes this key as `<C-r>`. It counts as one key. If you go too far, `u` takes one step back.'),
+      L('Ctrl keys go to Vim only while you are in the editor. Anywhere else on the page, your browser still uses them.'),
+    ],
+    newCommands: [cmd('<C-r>', 'redo: bring back an undone change')],
+    text: redo0,
+    start: { line: 0, ch: 0 },
+    target: redo2,
+    history: { undo: [], redo: [redo1, redo2, redo3] },
+    allowed: [...LINE, 'i', 'a', 'x', 'u', '<C-r>'],
+    recommended: { keys: keys('<C-r><C-r>'), reason: L('The work is not lost, only undone. Each Ctrl-r brings back one change.') },
+    best: known('<C-r><C-r>'),
+    hints: [L('Two changes were undone that you want back. The third one was a mistake.'), L('`<C-r>` twice.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-redo-fetch',
+    version: 1,
+    chapter: 24,
+    title: L('A line from the past'),
+    intro: [
+      L('The TAX_RATE line was deleted, and then total was improved. You want the old line back and the new total too.'),
+      L('Copying does not count as a change. So go back with `u`, copy the line, come forward again with `<C-r>` and paste.'),
+    ],
+    newCommands: [],
+    text: past2,
+    start: { line: 0, ch: 0 },
+    target: ['const TAX_RATE = 0.0825;', 'const total = sum(cart.items);', 'show(total);'],
+    history: { undo: [past0, past1], redo: [] },
+    allowed: [...LINE, 'i', 'a', 'O', 'x', 'u', 'yy', 'Y', 'p', 'P', '<C-r>'],
+    recommended: { keys: keys('uuY<C-r><C-r>P'), reason: L('Undo is a way to visit older text. What you copy there comes back with you.') },
+    best: known('uuY<C-r><C-r>P'),
+    hints: [L('Two undos ago, the line was still there.'), L('`uu`, `Y`, `<C-r>` twice, then `P`.')],
+  },
+  {
+    kind: 'move',
+    id: 'ctrl-half-screen',
+    version: 1,
+    chapter: 24,
+    title: L('Half a screen at a time'),
+    intro: [
+      L('This file is longer than the window. `<C-d>` goes down half a screen and `<C-u>` goes up half a screen.'),
+      L('Here half a screen is 6 lines. You land on the first letter of the line.'),
+    ],
+    newCommands: [cmd('<C-d>', 'half a screen down'), cmd('<C-u>', 'half a screen up')],
+    text: log,
+    start: { line: 0, ch: 0 },
+    goals: [at(log, 12, 'host'), at(log, 25, 'logs'), at(log, 19, 'retries')],
+    allowed: [...LINE, '<C-d>', '<C-u>'],
+    scroll: true,
+    recommended: { keys: keys('<C-d><C-d><C-d><C-d>j<C-u>'), reason: L('Read a long file in half screens: big steps, and you still see where you came from.') },
+    best: proven('<C-d><C-d>j<C-d><C-d><C-u>'),
+    hints: [L('The targets are on lines 13, 26 and 20.'), L('`<C-d>` four times and `j`. Then `<C-u>`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-number',
+    version: 1,
+    chapter: 24,
+    title: L('Change a number'),
+    intro: [
+      L('`<C-a>` adds 1 to the number under the cursor, or to the next number on the line. `<C-x>` subtracts 1.'),
+      L('With a number first, it adds that much: `10<C-a>` adds 10.'),
+    ],
+    newCommands: [cmd('<C-a>', 'add to a number'), cmd('<C-x>', 'subtract from a number')],
+    text: num,
+    start: { line: 0, ch: 0 },
+    target: ['retry = 4', 'port = 8090', 'timeout = 29'],
+    allowed: [...FIND, 'count', 'i', 'a', 'x', 'r', 's', 'c', 'u', '<C-a>', '<C-x>'],
+    recommended: { keys: keys('<C-a>j10<C-a>j<C-x>'), reason: L('Ctrl-a and Ctrl-x find the number themselves, so you never move to the digits or type them.') },
+    best: known('<C-a>j10<C-a>j<C-x>'),
+    hints: [L('One more, ten more, one less.'), L('`<C-a>`, then `j` and `10<C-a>`, then `j` and `<C-x>`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-number-list',
+    version: 1,
+    chapter: 24,
+    title: L('Count up by itself'),
+    intro: [
+      L('A macro can count. Record one step: copy the line, paste it, and add 1 with `<C-a>`.'),
+      L('Every time the macro plays, the next line gets the next number.'),
+    ],
+    newCommands: [],
+    text: ['## Step 1'],
+    start: { line: 0, ch: 0 },
+    target: ['## Step 1', '## Step 2', '## Step 3', '## Step 4', '## Step 5', '## Step 6'],
+    allowed: [...LINE, 'count', 'i', 'a', 'x', 'r', 'u', 'yy', 'Y', 'p', 'P', 'q', '@', '@@', '<C-a>', '<C-x>'],
+    recommended: { keys: keys('qaYp<C-a>q4@a'), reason: L('The macro makes one new line with the next number. 4@a makes the other four.') },
+    best: known('qaYp<C-a>q4@a'),
+    hints: [L('Record how to make Step 2 from Step 1. Then play it four times.'), L('`qa`, `Yp`, `<C-a>`, `q`. Then `4@a`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-block',
+    version: 1,
+    chapter: 24,
+    title: L('Select a block'),
+    intro: [
+      L('`<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
+      L('Move down to add lines and right to add columns. Then `d` deletes only the rectangle.'),
+    ],
+    newCommands: [cmd('<C-v>', 'select a block of columns')],
+    text: mail,
+    start: { line: 0, ch: 0 },
+    target: ['Hi Ana,', 'the build is green again.', 'Can you try it?', 'Thanks,', 'Bo'],
+    allowed: [...LINE, 'count', 'i', 'x', 'd', 'u', '.', '<C-v>'],
+    recommended: { keys: keys('<C-v>4jld'), reason: L('The quote marks form a rectangle, 5 lines high and 2 wide. One selection takes them all.') },
+    best: known('<C-v>4jld'),
+    hints: [L('The first two columns of all five lines should go.'), L('`<C-v>`, `4j`, `l`, then `d`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-block-insert',
+    version: 1,
+    chapter: 24,
+    title: L('Type on many lines'),
+    intro: [
+      L('In a block, `I` types in front of it on every line. This is how many people comment out code.'),
+      L('Here all lines change while you type. In Vim itself you see only the first line change, and the others follow when you press Esc.'),
+    ],
+    newCommands: [],
+    text: comment,
+    start: at(comment, 1, 'connect'),
+    target: ['function start() {', '  // connect();', '  // migrate();', '  // seed();', '  // listen();', '}'],
+    allowed: [...LINE, 'count', 'i', 'a', 'I', 'x', 'u', '.', '<C-v>'],
+    recommended: { keys: keys('<C-v>3jI//<Space><Esc>'), reason: L('One column, four lines high, and the text is typed once.') },
+    best: known('<C-v>3jI//<Space><Esc>'),
+    hints: [L('All four calls get the same start.'), L('`<C-v>`, `3j` and `I`. Type the two slashes and a space, then Esc.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-block-append',
+    version: 1,
+    chapter: 24,
+    title: L('Every line end'),
+    intro: [
+      L('The lines have different lengths, so their ends are no rectangle. `$` in a block stretches it to the end of every line.'),
+      L('Then `A` types after the end of each line.'),
+    ],
+    newCommands: [],
+    text: comma,
+    start: at(comma, 1, '"'),
+    target: ['const colors = [', '  "red",', '  "yellow",', '  "green",', '  "blue",', '  "violet",', '];'],
+    allowed: [...LINE, 'count', 'i', 'a', 'A', 'x', 'u', '.', '<C-v>'],
+    recommended: { keys: keys('<C-v>4j$A,<Esc>'), reason: L('$ makes the block follow every line end, so one A adds all five commas.') },
+    best: known('<C-v>4j$A,<Esc>'),
+    hints: [L('Five lines need a comma at the end.'), L('`<C-v>`, `4j`, `$`, `A`. Type the comma, then Esc.')],
+  },
+  {
+    kind: 'edit',
+    id: 'ctrl-challenge',
+    version: 1,
+    chapter: 24,
+    title: L('Challenge: ready to release'),
+    intro: [L('No new commands. Raise the version to 10, turn the four start calls back on, and set the timeout to 25.')],
+    newCommands: [],
+    text: challenge,
+    start: { line: 0, ch: 0 },
+    target: ['VERSION = 10', '', 'start_db()', 'start_web()', 'start_jobs()', 'start_mail()', '', 'TIMEOUT = 25'],
+    allowed: [...JUMP, 'i', 'a', 'x', 'r', 's', 'c', 'd', 'u', '.', '<C-r>', '<C-d>', '<C-u>', '<C-a>', '<C-x>', '<C-v>'],
+    recommended: {
+      keys: keys('<C-a>}j<C-v>3jld}j5<C-x>'),
+      reason: L('Ctrl-a and Ctrl-x do the sums, one block removes the comment signs, and } jumps between the parts.'),
+    },
+    best: known('<C-a>}j<C-v>3jld}j5<C-x>'),
+    hints: [L('A number, a block and a number. Empty lines separate them.'), L('`<C-a>`. Then `}j` and `<C-v>3jld`. Then `}j` and `5<C-x>`.')],
+  },
+];

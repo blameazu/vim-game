@@ -63,6 +63,8 @@ export const EMBLEMS: Record<number, readonly string[]> = {
   22: ['.tt...tt.', '.tt...tt.', '.ttttttt.', '..ttttt..', '....w....', '....w....', '....w....', '....w....', '...www...'],
   // Do it again: a circular arrow.
   23: ['.........', '..aaaa.a.', '.a....aa.', 'a....aaa.', 'a........', 'a.......a', '.a.....a.', '..aaaaa..', '.........'],
+  // Ctrl commands: a key cap.
+  24: ['.........', '.ttttttt.', 'td.....dt', 't..aaa..t', 't.a.....t', 't..aaa..t', 'td.....dt', 'ttttttttt', '.ddddddd.'],
 };
 
 export const EMBLEM_SIZE = 9;

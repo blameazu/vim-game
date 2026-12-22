@@ -460,6 +460,9 @@ describe('explainKeys skips typed text (stage 31)', () => {
     expect(explainKeys(parseKeys('/fi<CR>'))).toBe('search');
     expect(explainKeys(parseKeys('3j'))).toBe('count');
     expect(explainKeys(parseKeys('f;;'))).toBe('repeatFind');
+  });
+});
+
 // The advice must hold when typed: each case here once named keys that did something else.
 describe('repeated keys are counted as whole commands', () => {
   it('does not count the j that belongs to 3j, or the l that belongs to fl', () => {

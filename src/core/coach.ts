@@ -378,6 +378,7 @@ function visualOps(input: CoachInput): Candidate[] {
       if (n > 9) continue;
       const cmd: MotionCommand = { motion: motion as MotionName, ...(n > 1 ? { count: n } : {}), ...(char ? { char } : {}) };
       const end = applyMotion(text, initialCursor(start), cmd);
+      if (samePos(end, start)) continue; // the motion found nothing, and d with it would delete nothing
       // The editor may report a forward Visual head one past the last selected character.
       if (end.line !== head.line || (head.ch !== end.ch && head.ch !== end.ch + 1)) continue;
       // Where the text shows the result (d, x, c), it must be exactly that range deleted.

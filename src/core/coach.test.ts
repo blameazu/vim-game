@@ -395,6 +395,11 @@ describe('coach habits from stage 27', () => {
     expect(en.coach.tip(r.tip)).toContain('`d2j` does the same in 3 keys');
   });
 
+  it('says nothing for a selection with a letter that is not in the line', () => {
+    const r = runFrames('vfzd', [['normal', 0, 0], ['visual', 0, 0], ['visual', 0, 0], ['visual', 0, 0], ['normal', 0, 0, ['ne two three', 'b', 'c', 'd', 'e']]]);
+    expect(r.tip).not.toMatchObject({ habit: 'visualOp' });
+  });
+
   it('suggests dG for a selection to the last line', () => {
     const r = runFrames('VjjjjD', [['normal', 0, 0], ['visual line', 0, 0], ['visual line', 1, 0], ['visual line', 2, 0], ['visual line', 3, 0], ['visual line', 4, 0], ['normal', 0, 0, ['']]]);
     expect(r.tip).toMatchObject({ habit: 'visualOp', suggestion: ['d', 'G'] });

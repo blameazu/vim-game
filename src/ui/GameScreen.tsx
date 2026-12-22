@@ -90,7 +90,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   /** Opens the result now; set while the finish is being shown. */
   const finishNow = useRef<(() => void) | null>(null);
   /** The finish that is waiting for the result screen (see FINISH_DELAY_MS). */
-  const waiting = useRef<{ timer: number; record: PlayRecord } | null>(null);
+  const finishing = useRef<{ timer: number; record: PlayRecord } | null>(null);
   const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
@@ -117,12 +117,12 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     const record = makeRecord(true);
     sfx.clear(record.stars);
     const open = () => {
-      if (waiting.current?.record !== record) return;
-      window.clearTimeout(waiting.current.timer);
-      waiting.current = null;
+      if (finishing.current?.record !== record) return;
+      window.clearTimeout(finishing.current.timer);
+      finishing.current = null;
       onComplete(record);
     };
-    waiting.current = { timer: window.setTimeout(open, FINISH_DELAY_MS), record };
+    finishing.current = { timer: window.setTimeout(open, FINISH_DELAY_MS), record };
     finishNow.current = open;
   }, [goalTotal, makeRecord, onComplete]);
 
@@ -132,10 +132,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   abandonRef.current = onAbandon;
   useEffect(
     () => () => {
-      if (waiting.current) {
-        window.clearTimeout(waiting.current.timer);
-        abandonRef.current(waiting.current.record);
-        waiting.current = null;
+      if (finishing.current) {
+        window.clearTimeout(finishing.current.timer);
+        abandonRef.current(finishing.current.record);
+        finishing.current = null;
       } else if (!finished.current && keysRef.current.length > 0 && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
     },
     [makeRecord, level],

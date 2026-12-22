@@ -207,7 +207,8 @@ export const en = {
     gained: (xp: number) => `+${xp} XP`,
     noXp: 'No new XP this time: you already earned it here. Try for more stars, or play something new.',
     rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
-    masteryUp: (cmd: string, level: number) => `${k(cmd)} reached mastery ${level}.`,
+    masteryUp: (cmd: string, level: number) => `${k(cmd)} reached mastery ${level} of 5.`,
+    masteryWhy: 'Mastery grows each time you use a command without extra keys, like the recommended path.',
   },
 
   achievements: {

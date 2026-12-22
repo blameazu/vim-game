@@ -295,7 +295,7 @@ export const CH20: EditLevel[] = [
     title: L('The same keys on every line'),
     intro: [
       L('`:%norm A;` runs the Normal-mode keys `A;` on every line (`%` means the whole file).'),
-      L('Anything you can type in Normal mode works after norm.'),
+      L('Anything you can type in Normal mode works after `norm`.'),
     ],
     newCommands: [cmd(':norm', 'run Normal-mode keys on lines: :%norm A;')],
     text: en1,

@@ -16,7 +16,7 @@ export const STAGE1_LEVELS: Level[] = [
     title: { en: 'Four directions' },
     intro: [
       { en: 'In Vim, your fingers stay on the home row.' },
-      { en: 'h j k l move the cursor one step at a time.' },
+      { en: '`h` `j` `k` `l` move the cursor one step at a time.' },
       { en: 'Land on each target in order: 1, 2, 3.' },
     ],
     newCommands: [
@@ -48,8 +48,8 @@ export const STAGE1_LEVELS: Level[] = [
     title: { en: 'Jump by words' },
     intro: [
       { en: 'Moving one letter at a time is slow.' },
-      { en: 'w jumps forward to the start of the next word.' },
-      { en: 'b jumps back to the start of a word.' },
+      { en: '`w` jumps forward to the start of the next word.' },
+      { en: '`b` jumps back to the start of a word.' },
     ],
     newCommands: [
       { keys: 'w', description: { en: 'next word' } },
@@ -78,7 +78,7 @@ export const STAGE1_LEVELS: Level[] = [
     title: { en: 'Word ends' },
     intro: [
       { en: 'Sometimes you need the last letter of a word.' },
-      { en: 'e jumps to the end of the word.' },
+      { en: '`e` jumps to the end of the word.' },
       { en: 'Press it again to reach the end of the next word.' },
     ],
     newCommands: [{ keys: 'e', description: { en: 'end of word' } }],
@@ -104,8 +104,8 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Line edges' },
     intro: [
-      { en: '$ jumps to the end of the line. 0 (zero) jumps to the start.' },
-      { en: 'After $, j and k keep you at the end of each line.' },
+      { en: '`$` jumps to the end of the line. `0` (zero) jumps to the start.' },
+      { en: 'After `$`, `j` and `k` keep you at the end of each line.' },
     ],
     newCommands: [
       { keys: '0', description: { en: 'start of line' } },

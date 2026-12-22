@@ -205,7 +205,8 @@ export const zhTW: Strings = {
     gained: (xp: number) => `+${xp} XP`,
     noXp: '這次沒有新的 XP：這裡的 XP 已經拿過了。試著拿更多星星，或玩新的關卡。',
     rankUp: (rank: number, belt: string | null) => `升級了！你現在是等級 ${rank}${belt ? `，升上${belt}` : ''}。`,
-    masteryUp: (cmd: string, level: number) => `${k(cmd)} 的熟練度到 ${level} 了。`,
+    masteryUp: (cmd: string, level: number) => `${k(cmd)} 的熟練度到 ${level}/5 了。`,
+    masteryWhy: '像推薦解那樣用到指令、沒有多按，熟練度就會成長。',
   },
 
   achievements: {

@@ -125,14 +125,21 @@ const MOTION_NAMES: readonly MotionName[] = [
 
 /** Explain a key sequence by its most useful command. */
 export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], offset = 0, prevKey?: Key): WhyCode {
+  // Text typed in Insert mode or after : is not a command (`:s/a/b/` is no search,
+  // `i3000` no count). A whole : command counts as one ":".
+  const normal: Key[] = [];
+  for (const use of splitCommands(keys)) {
+    if (use.parts.some((p) => p.startsWith(':'))) normal.push(':');
+    else normal.push(...keys.slice(use.from, use.to));
+  }
   // The letter after f, F, t, T or r is an argument, not a command (f, finds a comma).
   const commands: Key[] = [];
-  for (let i = 0; i < keys.length; i++) {
-    commands.push(keys[i]!);
-    if (['f', 'F', 't', 'T', 'r'].includes(keys[i]!)) i++;
+  for (let i = 0; i < normal.length; i++) {
+    commands.push(normal[i]!);
+    if (['f', 'F', 't', 'T', 'r'].includes(normal[i]!)) i++;
   }
   const has = (k: Key) => commands.includes(k);
-  const joined = keys.join('');
+  const joined = normal.join('');
   if (has('.')) return 'dot';
   if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
   if (has('c')) return 'changeOp';
@@ -147,7 +154,7 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has('t') || has('T')) return 'till';
   if (has('|')) return 'column';
   if (/g[eE]/.test(joined)) return 'ge';
-  if (keys.some((k) => /^[1-9]$/.test(k))) return 'count';
+  if (commands.some((k) => /^[1-9]$/.test(k))) return 'count';
   const jk = keys.findIndex((k) => k === 'j' || k === 'k');
   if (jk !== -1 && (keys.slice(0, jk).includes('$') || (jk === 0 && prevKey === '$'))) return 'sticky';
   // Only j and k, crossing a short line: Vim keeps the column, so no h or l is needed.
@@ -558,10 +565,13 @@ function editLineCandidate(input: CoachInput): Candidate | null {
   const playerKeys = keysOf(player, ps);
   const betterKeys = keysOf(better, rs);
   const missed = missedCommands(player.keys, betterKeys);
+  // The player already used every command of the better keys on this line: the
+  // waste is the route (a detour), not a command they lack.
+  const why = missedCommands(playerKeys, betterKeys).length === 0 ? 'direct' : explainKeys(betterKeys);
   return {
     saving: best.diff,
     report: {
-      tip: { kind: 'editLine', line: best.line + 1, playerKeys, betterKeys, why: explainKeys(betterKeys), missed },
+      tip: { kind: 'editLine', line: best.line + 1, playerKeys, betterKeys, why, missed },
       playerRange: { from: ps[0]!.from, to: ps.at(-1)!.to },
       betterRange: { from: rs[0]!.from, to: rs.at(-1)!.to },
     },

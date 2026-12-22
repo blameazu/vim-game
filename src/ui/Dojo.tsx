@@ -108,7 +108,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
           {AREAS.map((area) => (
             <section key={area.id} className="area" aria-labelledby={`area-${area.id}`} data-testid={`area-${area.id}`}>
               <h3 id={`area-${area.id}`} className="area-title">
-                {t.areas[area.id]} <span className="dim small">{t.areaDone(Math.round(areaProgress(save, area) * 100))}</span>
+                {t.areas[area.id]} <span className="dim small">{t.areaDone(areaPercent(areaProgress(save, area)))}</span>
               </h3>
               <ul className="skill-list">
                 {area.commands.map((c) => {
@@ -197,6 +197,11 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
   );
 }
 
+/** A whole percent, at least 1 once anything is mastered, so a first step does not read as 0%. */
+function areaPercent(p: number): number {
+  return p > 0 ? Math.max(1, Math.round(p * 100)) : 0;
+}
+
 /** What this play gave: XP, a new rank or belt, and commands whose mastery went up. */
 export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
   const r = rankOf(xpOf(save, LEVELS, TASKS).total);
@@ -249,6 +254,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
             <CodeText text={t.masteryUp(m.command, m.level)} />
           </p>
         ))}
+        {change.mastery.length > 0 && <p className="dim small">{t.masteryWhy}</p>}
       </div>
     </section>
   );

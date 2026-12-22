@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coach, editPieces, segmentByGoal, type CoachInput } from './coach';
+import { coach, editPieces, explainKeys, segmentByGoal, type CoachInput } from './coach';
 import { parseKeys } from './keys';
 import { simulate, type Frame } from './motions';
 import { learnedCommands } from './progress';
@@ -397,5 +397,16 @@ describe('coach habits from stage 27', () => {
     expect(visual.tip).not.toMatchObject({ habit: 'undone' });
     const other = runFrames('xu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, ['x']]]);
     expect(other.tip).not.toMatchObject({ habit: 'undone' });
+  });
+});
+
+describe('explainKeys skips typed text (stage 31)', () => {
+  it('does not read a : command or Insert-mode text as commands', () => {
+    expect(explainKeys(parseKeys(':s/True/False/<CR>'))).not.toBe('search');
+    expect(explainKeys(parseKeys('A;<Esc>'))).not.toBe('repeatFind');
+    expect(explainKeys(parseKeys('i3000<Esc>'))).not.toBe('count');
+    expect(explainKeys(parseKeys('/fi<CR>'))).toBe('search');
+    expect(explainKeys(parseKeys('3j'))).toBe('count');
+    expect(explainKeys(parseKeys('f;;'))).toBe('repeatFind');
   });
 });

@@ -15,7 +15,7 @@ export const CH0: Level[] = [
     title: L('Type some text'),
     intro: [
       L('Vim starts in Normal mode. Keys are commands there, not letters.'),
-      L('Press i to enter Insert mode. Now you can type.'),
+      L('Press `i` to enter Insert mode. Now you can type.'),
       L('Press Esc to go back to Normal mode. The level ends in Normal mode.'),
     ],
     newCommands: [cmd('i', 'insert before the cursor'), cmd('<Esc>', 'back to Normal mode')],
@@ -33,7 +33,7 @@ export const CH0: Level[] = [
     version: 1,
     chapter: 0,
     title: L('Delete a letter'),
-    intro: [L('In Normal mode, x deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.'), L('Deleted too much? Restart (F2) brings the text back.')],
+    intro: [L('In Normal mode, `x` deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.'), L('Deleted too much? Restart (F2) brings the text back.')],
     newCommands: [cmd('x', 'delete the letter under the cursor')],
     text: t2,
     start: at(t2, 0, '!', 1),
@@ -51,7 +51,7 @@ export const CH0: Level[] = [
     title: L('Undo a mistake'),
     intro: [
       L('Oops! Someone deleted most of this line.'),
-      L('u undoes the last change. It is your safety net in Vim.'),
+      L('`u` undoes the last change. It is your safety net in Vim.'),
     ],
     newCommands: [cmd('u', 'undo')],
     text: ['Keep'],
@@ -70,8 +70,8 @@ export const CH0: Level[] = [
     chapter: 0,
     title: L('Save and quit'),
     intro: [
-      L('To save and close a file, type :wq in Normal mode and press Enter.'),
-      L('The : opens a command line at the bottom. w means write, q means quit.'),
+      L('To save and close a file, type `:wq` in Normal mode and press Enter.'),
+      L('The `:` opens a command line at the bottom. `w` means write, `q` means quit.'),
       L('Fix the text first, then save.'),
     ],
     newCommands: [cmd(':wq', 'save and quit (press Enter after it)')],

@@ -168,3 +168,13 @@ test('a click does not close the prompt', async ({ page }) => {
   await pressKeys(page, parseKeys('er<CR>'));
   expect(await cursor(page)).toBe('2:8');
 });
+
+test('a Mac keyboard that needs Option for } can use it', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
+  await open(page, 'jump-challenge');
+  await page.evaluate(() =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: '}', altKey: true, bubbles: true, cancelable: true })),
+  );
+  await expect(page.getByTestId('key-count')).toHaveText('1');
+  expect(await cursor(page)).toBe('4:0');
+});

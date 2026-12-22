@@ -39,12 +39,16 @@ export interface KeyEventLike {
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'OS']);
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+
 /** Classify a keyboard event for the game. Pure: works on plain objects in tests. */
-export function classifyKeyEvent(e: KeyEventLike): KeyEventClass {
+export function classifyKeyEvent(e: KeyEventLike, mac = IS_MAC): KeyEventClass {
   if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return { kind: 'ime' };
   if (MODIFIER_KEYS.has(e.key)) return { kind: 'ignore' };
   if (e.key === 'F2') return { kind: 'restart' };
-  if (e.ctrlKey || e.metaKey || e.altKey) return { kind: 'modified' };
+  // On a Mac many keyboards need Option for symbols such as { [ | @ (codemirror-vim reads them the same way).
+  const optionSymbol = mac && !!e.altKey && !e.ctrlKey && !e.metaKey && /^[!-/:-@[-`{-~]$/.test(e.key);
+  if ((e.ctrlKey || e.metaKey || e.altKey) && !optionSymbol) return { kind: 'modified' };
   if (e.key.startsWith('Arrow')) return { kind: 'arrow' };
   if (e.key === 'Escape') return { kind: 'key', key: '<Esc>' };
   if (e.key === 'Enter') return { kind: 'key', key: '<CR>' };

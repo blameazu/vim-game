@@ -27,6 +27,13 @@ describe('classifyKeyEvent', () => {
     expect(classifyKeyEvent({ key: 'F4' }).kind).toBe('hint');
     expect(classifyKeyEvent({ key: 'Backspace' })).toEqual({ kind: 'key', key: '<BS>' });
   });
+  it('takes symbols typed with Option on a Mac, but not Option with a letter', () => {
+    expect(classifyKeyEvent({ key: '{', altKey: true }, true)).toEqual({ kind: 'key', key: '{' });
+    expect(classifyKeyEvent({ key: '@', altKey: true }, true)).toEqual({ kind: 'key', key: '@' });
+    expect(classifyKeyEvent({ key: 'ƒ', altKey: true }, true).kind).toBe('modified');
+    expect(classifyKeyEvent({ key: '[', altKey: true, metaKey: true }, true).kind).toBe('modified');
+    expect(classifyKeyEvent({ key: '[', altKey: true }, false).kind).toBe('modified');
+  });
   it('keeps shifted characters', () => {
     expect(classifyKeyEvent({ key: '$' })).toEqual({ kind: 'key', key: '$' });
   });

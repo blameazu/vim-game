@@ -132,3 +132,16 @@ test('keys go to the end of the : line, after a click in it or select all', asyn
   await pressKeys(page, ['c']);
   await expect(input).toHaveValue('s/abc');
 });
+
+test('a click beside the editor does not close the : line without a key', async ({ page }) => {
+  await unlockLevels(page, upTo(exLevel.id));
+  await openLevel(page, exLevel.id);
+  await pressKeys(page, [':', 's']);
+  await page.locator('#mission-h').click();
+  await page.waitForTimeout(100);
+  await expect(page.getByTestId('mode')).toHaveText('-- COMMAND --');
+  await expect(page.locator('.cm-vim-panel input')).toBeFocused();
+  await pressKeys(page, ['<Esc>']);
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+  await expect(page.locator('.cm-content')).toBeFocused();
+});

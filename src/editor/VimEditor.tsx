@@ -295,6 +295,12 @@ export function VimEditor(props: VimEditorProps) {
     };
     // Focus counts if it is anywhere in the editor, including the : and / prompt.
     const onFocus = () => window.setTimeout(() => cb.current.onFocusChange(host.contains(document.activeElement)));
+    // Vim closes the : or / line when it loses focus. A click elsewhere is not a key, so the line stays.
+    const onPromptBlur = (e: FocusEvent) => {
+      const input = promptInput(e);
+      if (input) queueMicrotask(() => input.isConnected && document.hasFocus() && eng.mode() === 'prompt' && input.focus());
+    };
+    host.addEventListener('focusout', onPromptBlur);
     host.addEventListener('focusin', onFocus);
     host.addEventListener('focusout', onFocus);
     host.addEventListener('keydown', onKeyDown, true);
@@ -306,6 +312,7 @@ export function VimEditor(props: VimEditorProps) {
     cb.current.onFocusChange(true);
 
     return () => {
+      host.removeEventListener('focusout', onPromptBlur);
       host.removeEventListener('focusin', onFocus);
       host.removeEventListener('focusout', onFocus);
       host.removeEventListener('keydown', onKeyDown, true);

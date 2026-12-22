@@ -46,7 +46,7 @@ function modeFrom(search: string): PlayMode | undefined {
   const q = new URLSearchParams(search);
   const daily = q.get('daily');
   const tier = q.get('tier');
-  if (daily && (tier === 'beginner' || tier === 'advanced')) return { kind: 'daily', date: daily, tier };
+  if (daily && isDate(daily) && (tier === 'beginner' || tier === 'advanced')) return { kind: 'daily', date: daily, tier };
   const review = q.get('review');
   if (review) return { kind: 'review', command: review };
   if (q.has('task')) return { kind: 'task' };
@@ -58,6 +58,11 @@ function modeFrom(search: string): PlayMode | undefined {
 const SANDBOX = /^sandbox-(\d+)$/;
 const GOLF = /^golf-(\d{4}-\d{2}-\d{2})$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A date that exists (not 2026-02-31). */
+function isDate(s: string): boolean {
+  const time = DATE.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === s;
+}
 
 /** The address of a screen, relative to the base (no leading slash). */
 export function pathOf(s: Screen): string {
@@ -88,7 +93,12 @@ export function pathOf(s: Screen): string {
  * (the play is in the page's history entry), so without it the level opens again.
  */
 export function screenOf(path: string, search: string): Screen {
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return { name: 'select' }; // a broken % code, from a link cut off or typed wrong
+  }
   const [head, id, tail] = parts;
   if (!head) return { name: 'select' };
   if (MOVED[head] && parts.length === 1) return MOVED[head]!;

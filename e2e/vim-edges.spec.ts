@@ -140,3 +140,31 @@ test('@@ before any macro does nothing, and di< outside < > throws no error', as
   await pressKeys(page, parseKeys('di<'));
   await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
 });
+
+test('text gets into the prompt only through counted keys', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, 'search');
+  const prompt = page.locator('.cm-vim-panel input');
+  await page.evaluate(() => navigator.clipboard.writeText('render'));
+  await pressKeys(page, parseKeys('/u'));
+  await page.keyboard.press('Control+v');
+  await expect(prompt).toHaveValue('u');
+  // What an input method commits arrives without a key.
+  await page.keyboard.insertText('ser');
+  await expect(prompt).toHaveValue('u');
+  await page.keyboard.press('Control+a');
+  await pressKeys(page, parseKeys('sr<BS>e'));
+  await expect(prompt).toHaveValue('use');
+  await expect(page.getByTestId('key-count')).toHaveText('6');
+});
+
+test('a click does not close the prompt', async ({ page }) => {
+  await open(page, 'search');
+  const prompt = page.locator('.cm-vim-panel input');
+  await pressKeys(page, parseKeys('/us'));
+  await page.locator('.mission').click();
+  await page.locator('.cm-content').click();
+  await expect(prompt).toBeFocused();
+  await pressKeys(page, parseKeys('er<CR>'));
+  expect(await cursor(page)).toBe('2:8');
+});

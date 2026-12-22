@@ -254,7 +254,9 @@ export function VimEditor(props: VimEditorProps) {
       if ((e.target as HTMLElement).closest('.cm-vim-panel')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!eng.view.hasFocus) eng.view.focus();
+      const prompt = host.querySelector<HTMLInputElement>('.cm-vim-panel input');
+      if (prompt) prompt.focus();
+      else if (!eng.view.hasFocus) eng.view.focus();
       else cb.current.onMouse();
     };
     const onComposition = (e: Event) => {

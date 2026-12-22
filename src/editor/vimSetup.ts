@@ -78,6 +78,16 @@ export function patchVim(): void {
     return paragraphMotion(cm, head, motionArgs, Pos);
   });
 
+  // gg and G. With a count past the end (99G) codemirror-vim lands in column 0 of the last line;
+  // Vim goes to its first letter, as G does.
+  V.defineMotion('moveToLineOrEdgeOfDocument', (cm: any, _head: any, motionArgs: any) => {
+    const n = motionArgs.repeatIsExplicit ? motionArgs.repeat - 1 : motionArgs.forward ? cm.lastLine() : cm.firstLine();
+    const line = Math.min(Math.max(n, cm.firstLine()), cm.lastLine());
+    const text: string = cm.getLine(line);
+    const first = text.search(/\S/);
+    return new Pos(line, first === -1 ? text.length : first);
+  });
+
   V.defineOperator('delete', (cm: any, args: any, ranges: any[]) => {
     const vim = cm.state.vim;
     let text: string;

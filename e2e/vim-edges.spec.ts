@@ -53,3 +53,11 @@ test('brackets in / and :s patterns are plain text, as in Vim', async ({ page })
   await pressKeys(page, parseKeys(':g/debug(/d<CR>'));
   await expect(page.locator('.cm-line')).toHaveCount(6);
 });
+
+test('G and gg with a count past the last line go to its first letter', async ({ page }) => {
+  await open(page, 'jump-challenge');
+  await pressKeys(page, parseKeys('28G'));
+  expect(await cursor(page)).toBe('12:8');
+  await pressKeys(page, parseKeys('gg99gg'));
+  expect(await cursor(page)).toBe('12:8');
+});

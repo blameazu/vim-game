@@ -555,13 +555,35 @@ function deleteThenType(input: CoachInput): Candidate[] {
 const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort']);
 
 export interface EditPiece extends KeyRange {
-  /** Line of the cursor when the change starts (0-based). */
+  /** Line of the cursor when the change starts (0-based, as numbered in the starting text). -1 on an added line. */
   line: number;
+}
+
+/**
+ * For each frame, which line of the starting text each line is (-1 for an added one). Once a path deletes or
+ * adds a line, the numbers below shift, and two paths that do so at different times cannot be compared by them.
+ */
+function startingLines(frames: readonly Frame[]): number[][] {
+  let ids = frames[0]?.text.map((_, i) => i) ?? [];
+  return frames.map((f, i) => {
+    const a = frames[i - 1]?.text ?? f.text;
+    const b = f.text;
+    if (a.length === b.length) return ids;
+    let top = 0;
+    while (top < a.length && top < b.length && a[top] === b[top]) top++;
+    let end = 0;
+    while (end < a.length - top && end < b.length - top && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+    const kept = ids.slice(top, a.length - end);
+    const middle = Array.from({ length: b.length - end - top }, (_, k) => kept[k] ?? -1);
+    ids = [...ids.slice(0, top), ...middle, ...ids.slice(a.length - end)];
+    return ids;
+  });
 }
 
 /** Cut an edit path into pieces that each end with one change: the moves to get there and the change itself. */
 export function editPieces(keys: readonly Key[], frames: readonly Frame[]): EditPiece[] {
   const out: EditPiece[] = [];
+  const lines = startingLines(frames);
   let start = 0;
   for (const use of splitCommands(keys)) {
     if (!use.parts.some((p) => PIECE_ENDS.has(p))) continue;
@@ -571,7 +593,7 @@ export function editPieces(keys: readonly Key[], frames: readonly Frame[]): Edit
       to = esc < 0 ? keys.length : esc + 1;
     }
     if (to <= start) continue;
-    out.push({ line: frames[use.from]?.cursor.line ?? 0, from: start, to });
+    out.push({ line: lines[use.from]?.[frames[use.from]!.cursor.line] ?? 0, from: start, to });
     start = to;
   }
   return out;
@@ -583,7 +605,7 @@ function editLineCandidate(input: CoachInput): Candidate | null {
   if (level.kind !== 'edit') return null;
   const byLine = (path: PathData) => {
     const m = new Map<number, EditPiece[]>();
-    for (const p of editPieces(path.keys, path.frames)) m.set(p.line, [...(m.get(p.line) ?? []), p]);
+    for (const p of editPieces(path.keys, path.frames)) if (p.line >= 0) m.set(p.line, [...(m.get(p.line) ?? []), p]);
     return m;
   };
   const mine = byLine(player);

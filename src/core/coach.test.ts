@@ -341,6 +341,16 @@ describe('coach on edit levels, line by line (stage 24)', () => {
     ]);
   });
 
+  it('numbers lines as in the starting text, also after lines were added or removed', () => {
+    const at = (text: string[], line: number): Frame => ({ text, cursor: { line, ch: 0 }, mode: 'normal' });
+    // dd takes b away, x is then pressed on c; o adds a line under c and x is pressed on it, then on d.
+    const frames = [
+      at(['a', 'b', 'cc', 'd'], 1), at(['a', 'b', 'cc', 'd'], 1), at(['a', 'cc', 'd'], 1), at(['a', 'c', 'd'], 1),
+      at(['a', 'c', '', 'd'], 2), at(['a', 'c', '', 'd'], 2), at(['a', 'c', '', 'd'], 2), at(['a', 'c', '', 'd'], 3), at(['a', 'c', '', ''], 3),
+    ];
+    expect(editPieces(parseKeys('ddxo<Esc>xjx'), frames).map((p) => p.line)).toEqual([1, 2, 2, -1, 3]);
+  });
+
   it('names the line with the most extra keys and both key lists', () => {
     const r = coach({ level: l, learned: learnedFor(l), player: path('cwnone<Esc>+f1c3wnone<Esc>'), better: path(l.recommended.keys.join('')), bestLength: 12, bestProven: false });
     expect(r.tip).toMatchObject({ kind: 'editLine', line: 2, playerKeys: parseKeys('+f1c3wnone<Esc>'), betterKeys: parseKeys('+f13.') });

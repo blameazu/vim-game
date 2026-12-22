@@ -8,7 +8,7 @@ import { NextUnlock } from './Home';
 const t = strings.kata;
 
 /** Practice beside the path: the three kata sets and free practice. */
-export function PracticePanel({ save, today, onPlay, onSandbox, onEndless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void }) {
+export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, endless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void; endless?: { today: number; goal: number; days: number } }) {
   const todayRounds = Math.min(XP.kataPerDay, save.growth.kata[today] ?? 0);
   const sandboxOpen = Object.keys(save.best).length > 0;
   // Nothing to practice before the first level: the panel waits.
@@ -23,7 +23,9 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless }: { s
       <div className="side-part" data-testid="endless-entry">
         <button type="button" className="row-btn row-btn-lead" onClick={onEndless} data-testid="endless-open">
           <span>∞ {strings.endless.entry}</span>
-          <span className="row-sub">{strings.endless.entryHelp}</span>
+          <span className="row-sub" data-testid="endless-entry-sub">
+            {endless && (endless.today > 0 || endless.days > 0) ? strings.endless.entryToday(endless.today, endless.goal, endless.days) : strings.endless.entryHelp}
+          </span>
         </button>
       </div>
       <div className="side-part" data-testid="kata">

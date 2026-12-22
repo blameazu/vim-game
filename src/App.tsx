@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, PlayMode, PlayRecord } from './core/types';
-import { addRecord, browserStore, loadSave, writeSave, type SaveData } from './core/storage';
+import { addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
+import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, parseEndless } from './core/endless';
 import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
@@ -90,6 +91,16 @@ const describeCommand = (cmd: string) => {
   const d = COMMAND_TEXT.get(cmd);
   return d ? loc(d) : '';
 };
+
+/** Today's endless rounds and the days in a row, for the practice panel (never stops the home screen). */
+function endlessToday(store: KeyValueStore | null, today: string) {
+  try {
+    const d = parseEndless(store?.getItem(ENDLESS_KEY) ?? null);
+    return { today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today) };
+  } catch {
+    return undefined;
+  }
+}
 
 function isTouchOnly(): boolean {
   if (typeof matchMedia !== 'function') return false;
@@ -278,7 +289,7 @@ export function App() {
         side={
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
-            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={() => go({ name: 'endless' }, 'push')} />
+            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={() => go({ name: 'endless' }, 'push')} endless={endlessToday(store, today)} />
           </>
         }
         bottom={<Tasks save={save} onPlay={play} />}

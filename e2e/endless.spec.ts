@@ -123,3 +123,19 @@ test('edit rounds open with x, dd and r; mastering them opens the next edit', as
   }
   await expect(page.getByTestId('endless-opened')).toContainText(EDIT_LADDER[EDIT_START]!);
 });
+
+test('a pinned move is asked for every round; home shows today and the days in a row', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  await page.getByTestId('pin-w').click();
+  await expect(page.getByTestId('pin-w')).toHaveAttribute('aria-pressed', 'true');
+  for (let i = 0; i < 4; i++) {
+    await expect(page.getByTestId('endless-focus')).toContainText('w');
+    await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText('w');
+    await playRound(page);
+  }
+  await page.getByTestId('pin-w').click();
+  await expect(page.getByTestId('pin-w')).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/');
+  await expect(page.getByTestId('endless-entry-sub')).toContainText('4/30');
+});

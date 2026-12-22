@@ -38,6 +38,7 @@ import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
+import { sfx } from './sound';
 
 const t = strings.endless;
 const tg = strings.game;
@@ -104,6 +105,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const [track, setTrack] = useState<Track>('move');
   const trackRef = useRef(track);
   trackRef.current = track;
+  // A move the player chose to practice: every round asks for it until unpinned.
+  const [pinned, setPinned] = useState<string | null>(null);
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
   const [session, setSessionState] = useState<SessionStats>(emptySession);
   const sessionRef = useRef(session);
   const setSession = (s: SessionStats) => {
@@ -114,7 +119,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   /** An edit round for the weakest edit move (another open one if no text suits it). */
   const newEditPlaying = useCallback(
     (prev: Playing | null, d: EndlessData): Playing => {
-      const first = pickFocus(d, random, 'edit') as EditSkill;
+      const pin = pinnedRef.current as EditSkill | null;
+      const first = pin && openEdits(d).includes(pin) ? pin : (pickFocus(d, random, 'edit') as EditSkill);
       const order = [first, ...openEdits(d).filter((e) => e !== first)];
       for (const focus of order) {
         const r = makeEditRound(KATA_TEXTS, focus, openEdits(d), openCommands(d), random);
@@ -132,7 +138,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     (prev: Playing | null, opts: { skip?: boolean } = {}): Playing => {
       const d = dataRef.current;
       if (trackRef.current === 'edit') return newEditPlaying(prev, d);
-      const focus = pickFocus(d, random);
+      const pin = pinnedRef.current;
+      const focus = pin && openCommands(d).includes(pin) ? pin : pickFocus(d, random);
       const changeText = !prev || prev.onText + 1 >= ROUNDS_PER_TEXT;
       let textIndex = prev?.textIndex ?? Math.floor(random() * KATA_TEXTS.length);
       if (changeText && prev) textIndex = (textIndex + 1 + Math.floor(random() * (KATA_TEXTS.length - 1))) % KATA_TEXTS.length;
@@ -149,6 +156,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  // Counts blocked keys, so a repeated message moves again.
+  const [bump, setBump] = useState(0);
   const [focused, setFocused] = useState(true);
   const [keyCount, setKeyCount] = useState(0);
   const keysRef = useRef(0);
@@ -214,6 +223,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     setMode(m);
     setTrack(t);
     trackRef.current = t;
+    if (t !== track) {
+      setPinned(null);
+      pinnedRef.current = null;
+    }
     setSprintStart(null);
     setSprintEnd(null);
     setFeedback(null);
@@ -232,6 +245,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     const kpm = kpmOf(s, SPRINT_SECONDS * 1000);
     const best = s.rounds > 0 && kpm > (trackRef.current === 'edit' ? dataRef.current.bestEditSprint : dataRef.current.bestSprint);
     setSprintEnd({ kpm, rounds: s.rounds, acc: Math.round(accuracyOf(s) * 100), streak: s.maxStreak, best });
+    if (best) sfx.fanfare();
     endSession('sprint', SPRINT_SECONDS * 1000);
   }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
 
@@ -261,17 +275,23 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     return () => window.removeEventListener('keydown', onKey);
   }, [restart, again, sprintEnd]);
 
-  const finishRound = useCallback(() => {
-    if (doneRef.current) return;
+  /** Ends the round; returns the streak label that floats up from a target (×3), if any. */
+  const finishRound = useCallback((): string | undefined => {
+    if (doneRef.current) return undefined;
     doneRef.current = true;
     const round = playing.round;
     const result = { used: keysRef.current, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
     const { data: next, opened: newCmd } = addRound(dataRef.current, round, result, today);
     setData(next);
-    setSession(addToSession(sessionRef.current, round, result));
+    const nextSession = addToSession(sessionRef.current, round, result);
+    setSession(nextSession);
+    // The note rises with the perfect streak.
+    sfx.hit(Math.max(0, nextSession.streak - 1));
+    if (newCmd) sfx.fanfare();
     setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length });
     if (newCmd) setOpened(newCmd);
     restart(false);
+    return nextSession.streak > 1 ? `×${nextSession.streak}` : undefined;
   }, [playing, today, setData, restart]);
 
   // Edit rounds end when the text matches the target, back in Normal mode.
@@ -295,7 +315,11 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const c = classifyKeyEvent(e);
       const block = (message: string | null, preventDefault = true): KeyDecision => {
         if (preventDefault) e.preventDefault();
-        if (message) setHint(message);
+        if (message) {
+          setHint(message);
+          setBump((n) => n + 1);
+          sfx.blocked();
+        }
         return 'block';
       };
       switch (c.kind) {
@@ -390,7 +414,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         <div className="stat">
           <strong data-testid="endless-streak">{s.streak}</strong>
           <span>
-            {t.streak} · {t.best(Math.max(data.bestStreak, s.maxStreak))}
+            {t.streak} · {s.maxStreak > data.bestStreak && data.bestStreak > 0 ? <span className="endless-best" data-testid="endless-streak-record">★ {t.newRecord(s.maxStreak)}</span> : t.best(Math.max(data.bestStreak, s.maxStreak))}
           </span>
         </div>
         {mode === 'sprint' ? (
@@ -438,7 +462,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
               key={playing.id}
               level={level}
               filterKey={filterKey}
-              onGoalsDone={(done) => done >= 1 && finishRound()}
+              onGoalsDone={(done) => (done >= 1 ? finishRound() : undefined)}
               onState={onState}
               onWq={() => {}}
               onFocusChange={setFocused}
@@ -465,9 +489,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
 
       <p className="hint" data-testid="endless-feedback" aria-live="polite">
         {hint ? (
-          <>
+          <span key={bump} className="hint-bump">
             ⓘ <CodeText text={hint} />
-          </>
+          </span>
         ) : feedback ? (
           feedback.used <= feedback.bestLength ? (
             <span className="endless-perfect">{feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
@@ -483,7 +507,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         <h2 id="skills-h" className="panel-title">
           {track === 'edit' ? t.editSkillsHeading : t.skillsHeading}
         </h2>
-        <p className="dim small">{track === 'edit' ? t.editSkillsHelp : t.skillsHelp}</p>
+        <p className="dim small">
+          {track === 'edit' ? t.editSkillsHelp : t.skillsHelp} {t.pinHelp}
+        </p>
         <ul className="endless-skills">
           {ladder.map((c, i) => {
             const isOpen = i < open.length;
@@ -491,8 +517,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
             const pct = Math.round(v.mastery * 100);
             const done = isOpen && settled(data, c);
             const state = !isOpen ? (i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
-            return (
-              <li key={c} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focusCmd ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
+            const detail = v.efficiency !== null && v.msPerKey !== null ? t.skillDetail(Math.round(v.efficiency * 100), (v.msPerKey / 1000).toFixed(1)) : '';
+            const body = (
+              <>
                 <kbd>{label(c)}</kbd>
                 <span className="meter" aria-hidden="true">
                   <span style={{ width: `${isOpen ? (done ? 100 : pct) : 0}%` }} />
@@ -500,7 +527,32 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
                 <span className="skill-state">
                   {!isOpen ? '🔒 ' : done ? '✓ ' : ''}
                   {state}
+                  {pinned === c && ` · ${t.pinned}`}
+                  {isOpen && detail && <span className="skill-detail">{detail}</span>}
                 </span>
+              </>
+            );
+            return (
+              <li key={c} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focusCmd ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
+                {isOpen ? (
+                  <button
+                    type="button"
+                    className="skill-btn"
+                    aria-pressed={pinned === c}
+                    onMouseDown={keepFocus}
+                    onClick={() => {
+                      const next = pinned === c ? null : c;
+                      setPinned(next);
+                      pinnedRef.current = next;
+                      if (next && focusCmd !== next) restart(true);
+                    }}
+                    data-testid={`pin-${c}`}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <span className="skill-body">{body}</span>
+                )}
               </li>
             );
           })}

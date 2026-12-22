@@ -36,7 +36,9 @@ const CACHE = 'vim-path-coach-${version}';
 const FILES = ${JSON.stringify(files)};
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // Straight from the server: the browser's own cache may still hold the page of the version before,
+  // which asks for files that this cache does not have.
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -51,14 +53,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    // Network first, so a new version shows up when online.
+    // Network first, so a new version shows up when online. The cached page stays the one of this version:
+    // a newer page next to older files would not start offline.
     event.respondWith(
       fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          if (res.ok) caches.open(CACHE).then((c) => c.put('./', copy));
-          return res;
-        })
         .catch(() => caches.match('./', { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match(req, { ignoreVary: true }))),
     );
     return;

@@ -46,6 +46,18 @@ test('installs as an app and keeps working offline, with progress kept', async (
   await context.setOffline(false);
 });
 
+test('opening another file of the site does not replace the game offline', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.goto('/manifest.webmanifest');
+  await context.setOffline(true);
+  await page.goto('/');
+  await expect(page.getByTestId('level-select')).toBeVisible();
+  await context.setOffline(false);
+});
+
 test('a new version replaces the old cache and keeps progress', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);

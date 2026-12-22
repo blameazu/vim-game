@@ -199,3 +199,29 @@ test('a count before typing repeats all of it on Esc, in the game and in the rep
     await expect.soft(page.locator('.cm-line').nth(1), `${keys} then u`).toHaveText(SANDBOX_TEXTS[2]![1]!);
   }
 });
+
+test('. and macros repeat typing with its Backspaces, in the game and in the replay', async ({ page, context }) => {
+  await unlockLevels(page, LEVELS.length);
+  const harness = await context.newPage();
+  await harness.goto('/harness.html');
+  await expect(harness).toHaveTitle('harness ready');
+  await page.bringToFront();
+  const text = SANDBOX_TEXTS[2]!;
+  for (const [keys, first, second] of [
+    ['cwDONX<BS>E<Esc>j0.', 'DONE', 'DONE ] buy milk, eggs and bread'],
+    ['A<BS>x<Esc>j.', 'TODx', '[ ] buy milk, eggs and breax'],
+    ['qaAyz<BS>!<Esc>jq@a', 'TODOy!', '[ ] buy milk, eggs and bready!'],
+    ['3iab<BS><Esc>', 'aaaTODO', text[1]!],
+  ] as const) {
+    await page.goto('/practice/2');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, parseKeys(keys));
+    await expect.soft(page.locator('.cm-line').nth(0), keys).toHaveText(first);
+    await expect.soft(page.locator('.cm-line').nth(1), keys).toHaveText(second);
+    const replay = await harness.evaluate(
+      ([t, k]) => (window as any).record({ text: t, start: { line: 0, ch: 0 }, editable: true }, k).at(-1).text,
+      [text, parseKeys(keys)] as const,
+    );
+    expect.soft(replay.slice(0, 2), `replay of ${keys}`).toEqual([first, second]);
+  }
+});

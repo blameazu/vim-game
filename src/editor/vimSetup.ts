@@ -41,6 +41,7 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  * - A linewise delete that reaches the last line (`dj`, `2dd`, `dG` near the
  *   end) removes those lines completely, like real Vim (codemirror-vim only
  *   handles `dd` on the last line and leaves an empty line otherwise).
+ * - Backspace is repeated by `.` and macros with the rest of the typing.
  * - `:wq` exists and tells the level it ran.
  * - `*` on a symbol run with a dash (`->`), and `di<` outside a < > block, search instead of
  *   throwing: codemirror-vim writes `\-` and `\<`, which unicode regexes reject.
@@ -134,6 +135,12 @@ export function patchVim(): void {
   const commands = (CodeMirror as any).commands;
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
   commands.redo = () => {};
+  // A Backspace typed in Insert mode, when `.`, a count or a macro repeats it. The default asks a CodeMirror
+  // keymap, which this editor does not have, so the letters deleted while typing came back.
+  (CodeMirror as any).keys.Backspace = (cm: any) => {
+    const at = cm.indexFromPos(cm.getCursor());
+    if (at > 0) cm.replaceRange('', cm.posFromIndex(at - 1), cm.getCursor());
+  };
 
   const proto = (CodeMirror as any).prototype;
   // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.

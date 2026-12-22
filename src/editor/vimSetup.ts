@@ -190,12 +190,8 @@ export function patchVim(): void {
     }
   };
 
-  // `.` and counts repeat a Backspace typed in Insert mode through this; the game has no other keymap for it.
-  (CodeMirror as any).keys.Backspace = (cm: any) => {
-    const view = viewOf(cm);
-    const head = view.state.selection.main.head;
-    if (head > 0) view.dispatch({ changes: { from: head - 1, to: head } });
-  };
+  // `.` and counts repeat a Backspace typed in Insert mode through this; as one letter each.
+  (CodeMirror as any).keys.Backspace = (cm: any) => deleteBefore(viewOf(cm));
 
   // While you type a search, codemirror-vim already keeps the half-typed text as the last search.
   // In Vim a prompt that is given up (Esc, or Backspace when it is empty) changes nothing for `n`,
@@ -274,6 +270,13 @@ function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: numbe
   }
   if (dir > 0 && i > max) return new Pos(max, cm.getLine(max).length);
   return new Pos(i, 0);
+}
+
+/** Backspace in Insert mode: one letter, or the line break at the start of a line. */
+export function deleteBefore(view: EditorView): boolean {
+  const head = view.state.selection.main.head;
+  if (head > 0) view.dispatch({ changes: { from: head - 1, to: head }, userEvent: 'delete.backward', scrollIntoView: true });
+  return true;
 }
 
 /** Add keys to the macro being recorded. */

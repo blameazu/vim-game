@@ -1,9 +1,9 @@
 import { EditorState, Prec, type Extension } from '@codemirror/state';
-import { EditorView, drawSelection } from '@codemirror/view';
+import { EditorView, drawSelection, keymap } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import { deleteBefore, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -133,6 +133,9 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
         vim({ status: false }),
         // Visual mode needs a drawn selection: the browser's own one is hidden.
         drawSelection({ cursorBlinkRate: 0 }),
+        // Backspace in Insert mode is the editor's job. Left to the browser, one on an empty last
+        // line (o<BS>) made the next letter bring the line back.
+        keymap.of([{ key: 'Backspace', run: (v) => !!cmRef?.state?.vim?.insertMode && deleteBefore(v) }]),
         setup.editable ? [] : EditorState.readOnly.of(true),
         // Text changes that do not come from Vim itself only get in while editing in Insert
         // mode, once per key press that reached the editor (so it was counted). Paste, drop and
@@ -252,7 +255,6 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     if (key === '<BS>') {
       // Vim notes a Backspace from its key event, to repeat it with `.`.
       view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
-      if (head > 0) dispatchInternal(view, { changes: { from: head - 1, to: head }, userEvent: 'delete.backward' });
       return;
     }
     const text = key === '<CR>' ? '\n' : key === '<Space>' ? ' ' : key;

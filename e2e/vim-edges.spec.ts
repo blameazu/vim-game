@@ -103,3 +103,12 @@ test('the recorder (replays, coach) types counts and Backspace like the live gam
   expect(await last('3iab<Esc>')).toEqual(['abababfoo', 'bar']);
   expect(await last('ihex<BS>y<Esc>j0.')).toEqual(['heyfoo', 'heybar']);
 });
+
+test('taking back a new last line with Backspace leaves no empty line behind', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  const lines = ['Lovelace Ada', 'Hopper Grace', 'Turing Alan', 'Ritchie Dennis'];
+  await pressKeys(page, parseKeys('GA<CR><BS>!'));
+  await expect(page.locator('.cm-line')).toHaveText([...lines, 'Liskov Barbara!']);
+  await pressKeys(page, parseKeys('<Esc>o<BS>?<Esc>'));
+  await expect(page.locator('.cm-line')).toHaveText([...lines, 'Liskov Barbara!?']);
+});

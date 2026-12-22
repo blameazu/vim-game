@@ -1,5 +1,7 @@
 import { test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fixtures';
+import { parseKeys } from '../src/core/keys';
 import { LEVELS } from '../src/levels';
+import { SANDBOX_TEXTS } from '../src/levels/sandbox';
 
 const first = LEVELS[0]!;
 const exLevel = LEVELS.find((l) => l.kind === 'edit' && l.allowed.includes(':s'))!;
@@ -168,5 +170,32 @@ test('searching for ] } { - and < finds them, in the real editor', async ({ page
       [text, query] as const,
     );
     expect.soft(end, c).toEqual({ line: 1, ch: text[1]!.indexOf(c === '} .c' ? '} (c' : c) });
+  }
+});
+
+test('a count before typing repeats all of it on Esc, in the game and in the replay', async ({ page, context }) => {
+  await unlockLevels(page, LEVELS.length);
+  const harness = await context.newPage();
+  await harness.goto('/harness.html');
+  await expect(harness).toHaveTitle('harness ready');
+  await page.bringToFront();
+  for (const [keys, lines] of [
+    ['3i=<Esc>', ['===TODO']],
+    ['3Aab<Esc>', ['TODOababab']],
+    ['2onew<Esc>', ['TODO', 'new', 'new', SANDBOX_TEXTS[2]![1]!]],
+  ] as const) {
+    await page.goto('/practice/2');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, parseKeys(keys));
+    for (const [i, line] of lines.entries()) await expect.soft(page.locator('.cm-line').nth(i), keys).toHaveText(line);
+    const replay = await harness.evaluate(
+      ([t, k]) => (window as any).record({ text: t, start: { line: 0, ch: 0 }, editable: true }, k).at(-1).text,
+      [SANDBOX_TEXTS[2]!, parseKeys(keys)] as const,
+    );
+    expect.soft(replay.slice(0, lines.length), `replay of ${keys}`).toEqual(lines);
+    // One u takes all of it back.
+    await pressKeys(page, ['u']);
+    await expect.soft(page.locator('.cm-line').first(), `${keys} then u`).toHaveText('TODO');
+    await expect.soft(page.locator('.cm-line').nth(1), `${keys} then u`).toHaveText(SANDBOX_TEXTS[2]![1]!);
   }
 });

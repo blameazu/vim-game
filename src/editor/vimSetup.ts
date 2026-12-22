@@ -1,9 +1,13 @@
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
+import { Annotation } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 let patched = false;
+
+/** Marks the move to the start of the word that `*` and `#` make before they search. The cursor never stops there. */
+export const searchHop = Annotation.define<boolean>();
 
 /** Per-editor hooks that the global Vim patches call back into. */
 export interface EditorHooks {
@@ -120,6 +124,23 @@ export function patchVim(): void {
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
     const source = unescapeDashes(query.source);
     return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
+  };
+
+  // * and # first put the cursor on the start of the word, as a move of its own. Mark it, so that
+  // a target there does not count as reached.
+  const handleKey = V.handleKey;
+  V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+    const typed: string[] = cm.state.vim?.inputState?.keyBuffer ?? [];
+    if ((key !== '*' && key !== '#') || !/^\d*$/.test(typed.join(''))) return handleKey.call(this, cm, key, origin);
+    cm.setCursor = (p: { line: number; ch: number }) => {
+      delete cm.setCursor;
+      cm.cm6.dispatch({ selection: { anchor: cm.indexFromPos(p) }, annotations: searchHop.of(true) });
+    };
+    try {
+      return handleKey.call(this, cm, key, origin);
+    } finally {
+      delete cm.setCursor;
+    }
   };
 
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());

@@ -9,6 +9,7 @@ import { newlyMatched } from '../core/feel';
 import { sfx } from '../ui/sound';
 import { burst, lineGlow } from './effects';
 import '../styles/07-feel.css';
+import { searchHop } from './vimSetup';
 import { createEngine, type Engine, type EngineMode } from './engine';
 
 export type KeyDecision = 'pass' | 'block';
@@ -120,7 +121,7 @@ function goalField(goals: readonly Pos[]) {
   return StateField.define<number>({
     create: () => 0,
     update(done, tr) {
-      if (!tr.selection || done >= goals.length) return done;
+      if (!tr.selection || tr.annotation(searchHop) || done >= goals.length) return done;
       const head = tr.state.selection.main.head;
       const line = tr.state.doc.lineAt(head);
       return samePos({ line: line.number - 1, ch: head - line.from }, goals[done]!) ? done + 1 : done;
@@ -207,7 +208,7 @@ export function VimEditor(props: VimEditorProps) {
             const last = level.kind === 'move' && after >= level.goals.length;
             burst(u.view, u.state.selection.main.head, { ...(typeof label === 'string' ? { label } : {}), big: last });
           }
-          else if (u.selectionSet && level.kind === 'move') {
+          else if (u.selectionSet && level.kind === 'move' && !u.transactions.some((t) => t.annotation(searchHop))) {
             const head = u.state.selection.main.head;
             const line = u.state.doc.lineAt(head);
             const at = { line: line.number - 1, ch: head - line.from };

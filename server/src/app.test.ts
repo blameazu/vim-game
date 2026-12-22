@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { handle, LIMITS, type Config } from './app';
-import { MemoryStore } from './store';
+import { MemoryStore, type Store } from './store';
 import { verifySecret, hashSecret, normalizeCode } from './crypto';
 import { LEVELS } from '../../src/levels';
 import { golfForDate } from '../../src/levels/golf';
 
 const ORIGIN = 'https://blameazu.github.io';
 
-function setup() {
+function setup(store = new MemoryStore() as Store & MemoryStore) {
   let now = Date.UTC(2026, 11, 8);
-  const store = new MemoryStore();
   const config: Config = { origins: [ORIGIN], iterations: 1000, adminToken: 'admin-secret', now: () => now };
   const call = async (method: string, path: string, opts: { body?: unknown; token?: string; ifMatch?: string | number; ip?: string; origin?: string | null; raw?: string } = {}) => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'CF-Connecting-IP': opts.ip ?? '1.2.3.4' };
@@ -346,4 +345,47 @@ describe('anonymous stats', () => {
     for (let i = 0; i < LIMITS.statsPerHour; i++) expect((await call('POST', '/stats', { body: { events: [] }, ip: '9.9.9.9' })).status).toBe(200);
     expect((await call('POST', '/stats', { body: { events: [] }, ip: '9.9.9.9' })).status).toBe(429);
   });
+});
+
+describe('rate limits', () => {
+  it('lets a client that keeps trying back in once the counted uploads are an hour old', async () => {
+    const { call, signup, tick } = setup();
+    const { token } = await signup();
+    for (let i = 0; i < LIMITS.scoresPerHour; i++) expect((await call('POST', '/scores', { token, body: { scores: [] } })).status).toBe(200);
+    // The game retries every 15 seconds. Refused tries used to count too, so it never got through again.
+    for (let i = 0; i < 239; i++) {
+      tick(15_000);
+      expect((await call('POST', '/scores', { token, body: { scores: [] } })).status).toBe(429);
+    }
+    tick(16_000);
+    expect((await call('POST', '/scores', { token, body: { scores: [] } })).status).toBe(200);
+  });
+
+  it('trying names that are taken or not allowed does not use up the sign-ups', async () => {
+    const { call, signup } = setup();
+    await signup('ada');
+    for (let i = 0; i < LIMITS.signupsPerHour + 1; i++) expect((await call('POST', '/signup', { body: { username: 'ada', password: 'long enough' } })).body.error).toBe('usernameTaken');
+    for (let i = 0; i < LIMITS.signupsPerHour + 1; i++) expect((await call('POST', '/signup', { body: { username: 'a', password: 'long enough' } })).body.error).toBe('badUsername');
+    expect((await signup('ada_2')).token).toBeTruthy();
+  });
+});
+
+describe('progress board', () => {
+  it('ranks whoever got there first, also after they play on without new levels', async () => {
+    const { call, signup, tick } = setup();
+    const a = await signup('ada');
+    const b = await signup('bob', 'correct horse', '5.6.7.8');
+    const done = [LEVELS[0]!.id];
+    await call('POST', '/scores', { token: a.token, body: { scores: [], done } });
+    tick(1000);
+    await call('POST', '/scores', { token: b.token, body: { scores: [], done } });
+    tick(1000);
+    await call('POST', '/scores', { token: a.token, body: { scores: [], done } });
+    expect((await call('GET', '/leaderboard')).body.rows.map((r: any) => r.username)).toEqual(['ada', 'bob']);
+  });
+});
+
+it('a broken address is a bad request, not a server error', async () => {
+  const { call } = setup();
+  expect((await call('GET', '/leaderboard/%E4%A')).status).toBe(400);
 });

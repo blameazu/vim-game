@@ -31,6 +31,7 @@ export const LIMITS = {
   lockMs: 15 * 60_000,
   /** Per IP: sign-ups per hour, and logins or resets per 15 minutes. */
   signupsPerHour: 5,
+  signupTriesPerHour: 30,
   loginsPer15Min: 30,
   feedbackPerHour: 5,
   feedbackChars: 2000,
@@ -136,6 +137,8 @@ export async function handle(req: Request, store: Store, config: Config): Promis
     }
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.code, ...e.extra });
+    // A broken % code in the address.
+    if (e instanceof URIError) return json(400, { error: 'badRequest' });
     return json(500, { error: 'server' });
   }
 }
@@ -177,8 +180,7 @@ class Api {
   ) {}
 
   private async limit(kind: string, max: number, windowMs: number) {
-    const n = await this.store.hit(`${kind}|${this.ip}`, this.now, this.now - windowMs);
-    if (n > max) fail(429, 'rateLimited');
+    if (!(await this.store.hit(`${kind}|${this.ip}`, this.now, this.now - windowMs, max))) fail(429, 'rateLimited');
   }
 
   private async newSession(userId: number) {
@@ -198,11 +200,14 @@ class Api {
   }
 
   async signup(b: Json) {
-    await this.limit('signup', LIMITS.signupsPerHour, 60 * 60_000);
     const username = str(b, 'username').trim().toLowerCase();
     const password = str(b, 'password');
     if (!USERNAME.test(username)) fail(400, 'badUsername');
     checkPassword(password);
+    // Trying names that are taken must not use up the few sign-ups an address gets.
+    await this.limit('signupTry', LIMITS.signupTriesPerHour, 60 * 60_000);
+    if (await this.store.userByName(username)) fail(409, 'usernameTaken');
+    await this.limit('signup', LIMITS.signupsPerHour, 60 * 60_000);
     const recovery = newRecoveryCode();
     const id = await this.store.createUser(
       username,
@@ -359,8 +364,7 @@ class Api {
    */
   async postScores(req: Request) {
     const { userId } = await this.auth(req);
-    const n = await this.store.hit(`scores|${userId}`, this.now, this.now - 60 * 60_000);
-    if (n > LIMITS.scoresPerHour) fail(429, 'rateLimited');
+    if (!(await this.store.hit(`scores|${userId}`, this.now, this.now - 60 * 60_000, LIMITS.scoresPerHour))) fail(429, 'rateLimited');
     let b: Json;
     try {
       b = JSON.parse(await readText(req, LIMITS.scoreBytes)) as Json;
@@ -372,6 +376,7 @@ class Api {
     if (list.length > LIMITS.scoresPerRequest) fail(400, 'tooMany');
     const claimed = b.done === undefined ? [] : Array.isArray(b.done) && b.done.length <= MAIN.size && b.done.every((d) => typeof d === 'string') ? (b.done as string[]) : fail(400, 'badRequest');
     const result = { verified: [] as string[], unverified: [] as string[], rejected: [] as string[], old: [] as string[] };
+    const ranked: Score[] = [];
     for (const item of list) {
       const x = (item && typeof item === 'object' ? item : {}) as Json;
       const id = typeof x.level === 'string' ? x.level : '';
@@ -393,9 +398,10 @@ class Api {
         result.rejected.push(id);
         continue;
       }
-      await this.store.putScore(userId, { level: id, version: main.level.version, keys: keys.length, verified: check === 'verified', at: this.now });
+      ranked.push({ level: id, version: main.level.version, keys: keys.length, verified: check === 'verified', at: this.now });
       result[check].push(id);
     }
+    await this.store.putScores(userId, ranked);
     // Progress counts every finished main level, whatever its version: ranked plays plus the game's own list.
     const finished = new Set([...(await this.store.scores(userId)).map((s) => s.level), ...claimed].filter((id) => MAIN.has(id)));
     const furthest = Math.max(-1, ...[...finished].map((id) => MAIN.get(id)!.index));

@@ -91,17 +91,21 @@ export interface Store {
   /** Newest first. */
   listFeedback(limit: number): Promise<(Feedback & { id: number })[]>;
 
-  /** Count a hit for a rate limit and return how many there were since `from` (this one included). */
-  hit(key: string, now: number, from: number): Promise<number>;
+  /**
+   * Count a hit for a rate limit: false when there were already `max` since `from`. A refused hit is not
+   * counted, so a client that keeps trying gets through once the older ones are out of the window.
+   */
+  hit(key: string, now: number, from: number, max: number): Promise<boolean>;
 
   /** A player's best plays, one per level. */
   scores(userId: number): Promise<Score[]>;
-  /** Store a play if it is better than the player's current one (see `better`). */
-  putScore(userId: number, s: Score): Promise<boolean>;
+  /** Store plays that beat the player's current ones (see `better`; `scores` gives those). In one database call. */
+  putScores(userId: number, list: readonly Score[]): Promise<void>;
   /** The best plays of one level version, in board order. */
   levelBoard(level: string, version: number, limit: number): Promise<BoardRow[]>;
   /** How many plays of this level version rank before this one. */
   rankBefore(level: string, version: number, s: Score): Promise<number>;
+  /** The time only changes with the progress: it breaks ties. */
   setProgress(userId: number, done: number, furthest: number, now: number): Promise<void>;
   /** Most levels first, then furthest, then whoever got there first. */
   progressBoard(limit: number): Promise<ProgressRow[]>;
@@ -201,20 +205,19 @@ export class MemoryStore implements Store {
   async listStats() {
     return [...this.stats.values()];
   }
-  async hit(key: string, now: number, from: number) {
+  async hit(key: string, now: number, from: number, max: number) {
     this.hits = this.hits.filter((h) => h.at >= from || h.key !== key);
+    if (this.hits.filter((h) => h.key === key).length >= max) return false;
     this.hits.push({ key, at: now });
-    return this.hits.filter((h) => h.key === key && h.at >= from).length;
+    return true;
   }
   async scores(userId: number) {
     return [...(this.scoreRows.get(userId)?.values() ?? [])];
   }
-  async putScore(userId: number, s: Score) {
+  async putScores(userId: number, list: readonly Score[]) {
     const mine = this.scoreRows.get(userId) ?? new Map<string, Score>();
     this.scoreRows.set(userId, mine);
-    if (!better(s, mine.get(s.level))) return false;
-    mine.set(s.level, s);
-    return true;
+    for (const s of list) if (better(s, mine.get(s.level))) mine.set(s.level, s);
   }
   private ranked(level: string, version: number) {
     return [...this.scoreRows.entries()]
@@ -233,7 +236,8 @@ export class MemoryStore implements Store {
     return this.ranked(level, version).filter((o) => boardOrder(o, s) < 0).length;
   }
   async setProgress(userId: number, done: number, furthest: number, now: number) {
-    this.progress.set(userId, { done, furthest, updated: now });
+    const cur = this.progress.get(userId);
+    if (cur?.done !== done || cur.furthest !== furthest) this.progress.set(userId, { done, furthest, updated: now });
   }
   async progressBoard(limit: number) {
     return [...this.progress.entries()]
@@ -369,20 +373,21 @@ export class D1Store implements Store {
     const r = await this.db.prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ?').bind(userId).all<ScoreRow>();
     return r.results.map(toScore);
   }
-  async putScore(userId: number, s: Score) {
-    const cur = await this.db
-      .prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ? AND level = ?')
-      .bind(userId, s.level)
-      .first<ScoreRow>();
-    if (!better(s, cur ? toScore(cur) : undefined)) return false;
-    await this.db
-      .prepare(
-        'INSERT INTO scores (user_id, level, version, keys, verified, at) VALUES (?, ?, ?, ?, ?, ?) ' +
-          'ON CONFLICT(user_id, level) DO UPDATE SET version = excluded.version, keys = excluded.keys, verified = excluded.verified, at = excluded.at',
-      )
-      .bind(userId, s.level, s.version, s.keys, s.verified ? 1 : 0, s.at)
-      .run();
-    return true;
+  async putScores(userId: number, list: readonly Score[]) {
+    if (list.length === 0) return;
+    // A batch is one query for D1's limit (50 per request on the free plan). The same rule as `better`.
+    await this.db.batch(
+      list.map((s) =>
+        this.db
+          .prepare(
+            'INSERT INTO scores (user_id, level, version, keys, verified, at) VALUES (?, ?, ?, ?, ?, ?) ' +
+              'ON CONFLICT(user_id, level) DO UPDATE SET version = excluded.version, keys = excluded.keys, verified = excluded.verified, at = excluded.at ' +
+              'WHERE excluded.version > scores.version OR (excluded.version = scores.version AND ' +
+              '(excluded.keys < scores.keys OR (excluded.keys = scores.keys AND excluded.verified > scores.verified)))',
+          )
+          .bind(userId, s.level, s.version, s.keys, s.verified ? 1 : 0, s.at),
+      ),
+    );
   }
   async levelBoard(level: string, version: number, limit: number) {
     const r = await this.db
@@ -409,7 +414,8 @@ export class D1Store implements Store {
     await this.db
       .prepare(
         'INSERT INTO progress (user_id, done, furthest, updated) VALUES (?, ?, ?, ?) ' +
-          'ON CONFLICT(user_id) DO UPDATE SET done = excluded.done, furthest = excluded.furthest, updated = excluded.updated',
+          'ON CONFLICT(user_id) DO UPDATE SET done = excluded.done, furthest = excluded.furthest, updated = excluded.updated ' +
+          'WHERE progress.done != excluded.done OR progress.furthest != excluded.furthest',
       )
       .bind(userId, done, furthest, now)
       .run();
@@ -442,14 +448,14 @@ export class D1Store implements Store {
     const r = await this.db.prepare('SELECT level, version, starts, finishes, quits, keys, hints, stars3 FROM level_stats').all<LevelStats>();
     return r.results;
   }
-  async hit(key: string, now: number, from: number) {
+  async hit(key: string, now: number, from: number, max: number) {
     // Now and then, forget old hits of every key.
     if (Math.random() < 0.01) await this.db.prepare('DELETE FROM hits WHERE at < ?').bind(now - 86_400_000).run();
-    await this.db.batch([
-      this.db.prepare('DELETE FROM hits WHERE key = ? AND at < ?').bind(key, from),
-      this.db.prepare('INSERT INTO hits (key, at) VALUES (?, ?)').bind(key, now),
-    ]);
-    const r = await this.db.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at >= ?').bind(key, from).first<{ n: number }>();
-    return r?.n ?? 0;
+    // One statement, so two requests at once cannot both take the last place.
+    const r = await this.db
+      .prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM hits WHERE key = ? AND at >= ?) < ?')
+      .bind(key, now, key, from, max)
+      .run();
+    return r.meta.changes === 1;
   }
 }

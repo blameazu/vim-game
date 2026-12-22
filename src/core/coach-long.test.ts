@@ -22,5 +22,5 @@ it('a very long play asks the solver only about its longest runs', () => {
     bestProven: level.best.proven,
   });
   expect(r.tip.kind).not.toBe('beat');
-  expect(vi.mocked(solver.solveShortest).mock.calls.length).toBeLessThanOrEqual(24);
+  expect(vi.mocked(solver.solveShortest).mock.calls.length).toBeLessThanOrEqual(10);
 });

@@ -198,7 +198,7 @@ interface Candidate {
 }
 
 /** Runs of steps to look for a shorter way for, per play. */
-const MAX_RUNS = 12;
+const MAX_RUNS = 5;
 
 function habitCandidates(input: CoachInput): Candidate[] {
   const { player, learned } = input;

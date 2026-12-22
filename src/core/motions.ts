@@ -454,12 +454,20 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
     }
     case '/':
     case 'n': {
-      if (cmd.motion === '/' && cmd.pattern) {
-        lastSearch = cmd.pattern;
+      if (cmd.motion === '/') {
+        // Even an empty / goes forward from now on.
         searchBack = false;
-        searchIgnoreCase = false;
+        if (cmd.pattern) {
+          // A broken pattern finds nothing and leaves the last one in place.
+          if (!makeRegExp(cmd.pattern)) {
+            next = null;
+            break;
+          }
+          lastSearch = cmd.pattern;
+          searchIgnoreCase = false;
+        }
       }
-      const pattern = cmd.motion === '/' ? cmd.pattern || lastSearch : lastSearch;
+      const pattern = lastSearch;
       next = !pattern ? null : searchBack ? searchBackward(lines, head, pattern, repeat, searchIgnoreCase) : searchForward(lines, head, pattern, repeat, searchIgnoreCase);
       break;
     }

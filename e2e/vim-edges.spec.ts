@@ -19,3 +19,24 @@ test('* pressed inside a word does not count a target at the start of that word'
   await pressKeys(page, parseKeys('nnn'));
   await expect(page.getByTestId('goal-progress')).toHaveText('Target 2 of 3');
 });
+
+const cursor = (page: Parameters<typeof openLevel>[0]) =>
+  page.evaluate(() => {
+    const view = (window as any).__gameView;
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    return `${line.number}:${head - line.from}`;
+  });
+
+test('a search that is given up or left empty does not change what n looks for', async ({ page }) => {
+  await open(page, 'search');
+  await pressKeys(page, parseKeys('/re<Esc>n'));
+  expect(await cursor(page)).toBe('1:0');
+  await pressKeys(page, parseKeys('/re<BS><BS><BS>n'));
+  expect(await cursor(page)).toBe('1:0');
+  await pressKeys(page, parseKeys('/user<CR>'));
+  expect(await cursor(page)).toBe('2:8');
+  // An empty prompt searches for the last pattern again, not for the letters taken back.
+  await pressKeys(page, parseKeys('/if<BS><BS><CR>'));
+  expect(await cursor(page)).toBe('2:18');
+});

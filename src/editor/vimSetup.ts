@@ -129,7 +129,10 @@ export function patchVim(): void {
   // * and # first put the cursor on the start of the word, as a move of its own. Mark it, so that
   // a target there does not count as reached.
   const handleKey = V.handleKey;
+  // Which way `n` went before a / or ? prompt opened (the prompt changes it at once).
+  let wasReversed = false;
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+    if (key === '/' || key === '?') wasReversed = !!V.getVimGlobalState_().isReversed;
     const typed: string[] = cm.state.vim?.inputState?.keyBuffer ?? [];
     if ((key !== '*' && key !== '#') || !/^\d*$/.test(typed.join(''))) return handleKey.call(this, cm, key, origin);
     cm.setCursor = (p: { line: number; ch: number }) => {
@@ -141,6 +144,25 @@ export function patchVim(): void {
     } finally {
       delete cm.setCursor;
     }
+  };
+
+  // While you type a search, codemirror-vim already keeps the half-typed text as the last search.
+  // In Vim a prompt that is given up (Esc, or Backspace when it is empty) changes nothing for `n`,
+  // and an empty or broken pattern leaves the last one in place.
+  const openDialog = proto.openDialog;
+  proto.openDialog = function (this: any, template: HTMLElement, callback: unknown, options: any) {
+    if (!/^[/?]/.test(template.textContent ?? '')) return openDialog.call(this, template, callback, options);
+    const search = V.getVimGlobalState_();
+    const before = search.query;
+    const reversed = wasReversed;
+    const onKeyDown = (e: KeyboardEvent, value: string, close: unknown) => {
+      const handled = options.onKeyDown?.(e, value, close);
+      const givenUp = e.key === 'Escape' || (e.key === 'Backspace' && value === '');
+      if (givenUp) search.isReversed = reversed;
+      if (givenUp || e.key === 'Enter') search.query = before;
+      return handled;
+    };
+    return openDialog.call(this, template, callback, { ...options, onKeyDown });
   };
 
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());

@@ -590,7 +590,7 @@ export const zhTW: Strings = {
       T: '往左，停在你接著輸入的字母後面',
       ';': '往同一個方向重複上一次的 `f` 或 `t`',
       ',': '往回重複上一次的 `f` 或 `t`',
-      count: '會重複指令，所以 `3w` 等於按三次 `w`',
+      count: '重複那個指令，所以 `3w` 等於按三次 `w`',
       gg: '到第一行',
       G: '到最後一行',
       '{': '往上跳到前一個空行',
@@ -675,11 +675,14 @@ export const zhTW: Strings = {
       '@:': '再執行一次上一個 `:` 指令；之後用 `@@` 再重複',
     } as Record<string, string>,
     missed(names) {
-      const label = (n: string) => (n === 'count' ? '在指令前加數字' : k(n));
+      // A count is words, not a key, so it reads as its own clause: 「…，也沒有在指令前加數字」.
       const what = (n: string) => zhTW.coach.command[n] ?? '';
-      if (names.length === 1) return `你沒有用 ${label(names[0]!)}，它會${what(names[0]!)}。`;
-      const sentences = names.map((n) => `${label(n)} 會${what(n)}。`);
-      return `你沒有用 ${names.map(label).join(' 或 ')}。${sentences.join('')}`;
+      const keys = names.filter((n) => n !== 'count');
+      const count = names.includes('count');
+      if (keys.length === 0) return `你沒有在指令前加數字，加了就會${what('count')}。`;
+      if (keys.length === 1 && !count) return `你沒有用 ${k(keys[0]!)}，它會${what(keys[0]!)}。`;
+      const sentences = [...keys.map((n) => `${k(n)} 會${what(n)}。`), ...(count ? [`在指令前加數字，就會${what('count')}。`] : [])];
+      return `你沒有用 ${keys.map(k).join(' 或 ')}${count ? '，也沒有在指令前加數字' : ''}。${sentences.join('')}`;
     },
     why: {
       w: '`w` 一次跳過一整個字。',

@@ -59,11 +59,17 @@ export interface ReviewItem {
   reason: ReviewReason;
 }
 
-/** Levels whose recommended path uses a command, shortest first. */
+/**
+ * Levels whose recommended path uses a command. Levels that teach it come first,
+ * then levels that teach nothing new, then levels that teach another command
+ * (practicing `b` on the Visual-mode level would mostly be about `v`); shortest
+ * first within each.
+ */
 export function practiceLevels(levels: readonly Level[], command: string): Level[] {
+  const focus = (l: Level) => (l.newCommands.some((c) => c.keys.split(' ').includes(command)) ? 0 : l.newCommands.length === 0 ? 1 : 2);
   return levels
     .filter((l) => splitCommands(l.recommended.keys).some((c) => c.parts.includes(command)))
-    .sort((a, b) => a.recommended.keys.length - b.recommended.keys.length);
+    .sort((a, b) => focus(a) - focus(b) || a.recommended.keys.length - b.recommended.keys.length);
 }
 
 /**

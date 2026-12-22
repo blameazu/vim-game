@@ -472,6 +472,16 @@ describe('repeated keys are counted as whole commands', () => {
 });
 
 describe('a suggestion for a run of steps', () => {
+  it('knows that j after $ goes to the line end', () => {
+    // eeeee wraps to the middle of the next line. From a plain start je gets there; after $ it does not.
+    const l: Level = { ...byId('counts'), kind: 'move', text: ['one two', 'a b c d e f'], start: { line: 0, ch: 0 }, goals: [{ line: 1, ch: 10 }], recommended: { keys: parseKeys('j$'), reason: { en: '' } } } as Level;
+    const tip = (keys: string) => run(l, keys, { topic: new Set(['j']), learned: new Set(['j', 'e', '$']), better: path(l, ['j', 'e']) }).tip;
+    expect(tip('$eeee')).not.toMatchObject({ kind: 'habit', suggestion: ['j', 'e', 'e'] });
+    const t = tip('$eeeee');
+    const typed = t.kind === 'habit' && t.suggestion ? simulate(l.text, l.start, ['$', ...t.suggestion]).at(-1)!.cursor : null;
+    if (typed) expect(typed).toEqual(simulate(l.text, l.start, parseKeys('$eeeee')).at(-1)!.cursor);
+  });
+
   it('never jumps over a target the run landed on', () => {
     // Targets on the way: j j (target 1) j j j j (target 2). 6j or G would miss the first one.
     const l: Level = { ...byId('counts'), kind: 'move', text: Array.from({ length: 9 }, () => 'abc'), start: { line: 0, ch: 0 }, goals: [{ line: 2, ch: 0 }, { line: 6, ch: 0 }], recommended: { keys: parseKeys('2j4j'), reason: { en: '' } } } as Level;

@@ -238,6 +238,10 @@ function habitCandidates(input: CoachInput): Candidate[] {
     const preferred = ownMotions.some((m) => !'hjkl'.includes(m)) ? solve(ownMotions) : null;
     const sol = preferred && preferred.length <= n - 2 ? preferred : solve(motions);
     if (!sol || sol.length > n - 2) continue;
+    // After $, j or k Vim remembers a column that the solver does not know of: a j or k first would go there.
+    const before = splitCommands(keys.slice(0, r.from)).at(-1)?.parts.at(-1) ?? '';
+    const [head, ...rest] = splitCommands(sol.keys).map((c) => c.parts.at(-1)!);
+    if (['$', 'j', 'k', '|'].includes(before) && (head === 'j' || head === 'k') && (head !== r.key || rest.length > 0)) continue;
     out.push({
       saving: n - sol.length,
       report: {

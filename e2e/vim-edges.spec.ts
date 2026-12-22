@@ -61,3 +61,19 @@ test('G and gg with a count past the last line go to its first letter', async ({
   await pressKeys(page, parseKeys('gg99gg'));
   expect(await cursor(page)).toBe('12:8');
 });
+
+test('a macro can hold a : command', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  await pressKeys(page, parseKeys('qa:s/a/4/<CR>j'));
+  await pressKeys(page, parseKeys('q2@a'));
+  await expect(page.locator('.cm-line')).toHaveText(['Lovel4ce Ada', 'Hopper Gr4ce', 'Turing 4lan', 'Ritchie Dennis', 'Liskov Barbara']);
+  await expect(page.getByTestId('mode')).toHaveText('-- NORMAL --');
+  expect(await cursor(page)).toMatch(/^4:/);
+});
+
+test('a q to find or replace with does not end a recording', async ({ page }) => {
+  await open(page, 'macro-challenge');
+  await pressKeys(page, parseKeys('qarqjq@a'));
+  await expect(page.locator('.cm-line')).toHaveText(['qovelace Ada', 'qopper Grace', 'Turing Alan', 'Ritchie Dennis', 'Liskov Barbara']);
+  expect(await cursor(page)).toBe('3:0');
+});

@@ -142,7 +142,27 @@ export function patchVim(): void {
   const handleKey = V.handleKey;
   // Which way `n` went before a / or ? prompt opened (the prompt changes it at once).
   let wasReversed = false;
+  // The `:` command a macro is typing while it plays: its text so far, and what runs it.
+  let macroEx: { text: string; run: (text: string) => void } | null = null;
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+    const macro = V.getVimGlobalState_().macroModeState;
+    if (macroEx && origin === 'macro') {
+      const ex = macroEx;
+      if (key === '<CR>' || key === '<Esc>') macroEx = null;
+      if (key === '<CR>') ex.run(ex.text);
+      else ex.text += key;
+      return true;
+    }
+    if (key === 'q' && macro.isRecording && (cm.state.vim?.inputState?.keyBuffer ?? []).length > 0) {
+      // fq, rq...: this q is the letter to find, not the end of the recording.
+      registerText(macro, 'q');
+      macro.isRecording = false;
+      try {
+        return handleKey.call(this, cm, key, origin);
+      } finally {
+        macro.isRecording = true;
+      }
+    }
     if (key === '/' || key === '?') wasReversed = !!V.getVimGlobalState_().isReversed;
     const typed: string[] = cm.state.vim?.inputState?.keyBuffer ?? [];
     if ((key !== '*' && key !== '#') || !/^\d*$/.test(typed.join(''))) return handleKey.call(this, cm, key, origin);
@@ -164,7 +184,24 @@ export function patchVim(): void {
   const openDialog = proto.openDialog;
   proto.openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
     const label = template.textContent ?? '';
-    if (label.startsWith(':')) return openDialog.call(this, template, (text: string) => callback?.(jsExCommand(text)), options);
+    if (label.startsWith(':')) {
+      const macro = V.getVimGlobalState_().macroModeState;
+      const run = (text: string) => callback?.(jsExCommand(text));
+      if (macro.isPlaying) {
+        macroEx = { text: '', run };
+        return () => {};
+      }
+      if (!macro.isRecording) return openDialog.call(this, template, run, options);
+      // codemirror-vim records only the `:`, so playing the macro stopped at an empty prompt.
+      // Record what was typed too, as Vim does.
+      const onKeyDown = (e: KeyboardEvent, value: string, close: unknown) => {
+        const handled = options.onKeyDown?.(e, value, close);
+        if (e.key === 'Escape' || (e.key === 'Backspace' && value === '')) registerText(macro, '<Esc>');
+        else if (e.key === 'Enter') registerText(macro, value + '<CR>');
+        return handled;
+      };
+      return openDialog.call(this, template, run, { ...options, onKeyDown });
+    }
     if (!/^[/?]/.test(label)) return openDialog.call(this, template, callback, options);
     // The label "(JavaScript regexp: set pcre)" switches the pattern language when clicked.
     template.children[1]?.remove();
@@ -217,6 +254,11 @@ function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: numbe
   }
   if (dir > 0 && i > max) return new Pos(max, cm.getLine(max).length);
   return new Pos(i, 0);
+}
+
+/** Add keys to the macro being recorded. */
+function registerText(macro: any, text: string): void {
+  (Vim as any).getRegisterController().getRegister(macro.latestRegister).pushText(text);
 }
 
 /** Clear Vim's global state (registers, last f/t search...) so levels never leak into each other. */

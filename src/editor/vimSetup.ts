@@ -135,12 +135,6 @@ export function patchVim(): void {
   const commands = (CodeMirror as any).commands;
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
   commands.redo = () => {};
-  // A Backspace typed in Insert mode, when `.`, a count or a macro repeats it. The default asks a CodeMirror
-  // keymap, which this editor does not have, so the letters deleted while typing came back.
-  (CodeMirror as any).keys.Backspace = (cm: any) => {
-    const at = cm.indexFromPos(cm.getCursor());
-    if (at > 0) cm.replaceRange('', cm.posFromIndex(at - 1), cm.getCursor());
-  };
 
   const proto = (CodeMirror as any).prototype;
   // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.

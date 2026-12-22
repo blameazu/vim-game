@@ -2,6 +2,7 @@ import { test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fi
 import { LEVELS } from '../src/levels';
 
 const first = LEVELS[0]!;
+const upTo = (id: string) => LEVELS.findIndex((l) => l.id === id) + 1;
 
 test('leaving right after the last key keeps the finish and does not pull the player back to the result', async ({ page }) => {
   await openLevel(page, first.id);
@@ -36,4 +37,39 @@ test('free practice: :wq does not finish anything', async ({ page }) => {
   await pressKeys(page, ['x', ':', 'w', 'q', '<CR>']);
   await expect(page.getByTestId('hint')).not.toContainText('target');
   expect((await readSave(page)).records ?? []).toEqual([]);
+});
+
+test('holding F2 restarts once and holding F4 shows one hint', async ({ page }) => {
+  await openLevel(page, first.id);
+  await page.keyboard.down('F4');
+  await page.keyboard.down('F4');
+  await page.keyboard.up('F4');
+  await expect(page.getByTestId('hints')).toBeVisible();
+  await expect(page.getByTestId('hint-button')).toBeEnabled();
+  await page.keyboard.press(first.recommended.keys[0]!);
+  await page.keyboard.down('F2');
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  const attempts = () => page.evaluate(() => (history.state as any).screen.attempt as number);
+  const n = await attempts();
+  await page.keyboard.down('F2');
+  await page.keyboard.down('F2');
+  await page.waitForTimeout(100);
+  expect(await attempts()).toBe(n);
+  await page.keyboard.up('F2');
+});
+
+test('R held on the result screen does not play into the new try', async ({ page }) => {
+  const l = LEVELS.find((x) => x.newCommands.some((c) => c.keys === 'r'))!;
+  await unlockLevels(page, upTo(l.id));
+  await openLevel(page, l.id);
+  await pressKeys(page, l.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.keyboard.down('r');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.down('r');
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await page.keyboard.up('r');
+  await page.keyboard.down('r');
+  await expect(page.getByTestId('key-count')).toHaveText('1');
+  await page.keyboard.up('r');
 });

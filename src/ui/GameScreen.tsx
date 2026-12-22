@@ -148,15 +148,15 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     setHintsShown(n);
   }, [level]);
 
-  // F2 restarts and F4 shows a hint even when the editor does not have focus.
+  // F2 restarts and F4 shows a hint even when the editor does not have focus. Holding the key does it once.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();
-        onRestart();
+        if (!e.repeat) onRestart();
       } else if (e.key === 'F4') {
         e.preventDefault();
-        showHint();
+        if (!e.repeat) showHint();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -182,11 +182,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           return 'pass';
         case 'restart':
           e.preventDefault();
-          onRestart();
+          if (!e.repeat) onRestart();
           return 'block';
         case 'hint':
           e.preventDefault();
-          showHint();
+          if (!e.repeat) showHint();
           return 'block';
         case 'ime':
           return block(t.ime);

@@ -246,7 +246,15 @@ export function VimEditor(props: VimEditorProps) {
     eng.onWq(() => cb.current.onWq(eng.lines()));
     cb.current.onState(eng.lines(), 'normal');
 
+    // A key still held from the page before (R on the result screen, F2) is not a key of this try.
+    let pressed = false;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.repeat) pressed = true;
+      else if (!pressed) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
       else if (classifyKeyEvent(e).kind === 'key') sfx.key();
     };

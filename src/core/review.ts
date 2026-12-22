@@ -1,7 +1,7 @@
 import type { Level, PlayRecord } from './types';
 import { setReviewCard, type ReviewCard, type SaveData } from './storage';
 import { missedCommands, splitCommands } from './commands';
-import { addDays, utcDate } from './daily';
+import { addDays, dayNumber, utcDate } from './daily';
 
 /** Days to wait after a good practice, per Leitner box. */
 export const INTERVALS = [1, 3, 7, 14, 30] as const;
@@ -96,7 +96,7 @@ export function reviewQueue(
     if (card.due > today || items.some((i) => i.command === command)) continue;
     const levelId = pick(command);
     if (!levelId) continue;
-    const daysSince = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(card.last)) / 86_400_000));
+    const daysSince = Math.max(0, dayNumber(today) - dayNumber(card.last.slice(0, 10)));
     items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, rank: 500 + daysSince });
   }
   items.sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));

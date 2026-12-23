@@ -47,6 +47,7 @@ export const en = {
     22: 'Small tools',
     23: 'Do it again',
     24: 'Ctrl commands',
+    25: 'There and back',
   } as Record<number, string>,
 
   select: {
@@ -684,6 +685,9 @@ export const en = {
       '<C-u>': 'moves half a screen up',
       '<C-a>': 'adds 1 to the number under the cursor or after it; `10<C-a>` adds 10',
       '<C-x>': 'subtracts 1 from the number under the cursor or after it; `5<C-x>` subtracts 5',
+      '<C-o>': 'goes back to where you were before the last jump',
+      '<C-i>': 'goes forward again after `<C-o>`',
+      gd: 'goes to where the word under the cursor is defined',
       '<C-v>': 'selects a rectangle; then `d` deletes it, and `I` or `A` types on every line',
     } as Record<string, string>,
     /** The technique the better path uses and the player did not, with what it does. */
@@ -735,6 +739,8 @@ export const en = {
       redo: '`<C-r>` brings back what `u` undid, so nothing has to be typed again.',
       halfScreen: '`<C-d>` and `<C-u>` move half a screen at a time, many lines in one key.',
       number: '`<C-a>` and `<C-x>` find the number on the line and do the sum, so you do not type digits.',
+      jumpBack: '`<C-o>` goes back to the exact place you jumped from, so you do not look for it again.',
+      declaration: '`gd` jumps to where the word under the cursor is defined, without typing it.',
       block: '`<C-v>` selects a rectangle, so one change reaches the same columns on every line.',
     } satisfies Record<WhyCode, string>,
   },

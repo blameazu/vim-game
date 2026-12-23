@@ -1,0 +1,126 @@
+// Checks the game against a real Vim (needs `vim` on the PATH; Linux or WSL).
+// Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels gives the same text or reaches its targets
+//        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LEVELS } from '../src/levels';
+import { applyKeys, initialCursor } from '../src/core/motions';
+import type { Key, Pos } from '../src/core/types';
+
+interface Case {
+  text: readonly string[];
+  start: Pos;
+  /** Each entry is typed on its own, and the state after it is reported. */
+  keys: readonly string[];
+}
+interface State {
+  line: number;
+  ch: number;
+  text: string[];
+}
+
+const SCRIPT = `
+" autoindent is what S and cc keep the indent with; Neovim and nearly every vimrc turn it on.
+set nocompatible autoindent startofline ignorecase smartcase shiftwidth=2 expandtab nrformats= backspace=indent,eol,start
+" The game's window is 12 lines high.
+set scroll=6
+let s:out = []
+for c in json_decode(join(readfile('CASES'), ''))
+  enew!
+  call setline(1, c.text)
+  let &undolevels = &undolevels
+  call cursor(c.start.line + 1, c.start.ch + 1)
+  clearjumps
+  let @/ = ''
+  let r = []
+  for k in c.keys
+    silent! call feedkeys(k, 'xt')
+    call add(r, {'line': line('.') - 1, 'ch': charcol('.') - 1, 'text': getline(1, '$')})
+  endfor
+  call add(s:out, r)
+endfor
+call writefile([json_encode(s:out)], 'OUT')
+qa!
+`;
+
+function runVim(cases: readonly Case[]): State[][] {
+  const dir = mkdtempSync(join(tmpdir(), 'vim-'));
+  try {
+    const file = (n: string) => join(dir, n);
+    writeFileSync(file('cases'), JSON.stringify(cases));
+    writeFileSync(file('run.vim'), SCRIPT.replace('CASES', file('cases')).replace('OUT', file('out')));
+    spawnSync('vim', ['-es', '-u', 'NONE', '-i', 'NONE', '-n', '-S', file('run.vim')], { timeout: 120_000 });
+    return JSON.parse(readFileSync(file('out'), 'utf8')) as State[][];
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}
+
+/** The bytes Vim reads for a key of the game. */
+const raw = (k: Key): string => {
+  if (k === '<Esc>') return '\x1b';
+  if (k === '<CR>') return '\r';
+  if (k === '<BS>') return '\x7f';
+  if (k === '<Space>') return ' ';
+  const ctrl = /^<C-(.)>$/.exec(k);
+  return ctrl ? String.fromCharCode(ctrl[1]!.charCodeAt(0) - 96) : k;
+};
+
+function compareLevels(chapter?: number): number {
+  // Levels that start with an undo history are left out: Vim has no history to undo.
+  const paths = LEVELS.filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
+    [l.recommended.keys, l.best.keys].map((keys) => ({ level: l, keys })),
+  );
+  const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [keys.map(raw).join('')] })));
+  let bad = 0;
+  paths.forEach(({ level, keys }, i) => {
+    const end = out[i]![0]!;
+    const goal = level.kind === 'move' ? level.goals.at(-1)! : null;
+    const ok = goal ? end.line === goal.line && end.ch === goal.ch : level.kind === 'edit' && end.text.join('\n') === level.target.join('\n');
+    if (ok) return;
+    bad++;
+    console.log(level.id, keys.join(''), JSON.stringify(goal ? { line: end.line, ch: end.ch } : end.text));
+  });
+  console.log(`${paths.length - bad} of ${paths.length} paths end the same in Vim`);
+  return bad;
+}
+
+function compareJumps(): number {
+  const texts = [
+    ['a b', '', 'c (d)', '', 'e', 'f'],
+    ['function add(a, b) {', '  return [a, b].map((x) => x * 2);', '}', '', 'if (ok) { run(); }', '', 'add(a); run(b)'],
+    ['# total', 'def total(items):', '    s = 0', '    for i in items:', '        s += i', '', '    return s', '', 'print("total", total(items)) // s'],
+    ['int a;', '', 'int f(int a)', '{', '  a = b; /* b */', '  b = "a";', '  return a + b;', '}', '', 'int b = a;', '{ b }'],
+  ];
+  const commands = 'G gg 2G 4G } { j k w $ n * gd gd <C-o> <C-o> <C-o> <C-i> <C-i> 2<C-o> 2<C-i>'.split(' ');
+  let seed = 11;
+  const rand = (n: number) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return Math.floor((seed / 0x80000000) * n);
+  };
+  const split = (c: string) => c.match(/<[^>]+>|./g)!;
+  const cases = Array.from({ length: 4000 }, () => {
+    const text = texts[rand(texts.length)]!;
+    const line = rand(text.length);
+    return { text, start: { line, ch: rand(Math.max(1, text[line]!.length)) }, commands: Array.from({ length: 9 }, () => commands[rand(commands.length)]!) };
+  });
+  const out = runVim(cases.map((c) => ({ text: c.text, start: c.start, keys: c.commands.map((x) => split(x).map(raw).join('')) })));
+  let bad = 0;
+  cases.forEach((c, i) => {
+    let s = initialCursor(c.start);
+    for (let k = 0; k < c.commands.length; k++) {
+      s = applyKeys(c.text, s, split(c.commands[k]!));
+      const vim = out[i]![k]!;
+      if (vim.line === s.line && vim.ch === s.ch) continue;
+      if (++bad <= 10) console.log(JSON.stringify(c.text), c.start, c.commands.slice(0, k + 1).join(' '), 'game', s.line, s.ch, 'vim', vim.line, vim.ch);
+      return;
+    }
+  });
+  console.log(`${cases.length - bad} of ${cases.length} jump sequences are the same in Vim`);
+  return bad;
+}
+
+const arg = process.argv[2];
+process.exitCode = (arg === 'jumps' ? compareJumps() : compareLevels(arg ? Number(arg) : undefined)) ? 1 : 0;

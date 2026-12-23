@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Key, Level } from '../core/types';
 import type { KeyRange } from '../core/coach';
+import { goalAt } from '../core/goals';
 import type { Frame } from '../core/motions';
 import { KeyChips } from './KeyChips';
 
@@ -46,7 +47,7 @@ export function Replay({ level, keys, frames, progress, label, step, highlight, 
             <div key={ln} className="replay-line">
               {chars.map((c, ch) => {
                 const isCursor = ln === frame.cursor.line && ch === frame.cursor.ch && frame.mode !== 'prompt';
-                const goal = level.kind === 'move' ? level.goals.findIndex((g) => g.line === ln && g.ch === ch) : -1;
+                const goal = level.kind === 'move' ? goalAt(level.goals, { line: ln, ch }, done) : -1;
                 // The extra column after the text only shows the cursor or a target on an empty line.
                 if (ch === line.length && !isCursor && goal < 0) return null;
                 const status = goal < 0 ? '' : goal < done ? 'r-goal r-goal-done' : goal === done ? 'r-goal r-goal-current' : 'r-goal r-goal-later';

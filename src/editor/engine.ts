@@ -3,7 +3,7 @@ import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { deleteBefore, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import { deleteBefore, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -247,6 +247,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           return ok ? tr : [];
         }),
         EditorView.updateListener.of((u) => {
+          if (u.docChanged) moveJumps(u);
           if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
         }),
         EditorView.contentAttributes.of({ 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),

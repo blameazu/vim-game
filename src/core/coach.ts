@@ -10,7 +10,7 @@ export type WhyCode =
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
   | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone'
-  | 'redo' | 'halfScreen' | 'number' | 'block';
+  | 'redo' | 'halfScreen' | 'number' | 'block' | 'jumpBack' | 'declaration';
 
 export type Habit =
   | 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange'
@@ -150,6 +150,8 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has('<C-v>')) return 'block';
   if (has('<C-a>') || has('<C-x>')) return 'number';
   if (has('<C-r>')) return 'redo';
+  if (joined.includes('gd')) return 'declaration';
+  if (has('<C-o>') || has('<C-i>')) return 'jumpBack';
   if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
   if (has('c')) return 'changeOp';
   if (has('d')) return 'deleteOp';

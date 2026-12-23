@@ -18,7 +18,7 @@ const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU', 'g~']);
 /** The doubled (whole line) form of an operator: dd, >>, guu, gUU, g~~. */
 const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
 const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#', '_', '+', '-', '|']);
-const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y', '<C-r>', '<C-a>', '<C-x>', '<C-v>']);
+const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'D', 'J', '~', 'v', 'V', 'Y', '<C-r>', '<C-a>', '<C-x>', '<C-v>', '<C-o>', '<C-i>']);
 /** Half-screen moves. A count would change the scroll size for good in Vim, so none is taken. */
 const SCROLLS = new Set(['<C-d>', '<C-u>']);
 /** Keys that act on a Visual selection at once (no motion after them). */
@@ -120,6 +120,9 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
     } else if (n === 'v') {
       // gv selects the last selection again.
       return { status: 'complete', parts: [...parts, 'gv'] };
+    } else if (n === 'd') {
+      // gd goes to the declaration of the word under the cursor.
+      return { status: 'complete', parts: [...parts, 'gd'] };
     }
   }
   if (SCROLLS.has(k)) return parts.length ? { status: 'invalid' } : { status: 'complete', parts: [k] };
@@ -208,7 +211,7 @@ export class CommandGate {
 
   private isAllowed(part: string): boolean {
     if (part === '<Esc>') return true;
-    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'g~', 'g~~'].some((a) => this.allowed.has(a));
+    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'gd', 'g~', 'g~~'].some((a) => this.allowed.has(a));
     if (part === ':') return this.exCommands.length > 0;
     return this.allowed.has(part);
   }

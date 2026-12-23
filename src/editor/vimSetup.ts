@@ -1,7 +1,8 @@
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { Annotation, EditorSelection } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
-import { findCharacter, HALF_SCREEN } from '../core/motions';
+import type { EditorView, ViewUpdate } from '@codemirror/view';
+import { NO_JUMPS, pushJump, walkJumps, type JumpList } from '../core/jumps';
+import { findCharacter, findDeclaration, HALF_SCREEN, wordUnderCursor } from '../core/motions';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,6 +31,35 @@ export function registerHooks(view: EditorView, h: EditorHooks): void {
 
 const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
 
+/** Each editor's jump list, kept the way Vim keeps it (src/core/jumps.ts). */
+const jumpLists = new WeakMap<EditorView, JumpList>();
+const jumpsOf = (cm: any): JumpList => jumpLists.get(viewOf(cm)) ?? NO_JUMPS;
+function leaveMark(cm: any, from: { line: number; ch: number }): void {
+  jumpLists.set(viewOf(cm), pushJump(jumpsOf(cm), from));
+}
+
+/** A search whose only match is where the cursor already is counts as a jump too; codemirror-vim does not report it. */
+function searchedInPlace(cm: any, from: { line: number; ch: number }, before: JumpList): void {
+  const at = cm.getCursor();
+  const vim = cm.state.vim;
+  if (at.line !== from.line || at.ch !== from.ch || jumpsOf(cm) !== before || vim?.inputState?.keyBuffer?.length) return;
+  const query: RegExp | undefined = (Vim as any).getVimGlobalState_().query;
+  if (query && new RegExp(dropNeedlessEscapes(query.source), query.flags).test(cm.getValue())) leaveMark(cm, from);
+}
+
+/** After a change the jump list follows its lines, as in Vim; the columns stay. */
+export function moveJumps(u: ViewUpdate): void {
+  const list = jumpLists.get(u.view);
+  if (!list || list.marks.length === 0) return;
+  const { startState, state, changes } = u;
+  const marks = list.marks.map((m) => {
+    const old = startState.doc.line(Math.min(m.line + 1, startState.doc.lines));
+    // Text put in front of a line (O, P) pushes it down, so stay on its side of the change.
+    return { line: state.doc.lineAt(changes.mapPos(old.from, old.length > 0 ? 1 : -1)).number - 1, ch: m.ch };
+  });
+  jumpLists.set(u.view, { marks, at: list.at });
+}
+
 /**
  * Game-wide tweaks to the codemirror-vim emulation, applied once.
  *
@@ -47,6 +77,7 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  * - Ctrl-r redoes with the same steps.
  * - Ctrl-d and Ctrl-u move HALF_SCREEN lines and land on the first letter, like Vim's default
  *   (codemirror-vim measures pixels and keeps the column).
+ * - Ctrl-o and Ctrl-i walk a jump list kept by Vim's rules, and `gd` exists.
  * - `:wq` exists and tells the level it ran.
  * - `*` on a symbol run with a dash (`->`), `/]`, and `di<` before a < > block search instead of
  *   throwing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
@@ -102,12 +133,14 @@ export function patchVim(): void {
   });
 
   V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any) {
+    leaveMark(cm, head);
     return paragraphMotion(cm, head, motionArgs, Pos);
   });
 
   // gg and G. With a count past the end (99G) codemirror-vim lands in column 0 of the last line;
   // Vim goes to its first letter, as G does.
-  V.defineMotion('moveToLineOrEdgeOfDocument', (cm: any, _head: any, motionArgs: any) => {
+  V.defineMotion('moveToLineOrEdgeOfDocument', (cm: any, head: any, motionArgs: any) => {
+    leaveMark(cm, head);
     const n = motionArgs.repeatIsExplicit ? motionArgs.repeat - 1 : motionArgs.forward ? cm.lastLine() : cm.firstLine();
     const line = Math.min(Math.max(n, cm.firstLine()), cm.lastLine());
     const text: string = cm.getLine(line);
@@ -134,8 +167,40 @@ export function patchVim(): void {
   });
   V.defineMotion('moveToMatchedSymbol', (cm: any, head: any) => {
     const ahead = (cm.getLine(head.line) as string).slice(head.ch).search(/[()[\]{}]/);
-    return ahead === -1 ? null : cm.findMatchingBracket(new Pos(head.line, head.ch + ahead)).to;
+    const to = ahead === -1 ? null : cm.findMatchingBracket(new Pos(head.line, head.ch + ahead)).to;
+    if (to) leaveMark(cm, head);
+    return to;
   });
+  const landAt = (cm: any, to: { line: number; ch: number }) => {
+    const { vim } = cm.state;
+    // The column j and k remember is the one landed on.
+    vim.lastMotion = null;
+    vim.lastHPos = to.ch;
+    const last = Math.max(0, cm.getLine(to.line).length - 1);
+    cm.setCursor(new Pos(to.line, Math.min(to.ch, last)));
+  };
+  // codemirror-vim forgets the last motion before it runs an action. One that goes nowhere must
+  // not lose the column j and k remember.
+  let motionBefore: unknown = null;
+  V.defineAction('jumpListWalk', (cm: any, args: any) => {
+    const { list, to } = walkJumps(jumpsOf(cm), cm.getCursor(), (args.forward ? 1 : -1) * (args.repeat || 1));
+    jumpLists.set(viewOf(cm), list);
+    if (to) landAt(cm, { line: Math.min(to.line, cm.lastLine()), ch: to.ch });
+    else cm.state.vim.lastMotion = motionBefore;
+  });
+  V.defineAction('goToDeclaration', (cm: any) => {
+    const head = cm.getCursor();
+    const w = wordUnderCursor(cm.getLine(head.line), head.ch);
+    cm.state.vim.lastMotion = motionBefore;
+    if (!w?.keyword) return;
+    leaveMark(cm, head);
+    const search = V.getVimGlobalState_();
+    search.query = new RegExp(`\\b${w.word}\\b`, /[A-Z]/.test(w.word) ? 'gm' : 'gim');
+    search.isReversed = false;
+    const to = findDeclaration(viewOf(cm).state.doc.toJSON(), head, w.word);
+    if (to) landAt(cm, to);
+  });
+  V.mapCommand('gd', 'action', 'goToDeclaration', {}, { context: 'normal' });
   // + - and _ take whole lines after an operator, like j and k.
   V.mapCommand('+', 'motion', 'moveByLines', { forward: true, toFirstChar: true, linewise: true });
   V.mapCommand('-', 'motion', 'moveByLines', { forward: false, toFirstChar: true, linewise: true });
@@ -255,9 +320,15 @@ export function patchVim(): void {
   };
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
     handling++;
+    const from = cm.getCursor();
+    const jumps = jumpsOf(cm);
+    motionBefore = cm.state.vim?.lastMotion;
+    const newCommand = !/\D/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
     try {
       const wasVisual = !!cm.state.vim?.visualMode && cm.state.vim.inputState.keyBuffer.length === 0;
       const handled = patchedKey.call(this, cm, key, origin);
+      const word = key === '*' || key === '#' ? wordUnderCursor(cm.getLine(from.line), from.ch) : null;
+      if (handled && newCommand && (key === 'n' || key === 'N' || word)) searchedInPlace(cm, from, jumps);
       // p with an empty register gives up in codemirror-vim, but forgets to leave Visual mode.
       if (wasVisual && (key === 'p' || key === 'P') && cm.state.vim?.visualMode) V.exitVisualMode(cm);
       // The Normal-mode cursor stands on a letter. After D then p, or v$ then Esc, it was left past the last one.
@@ -326,7 +397,13 @@ export function patchVim(): void {
       return handled;
     };
     const onKeyUp = (e: KeyboardEvent, value: string, close: unknown) => options.onKeyUp?.(e, jsPattern(value), close);
-    return openDialog.call(this, template, (text: string) => callback?.(jsPattern(text)), { ...options, onKeyDown, onKeyUp });
+    const from = this.getCursor();
+    const runSearch = (text: string) => {
+      const jumps = jumpsOf(this);
+      callback?.(jsPattern(text));
+      searchedInPlace(this, from, jumps);
+    };
+    return openDialog.call(this, template, runSearch, { ...options, onKeyDown, onKeyUp });
   };
 
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());
@@ -390,5 +467,8 @@ function registerText(macro: any, text: string): void {
 
 /** Clear Vim's global state (registers, last f/t search...) so levels never leak into each other. */
 export function resetVimGlobals(): void {
-  (Vim as any).resetVimGlobalState_();
+  const V = Vim as any;
+  V.resetVimGlobalState_();
+  // codemirror-vim tells its jump list about every search; the other jumps report themselves.
+  Object.assign(V.getVimGlobalState_().jumpList, { add: (cm: any, from: { line: number; ch: number }) => leaveMark(cm, from), find: () => undefined });
 }

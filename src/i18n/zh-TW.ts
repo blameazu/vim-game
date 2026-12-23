@@ -46,6 +46,7 @@ export const zhTW: Strings = {
     22: '省鍵小工具',
     23: '再做一次',
     24: 'Ctrl 指令',
+    25: '去了再回來',
   } as Record<number, string>,
 
   select: {
@@ -680,6 +681,9 @@ export const zhTW: Strings = {
       '<C-u>': '往上移半個畫面',
       '<C-a>': '把游標上或後面的數字加 1；`10<C-a>` 加 10',
       '<C-x>': '把游標上或後面的數字減 1；`5<C-x>` 減 5',
+      '<C-o>': '回到上一次跳之前的位置',
+      '<C-i>': '按過 `<C-o>` 之後，再往前跳回去',
+      gd: '跳到游標下這個字定義的地方',
       '<C-v>': '選取一個矩形；接著 `d` 刪掉它，`I` 或 `A` 在每一行打字',
     } as Record<string, string>,
     missed(names) {
@@ -730,6 +734,8 @@ export const zhTW: Strings = {
       redo: '`<C-r>` 會把 `u` 復原掉的變更拿回來，不用重打。',
       halfScreen: '`<C-d>` 和 `<C-u>` 一次移半個畫面，一鍵就跨過好幾行。',
       number: '`<C-a>` 和 `<C-x>` 會自己找到這行的數字並算好，不用打數字。',
+      jumpBack: '`<C-o>` 直接回到你跳走之前的位置，不用再找一次。',
+      declaration: '`gd` 直接跳到游標下這個字定義的地方，不用打出它的名字。',
       block: '`<C-v>` 選取一個矩形，一次就改到每一行的同樣幾欄。',
     },
   },

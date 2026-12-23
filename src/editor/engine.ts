@@ -3,7 +3,7 @@ import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { deleteBefore, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import { ASK_LABEL, deleteBefore, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -152,7 +152,7 @@ function dispatchInternal(view: EditorView, spec: Parameters<EditorView['dispatc
   }
 }
 
-export type EngineMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
+export type EngineMode = 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
 
 export interface Engine {
   view: EditorView;
@@ -247,6 +247,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           return ok ? tr : [];
         }),
         EditorView.updateListener.of((u) => {
+          if (u.docChanged) moveJumps(u);
           if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
         }),
         EditorView.contentAttributes.of({ 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
@@ -274,12 +275,14 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
     cm.setCursor(blockStart.line, blockStart.ch);
     blockStart = null;
   });
+  /** `:s` with the c flag is asking about a match. */
+  const asking = () => (cm.state.dialog as HTMLElement | null)?.textContent?.startsWith(ASK_LABEL) ?? false;
   const dialogInput = (): HTMLInputElement | null => (cm.state.dialog as HTMLElement | null)?.querySelector('input') ?? null;
 
   return {
     view,
     mode: () => {
-      if (dialogInput()) return 'prompt';
+      if (dialogInput()) return asking() ? 'confirm' : 'prompt';
       const v = state();
       if (v?.insertMode) return 'insert';
       if (v?.visualMode) return v.visualBlock ? 'visual block' : v.visualLine ? 'visual line' : 'visual';
@@ -293,12 +296,14 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       const input = dialogInput();
       if (!input) return null;
       const label = input.parentElement?.textContent ?? '';
+      if (asking()) return { kind: ':', text: label.trim() };
       const l = label.trim();
       promptKind = l.startsWith('/') || l.startsWith('?') ? '/' : l.startsWith(':') ? ':' : promptKind;
       return { kind: promptKind, text: input.value };
     },
     cursor: () => {
-      const c = cm.getCursor();
+      // The match it asks about is selected; the cursor stands on its first letter.
+      const c = cm.getCursor(asking() ? 'start' : undefined);
       return { line: c.line, ch: c.ch };
     },
     lines: () => view.state.doc.toString().split('\n'),
@@ -328,7 +333,7 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
   const view = engine.view;
   const cm = getCM(view) as any;
   const mode = engine.mode();
-  if (mode === 'prompt') {
+  if (mode === 'prompt' || mode === 'confirm') {
     const input = (cm.state.dialog as HTMLElement).querySelector('input')!;
     const fire = (name: string, code: number) => {
       const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
@@ -336,7 +341,8 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
       Object.defineProperty(e, 'which', { get: () => code });
       input.dispatchEvent(e);
     };
-    if (key === '<CR>') fire('Enter', 13);
+    if (mode === 'confirm') fire(key === '<Esc>' ? 'Escape' : key, key === '<Esc>' ? 27 : key.toUpperCase().charCodeAt(0));
+    else if (key === '<CR>') fire('Enter', 13);
     else if (key === '<Esc>') fire('Escape', 27);
     else if (key === '<BS>') {
       if (input.value === '') fire('Escape', 27);
@@ -346,8 +352,9 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     return;
   }
   if (mode === 'insert') {
-    if (key === '<Esc>') {
-      handleVimKey(cm, '<Esc>');
+    // Ctrl-r, and the register after it, are Vim's; the rest is typed.
+    if (key === '<Esc>' || key === '<C-r>' || cm.state.vim.inputState.keyBuffer.length > 0) {
+      handleVimKey(cm, key);
       return;
     }
     if (key === '<BS>') {
@@ -371,12 +378,12 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
 
 export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBefore = engine.wqCount()): Frame {
   const mode = engine.mode();
-  const prompt = mode === 'prompt' ? engine.prompt() : null;
+  const prompt = mode === 'prompt' || mode === 'confirm' ? engine.prompt() : null;
   return {
     text: engine.lines(),
     cursor: engine.cursor(),
     mode,
-    ...(prompt ? { prompt: promptState.kind + prompt.text } : {}),
+    ...(prompt ? { prompt: (mode === 'prompt' ? promptState.kind : '') + prompt.text } : {}),
     ...(engine.wqCount() > wqBefore ? { wq: true } : {}),
   };
 }

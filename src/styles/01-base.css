@@ -378,6 +378,19 @@ kbd.kbd-new {
   background: var(--selection) !important;
 }
 
+/* `:s` that asks (only its line has a <strong>): the match it means is filled, the others are underlined. */
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-selectionBackground {
+  background: var(--warn) !important;
+  opacity: 0.45;
+}
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-searchMatch {
+  background: none;
+  text-decoration: underline;
+}
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-fat-cursor {
+  display: none;
+}
+
 /* Targets: number label + outline, not color alone. */
 .cm-goal {
   position: relative;

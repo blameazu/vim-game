@@ -1,4 +1,5 @@
 import type { Key, Pos } from './types';
+import { NO_JUMPS, pushJump, walkJumps, type JumpList } from './jumps';
 import { searchPattern } from './vimPattern';
 
 /**
@@ -36,12 +37,17 @@ export interface CursorState {
   searchBack: boolean;
   /** `*` and `#` ignore case; `/` uses smartcase. */
   searchIgnoreCase: boolean;
+  /** Places Ctrl-o and Ctrl-i go to. */
+  jumps: JumpList;
 }
 
 export type MotionName =
   | 'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '0' | '^' | '$'
   | 'gg' | 'G' | '{' | '}' | '%' | 'f' | 'F' | 't' | 'T' | ';' | ',' | '/' | 'n' | '*' | '#'
-  | 'ge' | 'gE' | '_' | '+' | '-' | '|' | '<C-d>' | '<C-u>';
+  | 'ge' | 'gE' | '_' | '+' | '-' | '|' | '<C-d>' | '<C-u>' | '<C-o>' | '<C-i>' | 'gd';
+
+/** Motions that Vim remembers in the jump list. */
+const JUMPS: ReadonlySet<MotionName> = new Set(['gg', 'G', '{', '}', '%', '/', 'n', '*', '#']);
 
 /** Long files (level.scroll) are shown in a window this many lines high. */
 export const SCREEN_ROWS = 12;
@@ -61,7 +67,7 @@ export interface MotionCommand {
 export const NO_FIND: CharSearch = { forward: true, increment: 0, char: '' };
 
 export function initialCursor(pos: Pos): CursorState {
-  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none', lastFind: NO_FIND, lastSearch: null, searchBack: false, searchIgnoreCase: false };
+  return { line: pos.line, ch: pos.ch, lastHPos: -1, lastMotion: 'none', lastFind: NO_FIND, lastSearch: null, searchBack: false, searchIgnoreCase: false, jumps: NO_JUMPS };
 }
 
 // Same definition codemirror-vim uses for CodeMirror.isWordChar.
@@ -337,6 +343,53 @@ function searchForward(lines: readonly string[], head: Pos, pattern: string, rep
   return found ? fromOffset(lines, found[0]) : null;
 }
 
+/** Whether a column is code: not in a string or a comment (Vim's is_ident). */
+function isCode(line: string, ch: number): boolean {
+  let quote = '';
+  let comment = false;
+  for (let i = 0; i < ch; i++) {
+    const c = line[i]!;
+    const prev = line[i - 1] ?? '';
+    if (quote) {
+      if (c === quote && prev !== '\\') quote = '';
+    } else if ((c === '"' || c === "'") && !comment) quote = c;
+    else if (comment) {
+      if (prev === '*' && c === '/') comment = false;
+    } else if (prev === '/' && c === '*') comment = true;
+    else if (prev === '/' && c === '/') return false;
+  }
+  return !quote && !comment;
+}
+
+/** Lines that start like a comment (Vim's default 'comments' option). */
+const COMMENT_LINE = /^\s*(\/\/|\/\*|\*(\s|$|\/)|#(\s|$)|%|XCOMM|>|-(\s|$))/;
+
+/**
+ * Where `gd` goes (a port of Vim's find_decl): the first use of the word as code, above the cursor's line.
+ * In a function whose `{` is in column 0 that is its local variable or parameter; anywhere else the
+ * search starts at the top of the file. The editor uses this too.
+ */
+export function findDeclaration(lines: readonly string[], head: Pos, word: string): Pos | null {
+  let brace = head.line - 1;
+  while (brace >= 0 && !lines[brace]!.startsWith('{')) brace--;
+  let top = Math.max(brace, 0);
+  if (brace > 0) while (top > 0 && lines[top]!.trim() !== '') top--;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}_])${word}(?![\\p{L}\\p{N}_])`, 'gu');
+  let found: Pos | null = null;
+  for (let line = top; line < head.line; line++) {
+    const text = lines[line]!;
+    if (COMMENT_LINE.test(text)) continue;
+    for (const m of text.matchAll(re)) {
+      const code = isCode(text, m.index);
+      if (!code && found) return found;
+      // Between the blank line and the `{`, the last use counts: the parameter, not the type before it.
+      if (code && line >= brace) return found ?? { line, ch: m.index };
+      found = code ? { line, ch: m.index } : null;
+    }
+  }
+  return found;
+}
+
 function clip(lines: readonly string[], p: Pos): Pos {
   const line = Math.min(Math.max(0, p.line), lines.length - 1);
   const maxCh = lines[line]!.length - 1;
@@ -354,7 +407,7 @@ export function isSticky(s: CursorState): boolean {
 export function applyMotion(lines: readonly string[], s: CursorState, cmd: MotionCommand): CursorState {
   const head: Pos = { line: s.line, ch: s.ch };
   const repeat = cmd.count ?? 1;
-  let { lastHPos, lastFind, lastSearch, searchBack, searchIgnoreCase } = s;
+  let { lastHPos, lastFind, lastSearch, searchBack, searchIgnoreCase, jumps } = s;
   let lastMotion: LastMotion = 'other';
   let next: Pos | null;
   const text = lines[head.line]!;
@@ -462,7 +515,7 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
     case '%': {
       let ch = head.ch;
       while (ch < text.length && !'()[]{}'.includes(text.charAt(ch))) ch++;
-      if (ch >= text.length) next = head;
+      if (ch >= text.length) next = null;
       else {
         const m = matchBracket(lines.join('\n'), toOffset(lines, { line: head.line, ch }));
         next = m === null ? null : fromOffset(lines, m);
@@ -519,10 +572,7 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       // codemirror-vim sets the direction first (processSearch), so n follows it even when no word is found.
       searchBack = cmd.motion === '#';
       const w = wordUnderCursor(text, head.ch);
-      if (!w) {
-        next = null;
-        break;
-      }
+      if (!w) return { ...s, searchBack };
       lastSearch = w.keyword ? `\\b${w.word}\\b` : escapeRegex(w.word);
       searchBack = cmd.motion === '#';
       searchIgnoreCase = true;
@@ -530,10 +580,27 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       next = searchBack ? searchBackward(lines, from, lastSearch, repeat, true) : searchForward(lines, from, lastSearch, repeat, true);
       break;
     }
+    case '<C-o>':
+    case '<C-i>': {
+      const walk = walkJumps(jumps, head, cmd.motion === '<C-o>' ? -repeat : repeat);
+      jumps = walk.list;
+      if (!walk.to) return { ...s, jumps };
+      next = walk.to;
+      break;
+    }
+    case 'gd': {
+      const w = wordUnderCursor(text, head.ch);
+      if (!w?.keyword) return s;
+      // Vim remembers this place, and the word as the last search, even when it finds nothing.
+      const after = { ...s, jumps: pushJump(jumps, head), lastSearch: `\\b${w.word}\\b`, searchBack: false, searchIgnoreCase: false };
+      const to = findDeclaration(lines, head, w.word);
+      return to ? { ...after, ...to, lastMotion } : after;
+    }
   }
-  if (!next) return { ...s, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase };
+  if (!next) return { ...s, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase, jumps };
+  if (JUMPS.has(cmd.motion)) jumps = pushJump(jumps, head);
   const p = clip(lines, next);
-  return { line: p.line, ch: p.ch, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase };
+  return { line: p.line, ch: p.ch, lastHPos, lastMotion, lastFind, lastSearch, searchBack, searchIgnoreCase, jumps };
 }
 
 /** Result of feeding keys to the motion parser. */
@@ -545,6 +612,7 @@ export type ParseResult =
 const SINGLE: Record<string, MotionName> = {
   h: 'h', j: 'j', k: 'k', l: 'l', w: 'w', b: 'b', e: 'e', W: 'W', B: 'B', E: 'E', '0': '0', '^': '^', $: '$',
   G: 'G', '{': '{', '}': '}', '%': '%', ';': ';', ',': ',', n: 'n', '*': '*', '#': '#', _: '_', '+': '+', '-': '-', '|': '|', '<C-d>': '<C-d>', '<C-u>': '<C-u>',
+  '<C-o>': '<C-o>', '<C-i>': '<C-i>',
 };
 
 /** What stands in a prompt after these keys, or null once it is given up (Esc, or Backspace when it is empty). */
@@ -571,6 +639,7 @@ export function parseMotion(keys: readonly Key[]): ParseResult {
   if (k === 'g') {
     if (rest.length === 0) return { status: 'pending' };
     if (rest[0] === 'g') return { status: 'motion', cmd: withCount({ motion: 'gg' }) };
+    if (rest[0] === 'd') return { status: 'motion', cmd: withCount({ motion: 'gd' }) };
     if (rest[0] === 'e' || rest[0] === 'E') return { status: 'motion', cmd: withCount({ motion: rest[0] === 'e' ? 'ge' : 'gE' }) };
     return { status: 'other' };
   }
@@ -597,7 +666,7 @@ export function samePos(a: Pos, b: Pos): boolean {
 export interface Frame {
   text: readonly string[];
   cursor: Pos;
-  mode: 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
+  mode: 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
   /** Text typed into the `:` or `/` prompt, when it is open. */
   prompt?: string;
   /** True if `:wq` ran on this key. */

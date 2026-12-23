@@ -6,6 +6,7 @@ import type { Level, Pos } from '../core/types';
 import { samePos, SCREEN_ROWS } from '../core/motions';
 import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
+import { goalAt } from '../core/goals';
 import { sfx } from '../ui/sound';
 import { burst, lineGlow } from './effects';
 import '../styles/07-feel.css';
@@ -153,7 +154,8 @@ class EmptyGoalWidget extends WidgetType {
 function goalDecorations(goals: readonly Pos[], field: StateField<number>): Extension {
   return EditorView.decorations.compute([field], (state): DecorationSet => {
     const done = state.field(field);
-    const ranges = goals.map((g, i) => {
+    const ranges = goals.flatMap((g, i) => {
+      if (goalAt(goals, g, done) !== i) return [];
       const line = state.doc.line(g.line + 1);
       const from = line.from + g.ch;
       const status = i < done ? 'done' : i === done ? 'current' : 'later';
@@ -307,7 +309,7 @@ export function VimEditor(props: VimEditorProps) {
     // Vim closes the : or / line when it loses focus. A click elsewhere is not a key, so the line stays.
     const onPromptBlur = (e: FocusEvent) => {
       const input = promptInput(e);
-      if (input) queueMicrotask(() => input.isConnected && document.hasFocus() && eng.mode() === 'prompt' && input.focus());
+      if (input) queueMicrotask(() => input.isConnected && document.hasFocus() && ['prompt', 'confirm'].includes(eng.mode()) && input.focus());
     };
     host.addEventListener('focusout', onPromptBlur);
     host.addEventListener('focusin', onFocus);
@@ -317,6 +319,8 @@ export function VimEditor(props: VimEditorProps) {
     host.addEventListener('compositionstart', onComposition, true);
     host.addEventListener('compositionend', onCompositionEnd, true);
     host.addEventListener('beforeinput', onBeforeInput, true);
+    // A long file may start with the cursor below the window.
+    if (level.scroll) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head, { y: 'center' }) });
     eng.view.focus();
     cb.current.onFocusChange(true);
 

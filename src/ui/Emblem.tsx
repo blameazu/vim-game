@@ -65,6 +65,14 @@ export const EMBLEMS: Record<number, readonly string[]> = {
   23: ['.........', '..aaaa.a.', '.a....aa.', 'a....aaa.', 'a........', 'a.......a', '.a.....a.', '..aaaaa..', '.........'],
   // Ctrl commands: a key cap.
   24: ['.........', '.ttttttt.', 'td.....dt', 't..aaa..t', 't.a.....t', 't..aaa..t', 'td.....dt', 'ttttttttt', '.ddddddd.'],
+  // There and back: an arrow out and an arrow home.
+  25: ['......a..', 'aaaaaaaa.', 'aaaaaaaaa', 'aaaaaaaa.', '......a..', '..t......', '.tttttttt', 'ttttttttt', '.tttttttt'],
+  // HTML tags: < / >.
+  26: ['.........', '.........', '..t...t..', '.t..a..t.', 't..a....t', '.t.a...t.', '..t...t..', '.........', '.........'],
+  // A clipboard with a text cursor.
+  27: ['..ttttt..', '.ttaaatt.', '.t.....t.', '.t.aaa.t.', '.t..a..t.', '.t..a..t.', '.t.aaa.t.', '.t.....t.', '.ttttttt.'],
+  // A question mark: Vim asks first.
+  28: ['..ttttt..', '.tt...tt.', '......tt.', '.....tt..', '....tt...', '....t....', '.........', '....a....', '.........'],
 };
 
 export const EMBLEM_SIZE = 9;

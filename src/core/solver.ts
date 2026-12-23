@@ -8,7 +8,7 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>'];
+const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', 'ge', 'gE', '{', '}']);
@@ -17,7 +17,7 @@ export function motionKeys(cmd: MotionCommand): Key[] {
   const count = cmd.count !== undefined ? [...String(cmd.count)] : [];
   let body: Key[];
   if (cmd.motion === 'gg') body = ['g', 'g'];
-  else if (cmd.motion === 'ge' || cmd.motion === 'gE') body = ['g', cmd.motion[1]!];
+  else if (cmd.motion === 'ge' || cmd.motion === 'gE' || cmd.motion === 'gd') body = ['g', cmd.motion[1]!];
   else if (cmd.motion === '/') body = ['/', ...[...(cmd.pattern ?? '')].map((c) => (c === ' ' ? '<Space>' : c)), '<CR>'];
   else if (cmd.char !== undefined) body = [cmd.motion, cmd.char === ' ' ? '<Space>' : cmd.char];
   else body = [cmd.motion];
@@ -83,11 +83,18 @@ export function solveShortest(
   const useFind = A.has(';') || A.has(',');
   const useSearch = A.has('n');
   const searchKey = (s: CursorState) => (useSearch ? `${s.lastSearch ?? ''}${s.searchBack ? '<' : '>'}${s.searchIgnoreCase ? 'i' : ''}` : '');
+  // Where Ctrl-o and Ctrl-i would go depends on every jump so far: far too many states to try them all.
+  // Paths that differ only in jumps from places away from the targets count as the same, so the
+  // answer is good but not proven.
+  const useJumps = A.has('<C-o>') || A.has('<C-i>');
+  const goalLines = new Set(goals.map((g) => g.line));
+  const jumpKey = ({ jumps }: CursorState) =>
+    useJumps ? `${jumps.marks.map((m) => (goalLines.has(m.line) ? `${m.line}:${m.ch}` : '')).join(' ')}@${jumps.at}` : '';
   const maxStates = opts.maxStates ?? 400_000;
   const docChars = [...new Set(lines.join(''))];
 
   const keyOf = (s: CursorState, goal: number) =>
-    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${searchKey(s)},${goal}`;
+    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${searchKey(s)},${jumpKey(s)},${goal}`;
 
   // Each edge carries the state it leads to, so no motion is computed twice.
   type Edge = { cmd: MotionCommand; ns: CursorState };
@@ -98,7 +105,7 @@ export function solveShortest(
       if (!A.has(m)) continue;
       let prev = applyMotion(lines, s, { motion: m });
       out.push({ cmd: { motion: m }, ns: prev });
-      if (!counts || m === '0' || m === '%' || m === '<C-d>' || m === '<C-u>') continue;
+      if (!counts || m === '0' || m === '%' || m === '<C-d>' || m === '<C-u>' || m === 'gd') continue;
       const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' || m === '+' || m === '-' || m === '_' ? lines.length : 200;
       const step = REPEATABLE.has(m);
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
@@ -172,7 +179,7 @@ export function solveShortest(
         if (opts.visit(s, cost, pathTo) === 'stop') return null;
       } else if (goal === goals.length) {
         const keys = pathTo();
-        return { keys, length: keys.length, proven: !exceeded && !A.has('/') };
+        return { keys, length: keys.length, proven: !exceeded && !A.has('/') && !useJumps };
       }
       for (const { cmd, ns } of edges(s, maxCost - cost)) {
         const ng = goal < goals.length && samePos(ns, goals[goal]!) ? goal + 1 : goal;
@@ -211,7 +218,7 @@ export function solveLevel(level: Level): Solution | null {
   if (level.kind !== 'move') return null;
   return solveShortest(level.text, level.start, level.goals, level.allowed, {
     searchPatterns: goalPatterns(level.text, level.goals),
-    // With / the answer is never proven, so a smaller search is enough for a "best known".
-    ...(level.allowed.includes('/') ? { maxStates: 100_000 } : {}),
+    // With / or Ctrl-o the answer is never proven, so a smaller search is enough for a "best known".
+    ...(level.allowed.includes('/') || level.allowed.includes('<C-o>') ? { maxStates: 100_000 } : {}),
   });
 }

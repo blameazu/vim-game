@@ -1,0 +1,117 @@
+import type { EditLevel } from '../core/types';
+import { FIND, L, at, cmd, keys, known } from './helpers';
+
+// ---------- Chapter 26: HTML tags ----------
+// it and at follow Vim 9.1 (src/core/tags.ts).
+
+const page = ['<h1>My page</h1>', '<p>Hello there, visitor</p>'];
+const site = [
+  '<header><a href="/">Home</a><a href="/old">Old</a><a href="/help">Help</a></header>',
+  '<main>Welcome!</main>',
+  '<footer><a href="/">Home</a><a href="/old">Old</a></footer>',
+];
+const title = ['<title>Rice and beans</title>', '<h1>Heading</h1>'];
+const block = ['<main>', '  <h2>News</h2>', '  <div class="ad">', '    <h3>Big sale</h3>', '    <p>Only today!</p>', '    <a href="/buy">Buy</a>', '  </div>', '  <p>The library is open again.</p>', '</main>'];
+const menu = ['<h1>Menu</h1>', '<p>Soup of the <b>day</b> with bread</p>', '<p><i>Sold out: </i>Juice</p>'];
+
+const EDITS = ['i', 'a', 'x', 'u', 'c', 'd', '.', 'iw', 'aw', 'i"', 'a"', 'i<'];
+
+export const CH26: EditLevel[] = [
+  {
+    kind: 'edit',
+    id: 'tag-inside',
+    version: 1,
+    chapter: 26,
+    title: L('Between the tags'),
+    intro: [
+      L('In HTML, text stands between a start tag like `<p>` and an end tag like `</p>`. `it` means that text: inner tag.'),
+      L('`cit` changes it, from anywhere inside.'),
+    ],
+    newCommands: [cmd('it', 'the text between two tags, after d, c, y or v')],
+    text: page,
+    start: at(page, 0, 'page'),
+    target: ['<h1>News</h1>', '<p>Welcome back</p>'],
+    allowed: [...FIND, ...EDITS, 'it'],
+    recommended: { keys: keys('citNews<Esc>jcitWelcome<Space>back<Esc>'), reason: L('cit replaces all the text and leaves both tags alone, without going to its start.') },
+    best: known('citNews<Esc>jcitWelcome<Space>back<Esc>'),
+    hints: [L('Both lines keep their tags and get new text.'), L('`cit`, type News, Esc. Then `j` and `cit` again.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tag-around',
+    version: 1,
+    chapter: 26,
+    title: L('Tags and all'),
+    intro: [
+      L('`at` is the text together with its tags: a tag. `dat` deletes a whole link, button or list item.'),
+      L('Tags can stand inside other tags. `it` and `at` take the closest pair around the cursor.'),
+    ],
+    newCommands: [cmd('at', 'a tag with everything in it, after d, c, y or v')],
+    text: site,
+    start: at(site, 0, 'Old'),
+    target: [
+      '<header><a href="/">Home</a><a href="/help">Help</a></header>',
+      '<main>Welcome!</main>',
+      '<footer><a href="/">Home</a></footer>',
+    ],
+    allowed: [...FIND, ...EDITS, 'it', 'at'],
+    recommended: { keys: keys('datjj.'), reason: L('dat takes the start tag, the text and the end tag in one go, and . does the same in the footer.') },
+    best: known('datjj.'),
+    hints: [L('The Old link goes away in the header and in the footer.'), L('`dat`, `jj`, then `.`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tag-copy',
+    version: 1,
+    chapter: 26,
+    title: L('The same text twice'),
+    intro: [
+      L('`it` works after `y` and `v` as well. `yit` copies the text; `vit` selects it, and `p` puts the copy in its place.'),
+    ],
+    newCommands: [],
+    text: title,
+    start: at(title, 0, 'beans'),
+    target: ['<title>Rice and beans</title>', '<h1>Rice and beans</h1>'],
+    allowed: [...FIND, ...EDITS, 'y', 'yy', 'p', 'P', 'v', 'it', 'at'],
+    recommended: { keys: keys('yitjvitp'), reason: L('Copy one inner text, select the other, paste over it. The tags are never touched.') },
+    best: known('yitjvitp'),
+    hints: [L('The heading should say the same as the title.'), L('`yit`, `j`, `vit`, `p`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tag-block',
+    version: 1,
+    chapter: 26,
+    title: L('Many lines, one tag'),
+    intro: [
+      L('A tag can be many lines long. On its start tag or its end tag, `at` means that tag, with every line in between.'),
+    ],
+    newCommands: [],
+    text: block,
+    start: at(block, 1, 'News'),
+    target: ['<main>', '  <h2>News</h2>', '  <p>The library is open again.</p>', '</main>'],
+    allowed: [...FIND, ...EDITS, 'dd', 'it', 'at'],
+    recommended: { keys: keys('jdat'), reason: L('You do not count lines or look for the end: dat finds the matching </div> for you.') },
+    best: known('jdat'),
+    hints: [L('The whole ad goes away, from <div> to </div>.'), L('`j` puts you on the start tag. Then `dat`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'tag-challenge',
+    version: 1,
+    chapter: 26,
+    title: L('Challenge: today on the menu'),
+    intro: [
+      L('No new commands. The heading becomes Lunch, "day" is no longer bold, and the juice is back, so the note goes away.'),
+      L('To take tags off and keep the text, copy the inside and paste it over the whole tag.'),
+    ],
+    newCommands: [],
+    text: menu,
+    start: at(menu, 0, 'Menu'),
+    target: ['<h1>Lunch</h1>', '<p>Soup of the day with bread</p>', '<p>Juice</p>'],
+    allowed: [...FIND, ...EDITS, 'count', 'y', 'yy', 'p', 'P', 'v', 'it', 'at'],
+    recommended: { keys: keys('citLunch<Esc>jfdyitvatpjdat'), reason: L('Three tags, three ideas: change the inside, swap a tag for its own text, delete it with everything in it.') },
+    best: known('citLunch<Esc>jfdyitvatpjdat'),
+    hints: [L('Change inside h1. Take the b tags off. Delete the i tag.'), L('`cit`. Then `yit` and `vatp` on "day". Then `dat` on the last line.')],
+  },
+];

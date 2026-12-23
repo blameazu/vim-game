@@ -10,7 +10,7 @@ export type WhyCode =
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
   | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone'
-  | 'redo' | 'halfScreen' | 'number' | 'block';
+  | 'redo' | 'halfScreen' | 'number' | 'block' | 'jumpBack' | 'declaration' | 'insertPaste';
 
 export type Habit =
   | 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange'
@@ -136,6 +136,8 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   const normal: Key[] = [];
   for (const use of splitCommands(keys)) {
     if (use.parts.some((p) => p.startsWith(':'))) normal.push(':');
+    // Ctrl-r while typing pastes; in Normal mode it is redo.
+    else if (use.parts[0]!.startsWith('<C-r>') && use.parts[0] !== '<C-r>') return 'insertPaste';
     else normal.push(...keys.slice(use.from, use.to));
   }
   // The letter after f, F, t, T or r is an argument, not a command (f, finds a comma).
@@ -150,7 +152,9 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has('<C-v>')) return 'block';
   if (has('<C-a>') || has('<C-x>')) return 'number';
   if (has('<C-r>')) return 'redo';
-  if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
+  if (joined.includes('gd')) return 'declaration';
+  if (has('<C-o>') || has('<C-i>')) return 'jumpBack';
+  if (/[dcy][ia][wW"'()bpt]/.test(joined)) return 'textObject';
   if (has('c')) return 'changeOp';
   if (has('d')) return 'deleteOp';
   if (has('/')) return 'search';
@@ -565,7 +569,7 @@ function deleteThenType(input: CoachInput): Candidate[] {
 }
 
 /** Commands that end a piece of an edit path: any change, a repeat, a macro or an Ex command. */
-const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort']);
+const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort', ':%s///c', ":'<,'>s", ":'<,'>sort"]);
 
 export interface EditPiece extends KeyRange {
   /** Line of the cursor when the change starts (0-based, as numbered in the starting text). -1 on an added line. */

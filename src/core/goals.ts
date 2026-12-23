@@ -1,4 +1,4 @@
-import type { Level } from './types';
+import type { Level, Pos } from './types';
 import { samePos, type Frame } from './motions';
 
 export function textEquals(a: readonly string[], b: readonly string[]): boolean {
@@ -27,3 +27,13 @@ export function goalProgress(level: Level, frames: readonly Frame[]): number[] {
   });
 }
 
+/** The target to show at a place, or -1. A place can be a target more than once: then the next one to reach there counts, or the last done one. */
+export function goalAt(goals: readonly Pos[], p: Pos, done: number): number {
+  let found = -1;
+  for (let i = 0; i < goals.length; i++) {
+    if (!samePos(goals[i]!, p)) continue;
+    found = i;
+    if (i >= done) break;
+  }
+  return found;
+}

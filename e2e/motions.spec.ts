@@ -20,7 +20,7 @@ const TEXTS: string[][] = [
   // Longer than two half screens, for Ctrl-d and Ctrl-u.
   Array.from({ length: 21 }, (_, i) => ' '.repeat(i % 4) + 'line ' + 'ab '.repeat(i % 3) + i),
 ];
-const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>'];
+const SIMPLE: MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'];
 const FIND: MotionName[] = ['f', 'F', 't', 'T'];
 
 function rng(seed: number) {
@@ -51,6 +51,9 @@ function randomCommand(rand: () => number, text: string[]): MotionCommand | '<Es
   return { motion: m, ...(count ? { count } : {}) };
 }
 
+/** Mostly jumps, so that Ctrl-o and Ctrl-i have somewhere to go. */
+const JUMPY: MotionName[] = ['gg', 'G', '{', '}', '%', 'n', '*', '#', 'gd', '<C-o>', '<C-o>', '<C-o>', '<C-i>', '<C-i>', 'j', 'w', 'k', '$'];
+
 test('motion model matches codemirror-vim', async ({ page }) => {
   test.setTimeout(120_000);
   const rand = rng(7);
@@ -68,6 +71,11 @@ test('motion model matches codemirror-vim', async ({ page }) => {
       const ln = Math.floor(rand() * text.length);
       const ch = Math.floor(rand() * Math.max(1, text[ln]!.length));
       cases.push({ text, start: { line: ln, ch }, cmds: Array.from({ length: 10 }, () => randomCommand(rand, text)) });
+      const jumps = Array.from({ length: 12 }, (): MotionCommand => {
+        const motion = JUMPY[Math.floor(rand() * JUMPY.length)]!;
+        return { motion, ...(motion !== '%' && motion !== 'gd' && rand() < 0.2 ? { count: 1 + Math.floor(rand() * 3) } : {}) };
+      });
+      cases.push({ text, start: { line: ln, ch }, cmds: jumps });
     }
   }
   const withKeys = cases.map((c) => ({ ...c, keys: c.cmds.flatMap((m) => (m === '<Esc>' ? ['<Esc>'] : motionKeys(m))) }));

@@ -225,9 +225,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
             if (r.reason === 'exNotAllowed') return block(t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':'))));
             if (r.reason === 'insertKey') return block(t.insertKey);
+            if (r.reason === 'confirmKey') return block(t.confirmKey);
             return block(t.unknown(c.key));
           }
-          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey(c.key);
+          if (m !== 'insert' && m !== 'prompt' && m !== 'confirm') engine.beforeNormalKey(c.key);
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);

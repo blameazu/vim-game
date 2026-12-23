@@ -497,6 +497,13 @@ export function applyMotion(lines: readonly string[], s: CursorState, cmd: Motio
       next = { line: head.line, ch: firstNonBlank(text) };
       break;
     case '$':
+      if (repeat > 1 && head.line === lines.length - 1) {
+        // 2$ on the last line fails, as patched in vimSetup.ts. The column j and k go back to stays.
+        if (!STICKY.has(s.lastMotion)) lastHPos = head.ch;
+        next = head;
+        lastMotion = 'eol';
+        break;
+      }
       next = { line: head.line + repeat - 1, ch: Infinity };
       lastHPos = Infinity;
       lastMotion = 'eol';

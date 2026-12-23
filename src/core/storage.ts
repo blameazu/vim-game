@@ -4,6 +4,11 @@ export const SAVE_VERSION = 4;
 export const STORAGE_KEY = 'vim-path-coach/save';
 /** Keep the newest records only, so localStorage never fills up. */
 export const MAX_RECORDS = 1000;
+/**
+ * Keys kept of an attempt that was not finished. A key held down for minutes makes tens of thousands,
+ * and the server takes no save past its size limit, so sync would stop for good.
+ */
+export const MAX_UNFINISHED_KEYS = 1000;
 
 export interface BestResult {
   levelVersion: number;
@@ -253,7 +258,8 @@ export function writeSave(store: KeyValueStore | null, data: SaveData): boolean 
 
 /** Add a play record and update the best result. Pure: returns a new object. */
 export function addRecord(data: SaveData, record: PlayRecord): SaveData {
-  const records = [...data.records, record].slice(-MAX_RECORDS);
+  const kept = record.completed || record.keys.length <= MAX_UNFINISHED_KEYS ? record : { ...record, keys: record.keys.slice(0, MAX_UNFINISHED_KEYS) };
+  const records = [...data.records, kept].slice(-MAX_RECORDS);
   const best = { ...data.best };
   // Kata rounds and daily shortest puzzles are one-offs, so they keep no best result.
   if (record.completed && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {

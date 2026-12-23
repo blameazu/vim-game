@@ -407,6 +407,94 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['ab cd ef'], [0, 0], 'yiwwviwpwviwp', ['ab ab cd'], [0, 7]],
     ],
   },
+  {
+    name: 'd and c with a search change the text up to the match',
+    cases: [
+      [['one two three', 'x', 'end three'], [0, 1], 'd/th<CR>', ['othree', 'x', 'end three'], [0, 1]],
+      [['one two three', 'x', 'end three'], [0, 1], 'd/th<CR>.', ['othree'], [0, 1]],
+      [['one two three', 'x', 'end three'], [1, 0], 'd/th<CR>', ['one two three', 'three'], [1, 0]],
+      [['one two three'], [0, 1], 'c/th<CR>Z<Esc>', ['oZthree'], [0, 1]],
+      [['one two three'], [0, 1], 'c/th<CR>Z<Esc>u', ['one two three'], [0, 1]],
+      [['one two three'], [0, 8], 'd?wo<CR>', ['one tthree'], [0, 5]],
+      [['one two three'], [0, 4], 'd/zz<CR>x', ['one wo three'], [0, 4]],
+      [['one two three'], [0, 1], 'd/th<Esc>x', ['oe two three'], [0, 1]],
+    ],
+  },
+  {
+    name: 'the cursor after gU, gu and g~',
+    cases: [
+      [['  ab cd', 'ef', '  gh'], [2, 3], 'gUgg', ['  AB CD', 'EF', '  GH'], [0, 2]],
+      [['  ab cd', 'ef', '  gh'], [0, 4], 'gUj', ['  AB CD', 'EF', '  gh'], [0, 4]],
+      [['  ab cd', 'ef'], [0, 5], 'gUU', ['  AB CD', 'ef'], [0, 2]],
+      [['  ab cd', 'ef'], [0, 0], 'gUU', ['  AB CD', 'ef'], [0, 0]],
+      [['ab cd ef'], [0, 6], 'gUb', ['ab CD ef'], [0, 3]],
+      [['', 'ab', 'cd'], [2, 1], 'gUip', ['', 'AB', 'CD'], [1, 0]],
+      [['ab cd ef'], [0, 0], 'g~ww.', ['AB CD ef'], [0, 3]],
+    ],
+  },
+  {
+    name: ': replacements take & and \\1',
+    cases: [
+      [['foo = 1'], [0, 0], ':s/o/&&/<CR>', ['fooo = 1'], [0, 0]],
+      [['foo = 1'], [0, 0], ':s/\\(o\\)\\(o\\)/\\2-\\1/<CR>', ['fo-o = 1'], [0, 0]],
+      [['foo = 1'], [0, 0], ':s/o/$1\\&/g<CR>', ['f$1&$1& = 1'], [0, 0]],
+      [['foo', 'bar'], [0, 0], ':%s/[a-z]*/<&>/<CR>', ['<foo>', '<bar>'], [1, 0]],
+    ],
+  },
+  {
+    name: 'a count that asks for more lines than there are fails on the last line',
+    cases: [
+      [['a', 'b', 'c'], [2, 0], '2dd', ['a', 'b', 'c'], [2, 0]],
+      [['a', 'b', 'c'], [2, 0], '3>>', ['a', 'b', 'c'], [2, 0]],
+      [['a', 'bcd'], [1, 0], '2D', ['a', 'bcd'], [1, 0]],
+      [['a', 'b', 'c'], [1, 0], '5dd', ['a'], [0, 0]],
+      [['a', 'bcd'], [1, 1], '2gUU', ['a', 'bcd'], [1, 1]],
+    ],
+  },
+  {
+    name: 'Esc right after o takes the indent away again',
+    cases: [
+      [['  ab', 'c'], [0, 2], 'o<Esc>', ['  ab', '', 'c'], [1, 0]],
+      [['  ab', 'c'], [0, 2], 'O<Esc>', ['', '  ab', 'c'], [0, 0]],
+      [['  ab', 'c'], [0, 2], 'o<Esc>.', ['  ab', '', '', 'c'], [2, 0]],
+      [['  ab', 'c'], [0, 2], 'ox<Esc>', ['  ab', '  x', 'c'], [1, 2]],
+      [['  ab', '', 'c'], [0, 3], 'o<Esc>u', ['  ab', '', 'c'], [0, 3]],
+    ],
+  },
+  {
+    name: 'ap on the last paragraph takes the empty line before it',
+    cases: [
+      [['a', '', 'b', 'c'], [2, 0], 'dap', ['a'], [0, 0]],
+      [['a', '', 'b', 'c'], [0, 0], 'dap', ['b', 'c'], [0, 0]],
+      [['a', '', 'b', '', 'c'], [0, 0], '2dap', ['c'], [0, 0]],
+      [['a', '', 'b'], [0, 0], '3dap', ['a', '', 'b'], [0, 0]],
+      [['a', '', 'b'], [1, 0], 'dap', ['a'], [0, 0]],
+      [['a', '', 'b', '', 'c'], [0, 0], '2dip', ['b', '', 'c'], [0, 0]],
+      [['a', '', 'b'], [2, 0], 'capX<Esc>', ['a', 'X'], [1, 0]],
+    ],
+  },
+  {
+    name: 'cb and dge at the start of a line or of the text',
+    cases: [
+      [['ab', 'cd'], [1, 0], 'cbZ<Esc>', ['Z', 'cd'], [0, 0]],
+      [['ab cd'], [0, 0], 'cb<Esc>x', ['b cd'], [0, 0]],
+      [['ab cd'], [0, 0], 'dge', ['ab cd'], [0, 0]],
+    ],
+  },
+  {
+    name: 'a d that finds nothing is not repeated and leaves the register alone',
+    cases: [
+      [['ab cd', 'xb'], [0, 0], 'xdfqj.', ['b cd', 'b'], [1, 0]],
+      [['ab cd'], [0, 3], 'ylmad`ap', ['ab ccd'], [0, 4]],
+    ],
+  },
+  {
+    name: 'the cursor after :g',
+    cases: [
+      [['  a1', 'b', '  a2', '  c'], [3, 2], ':g/a/d<CR>', ['b', '  c'], [1, 2]],
+      [['  a1', 'b', '  a2', 'c'], [0, 0], ':g/a/s/a/ZZ/<CR>', ['  ZZ1', 'b', '  ZZ2', 'c'], [2, 2]],
+    ],
+  },
 ];
 
 for (const { name, cases } of REAL_VIM) {

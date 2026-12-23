@@ -32,6 +32,8 @@ const BLOCK_KEYS: Record<string, readonly string[]> = { D: ['$', 'd'], C: ['$', 
  * and its repeats: 9@a stops at the last line (`:help @`).
  */
 const CAN_FAIL = /^\d*([hjklwbeWBE;,%+-]|[fFtT].+|g[eE]|J|<C-[ax]>|[dcy]\d*([fFtT].+|[jk]))$/;
+/** Motions of codemirror-vim that go nowhere when there is nothing to find. */
+const MAY_MISS = new Set(['moveToCharacter', 'moveTillCharacter', 'repeatLastCharacterSearch', 'moveToMatchedSymbol', 'moveByLines']);
 const MAX_MACRO_DEPTH = 200;
 
 /** Per-editor hooks that the global Vim patches call back into. */
@@ -186,6 +188,23 @@ export function patchVim(): void {
     return new Pos(line, first === -1 ? text.length : first);
   });
 
+  // On the last line a count that asks for more lines fails (2dd, 3>>, 2D, 2$). Higher up it takes what is there.
+  const tooFar = (cm: any, head: any, motionArgs: any) => motionArgs.repeat > 1 && head.line === cm.lastLine();
+  V.defineMotion('expandToLine', (cm: any, head: any, motionArgs: any) =>
+    tooFar(cm, head, motionArgs) ? null : new Pos(head.line + motionArgs.repeat - 1, Infinity));
+  V.defineMotion('moveToEol', function (this: any, cm: any, head: any, motionArgs: any, vim: any) {
+    if (tooFar(cm, head, motionArgs)) {
+      const sticky = [this.moveByLines, this.moveByDisplayLines, this.moveByScroll, this.moveToColumn, this.moveToEol];
+      if (!sticky.includes(vim.lastMotion)) vim.lastHPos = head.ch;
+      return null;
+    }
+    vim.lastHPos = Infinity;
+    const to = cm.clipPos(new Pos(head.line + motionArgs.repeat - 1, Infinity));
+    to.ch--;
+    vim.lastHSPos = cm.charCoords(to, 'div').left;
+    return new Pos(head.line + motionArgs.repeat - 1, Infinity);
+  });
+
   // f F t T ; and %. A letter that is not there cancels the operator too: codemirror-vim deleted the
   // letter under the cursor for a df that found nothing.
   const charMotion = (increment: number) => (cm: any, head: any, args: any) => {
@@ -252,9 +271,28 @@ export function patchVim(): void {
   V.mapCommand('e', 'motion', 'moveToWordEnd', { inclusive: true });
   V.mapCommand('E', 'motion', 'moveToWordEnd', { inclusive: true, bigWord: true });
 
+  // b and ge at the start of the text fail, so cb does not start typing there. cb at the start of a line stops at the
+  // end of the line before (`:help exclusive`); codemirror-vim glued the two lines together.
+  V.defineMotion('moveWordBack', function (this: any, cm: any, head: any, motionArgs: any, vim: any, input: any) {
+    const to = this.moveByWords(cm, head, motionArgs, vim);
+    if (!to || (to.line === head.line && to.ch === head.ch)) return null;
+    const joins = input?.operator === 'change' && !motionArgs.wordEnd && head.ch === 0 && to.line < head.line;
+    return joins ? [new Pos(head.line - 1, cm.getLine(head.line - 1).length), to] : to;
+  });
+  V.mapCommand('b', 'motion', 'moveWordBack', { forward: false, wordEnd: false });
+  V.mapCommand('B', 'motion', 'moveWordBack', { forward: false, wordEnd: false, bigWord: true });
+  V.mapCommand('ge', 'motion', 'moveWordBack', { forward: false, wordEnd: true, inclusive: true });
+  V.mapCommand('gE', 'motion', 'moveWordBack', { forward: false, wordEnd: true, bigWord: true, inclusive: true });
+
   // di{ on a block of lines takes the lines between the brackets and leaves the closing one where it is.
   // codemirror-vim pulled an indented } up behind the {.
   V.defineMotion('textObject', function (this: any, cm: any, head: any, motionArgs: any, vim: any, input: any) {
+    if (motionArgs.selectedCharacter === 'p' && !vim.visualMode) {
+      const lines = paragraphLines((cm.getValue() as string).split('\n'), head.line, motionArgs.repeat || 1, !motionArgs.textObjectInner);
+      if (!lines) return null;
+      takeLines(true, motionArgs, input);
+      return [new Pos(lines[0], 0), new Pos(lines[1], 0)];
+    }
     const range = this.textObjectManipulation(cm, head, motionArgs, vim);
     if (!Array.isArray(range) || !/^[(){}[\]<>bB]$/.test(motionArgs.selectedCharacter)) return range;
     if (vim.visualMode) {
@@ -346,7 +384,8 @@ export function patchVim(): void {
       const h = ranges[0].head;
       finalHead = a.line < h.line || (a.line === h.line && a.ch < h.ch) ? a : h;
     }
-    V.getRegisterController().pushText(args.registerName, 'delete', text, args.linewise, vim.visualBlock);
+    // A motion that took nothing (d`a on the mark itself) leaves the register alone.
+    if (text || args.linewise) V.getRegisterController().pushText(args.registerName, 'delete', text, args.linewise, vim.visualBlock);
     const line = Math.min(Math.max(finalHead.line, cm.firstLine()), cm.lastLine());
     const len: number = cm.getLine(line).length;
     return new Pos(line, Math.max(0, Math.min(finalHead.ch, len - 1)));
@@ -435,6 +474,23 @@ export function patchVim(): void {
     this.reselectLastSelection(cm, args, vim);
   });
   V.mapCommand('gv', 'action', 'selectAgain', {});
+  // gU, gu and g~ end at the start of what they changed. For whole lines that is the higher of the two ends of the
+  // motion, and gUU goes back to the first letter but never forward to it. codemirror-vim stayed put for gUgg.
+  V.defineOperator('changeCase', (cm: any, args: any, ranges: any[], oldAnchor: any, newHead: any) => {
+    const swap = (c: string) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase());
+    const change = (text: string) => (args.toLower === true ? text.toLowerCase() : args.toLower === false ? text.toUpperCase() : [...text].map(swap).join(''));
+    cm.replaceSelections(cm.getSelections().map(change));
+    if (args.shouldMoveCursor) return newHead;
+    const { anchor, head } = ranges[0];
+    const start = head.line < anchor.line || (head.line === anchor.line && head.ch < anchor.ch) ? head : anchor;
+    if (cm.state.vim.visualMode) return args.linewise ? oldAnchor : start;
+    if (!args.linewise) return start;
+    if (textObject) return new Pos(start.line, 0);
+    if (newHead.line !== oldAnchor.line) return newHead.line < oldAnchor.line ? newHead : oldAnchor;
+    return new Pos(oldAnchor.line, Math.min(oldAnchor.ch, (cm.getLine(oldAnchor.line) as string).search(/\S|$/)));
+  });
+  // codemirror-vim did not count g~ as a change, so . repeated the one before it.
+  V.mapCommand('g~', 'operator', 'changeCase', {}, { isEdit: true });
 
   // P leaves the cursor on the last pasted letter; codemirror-vim put it one further.
   V.defineAction('paste', function (this: any, cm: any, args: any, vim: any) {
@@ -488,8 +544,18 @@ export function patchVim(): void {
     const indent = /^\s*/.exec(text)![0];
     if (args.after) cm.replaceRange('\n' + indent, new Pos(line, text.length));
     else cm.replaceRange(indent + '\n', new Pos(line, 0));
-    cm.setCursor(new Pos(args.after ? line + 1 : line, indent.length));
+    const opened = args.after ? line + 1 : line;
+    cm.setCursor(new Pos(opened, indent.length));
     this.enterInsertMode(cm, { repeat: args.repeat }, vim);
+    if (!indent) return;
+    // With nothing typed, Esc takes the indent away again.
+    const { doc } = viewOf(cm).state;
+    const onMode = (e: { mode: string }) => {
+      if (e.mode !== 'normal') return;
+      cm.off('vim-mode-change', onMode);
+      if (viewOf(cm).state.doc.eq(doc)) cm.replaceRange('', new Pos(opened, 0), new Pos(opened, indent.length));
+    };
+    cm.on('vim-mode-change', onMode);
   });
 
   const commands = (CodeMirror as any).commands;
@@ -673,6 +739,7 @@ export function patchVim(): void {
     } else if (macroFailed) return true;
     handling++;
     const from = cm.getCursor();
+    const docBefore = viewOf(cm).state.doc;
     const jumps = jumpsOf(cm);
     motionBefore = cm.state.vim?.lastMotion;
     if (handling === 1 || origin === 'macro') textObject = /^[ia]$/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
@@ -694,7 +761,11 @@ export function patchVim(): void {
       if (wasVisual && (key === 'p' || key === 'P') && cm.state.vim?.visualMode) V.exitVisualMode(cm);
       // The Normal-mode cursor stands on a letter. After D then p, or v$ then Esc, it was left past the last one.
       const vim = cm.state.vim;
-      if (vim && vim.lastEditInputState !== edit.input && vim.lastEditInputState?.operator === 'yank') {
+      const edited = vim && vim.lastEditInputState !== edit.input ? vim.lastEditInputState : null;
+      const op = edited?.operator;
+      // A d that found nothing to go to (dfx with no x) is not repeated either.
+      const failed = op === 'delete' && MAY_MISS.has(edited.motion) && viewOf(cm).state.doc.eq(docBefore);
+      if (op === 'yank' || failed) {
         // A yank is not a change: . repeats the change before it.
         vim.lastEditInputState = edit.input;
         vim.lastEditActionCommand = edit.action;
@@ -792,7 +863,15 @@ export function patchVim(): void {
         // The command ends Visual mode once more, and gv then forgot what was selected.
         vim.lastSelection = lastSelection;
         const name = exName(text);
-        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, name, line);
+        // :g/a/d and :g/a/s/b/c/ end on the last line they changed.
+        const each = /^\s*[gv].*?\/(d\s*$|s\/)/.exec(text)?.[1]?.[0];
+        if (each && this.getValue() !== before) {
+          const [was, now] = [before.split('\n'), this.getValue().split('\n')];
+          let same = 0;
+          while (same < was.length && same < now.length && was.at(-1 - same) === now.at(-1 - same)) same++;
+          this.setCursor(Math.min(now.length - same - (each === 's' ? 1 : 0), now.length - 1), 0);
+        }
+        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, each ? ':' + each : name, line);
       };
       if (macro.isPlaying) {
         macroEx = { text: '', run };
@@ -854,7 +933,13 @@ export function patchVim(): void {
     const from = this.getCursor();
     const runSearch = (text: string) => {
       const jumps = jumpsOf(this);
-      callback?.(jsPattern(text));
+      // d/word and c/word change the text here, so it counts as a key that Vim handles.
+      handling++;
+      try {
+        callback?.(jsPattern(text));
+      } finally {
+        handling--;
+      }
       searchedInPlace(this, from, jumps);
     };
     return openDialog.call(this, template, runSearch, { ...options, onKeyDown, onKeyUp });
@@ -886,6 +971,32 @@ export function dropNeedlessEscapes(source: string): string {
     }
   }
   return out;
+}
+
+/**
+ * The first and last line of ip or ap, the way Vim finds them (current_par in textobject.c), or null when there are
+ * not enough paragraphs. ap on the last one takes the empty lines before it: there are none after it.
+ */
+function paragraphLines(text: readonly string[], at: number, count: number, around: boolean): [number, number] | null {
+  const blank = (i: number) => text[i]!.trim() === '';
+  const onBlank = blank(at);
+  let start = at;
+  while (start > 0 && blank(start - 1) === onBlank) start--;
+  let end = start;
+  while (end < text.length && blank(end)) end++;
+  end--;
+  const skip = (white: boolean) => {
+    while (end + 1 < text.length && blank(end + 1) === white) end++;
+  };
+  for (let left = !around && onBlank ? count - 1 : count; left > 0; left--) {
+    if (end >= text.length - 1) return null;
+    const white = blank(end + 1);
+    if (around || !white) skip(false);
+    if (around && onBlank && left === 1) break;
+    if (around || white) skip(true);
+  }
+  if (around && !onBlank && !blank(end)) while (start > 0 && blank(start - 1)) start--;
+  return [start, end];
 }
 
 function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: number, c: number) => unknown) {

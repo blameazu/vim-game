@@ -35,6 +35,12 @@ describe('Vim patterns', () => {
     expect(jsExCommand('sort')).toBe('sort');
   });
 
+  it('knows & and \\1 in the new text of :s, and takes $ as it is', () => {
+    expect(jsExCommand('s/o/&&/g')).toBe('s/o/$\\&$\\&/g');
+    expect(jsExCommand('%s/\\(a\\)/<\\1>/')).toBe('%s/(a)/<$1>/');
+    expect(jsExCommand('s/a/\\&$1/')).toBe('s/a/\\&$$1/');
+  });
+
   it('ends a search at a slash of its own', () => {
     expect(searchPattern('user/')).toBe('user');
     expect(searchPattern('a\\/b')).toBe('a\\/b');

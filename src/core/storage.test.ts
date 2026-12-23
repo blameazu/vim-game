@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bestKnown, saveFinishedPlay } from './progress';
 import type { Level } from './types';
-import { addRecord, emptySave, loadSave, MAX_RECORDS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
+import { addRecord, emptySave, loadSave, MAX_RECORDS, MAX_UNFINISHED_KEYS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
 import type { PlayRecord } from './types';
 
 class MemStore implements KeyValueStore {
@@ -35,6 +35,14 @@ const rec = (over: Partial<PlayRecord> = {}): PlayRecord => ({
 });
 
 describe('storage', () => {
+  it('cuts the keys of a long attempt that was not finished, not those of a finished one', () => {
+    const keys = Array.from({ length: MAX_UNFINISHED_KEYS + 5 }, (_, t) => ({ key: 'j', t }));
+    const [cut, whole] = [false, true].map((completed) => addRecord(emptySave(), rec({ keys, totalKeys: keys.length, completed })).records[0]!);
+    expect(cut!.keys).toHaveLength(MAX_UNFINISHED_KEYS);
+    expect(cut!.totalKeys).toBe(keys.length);
+    expect(whole!.keys).toHaveLength(keys.length);
+  });
+
   it('round-trips a save', () => {
     const store = new MemStore();
     const data = addRecord(emptySave(), rec());

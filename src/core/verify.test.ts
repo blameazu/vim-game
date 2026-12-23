@@ -75,4 +75,16 @@ describe('checkScore', () => {
     expect(checkScore(l, parseKeys('*gnd'))).toBe('unverified');
     expect(checkScore(l, parseKeys('*gnix'))).toBe('rejected');
   });
+
+  it('does not refuse keys pressed after a command that did nothing in the editor', () => {
+    const l = { ...level('cgn-dot'), allowed: [...level('cgn-dot').allowed, ':s', 'gv', 'v', '<C-a>', 'i"'] };
+    // :s looks for something too, so cgn after it types.
+    expect(checkScore(l, parseKeys(':s/a/b/<CR>cgnQ<Esc>'))).toBe('unverified');
+    // gv with nothing selected before stays in Normal mode.
+    expect(checkScore(l, parseKeys('gv.'))).toBe('unverified');
+    expect(checkScore(l, parseKeys('vd' + 'gv.'))).toBe('rejected');
+    // ci" with no quotes does not start typing.
+    expect(checkScore(l, parseKeys('ci"<C-a>'))).toBe('unverified');
+    expect(checkScore(l, parseKeys('i<C-a>'))).toBe('rejected');
+  });
 });

@@ -24,13 +24,26 @@ export function jsPattern(vim: string): string {
 const normKeys = (text: string): string =>
   text.replace(/^(.*?\bnorm(?:al)?!?\s+)(.*)$/, (_, head: string, typed: string) => head + typed.replace(/</g, '<lt>') + '<Esc>');
 
+/**
+ * The new text of `:s`, as codemirror-vim wants it: `&` and `\0` stand for the match, `\1` for its first group,
+ * and `\&` and `$` are plain characters.
+ */
+const replacement = (text: string): string =>
+  text.replace(/\\.|[&$]/g, (m) => {
+    if (m === '&' || m === '\\0') return '$\\&';
+    if (m === '$') return '$$';
+    return /^\\[1-9]$/.test(m) ? '$' + m[1]! : m;
+  });
+
 /** The same for the pattern inside `:s/a/b/`, `:%s/a/b/`, `:'<,'>s/a/b/`, `:g/a/cmd` and `:v/a/cmd`. */
 export function jsExCommand(text: string): string {
   const m = /^(\s*(?:(?:%|'<,'>)?s(?:ubstitute)?|g(?:lobal)?!?|v(?:global)?)\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);
   if (!m) return normKeys(text);
   const [, head, pattern, slash, rest] = m as unknown as [string, string, string, string, string];
   // The command after :g or :v can hold a pattern of its own.
-  return head + jsPattern(pattern) + slash + (/^\s*[gv]/.test(head) ? jsExCommand(rest) : rest);
+  if (/^\s*[gv]/.test(head)) return head + jsPattern(pattern) + slash + jsExCommand(rest);
+  const [, into, flags] = /^((?:\\.|[^\\/])*)(.*)$/.exec(rest) as unknown as [string, string, string];
+  return head + jsPattern(pattern) + slash + replacement(into) + flags;
 }
 
 /** What the `/` prompt looks for: the pattern ends at a `/` of its own (`/user/`). */

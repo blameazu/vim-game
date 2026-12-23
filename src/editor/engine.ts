@@ -140,7 +140,11 @@ function changedRange(a: ArrayLike<unknown>, b: ArrayLike<unknown>): { start: nu
 function cursorAfterStep(before: readonly string[], after: readonly string[], saved: Pos | null): Pos {
   const { start, endA, endB } = changedRange(before, after);
   if (start === endA && start === endB) return saved ?? { line: 0, ch: 0 };
-  const at = saved && saved.line >= start - 1 && saved.line <= endB ? saved : { line: start, ch: -1 };
+  // A new line next to equal ones (o above an empty line) could be any of them: the first one counts too.
+  const [longer, size] = endA > start ? [before, endA - start] : [after, endB - start];
+  let first = start;
+  if (start === endA || start === endB) while (first > 0 && longer[first - 1] === longer[first - 1 + size]) first--;
+  const at = saved && saved.line >= first - 1 && saved.line <= endB ? saved : { line: start, ch: -1 };
   const line = Math.min(at.line, after.length - 1);
   const text = after[line]!;
   const ch = at.ch >= 0 && line === at.line ? at.ch : Math.max(0, text.search(/\S/));

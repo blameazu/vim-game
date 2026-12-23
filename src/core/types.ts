@@ -82,6 +82,10 @@ export interface EditLevel extends LevelBase {
   undoFrom?: string[];
   /** Start with changes already made or undone. */
   history?: EditHistory;
+  /** What the clipboard holds when the level starts (`"+p`). The game never touches the real one. */
+  clipboard?: string;
+  /** The level also needs this text in the clipboard at the end (`"+y`). */
+  copyTarget?: string;
   /** Free practice: no goal, no score, nothing saved. */
   practice?: boolean;
 }

@@ -670,6 +670,8 @@ export interface Frame {
   prompt?: string;
   /** True if `:wq` ran on this key. */
   wq?: boolean;
+  /** What the clipboard holds, in levels that use it. */
+  clipboard?: string;
 }
 
 /**

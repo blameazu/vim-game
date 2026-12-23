@@ -312,6 +312,17 @@ kbd.kbd-new {
   justify-content: space-between;
   gap: var(--space-3);
 }
+.clipboard {
+  margin-top: 0.75rem;
+}
+
+.clipboard pre {
+  margin: 0.25rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border: 1px dashed var(--border);
+}
+
 .new-commands {
   list-style: none;
   padding: 0;

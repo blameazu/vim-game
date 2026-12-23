@@ -73,6 +73,12 @@ export const EMBLEMS: Record<number, readonly string[]> = {
   27: ['..ttttt..', '.ttaaatt.', '.t.....t.', '.t.aaa.t.', '.t..a..t.', '.t..a..t.', '.t.aaa.t.', '.t.....t.', '.ttttttt.'],
   // A question mark: Vim asks first.
   28: ['..ttttt..', '.tt...tt.', '......tt.', '.....tt..', '....tt...', '....t....', '.........', '....a....', '.........'],
+  // Straight code: steps of an indent.
+  29: ['ttttt....', '.........', '..aaaaa..', '.........', '....ttttt', '.........', '..aaaaa..', '.........', 'ttttt....'],
+  // In and out of Vim: a page with an arrow through it.
+  30: ['..ttttttt', '..t.....t', '..t..a..t', '.....aa.t', 'aaaaaaaat', '.....aa.t', '..t..a..t', '..t.....t', '..ttttttt'],
+  // Select, then again: a selection and its copy.
+  31: ['aaaaaa...', 'a....a...', 'a..tttttt', 'a..t.a..t', 'a..t.a..t', 'aaaaaa..t', '...t....t', '...t....t', '...tttttt'],
 };
 
 export const EMBLEM_SIZE = 9;

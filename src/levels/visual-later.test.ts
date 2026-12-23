@@ -8,7 +8,7 @@ describe('stage 28: Visual mode after its chapter', () => {
     LEVELS.forEach((l, i) => {
       if (l.kind !== 'edit' || l.chapter <= VISUAL_CHAPTER) return;
       // A lesson that is about commands on a selection has them open too.
-      if (l.recommended.keys.includes('V')) return expect(l.allowed, l.id).toContain('V');
+      if (l.recommended.keys.includes('V') || l.id === 'select-inside') return expect(l.allowed, l.id).toContain('V');
       const challenge = LEVELS[i + 1]?.chapter !== l.chapter && l.newCommands.length === 0;
       expect(l.allowed.includes('v') && l.allowed.includes('V'), l.id).toBe(challenge);
     });

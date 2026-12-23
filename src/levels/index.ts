@@ -12,6 +12,9 @@ import { CH25 } from './ch25-jumps';
 import { CH26 } from './ch26-tags';
 import { CH27 } from './ch27-insert-paste';
 import { CH28 } from './ch28-replace';
+import { CH29 } from './ch29-indent';
+import { CH30 } from './ch30-clipboard';
+import { CH31 } from './ch31-again';
 import { DAILY_POOL } from './daily';
 import { TASKS as BASE_TASKS } from './tasks';
 
@@ -77,6 +80,9 @@ export const LEVELS: readonly Level[] = challengeOnly([
   ...CH26,
   ...CH27,
   ...CH28,
+  ...CH29,
+  ...CH30,
+  ...CH31,
 ]);
 
 /** Every playable level: the main path, the daily pool and the real tasks. */

@@ -15,7 +15,7 @@ export type GateResult =
   | { ok: false; reason: 'insertKey' }
   | { ok: false; reason: 'confirmKey' };
 
-const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU', 'g~']);
+const OPERATORS = new Set(['d', 'c', 'y', '>', '<', '=', 'gu', 'gU', 'g~']);
 /** The doubled (whole line) form of an operator: dd, >>, guu, gUU, g~~. */
 const doubled = (op: string) => (op.length === 2 ? op + op[1] : op + op);
 const MOTION_SINGLE = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'G', '{', '}', '%', ';', ',', 'n', 'N', '*', '#', '_', '+', '-', '|']);
@@ -23,7 +23,7 @@ const ACTIONS = new Set(['x', 'X', 'u', 'p', 'P', '.', 'i', 'a', 'A', 'I', 'o', 
 /** Half-screen moves. A count would change the scroll size for good in Vim, so none is taken. */
 const SCROLLS = new Set(['<C-d>', '<C-u>']);
 /** Keys that act on a Visual selection at once (no motion after them). */
-const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', 'p', 'P', 'o', 'O', 'v', 'V', '<C-v>']);
+const VISUAL_ACTIONS = new Set(['d', 'c', 'y', 'x', 's', 'X', 'D', 'C', 'S', 'Y', 'J', '~', 'u', 'U', '>', '<', '=', 'p', 'P', 'o', 'O', 'v', 'V', '<C-v>']);
 /** Keys that type on every line of a Visual block. */
 const BLOCK_INSERT = new Set(['I', 'A']);
 /** Case keys in Visual mode, named as the Normal operators that do the same. */
@@ -89,12 +89,14 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
 
 /** After Ctrl-r in Insert mode the next key names what to paste. The whole command is called `<C-r>0`. */
 const PASTE = '<C-r>';
-const PASTE_REGISTER = /^[a-z0-9"]$/;
+const PASTE_REGISTER = /^[a-z0-9"+]$/;
 
 const isRegister = (k: Key) => /^[a-z]$/.test(k);
 const isMark = (k: Key) => /^[a-z]$/.test(k);
 /** Registers a command can name with ": a-z, and 0 (the last yank). */
 const isNamedRegister = (k: Key) => /^[a-z0-9]$/.test(k);
+/** The clipboard, a register of its own in the allowed list: `"+p`. */
+const CLIPBOARD = '"+';
 
 /**
  * Parse Normal-mode keys: [count] (action | motion | operator [count] (motion | text object | same operator)).
@@ -108,8 +110,8 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
   // A register first: "a yy, "0p.
   if (keys[0] === '"') {
     if (keys.length < 2) return { status: 'pending', parts: ['"'] };
-    if (!isNamedRegister(keys[1]!)) return { status: 'invalid' };
-    parts.push('"');
+    if (keys[1] !== '+' && !isNamedRegister(keys[1]!)) return { status: 'invalid' };
+    parts.push(keys[1] === '+' ? CLIPBOARD : '"');
     i = 2;
   }
   const readCount = () => {
@@ -154,7 +156,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
     if (visual === 'block' && BLOCK_INSERT.has(k)) return { status: 'complete', parts: [...parts, k] };
     // u U ~ change case here: name them like the operators they match, not undo.
     if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, VISUAL_CASE[k] ?? k] };
-    if (k === ':') return counted || parts.includes('"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
+    if (k === ':') return counted || parts.some((p) => p[0] === '"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
     return parseMotionTail(keys, i, parts);
   }
   if (OPERATORS.has(k)) {
@@ -178,7 +180,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'r'] };
     return isChar(keys[i + 1]!) ? { status: 'complete', parts: [...parts, 'r'] } : { status: 'invalid' };
   }
-  if (k === ':') return counted || parts.includes('"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
+  if (k === ':') return counted || parts.some((p) => p[0] === '"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
   if (k === 'm') {
     if (counted) return { status: 'invalid' };
     if (i + 1 >= keys.length) return { status: 'pending', parts: [...parts, 'm'] };
@@ -275,10 +277,11 @@ export class CommandGate {
     const r = parseNormal(next, this.recording, visualKind(mode));
     if (r.status === 'invalid') return { ok: false, reason: 'unknown' };
     // A lone operator may still become a doubled one (d -> dd), so it can wait.
-    // Likewise c + i may still become ciw, and @ may become @@ or @:.
+    // Likewise c + i may still become ciw, @ may become @@ or @:, and " may become "+.
     const waitsForDouble = (p: string) =>
       r.status === 'pending' &&
       ((OPERATORS.has(p) && this.allowed.has(doubled(p))) ||
+        (p === '"' && next.length === 1 && this.allowed.has(CLIPBOARD)) ||
         (p === '@' && (this.allowed.has('@@') || this.allowed.has('@:'))) ||
         ((p === 'i' || p === 'a') && [...this.allowed].some((a) => a.length === 2 && a[0] === p)));
     const bad = r.parts.find((p) => !this.isAllowed(p, isVisual(mode)) && !waitsForDouble(p));

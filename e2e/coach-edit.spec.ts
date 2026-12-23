@@ -27,7 +27,7 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
     if (level.kind !== 'edit') continue;
     const keys = naiveEditPath(level as EditLevel);
     if (!keys || keys.length <= level.recommended.keys.length) continue;
-    const setup = () => ({ text: level.text, start: level.start, editable: true, ...(level.undoFrom ? { undoFrom: level.undoFrom } : {}), ...(level.history ? { history: level.history } : {}) });
+    const setup = () => ({ text: level.text, start: level.start, editable: true, ...(level.undoFrom ? { undoFrom: level.undoFrom } : {}), ...(level.history ? { history: level.history } : {}), ...(level.clipboard !== undefined ? { clipboard: level.clipboard } : {}) });
     const [player, better] = await page.evaluate(
       ([s, k1, k2]) => [(window as any).record(s, k1), (window as any).record(s, k2)],
       [setup(), keys, level.recommended.keys] as const,

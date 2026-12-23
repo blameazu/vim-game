@@ -3,7 +3,7 @@ import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { ASK_LABEL, deleteBefore, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import { ASK_LABEL, clipboardText, deleteBefore, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -16,6 +16,8 @@ export interface EngineSetup {
   undoFrom?: readonly string[];
   /** Changes already made or undone when the level starts. */
   history?: EditHistory;
+  /** What the game's clipboard holds at the start, in levels that use it. */
+  clipboard?: string;
   extensions?: Extension[];
 }
 
@@ -166,6 +168,8 @@ export interface Engine {
   prompt(): { kind: ':' | '/'; text: string } | null;
   cursor(): Pos;
   lines(): string[];
+  /** The clipboard, in levels that use it. */
+  clipboard(): string | undefined;
   /** How many times :wq has run. */
   wqCount(): number;
   /** Call before a Normal-mode key reaches Vim (for undo steps). */
@@ -184,7 +188,7 @@ function offsetOf(text: readonly string[], p: Pos): number {
 
 export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   patchVim();
-  resetVimGlobals();
+  resetVimGlobals(setup.clipboard);
   const startOffset = offsetOf(setup.text, setup.start);
   const undo = new UndoSteps(
     [
@@ -315,6 +319,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       return { line: c.line, ch: Math.min(c.ch, view.state.doc.line(c.line + 1).length) };
     },
     lines: () => view.state.doc.toString().split('\n'),
+    clipboard: () => (setup.clipboard === undefined ? undefined : clipboardText()),
     wqCount: () => wq,
     beforeNormalKey: (key) => {
       const v = state();
@@ -392,6 +397,7 @@ export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBef
     cursor: engine.cursor(),
     mode,
     ...(prompt ? { prompt: (mode === 'prompt' ? promptState.kind : '') + prompt.text } : {}),
+    ...(engine.clipboard() !== undefined ? { clipboard: engine.clipboard()! } : {}),
     ...(engine.wqCount() > wqBefore ? { wq: true } : {}),
   };
 }

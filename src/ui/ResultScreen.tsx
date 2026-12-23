@@ -57,6 +57,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       editable: level.kind === 'edit',
       ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
       ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
+      ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
     }),
     [level],
   );

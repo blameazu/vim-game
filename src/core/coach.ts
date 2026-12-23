@@ -338,7 +338,7 @@ function habitCandidates(input: CoachInput): Candidate[] {
 }
 
 /** Visual operators and the Normal operator (keys) that does the same with a motion. */
-const LINE_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], X: ['d'], D: ['d'], c: ['c'], s: ['c'], S: ['c'], C: ['c'], y: ['y'], Y: ['y'], '>': ['>'], '<': ['<'], 'g~': ['g', '~'], gu: ['g', 'u'], gU: ['g', 'U'] };
+const LINE_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], X: ['d'], D: ['d'], c: ['c'], s: ['c'], S: ['c'], C: ['c'], y: ['y'], Y: ['y'], '>': ['>'], '<': ['<'], '=': ['='], 'g~': ['g', '~'], gu: ['g', 'u'], gU: ['g', 'U'] };
 const CHAR_OPS: Record<string, Key[]> = { d: ['d'], x: ['d'], c: ['c'], s: ['c'], y: ['y'], 'g~': ['g', '~'], gu: ['g', 'u'], gU: ['g', 'U'] };
 /** Motions whose end is part of the change, like the end of a Visual selection. */
 const INCLUSIVE = new Set(['e', 'E', 'f', 't']);
@@ -496,7 +496,7 @@ function undone(input: CoachInput): Candidate[] {
 /** Keys that start typing; the change they begin runs to the next Esc. */
 const TYPES = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc', 'c']);
 /** Commands that change the text (u and Ctrl-r included: they break a run of equal changes). */
-const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u', '<C-r>', '<C-a>', '<C-x>']);
+const CHANGES = new Set([...TYPES, 'd', 'dd', 'D', 'x', 'X', 'J', '~', 'p', 'P', 'r', '>', '<', '>>', '<<', '=', '==', 'gu', 'gU', 'guu', 'gUU', 'g~', 'g~~', 'u', '<C-r>', '<C-a>', '<C-x>']);
 
 /**
  * Whether typing after a delete lands where c would have put it. Not when the delete did nothing (dfx without

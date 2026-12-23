@@ -3,7 +3,7 @@ import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
 import { CommandGate, exName, splitCommands } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
-import { textEquals } from '../core/goals';
+import { copied, textEquals } from '../core/goals';
 import { lineDiff } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { nextStreak, recommendedLegs } from '../core/feel';
@@ -55,7 +55,7 @@ const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
 
 /** Edit levels: how many lines are right, then what is left to do once all are. */
 function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode): string {
-  if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : t.nowEsc;
+  if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : level.copyTarget !== undefined && mode === 'normal' ? t.nowCopy : t.nowEsc;
   // "0 of 1 line right" tells a beginner nothing.
   if (level.target.length === 1 && lines.length === 1) return mode === 'insert' ? t.typing : t.notYet;
   return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
@@ -68,6 +68,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
   const [goalsDone, setGoalsDone] = useState(0);
   const [mode, setMode] = useState<EngineMode>('normal');
   const [lines, setLines] = useState<string[]>(level.text);
+  /** The game's clipboard, in levels that use it. */
+  const [clipboard, setClipboard] = useState(level.kind === 'edit' ? level.clipboard : undefined);
+  const clipboardRef = useRef(clipboard);
+  const onStateRef = useRef<(lines: string[], mode: EngineMode) => void>(() => {});
   const [hint, setHint] = useState<string | null>(null);
   // Counts blocked keys, so the same message moves again when it is the answer to a new key.
   const [bump, setBump] = useState(0);
@@ -249,7 +253,15 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             }
           }
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
-          window.setTimeout(() => setMode(engine.mode()));
+          window.setTimeout(() => {
+            setMode(engine.mode());
+            const now = engine.clipboard();
+            if (now === clipboardRef.current) return;
+            // Copying changes no text, so nothing else reports it.
+            clipboardRef.current = now;
+            setClipboard(now);
+            onStateRef.current(engine.lines(), engine.mode());
+          });
           return 'pass';
         }
       }
@@ -275,10 +287,12 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
     (current: string[], m: EngineMode) => {
       setLines(current);
       setMode(m);
-      if (level.kind === 'edit' && !level.practice && !level.requireWq && m === 'normal' && textEquals(current, level.target)) finish();
+      if (level.kind === 'edit' && !level.practice && !level.requireWq && m === 'normal' && textEquals(current, level.target) && copied(level, clipboardRef.current)) finish();
     },
     [level, finish],
   );
+
+  onStateRef.current = onState;
 
   const onWq = useCallback(
     (current: string[]) => {
@@ -353,6 +367,12 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             ))}
           </ul>
         )}
+        {clipboard !== undefined && (
+          <div className="clipboard" data-testid="clipboard">
+            <span className="dim">{t.clipboard}</span>
+            <pre>{clipboard || <span className="dim">{t.clipboardEmpty}</span>}</pre>
+          </div>
+        )}
         {!practice && hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
           <p className="dim small" role="status" data-testid="stuck">
             {t.stuck}
@@ -375,6 +395,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           <h2 id="target-h" className="panel-title">
             {t.target}
             {level.requireWq && <span className="dim"> · {t.thenWq}</span>}
+            {level.copyTarget !== undefined && <span className="dim"> · {t.thenCopy}</span>}
           </h2>
           <pre className="target-text">
             {level.target.map((line, i) => {

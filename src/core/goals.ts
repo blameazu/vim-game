@@ -6,9 +6,15 @@ export function textEquals(a: readonly string[], b: readonly string[]): boolean 
   return a.length === b.length && a.every((l, i) => l === b[i]);
 }
 
+/** Does the clipboard hold what the level asks for? Whole lines count without their last line break. */
+export function copied(level: Level & { kind: 'edit' }, clipboard: string | undefined): boolean {
+  return level.copyTarget === undefined || clipboard?.replace(/\n$/, '') === level.copyTarget;
+}
+
 /** Is an edit level finished in this frame? */
 export function editDone(level: Level & { kind: 'edit' }, frame: Frame): boolean {
   if (!textEquals(frame.text, level.target)) return false;
+  if (!copied(level, frame.clipboard)) return false;
   return level.requireWq ? !!frame.wq : frame.mode === 'normal';
 }
 

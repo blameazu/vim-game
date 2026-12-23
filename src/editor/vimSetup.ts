@@ -4,6 +4,7 @@ import type { EditorView, ViewUpdate } from '@codemirror/view';
 import { NO_JUMPS, pushJump, walkJumps, type JumpList } from '../core/jumps';
 import { findCharacter, findDeclaration, HALF_SCREEN, wordUnderCursor } from '../core/motions';
 import { exName } from '../core/commands';
+import { SHIFT_WIDTH, straighten } from '../core/indent';
 import { quoteObject } from '../core/quotes';
 import { tagAround, tagOffset, type TagPair } from '../core/tags';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
@@ -32,8 +33,6 @@ const BLOCK_KEYS: Record<string, readonly string[]> = { D: ['$', 'd'], C: ['$', 
  */
 const CAN_FAIL = /^\d*([hjklwbeWBE;,%+-]|[fFtT].+|g[eE]|J|<C-[ax]>|[dcy]\d*([fFtT].+|[jk]))$/;
 const MAX_MACRO_DEPTH = 200;
-/** Spaces that > and < shift by. */
-const SHIFT_WIDTH = 2;
 
 /** Per-editor hooks that the global Vim patches call back into. */
 export interface EditorHooks {
@@ -408,13 +407,46 @@ export function patchVim(): void {
     return new Pos(first, block ? column : Math.max(0, (cm.getLine(first) as string).search(/\S/)));
   });
 
+  // = gives each line the indent its braces ask for (codemirror-vim needs a language package for that).
+  V.defineOperator('indentAuto', (cm: any, args: any, ranges: any[]) => {
+    const ends = [ranges[0].anchor, ranges.at(-1).head].map((p: any) => p.line).sort((a, b) => a - b);
+    const first: number = ends[0]!;
+    const last: number = Math.max(first, ends[1]! - (args.linewise ? 1 : 0));
+    const lines: string[] = viewOf(cm).state.doc.toJSON();
+    straighten(lines, first, last).forEach((text, i) => {
+      const old = lines[first + i]!;
+      if (text !== old) cm.replaceRange(/^ */.exec(text)![0], new Pos(first + i, 0), new Pos(first + i, old.search(/\S|$/)));
+    });
+    return new Pos(first, Math.max(0, (cm.getLine(first) as string).search(/\S/)));
+  });
+
+  // gv keeps the columns and follows the lines, as Vim's '< and '> marks do. codemirror-vim lost the selection
+  // once its text was replaced (:sort), and moved it with changes inside a line.
+  V.defineAction('selectAgain', function (this: any, cm: any, args: any, vim: any) {
+    const old = vim.lastSelection;
+    if (!old) return;
+    const place = (mark: any, was: { line: number; ch: number }) => {
+      const line = Math.min(mark.find()?.line ?? was.line, cm.lastLine());
+      const length = cm.getLine(line).length;
+      const at = new Pos(line, Math.min(was.ch, old.visualLine ? length : Math.max(0, length - 1)));
+      return { find: () => at };
+    };
+    vim.lastSelection = { ...old, anchorMark: place(old.anchorMark, old.anchor), headMark: place(old.headMark, old.head) };
+    this.reselectLastSelection(cm, args, vim);
+  });
+  V.mapCommand('gv', 'action', 'selectAgain', {});
+
   // P leaves the cursor on the last pasted letter; codemirror-vim put it one further.
   V.defineAction('paste', function (this: any, cm: any, args: any, vim: any) {
     const register = V.getRegisterController().getRegister(args.registerName);
     const text: string = register.toString();
     const visual: boolean = vim.visualMode;
     const { linewise, blockwise } = register;
+    // Over whole lines, or with whole lines, the cursor goes to the first pasted line. codemirror-vim left it at the end.
+    const top: number = visual ? Math.min(vim.sel.anchor.line, vim.sel.head.line) : 0;
+    const landing = visual && !vim.visualBlock && (vim.visualLine || linewise) ? top + (vim.visualLine ? 0 : 1) : null;
     this.continuePaste(cm, args, vim, text, register);
+    if (landing !== null && text) cm.setCursor(new Pos(landing, Math.max(0, (cm.getLine(landing) as string).search(/\S/))));
     // P over a selection keeps what was yanked, so it can be pasted again; p swaps the two.
     if (visual && !args.after && !args.registerName && text) register.setText(text, linewise, blockwise);
     if (visual || args.after || !text || register.linewise || register.blockwise || text.includes('\n')) return;
@@ -491,6 +523,14 @@ export function patchVim(): void {
       // Ctrl-r Esc in Insert mode gives up the paste only, as in Vim.
       cm.state.vim.inputState.keyBuffer.length = 0;
       return true;
+    }
+    if (key === '<Esc>' && cm.state.vim?.visualMode && !cm.state.vim.inputState.keyBuffer.length) {
+      // codemirror-vim took the cursor that Esc leaves behind for a mouse selection, and gv forgot that it was V or Ctrl-v.
+      const { vim } = cm.state;
+      const { visualLine, visualBlock, sel } = vim;
+      const handled = handleKey.call(this, cm, key, origin);
+      if (!vim.visualMode && vim.lastSelection) Object.assign(vim.lastSelection, { visualLine, visualBlock, anchor: sel.anchor, head: sel.head });
+      return handled;
     }
     if (macroEx && origin === 'macro') {
       const ex = macroEx;
@@ -716,6 +756,14 @@ export function patchVim(): void {
     const line = sorted ? (name.includes('<') ? from : 0) : cm.getCursor().line;
     cm.setCursor(line, Math.max(0, (cm.getLine(line) as string).search(/\S/)));
   };
+  // "Found 11 matches" in red covered a line after every :s, and the advice about nopcre is not for players.
+  const notify = proto.openNotification;
+  proto.openNotification = function (this: any, message: HTMLElement, options: unknown) {
+    if (message.textContent?.startsWith('Found ')) return () => {};
+    const advice = / \(set nopcre .*\)$/;
+    if (advice.test(message.textContent ?? '')) message.textContent = message.textContent!.replace(advice, '');
+    return notify.call(this, message, options);
+  };
   const dialog = proto.openDialog;
   const openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
     // Clicking elsewhere used to close the prompt without a key, so the keys no longer told the whole story.
@@ -872,9 +920,20 @@ function registerText(macro: any, text: string): void {
 }
 
 /** Clear Vim's global state (registers, last f/t search...) so levels never leak into each other. */
-export function resetVimGlobals(): void {
+export function resetVimGlobals(clipboard = ''): void {
   const V = Vim as any;
   V.resetVimGlobalState_();
+  // The + register is the game's own clipboard. codemirror-vim would write to the real one.
+  const registers = V.getRegisterController();
+  const pushText = registers.pushText;
+  registers.pushText = function (name: string, operator: string, text: string, linewise: boolean, blockwise: boolean) {
+    if (name !== '+') return pushText.call(this, name, operator, text, linewise, blockwise);
+    const lines = linewise && !text.endsWith('\n') ? text + '\n' : text;
+    for (const register of [this.getRegister('+'), this.unnamedRegister]) register.setText(lines, linewise, blockwise);
+  };
+  registers.getRegister('+').setText(clipboard, clipboard.endsWith('\n'));
   // codemirror-vim tells its jump list about every search; the other jumps report themselves.
   Object.assign(V.getVimGlobalState_().jumpList, { add: (cm: any, from: { line: number; ch: number }) => leaveMark(cm, from), find: () => undefined });
 }
+
+export const clipboardText = (): string => (Vim as any).getRegisterController().getRegister('+').toString();

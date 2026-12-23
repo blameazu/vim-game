@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LEVELS } from '../src/levels';
+import { copied } from '../src/core/goals';
 import { applyKeys, initialCursor } from '../src/core/motions';
 import type { Key, Pos } from '../src/core/types';
 
@@ -14,8 +15,12 @@ interface Case {
   start: Pos;
   /** Each entry is typed on its own, and the state after it is reported. */
   keys: readonly string[];
+  /** Indent by braces, which `=` needs. */
+  cindent?: boolean;
+  clipboard?: string;
 }
 interface State {
+  clipboard: string;
   line: number;
   ch: number;
   text: string[];
@@ -29,6 +34,8 @@ set scroll=6
 let s:out = []
 for c in json_decode(join(readfile('CASES'), ''))
   enew!
+  let &l:cindent = get(c, 'cindent', 0)
+  let @c = get(c, 'clipboard', '')
   call setline(1, c.text)
   let &undolevels = &undolevels
   call cursor(c.start.line + 1, c.start.ch + 1)
@@ -37,7 +44,7 @@ for c in json_decode(join(readfile('CASES'), ''))
   let r = []
   for k in c.keys
     silent! call feedkeys(k, 'xt')
-    call add(r, {'line': line('.') - 1, 'ch': charcol('.') - 1, 'text': getline(1, '$')})
+    call add(r, {'line': line('.') - 1, 'ch': charcol('.') - 1, 'text': getline(1, '$'), 'clipboard': @c})
   endfor
   call add(s:out, r)
 endfor
@@ -69,17 +76,20 @@ const raw = (k: Key): string => {
   return ctrl ? String.fromCharCode(ctrl[1]!.charCodeAt(0) - 96) : k;
 };
 
+/** Vim without a display has no clipboard, so register c stands in for it. */
+const clipboardAsC = (keys: string): string => keys.replaceAll('"+', '"c').replaceAll('\x12+', '\x12c');
+
 function compareLevels(chapter?: number): number {
   // Levels that start with an undo history are left out: Vim has no history to undo.
   const paths = LEVELS.filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
     [l.recommended.keys, l.best.keys].map((keys) => ({ level: l, keys })),
   );
-  const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [keys.map(raw).join('')] })));
+  const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));
   let bad = 0;
   paths.forEach(({ level, keys }, i) => {
     const end = out[i]![0]!;
     const goal = level.kind === 'move' ? level.goals.at(-1)! : null;
-    const ok = goal ? end.line === goal.line && end.ch === goal.ch : level.kind === 'edit' && end.text.join('\n') === level.target.join('\n');
+    const ok = goal ? end.line === goal.line && end.ch === goal.ch : level.kind === 'edit' && end.text.join('\n') === level.target.join('\n') && copied(level, end.clipboard);
     if (ok) return;
     bad++;
     console.log(level.id, keys.join(''), JSON.stringify(goal ? { line: end.line, ch: end.ch } : end.text));

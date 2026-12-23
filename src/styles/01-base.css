@@ -132,32 +132,12 @@ body {
   color: var(--accent);
   font-weight: 700;
 }
-.board-ok {
-  color: var(--accent);
-}
-.board-pick select {
-  font: inherit;
-  background: var(--bg-editor);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-2);
-  max-width: 100%;
-}
 
 .dim {
   color: var(--text-dim);
 }
 .small {
   font-size: 0.85em;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 .notice {

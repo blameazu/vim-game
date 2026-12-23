@@ -291,12 +291,6 @@ export class CommandGate {
     if (r.status === 'complete' && r.parts.at(-1) === 'q') this.recording = !this.recording;
     return { ok: true };
   }
-
-  reset(): void {
-    this.pending = [];
-    this.pasting = false;
-    this.recording = false;
-  }
 }
 
 export interface CommandUse {

@@ -557,7 +557,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           {level.allowed.map((a) => (
             <kbd key={a} className={newKeys.has(a) ? 'kbd-new' : undefined} title={commandText(a) || undefined}>
               {a === 'count' ? '1-9' : a}
-              {newKeys.has(a) && <span className="sr-only"> ({t.newLabel})</span>}
+              {newKeys.has(a) && <span className="visually-hidden"> ({t.newLabel})</span>}
             </kbd>
           ))}
         </p>

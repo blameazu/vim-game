@@ -101,11 +101,6 @@
   color: var(--warn);
 }
 
-.spark {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
 .endless-history {
   list-style: none;
   padding: 0;
@@ -134,9 +129,6 @@
 }
 .skill-btn[aria-pressed='true'] {
   border-color: var(--goal);
-}
-.skill-detail {
-  display: block;
 }
 .endless-pace {
   display: block;

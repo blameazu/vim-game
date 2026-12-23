@@ -1,6 +1,6 @@
 import type { Key } from './types';
 
-export type GateMode = 'normal' | 'insert' | 'prompt' | 'visual' | 'visual line' | 'visual block';
+export type GateMode = 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
 
 export const isVisual = (m: string | undefined) => m === 'visual' || m === 'visual line' || m === 'visual block';
 /** How parseNormal should read keys in a mode: not Visual, Visual, or Visual block (where I and A type). */
@@ -12,7 +12,8 @@ export type GateResult =
   | { ok: false; reason: 'notAllowed'; command: string }
   | { ok: false; reason: 'unknown' }
   | { ok: false; reason: 'exNotAllowed'; command: string }
-  | { ok: false; reason: 'insertKey' };
+  | { ok: false; reason: 'insertKey' }
+  | { ok: false; reason: 'confirmKey' };
 
 const OPERATORS = new Set(['d', 'c', 'y', '>', '<', 'gu', 'gU', 'g~']);
 /** The doubled (whole line) form of an operator: dd, >>, guu, gUU, g~~. */
@@ -31,12 +32,21 @@ const VISUAL_CASE: Record<string, string> = { u: 'gu', U: 'gU', '~': 'g~' };
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
 const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', t: 't', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
 
+/** What `:` starts with on a selection: the lines from its first to its last. */
+export const SELECTED = "'<,'>";
+/** `:s` with the c flag asks before each replacement. */
+const ASKS = '///c';
+const ASKING = /^%?s(?:ubstitute)?\/(?:\\.|[^\\/])*\/(?:\\.|[^\\/])*\/[a-z]*c[a-z]*$/;
+
 /**
  * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,
- * `%s/a/b/` is `:%s`; anything else is itself (`wq` is `:wq`).
+ * `%s/a/b/` is `:%s`, `%s/a/b/gc` is `:%s///c`, and `'<,'>s/a/b/` is `:'<,'>s`.
+ * Anything else is itself (`wq` is `:wq`).
  */
 export function exName(text: string): string {
   const t = text.trim();
+  if (t.startsWith(SELECTED)) return ':' + SELECTED + exName(t.slice(SELECTED.length)).slice(1);
+  if (ASKING.test(t)) return (t[0] === '%' ? ':%s' : ':s') + ASKS;
   if (/^%s(ubstitute)?\//.test(t)) return ':%s';
   if (/^s(ubstitute)?\//.test(t)) return ':s';
   if (/^g(lobal)?!?\//.test(t)) return ':g';
@@ -144,7 +154,7 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
     if (visual === 'block' && BLOCK_INSERT.has(k)) return { status: 'complete', parts: [...parts, k] };
     // u U ~ change case here: name them like the operators they match, not undo.
     if (VISUAL_ACTIONS.has(k)) return { status: 'complete', parts: [...parts, VISUAL_CASE[k] ?? k] };
-    if (k === ':') return { status: 'invalid' };
+    if (k === ':') return counted || parts.includes('"') ? { status: 'invalid' } : { status: 'complete', parts: [':'] };
     return parseMotionTail(keys, i, parts);
   }
   if (OPERATORS.has(k)) {
@@ -215,10 +225,10 @@ export class CommandGate {
     return this.pasting ? PASTE : this.pending.join('');
   }
 
-  private isAllowed(part: string): boolean {
+  private isAllowed(part: string, visual: boolean): boolean {
     if (part === '<Esc>') return true;
     if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'gd', 'g~', 'g~~'].some((a) => this.allowed.has(a));
-    if (part === ':') return this.exCommands.length > 0;
+    if (part === ':') return this.exCommands.some((c) => c.startsWith(SELECTED) === visual);
     return this.allowed.has(part);
   }
 
@@ -243,6 +253,10 @@ export class CommandGate {
       return { ok: false, reason: 'insertKey' };
     }
     this.pasting = false;
+    if (mode === 'confirm') {
+      this.pending = [];
+      return afterConfirm(key) ? { ok: true } : { ok: false, reason: 'confirmKey' };
+    }
     if (mode === 'prompt') {
       this.pending = [];
       if (key === '<CR>' && prompt?.kind === ':') {
@@ -267,7 +281,7 @@ export class CommandGate {
       ((OPERATORS.has(p) && this.allowed.has(doubled(p))) ||
         (p === '@' && (this.allowed.has('@@') || this.allowed.has('@:'))) ||
         ((p === 'i' || p === 'a') && [...this.allowed].some((a) => a.length === 2 && a[0] === p)));
-    const bad = r.parts.find((p) => !this.isAllowed(p) && !waitsForDouble(p));
+    const bad = r.parts.find((p) => !this.isAllowed(p, isVisual(mode)) && !waitsForDouble(p));
     // Name what was pressed: a count digit, or u / U / ~ in Visual mode.
     if (bad) return { ok: false, reason: 'notAllowed', command: bad === 'count' || (isVisual(mode) && VISUAL_CASE[key] === bad) ? key : bad };
     this.pending = r.status === 'complete' ? [] : next;
@@ -293,11 +307,24 @@ const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc']
 
 /**
  * The mode once a `:` or `/` prompt closes. `ran` is true for <CR>, false when it was given up.
- * `c/word<CR>` starts typing, and a search in Visual mode keeps the selection.
+ * `c/word<CR>` starts typing, and a search in Visual mode keeps the selection. A `:` command,
+ * named as exName does, ends it, and may ask before each replacement.
  */
 export function modeAfterPrompt(before: GateMode, parts: readonly string[], ran: boolean): GateMode {
+  const ex = parts.at(-1)!;
+  if (ex.startsWith(':')) return ran && ex.endsWith(ASKS) ? 'confirm' : 'normal';
   if (isVisual(before)) return before;
   return ran && parts.includes('c') ? 'insert' : 'normal';
+}
+
+/**
+ * The mode after an answer to `replace with ... (y/n/a/q/l)?`, or null for any other key. From the
+ * keys alone nobody knows which match is the last one, so y and n always count as going on. Levels
+ * with the c flag therefore teach no `a` and `y`, which would be read as answers (levels.test.ts).
+ */
+export function afterConfirm(key: Key): GateMode | null {
+  if (key === 'y' || key === 'n') return 'confirm';
+  return ['a', 'q', 'l', '<Esc>'].includes(key) ? 'normal' : null;
 }
 
 /** The mode after a complete command (from parseNormal) in a mode. A prompt ends as modeAfterPrompt says, Insert on <Esc>. */
@@ -311,7 +338,7 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
     if (mode === 'visual block' && BLOCK_INSERT.has(last)) return 'insert';
     if (VISUAL_TO_INSERT.has(last)) return 'insert';
     if (last === 'o' || last === 'O') return mode;
-    if (last === '/' || last === '?') return 'prompt';
+    if (last === ':' || last === '/' || last === '?') return 'prompt';
     if (VISUAL_ACTIONS.has(last) || last === 'r' || last === 'gu' || last === 'gU' || last === 'g~') return 'normal';
     return mode;
   }
@@ -347,6 +374,14 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
       else if (k === '<Esc>') mode = 'normal';
       return;
     }
+    if (mode === 'confirm') {
+      const next = afterConfirm(k);
+      mode = next ?? 'normal';
+      if (next) {
+        out.at(-1)!.to = i + 1;
+        return;
+      }
+    }
     if (mode === 'prompt') {
       const use = out.at(-1)!;
       const ran = k === '<CR>';
@@ -373,7 +408,7 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
     out.push({ parts: r.parts, from: start, to: i + 1 });
     const last = r.parts.at(-1)!;
     if (last === 'q') recording = !recording;
-    if (mode === 'prompt') promptText = '';
+    if (mode === 'prompt') promptText = last === ':' && isVisual(before) ? SELECTED : '';
   });
   return out;
 }

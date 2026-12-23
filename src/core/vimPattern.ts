@@ -17,10 +17,17 @@ export function jsPattern(vim: string): string {
   });
 }
 
-/** The same for the pattern inside `:s/a/b/`, `:%s/a/b/`, `:g/a/cmd` and `:v/a/cmd`. */
+/**
+ * `:norm` types its keys as they are, so `<br>` is four letters and not a key by that name. When the
+ * keys run out while typing, Vim leaves Insert mode as Esc does.
+ */
+const normKeys = (text: string): string =>
+  text.replace(/^(.*?\bnorm(?:al)?!?\s+)(.*)$/, (_, head: string, typed: string) => head + typed.replace(/</g, '<lt>') + '<Esc>');
+
+/** The same for the pattern inside `:s/a/b/`, `:%s/a/b/`, `:'<,'>s/a/b/`, `:g/a/cmd` and `:v/a/cmd`. */
 export function jsExCommand(text: string): string {
-  const m = /^(\s*(?:%?s(?:ubstitute)?|g(?:lobal)?!?|v(?:global)?)\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);
-  if (!m) return text;
+  const m = /^(\s*(?:(?:%|'<,'>)?s(?:ubstitute)?|g(?:lobal)?!?|v(?:global)?)\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);
+  if (!m) return normKeys(text);
   const [, head, pattern, slash, rest] = m as unknown as [string, string, string, string, string];
   // The command after :g or :v can hold a pattern of its own.
   return head + jsPattern(pattern) + slash + (/^\s*[gv]/.test(head) ? jsExCommand(rest) : rest);

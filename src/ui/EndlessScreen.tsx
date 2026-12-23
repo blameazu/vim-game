@@ -350,7 +350,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
             if (r.reason === 'notAllowed') return block(tg.blocked(r.command, level.allowed.map(label)));
             return block(tg.unknown(c.key));
           }
-          if (m !== 'insert' && m !== 'prompt') engine.beforeNormalKey(c.key);
+          if (m !== 'insert' && m !== 'prompt' && m !== 'confirm') engine.beforeNormalKey(c.key);
           if (mode === 'sprint' && sprintStart === null) {
             setSprintStart(performance.now());
             setNow(performance.now());

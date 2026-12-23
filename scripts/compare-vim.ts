@@ -51,7 +51,8 @@ function runVim(cases: readonly Case[]): State[][] {
     const file = (n: string) => join(dir, n);
     writeFileSync(file('cases'), JSON.stringify(cases));
     writeFileSync(file('run.vim'), SCRIPT.replace('CASES', file('cases')).replace('OUT', file('out')));
-    spawnSync('vim', ['-es', '-u', 'NONE', '-i', 'NONE', '-n', '-S', file('run.vim')], { timeout: 120_000 });
+    // Not Ex mode (-e): there `:s///c` would read its answers as whole lines.
+    spawnSync('vim', ['-u', 'NONE', '-i', 'NONE', '-n', '-S', file('run.vim')], { timeout: 120_000, stdio: 'ignore', env: { ...process.env, TERM: 'dumb' } });
     return JSON.parse(readFileSync(file('out'), 'utf8')) as State[][];
   } finally {
     rmSync(dir, { recursive: true });

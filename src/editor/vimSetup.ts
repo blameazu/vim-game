@@ -3,6 +3,7 @@ import { Annotation, EditorSelection } from '@codemirror/state';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
 import { NO_JUMPS, pushJump, walkJumps, type JumpList } from '../core/jumps';
 import { findCharacter, findDeclaration, HALF_SCREEN, wordUnderCursor } from '../core/motions';
+import { exName } from '../core/commands';
 import { quoteObject } from '../core/quotes';
 import { tagAround, tagOffset, type TagPair } from '../core/tags';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
@@ -10,6 +11,9 @@ import { jsExCommand, jsPattern } from '../core/vimPattern';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 let patched = false;
+
+/** How the line starts in which `:s` with the c flag asks about a match. */
+export const ASK_LABEL = 'replace with ';
 
 /** How many Vim keys are being handled right now (a macro handles keys inside a key). */
 let handling = 0;
@@ -487,6 +491,29 @@ export function patchVim(): void {
   // In Vim a prompt that is given up (Esc, or Backspace when it is empty) changes nothing for `n`,
   // and an empty or broken pattern leaves the last one in place.
   // Patterns are read the way Vim reads them (src/core/vimPattern.ts).
+  const asking = (cm: any): boolean => !!cm.state.dialog?.textContent.startsWith(ASK_LABEL);
+  /** Does the running :s replace every match of a line (the g flag)? */
+  let eachMatch = false;
+  /** `:` on a selection ends it, with the cursor where the selection starts. */
+  const endSelection = (cm: any) => {
+    const { vim } = cm.state;
+    const { anchor, head } = vim.sel;
+    const down = anchor.line < head.line || (anchor.line === head.line && anchor.ch <= head.ch);
+    const to = down ? new Pos(anchor.line, vim.visualLine ? 0 : anchor.ch) : new Pos(head.line, head.ch);
+    // As Vim's own operation, or the moved cursor would count as a mouse selection and gv would forget the lines.
+    cm.operation(() => {
+      cm.curOp.isVimOp = true;
+      V.exitVisualMode(cm);
+      cm.setCursor(to);
+    });
+  };
+  /** Vim ends :s, :sort and :d on the first letter of a line: the last one changed, or the first one sorted. */
+  const settle = (cm: any, name: string, from: number) => {
+    const sorted = name.endsWith('sort');
+    if (!sorted && !/(^:%?|>)(s|d)$/.test(name)) return;
+    const line = sorted ? (name.includes('<') ? from : 0) : cm.getCursor().line;
+    cm.setCursor(line, Math.max(0, (cm.getLine(line) as string).search(/\S/)));
+  };
   const dialog = proto.openDialog;
   const openDialog = function (this: any, template: HTMLElement, callback: any, options: any) {
     // Clicking elsewhere used to close the prompt without a key, so the keys no longer told the whole story.
@@ -498,26 +525,67 @@ export function patchVim(): void {
     if (label.startsWith(':')) {
       const macro = V.getVimGlobalState_().macroModeState;
       const run = (text: string) => {
+        const selected = this.state.vim.visualMode ? this.state.vim.sel : null;
+        if (selected) endSelection(this);
+        eachMatch = /\/[a-z]*g[a-z]*\s*$/.test(text);
+        const { line } = this.getCursor();
+        // One selected line is sorted already. codemirror-vim took the first line on its own for the whole file.
+        if (selected && selected.anchor.line === selected.head.line && /sort\b/.test(text)) return;
+        const before = this.getValue();
+        const { vim } = this.state;
+        const { lastSelection } = vim;
         try {
           callback?.(jsExCommand(text));
         } catch {
           // Already shown under the editor: a broken pattern, or :s// with no pattern before it.
         }
+        // The command ends Visual mode once more, and gv then forgot what was selected.
+        vim.lastSelection = lastSelection;
+        const name = exName(text);
+        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, name, line);
       };
       if (macro.isPlaying) {
         macroEx = { text: '', run };
         return () => {};
       }
-      if (!macro.isRecording) return openDialog.call(this, template, run, options);
+      // Esc ends the selection too, as in Vim.
+      const giveUp = (e: KeyboardEvent, value: string) => {
+        if ((e.key === 'Escape' || (e.key === 'Backspace' && value === '')) && this.state.vim.visualMode) endSelection(this);
+      };
+      const typed = (e: KeyboardEvent, value: string, close: unknown) => {
+        const handled = options.onKeyDown?.(e, value, close);
+        giveUp(e, value);
+        return handled;
+      };
+      if (!macro.isRecording) return openDialog.call(this, template, run, { ...options, onKeyDown: typed });
       // codemirror-vim records only the `:`, so playing the macro stopped at an empty prompt.
       // Record what was typed too, as Vim does.
       const onKeyDown = (e: KeyboardEvent, value: string, close: unknown) => {
-        const handled = options.onKeyDown?.(e, value, close);
+        const handled = typed(e, value, close);
         if (e.key === 'Escape' || (e.key === 'Backspace' && value === '')) registerText(macro, '<Esc>');
         else if (e.key === 'Enter') registerText(macro, value + '<CR>');
         return handled;
       };
       return openDialog.call(this, template, run, { ...options, onKeyDown });
+    }
+    if (label.startsWith(ASK_LABEL)) {
+      // The answer changes the text, so it counts as a key that Vim handles.
+      const onKeyDown = (e: KeyboardEvent, value: string, close: unknown) => {
+        handling++;
+        try {
+          const { line } = this.getCursor();
+          options.onKeyDown(e, value, close);
+          // Without the g flag only the first match of a line counts. codemirror-vim went on to the next one after n.
+          while (e.key === 'n' && !eachMatch && asking(this) && this.getCursor().line === line) options.onKeyDown(e, value, close);
+          // After the last replacement the cursor goes to the start of its line. After n, q or Esc it stays on the match.
+          if (!asking(this) && e.key === 'a') settle(this, ':s', line);
+          if (!asking(this) && (e.key === 'y' || e.key === 'l')) this.setCursor(this.getCursor().line, 0);
+          return true;
+        } finally {
+          handling--;
+        }
+      };
+      return openDialog.call(this, template, callback, { ...options, onKeyDown });
     }
     if (!/^[/?]/.test(label)) return openDialog.call(this, template, callback, options);
     // The label "(JavaScript regexp: set pcre)" switches the pattern language when clicked.

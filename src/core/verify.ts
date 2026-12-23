@@ -1,4 +1,4 @@
-import { CommandGate, modeAfter, modeAfterPrompt, parseNormal, visualKind, type GateMode } from './commands';
+import { afterConfirm, CommandGate, exName, isVisual, modeAfter, modeAfterPrompt, parseNormal, SELECTED, visualKind, type GateMode } from './commands';
 import { simulate } from './motions';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
@@ -26,6 +26,8 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
   /** Something was searched for, so gn can select it. */
   let searched = false;
   for (const k of keys) {
+    // Which answer was the last one cannot be told from the keys: any other key goes on in Normal mode.
+    if (mode === 'confirm' && !afterConfirm(k)) mode = 'normal';
     const r = gate.feed(k, mode, pending.length === 0, mode === 'prompt' ? { kind: promptKind, text: promptText } : undefined);
     if (!r.ok) return `${k}: ${r.reason}`;
     if (mode === 'insert') {
@@ -34,10 +36,14 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
       pasting = k === '<C-r>';
       continue;
     }
+    if (mode === 'confirm') {
+      mode = afterConfirm(k)!;
+      continue;
+    }
     if (mode === 'prompt') {
       // Backspace on an empty prompt closes it, like Esc.
       if (k === '<CR>' && promptKind === '/' && promptText !== '') searched = true;
-      if (k === '<CR>' || k === '<Esc>' || (k === '<BS>' && promptText === '')) mode = modeAfterPrompt(before, opener, k === '<CR>');
+      if (k === '<CR>' || k === '<Esc>' || (k === '<BS>' && promptText === '')) mode = modeAfterPrompt(before, promptKind === ':' ? [exName(promptText)] : opener, k === '<CR>');
       else if (k === '<BS>') promptText = promptText.slice(0, -1);
       else promptText += k === '<Space>' ? ' ' : k;
       continue;
@@ -55,7 +61,7 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
     if (last !== 'gn' || searched) mode = modeAfter(mode, p.parts);
     if (last === ':' || last === '/' || last === '?') {
       promptKind = last === ':' ? ':' : '/';
-      promptText = '';
+      promptText = last === ':' && isVisual(before) ? SELECTED : '';
       opener = p.parts;
     }
   }

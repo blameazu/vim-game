@@ -50,6 +50,7 @@ export const en = {
     25: 'There and back',
     26: 'HTML tags',
     27: 'Paste while typing',
+    28: 'Replace with care',
   } as Record<number, string>,
 
   select: {
@@ -490,6 +491,7 @@ export const en = {
     unknown: (key: string) => `${k(key)} does not start a command you can use here.`,
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
+    confirmKey: 'Vim is asking about the marked text: `y` replace, `n` skip, `a` replace all the rest, `l` replace this one and stop, `q` stop.',
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
     firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
     typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
@@ -646,6 +648,9 @@ export const en = {
       ':s': 'replaces text on the cursor line, `:s/old/new/`, or every match with g at the end',
       ':%s': 'replaces text on every line of the file, `:%s/old/new/g`',
       ':g': 'runs a command on every line that matches, for example `:g/debug/d` deletes them all',
+      ':%s///c': 'replaces like `:%s`, but asks at every match, `:%s/old/new/gc`',
+      ":'<,'>s": 'replaces only in the selected lines: `V`, then `:s/old/new/g`',
+      ":'<,'>sort": 'sorts only the selected lines',
       ':norm': 'runs Normal-mode keys on lines, for example `:%norm A;` adds ; to every line',
       ':sort': 'sorts the lines of the file',
       '?': 'searches upward; type the text, then Enter',

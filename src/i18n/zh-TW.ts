@@ -49,6 +49,7 @@ export const zhTW: Strings = {
     25: '去了再回來',
     26: 'HTML 標籤',
     27: '邊打邊貼',
+    28: '小心取代',
   } as Record<number, string>,
 
   select: {
@@ -487,6 +488,7 @@ export const zhTW: Strings = {
     unknown: (key: string) => `${k(key)} 不是這裡能用的指令開頭。`,
     exBlocked: (cmd: string, allowed: readonly string[]) =>
       allowed.length ? `這裡不用 ${k(cmd)}。試試 ${allowed.map((a) => k(a)).join(' ')}。` : `這裡不用 ${k(cmd)}。`,
+    confirmKey: 'Vim 在問標出來的這一個：`y` 取代、`n` 跳過、`a` 後面全部取代、`l` 取代這個就停、`q` 停止。',
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
     firstUse: (cmd: string, what: string) => `✓ 用到 ${k(cmd)} 了：${what}`,
     typeInNormal: (key: string, insert: string) => `這一關不用 ${k(key)}。想打字嗎？Normal 模式裡字母是指令，先按 ${k(insert)}。`,
@@ -642,6 +644,9 @@ export const zhTW: Strings = {
       ':s': '取代游標這一行的文字，`:s/old/new/`，最後加 g 就改掉每一個',
       ':%s': '取代檔案每一行的文字，`:%s/old/new/g`',
       ':g': '對每一個符合的行執行指令，例如 `:g/debug/d` 把它們全部刪掉',
+      ':%s///c': '和 `:%s` 一樣取代，但每一個都先問你，`:%s/old/new/gc`',
+      ":'<,'>s": '只取代選取的那幾行：先按 `V` 選，再打 `:s/old/new/g`',
+      ":'<,'>sort": '只排序選取的那幾行',
       ':norm': '在多行執行 Normal 模式的按鍵，例如 `:%norm A;` 在每一行結尾加 ;',
       ':sort': '把檔案的每一行排序',
       '?': '往上搜尋；打要找的文字，再按 Enter',

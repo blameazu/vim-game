@@ -309,7 +309,7 @@ export function VimEditor(props: VimEditorProps) {
     // Vim closes the : or / line when it loses focus. A click elsewhere is not a key, so the line stays.
     const onPromptBlur = (e: FocusEvent) => {
       const input = promptInput(e);
-      if (input) queueMicrotask(() => input.isConnected && document.hasFocus() && eng.mode() === 'prompt' && input.focus());
+      if (input) queueMicrotask(() => input.isConnected && document.hasFocus() && ['prompt', 'confirm'].includes(eng.mode()) && input.focus());
     };
     host.addEventListener('focusout', onPromptBlur);
     host.addEventListener('focusin', onFocus);

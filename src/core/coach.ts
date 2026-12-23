@@ -569,7 +569,7 @@ function deleteThenType(input: CoachInput): Candidate[] {
 }
 
 /** Commands that end a piece of an edit path: any change, a repeat, a macro or an Ex command. */
-const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort']);
+const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort', ':%s///c', ":'<,'>s", ":'<,'>sort"]);
 
 export interface EditPiece extends KeyRange {
   /** Line of the cursor when the change starts (0-based, as numbered in the starting text). -1 on an added line. */

@@ -1,0 +1,57 @@
+/* "Report a problem", at the end of a level and of its result (stage 61). */
+.report {
+  margin-top: var(--space-4);
+}
+.report > summary {
+  width: fit-content;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.report > summary:hover,
+.report > summary:focus-visible {
+  color: var(--text);
+}
+.report-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 44rem;
+  margin-top: var(--space-3);
+}
+.report-form p,
+.report-form h3 {
+  margin: 0;
+}
+.report-form h3 {
+  font-size: 1rem;
+}
+.report-form textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.report-form textarea:focus-visible,
+.report-preview:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.report-form a.btn {
+  text-decoration: none;
+}
+.report-preview {
+  max-height: 32rem;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px dashed var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -7,6 +7,7 @@ import { GrowthNote } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { LevelBoardPanel } from './LevelBoardPanel';
 import { ChapterCard, EndlessInvite } from './Milestone';
+import { ReportProblem } from './ReportProblem';
 import { ResultScreen, type ResultScreenProps } from './ResultScreen';
 import type { Screen } from './routes';
 import { ShareBox } from './ShareBox';
@@ -71,6 +72,7 @@ export function ResultPage({ screen, save, settings, look, cloud, hasBoard, revi
           {hasBoard && <LevelBoardPanel cloud={cloud} level={level} save={save} size={5} testId="result-board" />}
           {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={onStats} />}
           <FeedbackForm cloud={cloud} level={level.id} />
+          <ReportProblem level={level} keys={record.keys.map((k) => k.key)} />
         </>
       }
     />

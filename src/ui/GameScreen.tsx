@@ -15,6 +15,7 @@ import { commandText } from './commandText';
 import { CodeText } from './CodeText';
 import { Monk } from './Monk';
 import { Emblem } from './Emblem';
+import { ReportProblem } from './ReportProblem';
 import { sfx } from './sound';
 import type { Belt } from '../core/growth';
 
@@ -558,6 +559,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         </p>
       </section>
       {sidePanel}
+      <ReportProblem level={level} keys={keys.map((k) => k.key)} shown={hint} />
     </main>
   );
 }

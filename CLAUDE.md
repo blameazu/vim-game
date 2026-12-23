@@ -9,7 +9,7 @@
 - 小決定自行判斷，記在 `docs/decisions.md` 對應的主題下；推翻舊決定時直接改寫那一條。會改變產品方向的決定先問使用者，待決定的事寫進 `docs/questions.md`。
 - 驗收項目真的通過後，才在 `PLAN.md` 打勾。沒做到的要直接說明。
 - 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit，然後直接 push（使用者要在 GitHub Pages 上測試，不必先問）。push 會部署到 GitHub Pages（`blameazu/vim-game`），push 後確認 CI 的測試和部署都通過。
-- 改了 `server/` 時，完成後提醒使用者重新部署伺服器（`docs/backend-setup.md`）；資料庫結構有變時也要提醒跑 schema。
+- 伺服器在 push 後由 CI 自動部署（要先設好兩個 GitHub secret，見 `docs/backend-setup.md`）；push 後看 `server` 那一步是真的部署了還是被略過，略過時提醒使用者手動部署。資料庫結構有變時，push 前先請使用者跑 schema。
 - 用繁體中文和使用者溝通。程式碼、註解和 commit 訊息用英文。
 
 ## 產品
@@ -74,7 +74,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 全部：`npm run test:all`；build：`npm run build`
 - 列出所有移動關的求解結果：`npx vite-node scripts/solve.ts [關卡 id]`
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
-- 伺服器部署（使用者自己執行）：見 `docs/backend-setup.md`
+- 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`
 
 ## 決策紀錄
 

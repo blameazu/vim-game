@@ -78,9 +78,22 @@ $h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
 
 統計表是階段 13 加的：第一次使用前要先跑一次第 3 步的 `d1 execute`。
 
+## 自動部署伺服器
+
+設定一次後，每次 push 到 `master`，測試全部通過就會先部署伺服器、再更新網站。沒設定時這一步會略過，網站照常更新。
+
+1. 在 <https://dash.cloudflare.com/profile/api-tokens> 按 Create Token，選「Edit Cloudflare Workers」範本，Account Resources 只選自己的帳號。
+2. GitHub repo → Settings → Secrets and variables → Actions → **Secrets** → New repository secret，新增兩個：
+   - `CLOUDFLARE_API_TOKEN`：上一步的 token。
+   - `CLOUDFLARE_ACCOUNT_ID`：帳號 ID，在 Cloudflare 的 Workers 頁面可以看到。
+
+token 只放在 GitHub 的 Secrets，不要放進 repo 或聊天。token 過期或被撤銷時，伺服器部署會失敗，網站也會停在上一版：換一個新的 token，再重新執行那次 Actions。
+
 ## 更新伺服器
 
-改了 `server/` 之後，在 `server/` 執行 `npx wrangler deploy`。資料表有變動時，先執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表）。
+有設定自動部署時，push 就會更新。沒有設定時，先 `git pull`，再到 `server/` 執行 `npx wrangler deploy`（Node 要 22.19 以上）。
+
+資料表有變動時，兩種情況都要先手動執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表），再 push 或部署。
 
 階段 9 加了排行榜的 `scores` 和 `progress` 兩張表，所以這次更新要先跑 `d1 execute` 再 `wrangler deploy`。
 

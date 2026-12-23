@@ -111,6 +111,8 @@ jobs:
         env:
           # The account and feedback server (docs/backend-setup.md). Unset: the game has no account area.
           VITE_API_URL: ${{ vars.API_URL }}
+          # For link previews and the sitemap (src/site/pages.ts).
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
       # One name per attempt: a rerun with the same name finds two artifacts and fails.
       - id: name
         run: echo "artifact=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

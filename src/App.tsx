@@ -40,6 +40,7 @@ import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { SWAP_KEY } from './core/device';
+import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
 import { NavBar } from './ui/NavBar';
 import { ChaptersLink, RealVimLink } from './ui/PageRows';
@@ -261,6 +262,10 @@ export function App() {
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
   }, [badAddress, noBoard, go]);
   const level = badAddress ? undefined : found;
+  const title = pageTitle(screen, level);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
   // Anonymous stats: each start of a main level from the level list (a retry is a new start).
   const statLevel = screen.name === 'play' && !screen.mode && level && mainIndex >= 0 ? level : null;
   const statAttempt = screen.name === 'play' ? screen.attempt : -1;

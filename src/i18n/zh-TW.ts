@@ -10,6 +10,7 @@ const starText = (stars: number) => `${'★'.repeat(stars)}${'☆'.repeat(3 - st
 /** Traditional Chinese. Command names and code stay in English. */
 export const zhTW: Strings = {
   appTitle: 'Vim Path Coach',
+  pageTitles: { home: 'Vim Path Coach：邊玩邊學 Vim', profile: '我的' },
   mobileNotice: '這個遊戲需要實體鍵盤，請用電腦玩。',
   loading: '載入中…',
   colon: '：',

@@ -1,15 +1,55 @@
 {
   "name": "Vim Path Coach",
   "short_name": "Vim Coach",
-  "description": "Learn Vim with fewer keys.",
+  "description": "Learn Vim by playing: short levels, and a coach that shows which keys you wasted.",
+  "lang": "en",
+  "categories": [
+    "education",
+    "games"
+  ],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f1216",
   "theme_color": "#0f1216",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Endless practice",
+      "url": "endless"
+    },
+    {
+      "name": "Daily set",
+      "url": "endless/daily"
+    },
+    {
+      "name": "All chapters",
+      "url": "chapters"
+    }
   ]
 }

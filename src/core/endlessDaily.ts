@@ -6,6 +6,7 @@ import { LENGTH_BANDS, SET_ROUNDS, makeRound, type Round } from './endless';
 import { dayNumber } from './daily';
 import { rng, KATA_TEXTS } from '../levels/kata';
 import { MORE_TEXTS } from '../levels/endlessTexts';
+import { dailyPath } from './daily';
 
 /**
  * Today's set (stage 54): the same 25 movement rounds for everyone on a UTC day, so
@@ -100,6 +101,3 @@ export function dailyShareText(opts: { date: string; result: DailySetResult; mar
   for (let i = 0; i < marks.length; i += 5) grid.push(marks.slice(i, i + 5).map((m) => (m ? '■' : '□')).join(''));
   return [`Vim Path Coach · daily set ${date}`, `${result.kpm} keys/min · ${clock(result.ms)} · ${result.perfect}/${marks.length} shortest`, ...grid, `Beat it: ${url}${dailyPath(date, result.kpm)}`].join('\n');
 }
-
-/** The address of a daily set, relative to the site, with a speed to race. */
-export const dailyPath = (date: string, vs?: number) => `endless/daily/${date}${vs ? `?vs=${vs}` : ''}`;

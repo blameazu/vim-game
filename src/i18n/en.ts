@@ -10,6 +10,8 @@ const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 /** All interface text. Add another locale by copying this object's shape. */
 export const en = {
   appTitle: 'Vim Path Coach',
+  /** Browser tab titles of pages that have no title of their own elsewhere. */
+  pageTitles: { home: 'Vim Path Coach: learn Vim by playing', profile: 'Me' },
   mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
   loading: 'Loading…',
   /** Punctuation between a label and its value, and after a sentence. */

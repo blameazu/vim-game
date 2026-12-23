@@ -73,6 +73,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - e2e（每關實際輸入、動作比對）：`npm run test:e2e`
 - 全部：`npm run test:all`；build：`npm run build`
 - 列出所有移動關的求解結果：`npx vite-node scripts/solve.ts [關卡 id]`
+- 重拍 README 和分享預覽的圖：`npx vite-node scripts/shots.ts`（先 build 再開 preview，見檔案開頭）
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
 - 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`
 

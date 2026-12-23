@@ -1,9 +1,16 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
-import { copyFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
+
+/** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
+const SITE_URL = `${(process.env.SITE_URL || 'https://blameazu.github.io/vim-game').replace(/\/+$/, '')}/`;
+
+/** Files in public/ that only link previews read: no player should download them for offline play. */
+const NOT_OFFLINE = /^social/;
 
 /**
  * Emits sw.js with the list of every built file, so the game works offline.
@@ -16,7 +23,7 @@ function serviceWorker(): Plugin {
     name: 'offline-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const publicFiles = readdirSync('public');
+      const publicFiles = readdirSync('public').filter((f) => !NOT_OFFLINE.test(f));
       const files = [...Object.keys(bundle), ...publicFiles].filter((f) => f !== 'sw.js').sort();
       const hash = createHash('sha256');
       for (const name of Object.keys(bundle).sort()) {
@@ -106,25 +113,34 @@ function preloadStart(): Plugin {
 }
 
 /**
- * GitHub Pages has no server to send every page address to the game. It does
- * serve 404.html for addresses it does not know, so that file is the game too.
+ * GitHub Pages has no server to send every page address to the game. Pages worth sharing get a file of
+ * their own (`real-vim.html` answers `/real-vim`), with their title and preview. For every other address
+ * it serves 404.html, so that file is the game too; it names no page, because it stands for many.
  */
-function notFoundPage(): Plugin {
+function sitePages(): Plugin {
   let outDir = 'dist';
   return {
-    name: 'not-found-page',
+    name: 'site-pages',
     apply: 'build',
     configResolved(config) {
       outDir = config.build.outDir;
     },
+    transformIndexHtml: (html) => pageHtml(html, SITE_PAGES[0]!, SITE_URL),
     closeBundle() {
-      copyFileSync(join(outDir, 'index.html'), join(outDir, '404.html'));
+      const home = readFileSync(join(outDir, 'index.html'), 'utf8');
+      for (const page of SITE_PAGES.slice(1)) {
+        const file = join(outDir, `${page.path}.html`);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, pageHtml(home, page, SITE_URL));
+      }
+      writeFileSync(join(outDir, '404.html'), pageHtml(home, { ...SITE_PAGES[0]!, openLinks: true }, SITE_URL));
+      writeFileSync(join(outDir, 'sitemap.xml'), sitemap(SITE_URL));
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), preloadStart(), serviceWorker(), notFoundPage()],
+  plugins: [react(), preloadStart(), serviceWorker(), sitePages()],
   build: {
     rollupOptions: {
       // The browser tests in CI also need the harness page (playwright.config.ts).

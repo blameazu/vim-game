@@ -114,3 +114,6 @@ export function shareText(opts: { date: string; tier: DailyTier; record: PlayRec
     url,
   ].join('\n');
 }
+
+/** The address of a daily set of endless practice, relative to the site, with a speed to race. */
+export const dailyPath = (date: string, vs?: number) => `endless/daily?date=${date}${vs ? `&vs=${vs}` : ''}`;

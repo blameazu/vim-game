@@ -1,6 +1,7 @@
 import type { Key, PlayMode, PlayRecord } from '../core/types';
 import type { GrowthChange } from '../core/growth';
 import type { ChapterDone } from '../core/newcomer';
+import { dailyPath, utcDate } from '../core/daily';
 
 /**
  * Screens and their addresses. Every screen has a path under the site's base
@@ -76,7 +77,7 @@ export function pathOf(s: Screen): string {
     case 'profile':
       return s.tab === 'growth' ? 'profile' : `profile/${s.tab}`;
     case 'endless':
-      return s.daily ? `endless/daily/${s.daily.date}${s.daily.vs ? `?vs=${s.daily.vs}` : ''}` : 'endless';
+      return s.daily ? dailyPath(s.daily.date, s.daily.vs) : 'endless';
     case 'windows':
       return 'windows';
     case 'chapters':
@@ -118,10 +119,14 @@ export function screenOf(path: string, search: string): Screen {
   }
   if (head === 'endless' && parts.length === 1) return { name: 'endless' };
   if (head === 'windows' && parts.length === 1) return { name: 'windows' };
-  // Today's set, or a friend's set with their speed to race (stage 54).
-  if (head === 'endless' && id === 'daily' && parts.length === 3 && tail && isDate(tail)) {
-    const vs = Number(new URLSearchParams(search).get('vs'));
-    return { name: 'endless', daily: { date: tail, ...(Number.isInteger(vs) && vs > 0 && vs < 10_000 ? { vs } : {}) } };
+  // Today's set, or a friend's set with their speed to race (stage 54). The date comes after the ?, so that
+  // every date is the one real page chat apps can preview (src/site/pages.ts). Stage 54 put it in the path: those links still open.
+  if (head === 'endless' && id === 'daily' && parts.length <= 3) {
+    const q = new URLSearchParams(search);
+    const date = tail ?? q.get('date') ?? utcDate(new Date());
+    if (!isDate(date)) return { name: 'select' };
+    const vs = Number(q.get('vs'));
+    return { name: 'endless', daily: { date, ...(Number.isInteger(vs) && vs > 0 && vs < 10_000 ? { vs } : {}) } };
   }
   if (head === 'chapters' && parts.length === 1) return { name: 'chapters' };
   if (head === 'real-vim' && parts.length === 1) return { name: 'realVim' };

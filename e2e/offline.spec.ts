@@ -147,3 +147,28 @@ for (const locale of ['en-US', 'zh-TW']) {
     await context.close();
   });
 }
+
+test('shared links have a real page with its own preview, and players never download the pictures', async ({ page, request, baseURL }) => {
+  const read = async (path: string) => {
+    const html = await (await request.get(path)).text();
+    const all = (re: RegExp) => [...html.matchAll(re)].map((m) => m[1]!);
+    return { title: all(/<title>(.*?)<\/title>/g), image: all(/property="og:image" content="(.*?)"/g), url: all(/property="og:url" content="(.*?)"/g), scripts: all(/<script type="module"[^>]* src="(.*?)"/g) };
+  };
+  const home = await read('/');
+  const daily = await read('/endless/daily?date=2026-12-23&vs=90');
+  expect(home.title).toEqual(['Vim Path Coach: learn Vim by playing']);
+  expect(home.url).toHaveLength(1);
+  expect(daily.title[0]).toContain('daily set');
+  // An app that opens og:url would lose the date and the friend's speed.
+  expect(daily.url).toEqual([]);
+  expect(daily.scripts).toEqual(home.scripts);
+  for (const p of [home, daily]) {
+    expect(p.image[0]).toMatch(/^https:\/\//);
+    const file = await request.get(`${baseURL}/${p.image[0]!.split('/').at(-1)}`);
+    expect(file.headers()['content-type']).toBe('image/png');
+  }
+  expect(await (await request.get('/sw.js')).text()).not.toContain('social');
+  await page.goto('/endless/daily?date=2026-12-23&vs=90');
+  await expect(page.getByTestId('endless-daily')).toContainText('0/25');
+  await expect(page).toHaveURL(/\/endless\/daily\?date=2026-12-23&vs=90$/);
+});

@@ -22,6 +22,8 @@ test('every page has its own address: direct open, reload and browser back work'
     await expect(page.getByTestId(id)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
+  // The tab says which page it is.
+  await expect(page).toHaveTitle('Leaderboard · Vim Path Coach');
   // Old addresses open the new place.
   for (const [from, to, id] of [
     ['/dojo', '/profile', 'dojo'],
@@ -38,6 +40,7 @@ test('every page has its own address: direct open, reload and browser back work'
   await page.goto('/');
   await clickLevel(page, `level-${lv.id}`);
   await expect(page).toHaveURL(new RegExp(`/levels/${lv.id}$`));
+  await expect(page).toHaveTitle(`${lv.title.en} · Vim Path Coach`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await page.reload();
   await expect(page.locator('.cm-content')).toBeFocused();

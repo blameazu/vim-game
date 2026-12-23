@@ -7,8 +7,12 @@ import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { rng, KATA_TEXTS } from '../levels/kata';
+import { LONG_TEXTS } from '../levels/endlessTexts';
+import { SCREEN_ROWS } from '../core/motions';
+import type { Key } from '../core/types';
 import {
   DAILY_GOAL,
+  LONG_MOVES,
   ROUNDS_PER_TEXT,
   SPRINT_SECONDS,
   STORAGE_KEY,
@@ -25,6 +29,7 @@ import {
   openCommands,
   parseEndless,
   pickFocus,
+  retryFocus,
   settled,
   skillView,
   summarize,
@@ -60,6 +65,8 @@ interface Playing {
   round: Round;
   /** Counts rounds on the current text. */
   onText: number;
+  /** Which texts the round is on: long ones (more than a screen) for half-screen moves. */
+  long: boolean;
   textIndex: number;
   /** Remounts the editor. */
   id: number;
@@ -71,6 +78,8 @@ interface Feedback {
   used: number;
   best: string;
   bestLength: number;
+  /** The move the next round asks for because this one missed it. */
+  retry: string | null;
 }
 
 const label = (c: string) => (c === 'count' ? '1-9' : c);
@@ -109,6 +118,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
+  // A move the last round missed: the next round asks for it once.
+  const retryRef = useRef<string | null>(null);
   const [session, setSessionState] = useState<SessionStats>(emptySession);
   const sessionRef = useRef(session);
   const setSession = (s: SessionStats) => {
@@ -118,15 +129,15 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
 
   /** An edit round for the weakest edit move (another open one if no text suits it). */
   const newEditPlaying = useCallback(
-    (prev: Playing | null, d: EndlessData): Playing => {
+    (prev: Playing | null, d: EndlessData, retry: EditSkill | null): Playing => {
       const pin = pinnedRef.current as EditSkill | null;
-      const first = pin && openEdits(d).includes(pin) ? pin : (pickFocus(d, random, 'edit') as EditSkill);
+      const first = pin && openEdits(d).includes(pin) ? pin : retry && openEdits(d).includes(retry) ? retry : (pickFocus(d, random, 'edit') as EditSkill);
       const order = [first, ...openEdits(d).filter((e) => e !== first)];
       for (const focus of order) {
         const r = makeEditRound(KATA_TEXTS, focus, openEdits(d), openCommands(d), random);
         if (!r) continue;
         const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
-        return { round, onText: 0, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+        return { round, onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
       }
       // Every text suits x; this is not reached.
       throw new Error('no edit round');
@@ -135,24 +146,30 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   );
 
   const newPlaying = useCallback(
-    (prev: Playing | null, opts: { skip?: boolean } = {}): Playing => {
+    (prev: Playing | null, opts: { skip?: boolean; retry?: string | null } = {}): Playing => {
       const d = dataRef.current;
-      if (trackRef.current === 'edit') return newEditPlaying(prev, d);
+      const retry = opts.retry ?? null;
+      if (trackRef.current === 'edit') return newEditPlaying(prev, d, retry as EditSkill | null);
       const pin = pinnedRef.current;
-      const focus = pin && openCommands(d).includes(pin) ? pin : pickFocus(d, random);
-      const changeText = !prev || prev.onText + 1 >= ROUNDS_PER_TEXT;
-      let textIndex = prev?.textIndex ?? Math.floor(random() * KATA_TEXTS.length);
-      if (changeText && prev) textIndex = (textIndex + 1 + Math.floor(random() * (KATA_TEXTS.length - 1))) % KATA_TEXTS.length;
-      const text = KATA_TEXTS[textIndex]!;
+      const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random);
+      // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
+      const long = LONG_MOVES.has(focus) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
+      const texts = long ? LONG_TEXTS : KATA_TEXTS;
+      const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
+      let textIndex = prev && !changeText ? prev.textIndex : Math.floor(random() * texts.length);
+      if (changeText && prev && prev.long === long && textIndex === prev.textIndex) textIndex = (textIndex + 1) % texts.length;
+      const text = texts[textIndex]!;
       // The cursor stays where the last round ended, unless the text changed or the round was skipped.
       const start = prev && !changeText && !opts.skip ? prev.round.goal : (text.flatMap((l, line) => (l.trim() ? [{ line, ch: l.search(/\S/) }] : []))[0] ?? { line: 0, ch: 0 });
       const round = makeRound(text, start, openCommands(d), focus, random) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
-      return { round, onText: changeText ? 0 : prev!.onText + 1, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+      return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
     [random, newEditPlaying],
   );
 
   const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
+  // The keys of this round, for what it missed.
+  const roundKeysRef = useRef<Key[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -181,6 +198,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       newCommands: [],
       text: [...r.text],
       start: r.start,
+      scroll: r.text.length > SCREEN_ROWS,
       allowed: r.target ? editAllowed(openEdits(d), openCommands(d)) : openCommands(d),
       recommended: { keys: r.best, reason: { en: '' } },
       best: { keys: r.best, proven: true },
@@ -189,6 +207,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     return r.target ? { ...base, kind: 'edit', target: [...r.target] } : { ...base, kind: 'move', goals: [r.goal] };
   }, [playing]);
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
+  const usesCtrl = useMemo(() => level.allowed.some((a) => a.startsWith('<C-')), [level]);
 
   // Store a session when it ends: switching mode, leaving, or the sprint clock running out.
   const endSession = useCallback(
@@ -208,10 +227,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const restart = useCallback(
     (skip = true) => {
       keysRef.current = 0;
+      roundKeysRef.current = [];
       setKeyCount(0);
       doneRef.current = false;
       setHint(null);
-      setPlaying((p) => newPlaying(p, { skip }));
+      // Taken here, not in the updater (React may run an updater twice).
+      const retry = retryRef.current;
+      retryRef.current = null;
+      setPlaying((p) => newPlaying(p, { skip, retry }));
     },
     [newPlaying],
   );
@@ -280,7 +303,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     if (doneRef.current) return undefined;
     doneRef.current = true;
     const round = playing.round;
-    const result = { used: keysRef.current, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
+    const keys = roundKeysRef.current;
+    const result = { used: keysRef.current, keys, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
     const { data: next, opened: newCmd } = addRound(dataRef.current, round, result, today);
     setData(next);
     const nextSession = addToSession(sessionRef.current, round, result);
@@ -288,7 +312,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     // The note rises with the perfect streak.
     sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
-    setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length });
+    // Not when a move is pinned: the next round asks for that one anyway.
+    const retry = pinnedRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next));
+    retryRef.current = retry;
+    setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry });
     if (newCmd) setOpened(newCmd);
     restart(false);
     return nextSession.streak > 1 ? `×${nextSession.streak}` : undefined;
@@ -334,13 +361,15 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           return block(tg.ime);
         case 'arrow':
           return block(tg.arrows);
-        case 'ctrl':
         case 'modified':
           return block(tg.modified, false);
         case 'other':
           if (/^F\d+$/.test(c.name)) return block(null, false);
           return block(tg.blockedOther(c.name));
+        case 'ctrl':
         case 'key': {
+          // Where no Ctrl command is open, the browser keeps its shortcuts (Ctrl-R reloads).
+          if (c.kind === 'ctrl' && !usesCtrl) return block(tg.modified, false);
           if (doneRef.current || sprintEnd) return block(null);
           const m = engine.mode();
           const r = gate.feed(c.key, m, engine.idle(), m === 'prompt' ? (engine.prompt() ?? undefined) : undefined);
@@ -356,13 +385,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
             setNow(performance.now());
           }
           keysRef.current += 1;
+          roundKeysRef.current.push(c.key);
           setKeyCount(keysRef.current);
           setHint(null);
           return 'pass';
         }
       }
     },
-    [gate, level, mode, sprintStart, sprintEnd],
+    [gate, level, usesCtrl, mode, sprintStart, sprintEnd],
   );
 
   const s = session;
@@ -376,7 +406,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const focusUsed = playing.round.uses.includes(focusCmd);
 
   return (
-    <main className="game endless" data-testid="endless" data-best={playing.round.best.join(' ')} data-round={playing.id}>
+    <main className="game endless" data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.back}
@@ -497,7 +527,15 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           feedback.used <= feedback.bestLength ? (
             <span className="endless-perfect">{feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
           ) : (
-            <CodeText text={feedback.edit ? t.longerEdit(feedback.used, feedback.best) : t.longer(feedback.used, feedback.best)} />
+            <>
+              <CodeText text={feedback.edit ? t.longerEdit(feedback.used, feedback.best) : t.longer(feedback.used, feedback.best)} />
+              {feedback.retry && (
+                <span className="endless-retry" data-testid="endless-retry">
+                  {' '}
+                  <CodeText text={t.retry(label(feedback.retry))} />
+                </span>
+              )}
+            </>
           )
         ) : (
           ' '

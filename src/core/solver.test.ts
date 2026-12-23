@@ -63,3 +63,26 @@ describe('solveShortest', () => {
   });
 });
 
+
+describe('counts on repeatable motions', () => {
+  it('a count is the same as pressing the motion that many times (the solver relies on it)', async () => {
+    const { REPEATABLE } = await import('./solver');
+    const { applyMotion, initialCursor } = await import('./motions');
+    const { KATA_TEXTS } = await import('../levels/kata');
+    const { LONG_TEXTS } = await import('../levels/endlessTexts');
+    for (const text of [...KATA_TEXTS, ...LONG_TEXTS, ['', 'a.b  c', '', '', '  x-y z', 'end']]) {
+      text.forEach((line, l) => {
+        for (let ch = 0; ch < Math.max(1, line.length); ch += 2) {
+          for (const m of REPEATABLE) {
+            let step = initialCursor({ line: l, ch });
+            for (let k = 1; k <= 12; k++) {
+              step = applyMotion(text, step, { motion: m });
+              const counted = applyMotion(text, initialCursor({ line: l, ch }), { motion: m, count: k });
+              expect([counted.line, counted.ch], `${k}${m} from ${l},${ch} in ${text[0]}`).toEqual([step.line, step.ch]);
+            }
+          }
+        }
+      });
+    }
+  });
+});

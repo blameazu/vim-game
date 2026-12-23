@@ -66,11 +66,22 @@ export function initialCursor(pos: Pos): CursorState {
 
 // Same definition codemirror-vim uses for CodeMirror.isWordChar.
 const WORD_CHAR = /[\w\p{Alphabetic}\p{Number}_]/u;
-const isWordChar = (c: string) => c !== '' && WORD_CHAR.test(c);
-const isPunct = (c: string) => c !== '' && !isWordChar(c) && !/\s/.test(c);
+// Character classes, cached per character: the solver asks millions of times.
+const charClass = new Map<string, 0 | 1 | 2>();
+/** 0 blank (or nothing), 1 word character, 2 punctuation. */
+function classOf(c: string): 0 | 1 | 2 {
+  let k = charClass.get(c);
+  if (k === undefined) {
+    k = c === '' || /\s/.test(c) ? 0 : WORD_CHAR.test(c) ? 1 : 2;
+    charClass.set(c, k);
+  }
+  return k;
+}
+const isWordChar = (c: string) => classOf(c) === 1;
+const isPunct = (c: string) => classOf(c) === 2;
 const WORD_TESTS = [isWordChar, isPunct];
 // A WORD (W B E) is any run of non-blank characters, punctuation included.
-const BIG_WORD_TESTS = [(c: string) => c !== '' && !/\s/.test(c)];
+const BIG_WORD_TESTS = [(c: string) => classOf(c) !== 0];
 
 interface Word {
   from: number;
@@ -258,7 +269,7 @@ function matchFrom(doc: string, re: RegExp, from: number): [number, number] | nu
 /** The word `*` and `#` search for (codemirror-vim's expandWordUnderCursor): the keyword at or after the cursor on its line, else the non-blank run there. */
 export function wordUnderCursor(text: string, ch: number): { start: number; word: string; keyword: boolean } | null {
   for (const keyword of [true, false]) {
-    const seek = keyword ? isWordChar : (c: string) => c !== '' && !/\s/.test(c);
+    const seek = keyword ? isWordChar : (c: string) => classOf(c) !== 0;
     let idx = ch;
     while (!seek(text.charAt(idx))) {
       idx++;

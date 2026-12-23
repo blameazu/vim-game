@@ -25,7 +25,13 @@ async function playRound(page: import('@playwright/test').Page): Promise<string[
   const best = parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, ''));
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, best);
-  await expect(main).not.toHaveAttribute('data-round', id!);
+  try {
+    await expect(main).not.toHaveAttribute('data-round', id!);
+  } catch (e) {
+    // Say which round did not finish.
+    const lines = await page.locator('.cm-line').allTextContents();
+    throw new Error(`round not finished: ${best.join(' ')} from ${await main.getAttribute('data-start')}\n${lines.join('\n')}\n${e}`);
+  }
   return best;
 }
 
@@ -138,4 +144,85 @@ test('a pinned move is asked for every round; home shows today and the days in a
   await expect(page.getByTestId('pin-w')).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/');
   await expect(page.getByTestId('endless-entry-sub')).toContainText('4/30');
+});
+
+test('half screens: <C-d> and <C-u> rounds on a long text with line numbers, typed with the real Ctrl keys', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await seedEndless(page, LADDER.length);
+  await page.goto('/endless');
+  for (const c of ['<C-d>', '<C-u>']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < 4; i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await expect(page.getByTestId('editor')).toHaveAttribute('data-scroll', 'true');
+      await expect(page.locator('.cm-lineNumbers')).toBeVisible();
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+  // The page did not reload on Ctrl keys, and the rounds were stored.
+  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
+  expect(saved.totalRounds).toBe(8);
+  expect(saved.skills['<C-d>'].length).toBeGreaterThan(0);
+});
+
+test('Ctrl edits: <C-a>/<C-x> fix numbers and <C-v> fixes a column, in the real editor', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  for (const c of ['<C-a>', '<C-v>']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < Number(process.env.CTRL_EDIT_ROUNDS ?? 6); i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+});
+
+test('a round that misses a move asks for it next round', async ({ page }) => {
+  const { solveShortest } = await import('../src/core/solver');
+  const { KATA_TEXTS } = await import('../src/levels/kata');
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  const main = page.getByTestId('endless');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  for (let i = 0; i < 40; i++) {
+    const id = await main.getAttribute('data-round');
+    const best = parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, ''));
+    if (!best.includes('w') && !best.includes('b')) {
+      await playRound(page);
+      continue;
+    }
+    // Get there with h j k l only.
+    const text = (await page.locator('.cm-line').allTextContents()).map((l) => l.replace(/\u200b/g, ''));
+    const [sl, sc] = (await main.getAttribute('data-start'))!.split(',').map(Number);
+    const [gl, gc] = (await main.getAttribute('data-goal'))!.split(',').map(Number);
+    expect(KATA_TEXTS.some((t) => t.join('\n') === text.join('\n'))).toBe(true);
+    const slow = solveShortest(text, { line: sl!, ch: sc! }, [{ line: gl!, ch: gc! }], ['h', 'j', 'k', 'l'])!.keys;
+    if (slow.length <= best.length) {
+      await playRound(page);
+      continue;
+    }
+    await pressKeys(page, slow);
+    await expect(main).not.toHaveAttribute('data-round', id!);
+    const retry = page.getByTestId('endless-retry');
+    await expect(retry).toBeVisible();
+    const missed = best.find((k) => k === 'w' || k === 'b')!;
+    await expect(retry).toContainText(missed);
+    await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(missed);
+    return;
+  }
+  throw new Error('no round used w or b');
 });

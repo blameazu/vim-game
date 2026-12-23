@@ -1,6 +1,6 @@
 import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
-import { splitCommands } from './commands';
+import { missedCommands, splitCommands } from './commands';
 import { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessEdit';
 
 /**
@@ -12,7 +12,10 @@ import { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessEdit';
  */
 
 /** Commands in the order they open. The first `START` are open from the beginning. */
-export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge'] as const;
+export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>'] as const;
+// Half screens come last (stage 36): appended, so saved progress keeps the moves it had open.
+/** Moves whose rounds need a text longer than the window. */
+export const LONG_MOVES: ReadonlySet<string> = new Set(['<C-d>', '<C-u>']);
 // Left out: `;` `,` and `%` are almost never on a shortest path to one target, so rounds cannot ask for them.
 export const START = 6;
 
@@ -164,22 +167,26 @@ export const MAX_MISSES = 12;
 /** Whether a command no longer holds back the next one: mastered, or rarely the shortest way. */
 export const settled = (d: EndlessData, c: string) => mastery(d.skills[c], msTarget(c)) >= 1 || (d.misses[c] ?? 0) >= MAX_MISSES;
 
+/**
+ * How often a move comes up: weak moves much more than strong ones (the square of
+ * what is missing), but a mastered move still now and then, so it stays fresh.
+ */
+export const focusWeight = (m: number) => (1 - Math.min(1, m)) ** 2 + 0.03;
+
 export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move'): string {
   const all = openOf(d, track);
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
   const open = hard.length > 0 ? hard : all;
-  if (random() < 0.2) return open[Math.floor(random() * open.length)]!;
-  let best = open[0]!;
-  let low = Infinity;
-  for (const c of open) {
-    // Ties go to the newest command, so a new command gets practiced first.
-    const m = mastery(d.skills[c], msTarget(c));
-    if (m <= low) {
-      low = m;
-      best = c;
-    }
+  // A move with no rounds yet (just opened) comes first.
+  const fresh = open.filter((c) => !d.skills[c]?.length);
+  if (fresh.length > 0) return fresh.at(-1)!;
+  const weights = open.map((c) => focusWeight(mastery(d.skills[c], msTarget(c))));
+  let x = random() * weights.reduce((a, w) => a + w, 0);
+  for (let i = 0; i < open.length; i++) {
+    x -= weights[i]!;
+    if (x < 0) return open[i]!;
   }
-  return best;
+  return open.at(-1)!;
 }
 
 export interface Round {
@@ -212,25 +219,50 @@ export const usesOf = (keys: readonly Key[]): string[] => [...new Set(splitComma
  * `focus` when one can be found in a few tries; otherwise any round of two or
  * more keys. Null only when no target is reachable.
  */
-export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 40): Round | null {
+/** The move to practice next after a round that was not the shortest: the first move the shorter path used and the player did not. */
+export function retryFocus(round: Round, keys: readonly Key[], open: readonly string[]): string | null {
+  if (keys.length <= round.best.length) return null;
+  return missedCommands(keys, round.best, 3).find((c) => open.includes(c)) ?? null;
+}
+
+export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 3): Round | null {
   const every = spots(text);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
+  const worth = new Set(every.map((p) => `${p.line},${p.ch}`));
   let fallback: Round | null = null;
   let from = start;
   for (let i = 0; i < tries; i++) {
-    // Half way through, a start somewhere else may suit the command better (`0` from the start of a line cannot work).
-    if (i === Math.floor(tries / 2)) from = pick(every);
-    const others = every.filter((p) => p.line !== from.line || p.ch !== from.ch);
-    if (others.length === 0) return fallback;
-    const sameLine = others.filter((p) => p.line === from.line);
-    const goal = LINE_WISE.has(focus) && sameLine.length > 0 && random() < 0.75 ? pick(sameLine) : pick(others);
-    const sol = solveShortest(text, from, [goal], allowed, { maxStates: 60_000 });
-    if (!sol || sol.keys.length === 0 || sol.keys.length > MAX_PATH) continue;
-    const uses = usesOf(sol.keys);
-    const round: Round = { text, start: from, goal, best: sol.keys, uses, focus };
-    if (sol.keys.length >= 2 && uses.includes(focus)) return round;
+    // After the first try, a start somewhere else may suit the command better (`0` from the start of a line cannot work).
+    if (i > 0) from = pick(every);
+    // One search gives the shortest path to every place within MAX_PATH keys (the first time a place settles).
+    const found: Round[] = [];
+    const seen = new Set<string>();
+    solveShortest(text, from, [], allowed, {
+      maxStates: 80_000,
+      maxCost: MAX_PATH,
+      visit: (p, cost, path) => {
+        const k = `${p.line},${p.ch}`;
+        if (seen.has(k)) return 'go';
+        seen.add(k);
+        if (cost >= 1 && worth.has(k)) {
+          const keys = path();
+          found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
+        }
+        return 'go';
+      },
+    });
+    const longer = found.filter((r) => r.best.length >= 2);
+    const hits = longer.filter((r) => r.uses.includes(focus));
+    if (hits.length > 0) {
+      // Line moves mostly stay on the start line; half screens go about half a screen (or a whole one) away.
+      const sameLine = hits.filter((r) => r.goal.line === from.line);
+      const farLines = hits.filter((r) => [5, 6, 7, 11, 12, 13].includes(Math.abs(r.goal.line - from.line)));
+      if (LINE_WISE.has(focus) && sameLine.length > 0 && random() < 0.75) return pick(sameLine);
+      if (LONG_MOVES.has(focus) && farLines.length > 0 && random() < 0.85) return pick(farLines);
+      return pick(hits);
+    }
     // A fallback keeps the player's cursor where it is.
-    if (from === start && (!fallback || (fallback.best.length < 2 && sol.keys.length >= 2))) fallback = round;
+    if (i === 0) fallback = longer.length > 0 ? pick(longer) : found.length > 0 ? pick(found) : null;
   }
   return fallback;
 }
@@ -241,6 +273,8 @@ const LINE_WISE = new Set(['h', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't'
 export interface RoundResult {
   /** Keys the player typed. */
   used: number;
+  /** The keys themselves, when known: moves the shorter path used and these did not count as weak. */
+  keys?: readonly Key[];
   /** Milliseconds from the round appearing to landing on the target. */
   ms: number;
 }
@@ -254,8 +288,10 @@ export const efficiencyOf = (round: Round, r: RoundResult) => Math.min(1, round.
  */
 export function addRound(d: EndlessData, round: Round, r: RoundResult, date: string): { data: EndlessData; opened: string | null } {
   const sample: Sample = { e: efficiencyOf(round, r), t: Math.round(r.ms / Math.max(1, round.best.length)) };
+  // A move the shorter path needed and the player did not use is the real weakness: it counts as half as efficient.
+  const missed = new Set(r.keys ? missedCommands(r.keys, round.best, 3) : []);
   const skills = { ...d.skills };
-  for (const c of round.uses) skills[c] = [...(skills[c] ?? []), sample].slice(-SAMPLES);
+  for (const c of round.uses) skills[c] = [...(skills[c] ?? []), missed.has(c) ? { ...sample, e: sample.e / 2 } : sample].slice(-SAMPLES);
   const misses = round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
   let data: EndlessData = { ...d, skills, misses, days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;

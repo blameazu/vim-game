@@ -17,13 +17,17 @@ import {
   mastery,
   openCommands,
   parseEndless,
+  focusWeight,
   pickFocus,
+  retryFocus,
   summarize,
   type EndlessData,
   type Round,
 } from './endless';
 import { solveShortest } from './solver';
 import { KATA_TEXTS, rng } from '../levels/kata';
+import { LONG_TEXTS } from '../levels/endlessTexts';
+import { SCREEN_ROWS } from './motions';
 
 const round = (uses: string[], best = ['w', 'w'], focus = uses[0]!): Round => ({ text: ['a b c'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 4 }, best, uses, focus });
 const good = { used: 2, ms: 2 * (TARGET_MS_PER_KEY - 100) };
@@ -121,5 +125,54 @@ describe('endless practice', () => {
     expect(dayStreak(days, '2026-12-19')).toBe(2);
     expect(dayStreak({ ...days, days: { ...days.days, '2026-12-19': DAILY_GOAL } }, '2026-12-19')).toBe(3);
     expect(dayStreak(days, '2026-12-21')).toBe(0);
+  });
+
+  it('focus: weak moves come up far more often than strong ones, and a fresh move first', () => {
+    const fast = { used: 2, ms: 2 * (TARGET_MS_PER_KEY - 200) };
+    let d: EndlessData = emptyEndless();
+    // w is strong, b is weak (twice the keys), the rest are in between.
+    for (let i = 0; i < 12; i++) for (const c of LADDER.slice(0, START)) d = addRound(d, round([c]), c === 'b' ? { used: 4, ms: fast.ms } : c === 'w' ? fast : { used: 3, ms: fast.ms }, 'd').data;
+    expect(focusWeight(1)).toBeLessThan(focusWeight(0.5) / 5);
+    const r = rng(3);
+    const count: Record<string, number> = {};
+    for (let i = 0; i < 2000; i++) {
+      const f = pickFocus(d, r);
+      count[f] = (count[f] ?? 0) + 1;
+    }
+    expect(count['b']!).toBeGreaterThan(3 * (count['w'] ?? 0));
+    expect(Object.keys(count).length).toBeGreaterThan(2);
+    // A move with no samples yet comes first.
+    const fresh = { ...d, open: START + 1 };
+    expect(pickFocus(fresh, r)).toBe(LADDER[START]);
+  });
+
+  it('a missed move counts as weak and comes back next round', () => {
+    const rd = round(['w'], ['w', 'w']);
+    // Six l's instead of w w: w was missed.
+    const keys = ['l', 'l', 'l', 'l', 'l', 'l'];
+    expect(retryFocus(rd, keys, ['l', 'w'])).toBe('w');
+    expect(retryFocus(rd, keys, ['l'])).toBeNull();
+    expect(retryFocus(rd, ['w', 'w'], ['l', 'w'])).toBeNull();
+    // Extra keys but every move used: nothing to retry.
+    expect(retryFocus(rd, ['w', 'h', 'l', 'w'], ['h', 'l', 'w'])).toBeNull();
+    const a = addRound(emptyEndless(), rd, { used: 6, keys, ms: 3000 }, 'd').data.skills['w']!.at(-1)!;
+    const b = addRound(emptyEndless(), rd, { used: 6, ms: 3000 }, 'd').data.skills['w']!.at(-1)!;
+    expect(a.e).toBeCloseTo(b.e / 2);
+  });
+
+  it('half-screen rounds: long texts, targets that ask for <C-d> and <C-u>', () => {
+    for (const text of LONG_TEXTS) expect(text.length).toBeGreaterThan(SCREEN_ROWS);
+    const r = rng(5);
+    for (const focus of ['<C-d>', '<C-u>']) {
+      let hits = 0;
+      for (let i = 0; i < 20; i++) {
+        const text = LONG_TEXTS[i % LONG_TEXTS.length]!;
+        const start = { line: focus === '<C-d>' ? 0 : text.length - 1, ch: 0 };
+        const rd = makeRound(text, start, LADDER, focus, r)!;
+        expect(solveShortest(text, rd.start, [rd.goal], LADDER)!.length).toBe(rd.best.length);
+        if (rd.uses.includes(focus)) hits++;
+      }
+      expect(hits, focus).toBeGreaterThanOrEqual(12);
+    }
   });
 });

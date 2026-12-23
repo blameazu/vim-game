@@ -71,7 +71,7 @@
 .skill-body,
 .skill-btn {
   display: grid;
-  grid-template-columns: 3.2em minmax(0, 1fr);
+  grid-template-columns: minmax(3.2em, max-content) minmax(0, 1fr);
   grid-template-rows: auto auto;
   column-gap: var(--space-2);
   align-items: center;
@@ -79,6 +79,7 @@
 .skill kbd {
   grid-row: 1 / span 2;
   text-align: center;
+  white-space: nowrap;
 }
 .skill-state {
   font-size: var(--fs-label);

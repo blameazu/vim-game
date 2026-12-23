@@ -11,7 +11,7 @@ export interface Solution {
 const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>'];
 const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
-export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', '{', '}']);
+export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', 'ge', 'gE', '{', '}']);
 
 export function motionKeys(cmd: MotionCommand): Key[] {
   const count = cmd.count !== undefined ? [...String(cmd.count)] : [];
@@ -28,6 +28,8 @@ interface Options {
   /** Extra `/` patterns to try (search is never proven shortest). */
   searchPatterns?: readonly string[];
   maxStates?: number;
+  /** Give up on paths longer than this many keys (null result, quickly). */
+  maxCost?: number;
   /** Internal: called for each settled state in cost order; 'stop' ends the search. */
   visit?: (pos: Pos, cost: number, path: () => Key[]) => 'go' | 'stop';
 }
@@ -89,7 +91,7 @@ export function solveShortest(
 
   // Each edge carries the state it leads to, so no motion is computed twice.
   type Edge = { cmd: MotionCommand; ns: CursorState };
-  const edges = (s: CursorState): Edge[] => {
+  const edges = (s: CursorState, budget: number): Edge[] => {
     const out: Edge[] = [];
     const line = lines[s.line]!;
     for (const m of MOTIONS) {
@@ -100,6 +102,8 @@ export function solveShortest(
       const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' || m === '+' || m === '-' || m === '_' ? lines.length : 200;
       const step = REPEATABLE.has(m);
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
+        // Longer counts cost more digits: past the budget none of them can be used.
+        if (String(k).length + m.length > budget) break;
         // A count on these motions is the same as pressing them k times (checked in tests).
         const r = step ? applyMotion(lines, prev, { motion: m }) : applyMotion(lines, s, { motion: m, count: k });
         if (m !== 'G' && m !== 'gg' && samePos(r, prev)) break;
@@ -117,6 +121,7 @@ export function solveShortest(
         out.push({ cmd: { motion: f, char: c }, ns: prev });
         if (!counts) continue;
         for (let k = 2; k <= line.length; k++) {
+          if (String(k).length + 2 > budget) break;
           const r = applyMotion(lines, s, { motion: f, char: c, count: k });
           if (samePos(r, prev) || samePos(r, s)) break;
           out.push({ cmd: { motion: f, char: c, count: k }, ns: r });
@@ -144,7 +149,8 @@ export function solveShortest(
   buckets[0] = [{ s: s0, goal: 0, key: k0 }];
   let exceeded = false;
 
-  for (let cost = 0; cost < buckets.length; cost++) {
+  const maxCost = opts.maxCost ?? Infinity;
+  for (let cost = 0; cost < buckets.length && cost <= maxCost; cost++) {
     const bucket = buckets[cost];
     if (!bucket) continue;
     for (let bi = 0; bi < bucket.length; bi++) {
@@ -168,10 +174,11 @@ export function solveShortest(
         const keys = pathTo();
         return { keys, length: keys.length, proven: !exceeded && !A.has('/') };
       }
-      for (const { cmd, ns } of edges(s)) {
+      for (const { cmd, ns } of edges(s, maxCost - cost)) {
         const ng = goal < goals.length && samePos(ns, goals[goal]!) ? goal + 1 : goal;
         const nk = keyOf(ns, ng);
         const nc = cost + motionKeys(cmd).length;
+        if (nc > maxCost) continue;
         const old = dist.get(nk);
         if (old !== undefined && old <= nc) continue;
         if (dist.size > maxStates) {

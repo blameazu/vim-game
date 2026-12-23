@@ -10,7 +10,7 @@ import { solveToFinish } from './solver';
  */
 
 /** Edit moves in the order they open. The first `EDIT_START` are open from the beginning. */
-export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"'] as const;
+export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>'] as const;
 export type EditSkill = (typeof EDIT_LADDER)[number];
 export const EDIT_START = 3;
 
@@ -30,6 +30,9 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
   daw: ['d', 'aw'],
   O: ['O'],
   'ci"': ['c', 'i"'],
+  // Ctrl-a also stands for Ctrl-x: one changes a number up, the other down.
+  '<C-a>': ['<C-a>', '<C-x>', 'count'],
+  '<C-v>': ['<C-v>', 'I', 'd', 'count'],
 };
 
 /** One way to fix a spoiled text: where it can start and the keys from there. */
@@ -86,6 +89,10 @@ function unlike(word: string, random: () => number): string | null {
 }
 
 const MAKERS: Record<EditSkill, Maker> = {
+  // A number is off by a few: Ctrl-a or Ctrl-x with a count.
+  '<C-a>': (clean, random) => number(clean, random),
+  // A column on several lines: type into it or delete it with Visual block.
+  '<C-v>': (clean, random) => block(clean, random),
   // A doubled letter: delete either copy.
   x: (clean, random) => {
     const w = pick(words(clean), random);
@@ -189,6 +196,82 @@ const MAKERS: Record<EditSkill, Maker> = {
   },
 };
 
+/** Numbers as Ctrl-a sees them (codemirror-vim and Vim use the same rule): the first match that ends after the cursor. */
+const NUMBER_RE = /(-?)(?:(0x)([\da-f]+)|(0b|0|)(\d+))/gi;
+
+/** `n` as keys: nothing for 1, the digits otherwise. */
+const countKeys = (n: number): Key[] => (n > 1 ? [...String(n)] : []);
+
+function moveDown(lines: number): Key[] {
+  return lines > 1 ? [...String(lines), 'j'] : ['j'];
+}
+
+function number(clean: readonly string[], random: () => number): Task | null {
+  // Plain decimal numbers: no minus, no leading zero, not glued to a letter (`h1`).
+  const found: { i: number; from: number; to: number; value: number }[] = [];
+  clean.forEach((line, i) => {
+    for (const m of line.matchAll(NUMBER_RE)) {
+      if (m[1] || m[2] || m[4] || !/^[1-9]\d{0,3}$/.test(m[5] ?? '')) continue;
+      if (/[A-Za-z_.]/.test(line[m.index! - 1] ?? '')) continue;
+      found.push({ i, from: m.index!, to: m.index! + m[0].length, value: Number(m[5]) });
+    }
+  });
+  const f = pick(found, random);
+  if (!f) return null;
+  const delta = 1 + Math.floor(random() * (random() < 0.5 ? 2 : 9));
+  // The spoiled number is lower (Ctrl-a fixes it) or higher (Ctrl-x fixes it).
+  const up = f.value - delta >= 1 && random() < 0.5;
+  const wrong = up ? f.value - delta : f.value + delta;
+  const line = clean[f.i]!;
+  const spoiled = line.slice(0, f.from) + wrong + line.slice(f.to);
+  const text = replaceLine(clean, f.i, spoiled);
+  // Where Ctrl-a picks this number: after the end of the number before it, up to its own last digit.
+  const matches = [...spoiled.matchAll(NUMBER_RE)].map((m) => ({ from: m.index!, to: m.index! + m[0].length }));
+  const k = matches.findIndex((m) => m.from === f.from);
+  if (k < 0 || matches[k]!.to !== f.from + String(wrong).length) return null;
+  const lo = k > 0 ? matches[k - 1]!.to : 0;
+  const hi = matches[k]!.to;
+  const keys: Key[] = [...countKeys(delta), up ? '<C-a>' : '<C-x>'];
+  return { text, target: [...clean], fixes: [{ skill: '<C-a>', at: (q) => (q.line === f.i && q.ch >= lo && q.ch < hi ? keys : null) }] };
+}
+
+function block(clean: readonly string[], random: () => number): Task | null {
+  // Three to five lines in a row with the same indent: a column to type into (or delete from).
+  const runs: { i: number; n: number; indent: number }[] = [];
+  for (let i = 0; i < clean.length; i++) {
+    const indent = indentOf(clean[i]!);
+    for (let n = 3; n <= 5 && i + n <= clean.length; n++) {
+      const rows = clean.slice(i, i + n);
+      if (rows.every((r) => r.trim().length > 0 && indentOf(r) === indent)) runs.push({ i, n, indent });
+      else break;
+    }
+  }
+  const r = pick(runs, random);
+  if (!r) return null;
+  const mark = pick(['// ', '# ', '> '], random)!;
+  const marked = clean.map((l, j) => (j >= r.i && j < r.i + r.n ? l.slice(0, r.indent) + mark + l.slice(r.indent) : l));
+  const last = r.i + r.n - 1;
+  const down = moveDown(r.n - 1);
+  const up: Key[] = [...down.slice(0, -1), 'k'];
+  const vertical = (q: Pos) => (q.line === r.i ? down : q.line === last ? up : null);
+  if (random() < 0.5) {
+    // Comment the lines out: a one-column block, then I.
+    return {
+      text: [...clean],
+      target: marked,
+      fixes: [{ skill: '<C-v>', at: (q) => (q.ch === r.indent && vertical(q) ? ['<C-v>', ...vertical(q)!, 'I', ...typed(mark), '<Esc>'] : null) }],
+    };
+  }
+  // Take the marks out: a block as wide as the mark, then d.
+  const w = mark.length - 1;
+  const across = (q: Pos): Key[] | null => (q.ch === r.indent ? Array(w).fill('l') : q.ch === r.indent + w ? Array(w).fill('h') : null);
+  return {
+    text: marked,
+    target: [...clean],
+    fixes: [{ skill: '<C-v>', at: (q) => (vertical(q) && across(q) ? ['<C-v>', ...vertical(q)!, ...across(q)!, 'd'] : null) }],
+  };
+}
+
 function doubled(clean: readonly string[], random: () => number): Task | null {
   // The word is followed by one space and then a word, so `dw` and `daw` take exactly the word and that space.
   const list = words(clean).filter((w) => {
@@ -260,6 +343,8 @@ export interface EditRound {
   best: Key[];
   /** The edit move the suggestion uses. */
   skill: EditSkill;
+  /** The edit part of `best` (after the motion). */
+  edit: Key[];
 }
 
 /**
@@ -297,7 +382,7 @@ export function makeEditRound(
     const sol = solveToFinish(task.text, start, (p) => keysAt(p)?.length ?? null, allowed, { maxStates: 60_000 });
     if (!sol || sol.keys.length === 0) continue;
     const edit = keysAt(sol.at)!;
-    return { text: task.text, target: task.target, start, at: sol.at, best: [...sol.keys, ...edit], skill: focus };
+    return { text: task.text, target: task.target, start, at: sol.at, best: [...sol.keys, ...edit], skill: focus, edit };
   }
   return null;
 }

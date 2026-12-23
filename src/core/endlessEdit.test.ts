@@ -22,8 +22,9 @@ describe('edit rounds', () => {
         const level = { kind: 'edit', allowed: editAllowed(EDIT_LADDER, motions) } as unknown as EditLevel;
         expect(gateAccepts(level, rd.best), `${focus}: ${rd.best.join(' ')}`).toBeNull();
         // The motion part is the shortest way to where the edit starts.
-        const motion = splitCommands(rd.best).at(-1)!.from;
-        expect(solveShortest(rd.text, rd.start, [rd.at], motions)!.length).toBe(motion);
+        const motion = rd.best.length - rd.edit.length;
+        expect(splitCommands(rd.best.slice(motion)).length, rd.best.join(' ')).toBeGreaterThan(0);
+        expect(solveShortest(rd.text, rd.start, [rd.at], editAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(" ")} at ${JSON.stringify(rd.at)}`).toBe(motion);
       }
       expect(made, focus).toBeGreaterThanOrEqual(12);
     }

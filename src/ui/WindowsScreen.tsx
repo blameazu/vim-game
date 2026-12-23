@@ -232,12 +232,12 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
   if (!level || !play || index === null) {
     return (
       <main className="windows" data-testid="windows">
-        <div className="game-header">
+        <header className="game-header">
           <button type="button" className="btn btn-quiet" onClick={onExit} data-testid="windows-exit">
             ← {t.back}
           </button>
           <h1 className="game-title">{t.title}</h1>
-        </div>
+        </header>
         <section className="panel">
           {t.about.map((line) => (
             <p key={line}>
@@ -277,22 +277,22 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
   const stars = starsFor(true, play.keys.length, rec, play.hints);
   return (
     <main className="windows" data-testid="windows-play" data-level={level.id}>
-      <div className="game-header">
+      <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={close} data-testid="windows-back">
           ← {t.title}
         </button>
         <h1 className="game-title">
           {index + 1}. {loc(level.title)}
         </h1>
-        <div className="win-actions">
+        <span className="header-actions">
           <button type="button" className="btn" onClick={hint} disabled={done || play.hints >= 2}>
             {t.hint}
           </button>
           <button type="button" className="btn" onClick={() => start(index)}>
             {t.restart}
           </button>
-        </div>
-      </div>
+        </span>
+      </header>
 
       {!ready ? (
         <section className="panel win-paused" role="alert" data-testid="windows-paused">
@@ -300,9 +300,11 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
           <p>
             <CodeText text={t.paused} />
           </p>
-          <button type="button" className="btn btn-primary" onClick={() => void lock()} data-testid="windows-resume" autoFocus>
-            {t.resume}
-          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-primary" onClick={() => void lock()} data-testid="windows-resume" autoFocus>
+              {t.resume}
+            </button>
+          </div>
           {refused && <p className="dim">{t.refused}</p>}
         </section>
       ) : done ? (
@@ -391,7 +393,7 @@ function Result({ level, play, stars, last, onNext, onAgain, onList }: { level: 
           <KeyChips keys={rec} />
         </dd>
       </dl>
-      <div className="win-actions">
+      <div className="actions">
         <button type="button" className="btn btn-primary" onClick={onNext} data-testid="windows-next">
           {last ? t.finishAll : t.next}
         </button>

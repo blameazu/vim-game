@@ -44,13 +44,6 @@
 .endless-focus {
   margin: 0 0 var(--space-2);
 }
-.endless-opened {
-  margin: 0 0 var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--warn);
-  border-radius: var(--radius);
-  color: var(--warn);
-}
 .endless-perfect {
   color: var(--accent);
 }
@@ -94,6 +87,9 @@
 
 .endless-sprint-end {
   text-align: center;
+}
+.endless-sprint-end .actions {
+  justify-content: center;
 }
 .endless-score {
   font-size: 2.5rem;

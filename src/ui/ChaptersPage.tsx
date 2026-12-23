@@ -89,10 +89,12 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
 
   return (
     <main className="chapters-page" data-testid="chapters-page">
-      <button type="button" className="btn btn-ghost" onClick={onBack} data-testid="back">
-        ← {strings.nav.levels}
-      </button>
-      <h1>{strings.chaptersPage.link}</h1>
+      <header className="game-header">
+        <button type="button" className="btn btn-quiet" onClick={onBack} data-testid="back">
+          ← {strings.nav.levels}
+        </button>
+        <h1 className="game-title">{strings.chaptersPage.link}</h1>
+      </header>
       <p>
         {say(
           'New to Vim? Go from top to bottom. Know some already? Find the first chapter with a command you are not sure about, and start there. The chapters before it stay open.',
@@ -126,7 +128,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
                 <span className="route-chapter">
                   <kbd>{command.keys}</kbd> <CodeText text={loc(command.description)} />
                 </span>
-                <span className="dim small">
+                <span className="dim small route-where">
                   {chapterName(level.chapter)} · {LEVELS.indexOf(level) + 1}. {loc(level.title)}
                 </span>
                 {open(level.id) ? (
@@ -134,7 +136,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
                     {say('Play', '去玩')}
                   </button>
                 ) : (
-                  <button type="button" className="btn btn-quiet small" onClick={() => startHere(level.chapter)} data-testid={`found-start-${level.chapter}`}>
+                  <button type="button" className="btn small" onClick={() => startHere(level.chapter)} data-testid={`found-start-${level.chapter}`}>
                     {say(`Start at chapter ${level.chapter}`, `從第 ${level.chapter} 章開始`)}
                   </button>
                 )}
@@ -147,7 +149,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
           const inPart = CHAPTERS.filter((ch) => ch >= part.from && ch < (PARTS[i + 1]?.from ?? Infinity));
           return (
             <section key={part.from} aria-labelledby={`part-${i}`}>
-              <h2 id={`part-${i}`} className="route-part">
+              <h2 id={`part-${i}`} className="block-title route-part">
                 {part.name} <span className="dim small">{say('Chapters', '第')} {inPart[0]}–{inPart.at(-1)}{say('', ' 章')}</span>
               </h2>
               <p className="dim small">{part.text}</p>

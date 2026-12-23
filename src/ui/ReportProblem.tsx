@@ -78,8 +78,8 @@ export function ReportProblem({ level, keys, shown = null }: { level: Level; key
               <input type="checkbox" checked={withKeys} onChange={(e) => setWithKeys(e.target.checked)} data-testid="report-keys" /> {t.includeKeys}
             </label>
           )}
-          <h3 id="report-preview-h">{t.preview}</h3>
-          <pre ref={preview} className="report-preview" tabIndex={0} role="region" aria-labelledby="report-preview-h" data-testid="report-preview">
+          <h3 id="report-preview-h" className="panel-title">{t.preview}</h3>
+          <pre ref={preview} className="share-text report-preview" tabIndex={0} role="region" aria-labelledby="report-preview-h" data-testid="report-preview">
             {`${report.title}\n\n${report.body}`}
           </pre>
           <p className="dim small">{t.privacy}</p>

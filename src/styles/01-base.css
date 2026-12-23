@@ -64,6 +64,7 @@ body {
   font-family: var(--font-mono);
   font-size: var(--font-size);
   line-height: var(--lh-body);
+  accent-color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -277,6 +278,18 @@ kbd.kbd-new {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+/* The title follows the way back, on every page and at every width. */
+.game-title {
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  .game-header {
+    flex-wrap: wrap;
+  }
+  .game-header .btn {
+    white-space: nowrap;
+  }
 }
 .clipboard {
   margin-top: 0.75rem;

@@ -386,7 +386,6 @@ export const zhTW: Strings = {
     sprintReady: '按下第一個鍵就開始計時。',
     focus: '正在練',
     shortest: (n: number) => `最短 ${n} 鍵`,
-    keys: '鍵數',
     perfect: (n: number) => `✓ 完美：${n} 鍵，就是最短。`,
     pace: (kpm: number, goal: number) => `今天 ${kpm}／目標 ${goal}`,
     paceNoGoal: (kpm: number) => `今天 ${kpm} 鍵/分`,

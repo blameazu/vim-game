@@ -23,9 +23,6 @@
 .report-form h3 {
   margin: 0;
 }
-.report-form h3 {
-  font-size: 1rem;
-}
 .report-form textarea {
   display: block;
   width: 100%;
@@ -48,10 +45,6 @@
 }
 .report-preview {
   max-height: 32rem;
-  margin: 0;
-  padding: var(--space-3);
   overflow: auto;
-  border: 1px dashed var(--border);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -1,9 +1,4 @@
 /* Split windows (stage 50). Loads with its page. */
-.win-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .win-board {
   display: flex;
   gap: var(--space-4);

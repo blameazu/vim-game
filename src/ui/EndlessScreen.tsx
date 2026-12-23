@@ -673,12 +673,12 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       </section>
 
       {paceBeat !== null && (
-        <p className="endless-opened" role="status" data-testid="endless-pace-beat">
+        <p className="notice" role="status" data-testid="endless-pace-beat">
           ★ {t.paceBeat(paceBeat)}
         </p>
       )}
       {opened && (
-        <p className="endless-opened" role="status" data-testid="endless-opened">
+        <p className="notice" role="status" data-testid="endless-opened">
           ★ <CodeText text={t.opened(label(opened), describe(opened))} />
         </p>
       )}
@@ -701,12 +701,14 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               <CodeText text={t.setNext(label(setEnd.weakest))} />
             </p>
           )}
-          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
-            {t.setAgain}
-          </button>{' '}
-          <button type="button" className="btn" onClick={onExit} data-testid="endless-stop">
-            {t.setStop}
-          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
+              {t.setAgain}
+            </button>
+            <button type="button" className="btn" onClick={onExit} data-testid="endless-stop">
+              {t.setStop}
+            </button>
+          </div>
         </section>
       ) : sprintEnd ? (
         <section className="panel endless-sprint-end" data-testid="endless-sprint-end">
@@ -714,9 +716,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           <p className="endless-score">{t.sprintScore(sprintEnd.kpm)}</p>
           <p>{t.sprintLine(sprintEnd.rounds, sprintEnd.acc, sprintEnd.streak)}</p>
           {sprintEnd.best && <p className="endless-best">★ {t.newBest}</p>}
-          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
-            {t.again}
-          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
+              {t.again}
+            </button>
+          </div>
         </section>
       ) : (
         <>
@@ -768,7 +772,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           </div>
           <div className="status-bar" role="status">
             <span>
-              {t.keys}
+              {strings.game.keys}
               {strings.colon}
               <strong data-testid="endless-keys">{keyCount}</strong>
               <span className="dim"> · {isEdit ? t.suggested(playing.round.best.length) : t.shortest(playing.round.best.length)}</span>
@@ -913,12 +917,14 @@ function DailyEndPanel({ end, onAgain, onBack, againRef }: { end: DailyEnd; onAg
         <p className="dim small" aria-hidden="true">
           {t.dailyMarks(result.perfect, marks.length)}
         </p>
-        <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="endless-again" ref={againRef}>
-          {t.dailyAgain}
-        </button>{' '}
-        <button type="button" className="btn" onClick={onBack} data-testid="endless-daily-back">
-          {t.dailyBack}
-        </button>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="endless-again" ref={againRef}>
+            {t.dailyAgain}
+          </button>
+          <button type="button" className="btn" onClick={onBack} data-testid="endless-daily-back">
+            {t.dailyBack}
+          </button>
+        </div>
       </section>
       <ShareBox text={share} note={t.shareNote} />
     </>

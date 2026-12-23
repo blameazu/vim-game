@@ -57,16 +57,18 @@ function Starter({ editor }: { editor: EditorId }) {
       <p className="small dim">
         <CodeText text={loc(config.file)} />
       </p>
-      <pre className="starter" data-testid="starter" tabIndex={0} aria-labelledby="starter-h">
+      <pre className="share-text starter" data-testid="starter" tabIndex={0} aria-labelledby="starter-h">
         {config.text}
       </pre>
-      <button type="button" className="btn" onClick={() => void copy()} data-testid="starter-copy">
-        {T('Copy', '複製')}
-      </button>{' '}
-      <span role="status">
-        {status === 'copied' && T('Copied', '已複製')}
-        {status === 'failed' && T('Could not copy. Select the text above.', '沒辦法複製，請選取上面的文字。')}
-      </span>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => void copy()} data-testid="starter-copy">
+          {T('Copy', '複製')}
+        </button>
+        <span role="status" className="dim small">
+          {status === 'copied' && T('Copied', '已複製')}
+          {status === 'failed' && T('Could not copy. Select the text above.', '沒辦法複製，請選取上面的文字。')}
+        </span>
+      </div>
     </section>
   );
 }
@@ -87,10 +89,12 @@ export function RealVimPage({ save, onBack }: { save: SaveData; onBack: () => vo
   };
   return (
     <main className="real-vim" data-testid="real-vim">
-      <button type="button" className="btn btn-ghost no-print" onClick={onBack} data-testid="back">
-        ← {strings.nav.levels}
-      </button>
-      <h1>{T('Use it in real Vim', '用在真正的 Vim')}</h1>
+      <header className="game-header no-print">
+        <button type="button" className="btn btn-quiet" onClick={onBack} data-testid="back">
+          ← {strings.nav.levels}
+        </button>
+        <h1 className="game-title">{T('Use it in real Vim', '用在真正的 Vim')}</h1>
+      </header>
       <fieldset className="editor-pick no-print">
         <legend>{T('Which editor will you use?', '你要用哪個編輯器？')}</legend>
         {EDITORS.map((e) => (

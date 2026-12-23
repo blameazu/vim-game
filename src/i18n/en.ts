@@ -393,7 +393,6 @@ export const en = {
     sprintReady: 'The clock starts on your first key.',
     focus: 'Practicing',
     shortest: (n: number) => `shortest ${n} ${n === 1 ? 'key' : 'keys'}`,
-    keys: 'keys',
     perfect: (n: number) => `✓ Perfect: ${n} ${n === 1 ? 'key' : 'keys'}, the shortest.`,
     pace: (kpm: number, goal: number) => `today ${kpm} / goal ${goal}`,
     paceNoGoal: (kpm: number) => `today ${kpm} keys/min`,

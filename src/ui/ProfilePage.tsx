@@ -9,7 +9,7 @@ import { Dojo } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { PageLink, type Go } from './NavBar';
 import { PROFILE_TABS, type ProfileTab } from './routes';
-import { RealVimLink } from './RealVimLink';
+import { RealVimLink } from './PageRows';
 import { SettingsPanel } from './SettingsPanel';
 import { StatsScreen } from './StatsScreen';
 import { sfx } from './sound';

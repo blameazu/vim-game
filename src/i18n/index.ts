@@ -58,6 +58,9 @@ export async function loadLocale(): Promise<Locale> {
   return locale;
 }
 
+/** Text for one page, written where it is used: a page that loads on its own keeps its words with it. */
+export const say = (en: string, zh: string): string => (locale === 'en' ? en : zh);
+
 /** Level text in the current locale. Missing translations fall back to English. */
 export function loc(text: Localized): string {
   if (locale === 'en') return text.en;

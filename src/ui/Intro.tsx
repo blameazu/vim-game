@@ -16,7 +16,7 @@ const KEY_MS = 110;
  * First visit only, in the side column: the same trip walked letter by letter and with w and b.
  * It runs once (a moving picture that never stops would need a pause button) and can be run again.
  */
-export function Intro({ onEndless }: { onEndless: () => void }) {
+export function Intro({ onEndless, onChapters }: { onEndless: () => void; onChapters: () => void }) {
   const level = levelById(ENDLESS_READY) as MoveLevel;
   const [slow, fast] = useMemo<[Run, Run]>(
     () => {
@@ -58,6 +58,9 @@ export function Intro({ onEndless }: { onEndless: () => void }) {
         <span className="dim">
           <CodeText text={t.known} />
         </span>{' '}
+        <button type="button" className="btn btn-quiet small" onClick={onChapters} data-testid="intro-chapters">
+          {t.pickChapter}
+        </button>{' '}
         <button type="button" className="btn btn-quiet small" onClick={onEndless} data-testid="intro-endless">
           ∞ {strings.endless.entry}
         </button>

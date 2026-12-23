@@ -1,7 +1,8 @@
 import type { SaveData } from '../core/storage';
 import type { PlayMode } from '../core/types';
 import { XP } from '../core/growth';
-import { ENDLESS_READY } from '../core/newcomer';
+import { isPast } from '../core/progress';
+import { ENDLESS_READY, isNewcomer } from '../core/newcomer';
 import { LEVELS } from '../levels';
 import { KATA_SETS, newKataSeed } from '../levels/kata';
 import { strings } from '../i18n';
@@ -12,11 +13,11 @@ const t = strings.kata;
 /** Practice beside the path: the three kata sets and free practice. */
 export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWindows, endless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void; onWindows: () => void; endless?: { today: number; goal: number; days: number } }) {
   const todayRounds = Math.min(XP.kataPerDay, save.growth.kata[today] ?? 0);
-  const sandboxOpen = Object.keys(save.best).length > 0;
+  const sandboxOpen = !isNewcomer(save);
   // Nothing to practice before the first level: the panel waits.
   if (!sandboxOpen) return null;
-  const openSets = KATA_SETS.filter((set) => !!save.best[set.after]);
-  const locked = KATA_SETS.filter((set) => !save.best[set.after]).map((set) => ({ after: set.after, name: `${t.heading}: ${t.sets[set.id]}` }));
+  const openSets = KATA_SETS.filter((set) => isPast(LEVELS, set.after, save));
+  const locked = KATA_SETS.filter((set) => !isPast(LEVELS, set.after, save)).map((set) => ({ after: set.after, name: `${t.heading}: ${t.sets[set.id]}` }));
   return (
     <section className="side-panel" aria-labelledby="practice-h">
       <h2 id="practice-h" className="side-title">
@@ -26,7 +27,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
         <button type="button" className="row-btn row-btn-lead" onClick={onEndless} data-testid="endless-open">
           <span>∞ {strings.endless.entry}</span>
           <span className="row-sub" data-testid="endless-entry-sub">
-            {endless && (endless.today > 0 || endless.days > 0) ? strings.endless.entryToday(endless.today, endless.goal, endless.days) : save.best[ENDLESS_READY] ? strings.endless.entryHelp : strings.endless.entryEarly(LEVELS.findIndex((l) => l.id === ENDLESS_READY) + 1)}
+            {endless && (endless.today > 0 || endless.days > 0) ? strings.endless.entryToday(endless.today, endless.goal, endless.days) : isPast(LEVELS, ENDLESS_READY, save) ? strings.endless.entryHelp : strings.endless.entryEarly(LEVELS.findIndex((l) => l.id === ENDLESS_READY) + 1)}
           </span>
         </button>
       </div>
@@ -67,7 +68,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
         </button>
       </div>
       {/* Uses h j k l and w, so it waits for the same level as the full endless practice. */}
-      {save.best[ENDLESS_READY] && (
+      {isPast(LEVELS, ENDLESS_READY, save) && (
         <div className="side-part">
           <button type="button" className="row-btn" onClick={onWindows} data-testid="windows-open">
             <span>{strings.windows.title}</span>

@@ -371,13 +371,13 @@ summary.chapter-head:focus-visible .panel-title {
   align-items: flex-start;
 }
 
-.real-vim-link {
+.page-row {
   display: block;
   padding: var(--space-3) 0;
   color: var(--text);
   text-decoration: none;
 }
-.real-vim-link:hover strong,
-.real-vim-link:focus-visible strong {
+.page-row:hover strong,
+.page-row:focus-visible strong {
   text-decoration: underline;
 }

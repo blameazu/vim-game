@@ -60,6 +60,7 @@ export const zhTW: Strings = {
   select: {
     doneChapters: (from: number, to: number) => `第 ${from}–${to} 章已完成`,
     locked: '未解鎖',
+    earlierChapters: (from: number, to: number) => `第 ${from}–${to} 章，在你的起點之前`,
     laterChapters: (n: number) => `之後還有 ${n} 章`,
     lockedHint: '先完成前一關。',
     chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
@@ -108,6 +109,7 @@ export const zhTW: Strings = {
     fast: '一次跳一個字',
     again: '再看一次',
     known: `已經會 ${k('h')} ${k('j')} ${k('k')} ${k('l')} 了？`,
+    pickChapter: '選擇從哪一章開始',
     sideLabel: '你會學到什麼',
   },
   milestone: {
@@ -579,6 +581,11 @@ export const zhTW: Strings = {
       server: '送不出去，請稍後再試。',
     } as Record<string, string>,
   },
+  chaptersPage: {
+    link: '所有章節',
+    linkText: '看整條路線、找某個指令，或從後面開始',
+  },
+
   realVim: {
     link: '用在真正的 Vim',
     linkText: '怎麼打開和離開、哪裡不一樣，還有你自己的小抄',

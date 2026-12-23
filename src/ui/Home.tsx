@@ -4,7 +4,7 @@ import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/dail
 import { REVIEWS_A_DAY, reviewedToday, type ReviewItem } from '../core/review';
 import { lastLearned } from '../core/comeback';
 import { XP } from '../core/growth';
-import { bestStars, cheatSheet, firstUnfinished, isUnlocked } from '../core/progress';
+import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked } from '../core/progress';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
@@ -20,9 +20,9 @@ const t = strings.home;
 const r = strings.review;
 const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
 
-/** Extras open once their `unlockAfter` level is finished. */
+/** Extras open once their `unlockAfter` level is finished or skipped. */
 export function extraOpen(level: Level, save: SaveData): boolean {
-  return !level.unlockAfter || !!save.best[level.unlockAfter];
+  return !level.unlockAfter || isPast(LEVELS, level.unlockAfter, save);
 }
 
 function chapterName(levelId: string | undefined): string {
@@ -152,7 +152,7 @@ function Suggested() {
 
 /** The daily shortest: one puzzle, the proven shortest shown up front. */
 function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 'today' | 'onPlay'> & { suggested: boolean }) {
-  const open = !!save.best[GOLF_AFTER];
+  const open = isPast(LEVELS, GOLF_AFTER, save);
   if (!open) return null;
   const level = golfForDate(today);
   const { best, tries } = golfResult(save, today);
@@ -193,10 +193,10 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
     queue.length > 0
       ? `review-${queue[0]!.command}`
       : (tiers.find((d) => d.open && !dailyResult(save, today, d.tier)) && `daily-${tiers.find((d) => d.open && !dailyResult(save, today, d.tier))!.tier}`) ||
-        (save.best[GOLF_AFTER] && golfResult(save, today).tries === 0 ? 'golf' : null);
+        (isPast(LEVELS, GOLF_AFTER, save) && golfResult(save, today).tries === 0 ? 'golf' : null);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
-    ...(save.best[GOLF_AFTER] ? [] : [{ after: GOLF_AFTER, name: t.golf }]),
+    ...(isPast(LEVELS, GOLF_AFTER, save) ? [] : [{ after: GOLF_AFTER, name: t.golf }]),
   ];
   return (
     <>

@@ -61,6 +61,8 @@ export const en = {
   select: {
     doneChapters: (from: number, to: number) => `Chapters ${from}–${to} done`,
     locked: 'Locked',
+    /** Some of them were skipped, not finished. */
+    earlierChapters: (from: number, to: number) => `Chapters ${from}–${to}, before your start`,
     laterChapters: (n: number) => `${plural(n, 'more chapter', 'more chapters')}`,
     lockedHint: 'Finish the previous level first.',
     challenge: 'challenge',
@@ -111,6 +113,7 @@ export const en = {
     fast: 'Jumping by words',
     again: 'Watch again',
     known: `Already know ${k('h')} ${k('j')} ${k('k')} ${k('l')}?`,
+    pickChapter: 'Choose where to start',
     sideLabel: 'What you will learn',
   },
   milestone: {
@@ -584,6 +587,11 @@ export const en = {
       server: 'Could not send it. Try again later.',
     } as Record<string, string>,
   },
+  chaptersPage: {
+    link: 'All chapters',
+    linkText: 'See the whole way, find a command, or start further on',
+  },
+
   realVim: {
     link: 'Use it in real Vim',
     linkText: 'How to start and get out, what is different, and your own cheat sheet',

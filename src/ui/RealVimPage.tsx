@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { SaveData } from '../core/storage';
-import type { Localized } from '../core/types';
 import { cheatSheet, learnedSoFar } from '../core/progress';
 import { DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, type EditorId, type GuideRow } from '../core/realVim';
-import { loc, strings } from '../i18n';
+import { loc, say as T, strings } from '../i18n';
 import { LEVELS } from '../levels';
 import { CodeText } from './CodeText';
 import '../styles/08-real-vim.css';
-
-const T = (en: string, zh: string) => loc({ en, 'zh-TW': zh } satisfies Localized);
 
 const EDITOR_KEY = 'vim-path-coach-editor';
 

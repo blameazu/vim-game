@@ -1,5 +1,5 @@
 import type { PlayRecord } from './types';
-import { MAX_RECORDS, addRecord, emptySave, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData } from './storage';
+import { MAX_RECORDS, addRecord, emptySave, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData, type Start } from './storage';
 import { MASTERY_STEPS } from './growth';
 
 /**
@@ -11,6 +11,7 @@ import { MASTERY_STEPS } from './growth';
 export function mergeSaves(x: SaveData, y: SaveData): SaveData {
   const reset = (x.reset?.at ?? '') > (y.reset?.at ?? '') ? x.reset : y.reset;
   const [a, b] = [sinceReset(x, reset?.at), sinceReset(y, reset?.at)];
+  const start = laterStart(a.start, b.start);
   return {
     version: a.version,
     records: mergeRecords(a.records, b.records),
@@ -19,6 +20,7 @@ export function mergeSaves(x: SaveData, y: SaveData): SaveData {
     review: mergeMap(a.review, b.review, betterCard),
     growth: mergeGrowth(a.growth, b.growth),
     ...(reset ? { reset } : {}),
+    ...(start ? { start } : {}),
   };
 }
 
@@ -36,7 +38,14 @@ export function withoutReset(s: SaveData, except?: string): SaveData {
 function sinceReset(s: SaveData, resetAt: string | undefined): SaveData {
   if (!resetAt || s.reset?.at === resetAt) return s;
   const fresh = s.records.filter((r) => r.startedAt >= resetAt).reduce(addRecord, emptySave());
-  return { ...fresh, review: Object.fromEntries(Object.entries(s.review).filter(([, c]) => c.last >= resetAt)) };
+  return { ...fresh, ...(s.start && s.start.at >= resetAt ? { start: s.start } : {}), review: Object.fromEntries(Object.entries(s.review).filter(([, c]) => c.last >= resetAt)) };
+}
+
+/** The latest choice of where to start. */
+function laterStart(x: Start | undefined, y: Start | undefined): Start | undefined {
+  if (!x || !y) return x ?? y;
+  if (x.at !== y.at) return x.at > y.at ? x : y;
+  return x.chapter >= y.chapter ? x : y;
 }
 
 const recordKey = (r: PlayRecord) => `${r.startedAt}|${r.levelId}`;

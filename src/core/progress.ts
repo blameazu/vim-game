@@ -2,9 +2,22 @@ import { addRecord, setPersonalBest } from './storage';
 import type { CommandIntro, Key, Level, PlayRecord } from './types';
 import type { SaveData } from './storage';
 
-/** A level is open if it is the first one, was finished before, or the previous one was finished. */
+/** The level where the player chose to start (index 0 unless they skipped ahead). Everything before it is open. */
+export function startIndex(levels: readonly Level[], save: SaveData): number {
+  const chapter = save.start?.chapter ?? 0;
+  return Math.max(0, levels.findIndex((l) => l.chapter === chapter));
+}
+
+/** Finished, or left out as known: what opens after this level is open. */
+export function isPast(levels: readonly Level[], levelId: string, save: SaveData): boolean {
+  if (save.best[levelId]) return true;
+  const i = levels.findIndex((l) => l.id === levelId);
+  return i >= 0 && i < startIndex(levels, save);
+}
+
+/** A level is open if it is the first one, was finished before, the previous one was finished, or the player starts there or later. */
 export function isUnlocked(levels: readonly Level[], index: number, save: SaveData): boolean {
-  if (index <= 0) return true;
+  if (index <= startIndex(levels, save)) return true;
   const self = levels[index];
   const prev = levels[index - 1];
   return (!!self && !!save.best[self.id]) || (!!prev && !!save.best[prev.id]);
@@ -16,8 +29,11 @@ export function bestStars(level: Level, save: SaveData): number {
   return b && b.levelVersion === level.version ? b.stars : 0;
 }
 
+/** The next level on the path: from where the player started, and then what they left out. */
 export function firstUnfinished(levels: readonly Level[], save: SaveData): number {
-  const i = levels.findIndex((l) => !save.best[l.id]);
+  const start = startIndex(levels, save);
+  const ahead = levels.findIndex((l, i) => i >= start && !save.best[l.id]);
+  const i = ahead === -1 ? levels.findIndex((l) => !save.best[l.id]) : ahead;
   return i === -1 ? levels.length - 1 : i;
 }
 
@@ -28,11 +44,11 @@ export function learnedCommands(levels: readonly Level[], index: number): Set<st
   return out;
 }
 
-/** Commands from every main level up to the last one the player finished. */
+/** Commands from every main level up to the last one the player finished or skipped as known. */
 export function learnedSoFar(levels: readonly Level[], save: SaveData): Set<string> {
-  let last = -1;
+  let last = startIndex(levels, save) - 1;
   levels.forEach((l, i) => {
-    if (save.best[l.id]) last = i;
+    if (save.best[l.id]) last = Math.max(last, i);
   });
   return last < 0 ? new Set() : learnedCommands(levels, last);
 }
@@ -48,10 +64,11 @@ export interface CheatEntry extends CommandIntro {
   levelId: string;
 }
 
-/** Commands introduced by finished levels (and the current one), for the cheat sheet. */
+/** Commands introduced by finished levels, skipped ones and the current one, for the cheat sheet. */
 export function cheatSheet(levels: readonly Level[], save: SaveData, currentId?: string): CheatEntry[] {
+  const start = startIndex(levels, save);
   return levels
-    .filter((l) => save.best[l.id] || l.id === currentId)
+    .filter((l, i) => save.best[l.id] || i < start || l.id === currentId)
     .flatMap((l) => l.newCommands.map((c) => ({ ...c, chapter: l.chapter, levelId: l.id })));
 }
 

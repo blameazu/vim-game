@@ -5,7 +5,7 @@ import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
 import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endlessData';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { coachCommands, firstUnfinished, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
 import { applyReview, reviewQueue, teaches } from './core/review';
@@ -23,6 +23,7 @@ const WindowsScreen = lazyScreen(() => import('./ui/WindowsScreen').then((m) => 
 const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
 const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
 const RealVimPage = lazyScreen(() => import('./ui/RealVimPage').then((m) => m.RealVimPage));
+const ChaptersPage = lazyScreen(() => import('./ui/ChaptersPage').then((m) => m.ChaptersPage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
 import { ContinueBar, Home, Tasks, extraOpen, openLevels } from './ui/Home';
 import { Intro } from './ui/Intro';
@@ -40,7 +41,7 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { useRouter } from './ui/useRouter';
 import { NavBar } from './ui/NavBar';
-import { RealVimLink } from './ui/RealVimLink';
+import { ChaptersLink, RealVimLink } from './ui/PageRows';
 import { Monk } from './ui/Monk';
 import { SoundButton } from './ui/SoundButton';
 import { initSound } from './ui/sound';
@@ -237,7 +238,7 @@ export function App() {
   const mainIndex = found ? LEVELS.indexOf(found) : -1;
   // The daily shortest opens after chapter 4, for today (and yesterday, for a play across midnight).
   const golfDay = found ? golfDate(found.id) : null;
-  const golfClosed = golfDay !== null && (!save.best[GOLF_AFTER] || (golfDay !== today && golfDay !== addDays(today, -1)));
+  const golfClosed = golfDay !== null && (!isPast(LEVELS, GOLF_AFTER, save) || (golfDay !== today && golfDay !== addDays(today, -1)));
   // Daily puzzles, real tasks and kata open with their level too, and tomorrow's daily is not out yet.
   const extraClosed = !!found && mainIndex < 0 && !practiceLevel && !extraOpen(found, save);
   const inFuture = (screen.name === 'play' || screen.name === 'result') && screen.mode?.kind === 'daily' && screen.mode.date > utcDate(new Date());
@@ -245,7 +246,7 @@ export function App() {
     (screen.name === 'play' || screen.name === 'result') &&
     (!found ||
       extraClosed ||
-      inFuture || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && Object.keys(save.best).length === 0) || golfClosed);
+      inFuture || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && isNewcomer(save)) || golfClosed);
   // Without a server there is no leaderboard.
   const noBoard = screen.name === 'leaderboard' && !cloud.enabled;
   useEffect(() => {
@@ -291,6 +292,19 @@ export function App() {
     body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} {...(screen.daily ? { daily: screen.daily } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
+  } else if (screen.name === 'chapters') {
+    body = (
+      <ChaptersPage
+        save={save}
+        onPlay={(id) => play(id)}
+        onStart={(chapter) => {
+          commit(grow({ ...saveRef.current, start: { chapter, at: new Date().toISOString() } }, today));
+          cloud.sync();
+        }}
+        go={go}
+        onBack={toSelect}
+      />
+    );
   } else if (screen.name === 'realVim') {
     body = <RealVimPage save={save} onBack={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
@@ -311,7 +325,7 @@ export function App() {
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
         }
-        side={isNewcomer(save) ? <Intro onEndless={toEndless} /> :
+        side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} /> :
           <>
             <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today)?.dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
             <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
@@ -322,6 +336,7 @@ export function App() {
           isNewcomer(save) ? undefined : (
             <>
               <Tasks save={save} onPlay={play} />
+              <ChaptersLink go={go} />
               <RealVimLink go={go} />
             </>
           )

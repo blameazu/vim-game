@@ -4,8 +4,8 @@ import type { SaveData } from './storage';
 
 /** What a player sees in the first minutes: the race on the first visit, and what a finished chapter gave them. */
 
-/** No level finished yet: the home screen says what the game is. */
-export const isNewcomer = (save: SaveData): boolean => Object.keys(save.best).length === 0;
+/** No level finished and no chapter chosen yet: the home screen says what the game is. */
+export const isNewcomer = (save: SaveData): boolean => Object.keys(save.best).length === 0 && !save.start?.chapter;
 
 /** The walk a beginner takes: to each target line by line, then letter by letter. */
 export function stepByStep(level: MoveLevel): Key[] {

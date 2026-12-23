@@ -76,6 +76,14 @@ export interface SaveData {
   growth: Growth;
   /** The last time the player reset their progress: merging drops anything older (see merge.ts). */
   reset?: Reset;
+  /** The chapter the player chose to start from. The latest choice counts. */
+  start?: Start;
+}
+
+export interface Start {
+  chapter: number;
+  /** ISO time. */
+  at: string;
 }
 
 export interface Reset {
@@ -129,6 +137,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 function readReset(x: unknown): { reset?: Reset } {
   const r = obj(x);
   return r && typeof r.at === 'string' && ISO.test(r.at) && typeof r.by === 'string' ? { reset: { at: r.at, by: r.by } } : {};
+}
+
+function readStart(x: unknown): { start?: Start } {
+  const s = obj(x);
+  return s && Number.isInteger(s.chapter) && typeof s.at === 'string' && ISO.test(s.at) ? { start: { chapter: s.chapter as number, at: s.at } } : {};
 }
 
 function readMode(x: unknown): PlayMode | null {
@@ -228,6 +241,7 @@ export function migrate(raw: unknown): SaveData {
         review: readReview(data.review),
         growth: data.version === 4 ? readGrowth(data.growth) : emptyGrowth(),
         ...readReset(data.reset),
+        ...readStart(data.start),
       };
     default:
       return emptySave();

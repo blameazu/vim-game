@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Level } from '../core/types';
 import type { SaveData } from '../core/storage';
-import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
+import { bestStars, firstUnfinished, isUnlocked, startIndex } from '../core/progress';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { Emblem } from './Emblem';
@@ -99,14 +99,16 @@ export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, botto
         </details>
         );
   };
-  // Finished chapters at the start fold into one row, so the current chapter is near the top.
+  // Finished (or skipped) chapters at the start fold into one row, so the current chapter is near the top.
+  const start = startIndex(levels, save);
   const doneLead: number[] = [];
   for (const ch of chapters) {
-    if (levels.filter((l) => l.chapter === ch).every((l) => save.best[l.id])) doneLead.push(ch);
+    if (levels.every((l, i) => l.chapter !== ch || i < start || save.best[l.id])) doneLead.push(ch);
     else break;
   }
   const grouped = doneLead.length >= 2 && doneLead.length < chapters.length ? doneLead : [];
   const groupLevels = levels.filter((l) => grouped.includes(l.chapter));
+  const groupDone = groupLevels.filter((l) => save.best[l.id]).length;
   const groupStars = groupLevels.reduce((n, l) => n + bestStars(l, save), 0);
 
   // Chapters past the next one fold too, while nothing in them can be played.
@@ -126,8 +128,8 @@ export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, botto
       {grouped.length > 0 && (
         <details className="done-group" data-testid="done-chapters">
           <summary className="chapter-head">
-            <h2 className="chapter-title">{t.doneChapters(grouped[0]!, grouped[grouped.length - 1]!)}</h2>
-            <span className="chapter-meta">{t.chapterMeta(groupLevels.length, groupLevels.length, groupStars, groupLevels.length * 3)}</span>
+            <h2 className="chapter-title">{(groupDone === groupLevels.length ? t.doneChapters : t.earlierChapters)(grouped[0]!, grouped[grouped.length - 1]!)}</h2>
+            <span className="chapter-meta">{t.chapterMeta(groupDone, groupLevels.length, groupStars, groupLevels.length * 3)}</span>
           </summary>
           {grouped.map(renderChapter)}
         </details>

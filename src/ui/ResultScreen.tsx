@@ -1,5 +1,5 @@
 import { naiveKeys } from '../core/naive';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
 import { coachWhy } from './coachText';
@@ -106,7 +106,8 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
     }
   };
 
-  useEffect(() => {
+  // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       // Typing in a form (the feedback box) is not a shortcut.

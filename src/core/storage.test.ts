@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bestKnown, saveFinishedPlay } from './progress';
 import type { Level } from './types';
-import { addRecord, emptySave, loadSave, MAX_RECORDS, MAX_UNFINISHED_KEYS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
+import { addRecord, emptySave, loadSave, MAX_KEYS, MAX_RECORDS, MAX_UNFINISHED_KEYS, migrate, STORAGE_KEY, writeSave, type KeyValueStore } from './storage';
 import type { PlayRecord } from './types';
 
 class MemStore implements KeyValueStore {
@@ -94,7 +94,40 @@ describe('storage', () => {
     let d = emptySave();
     for (let i = 0; i < MAX_RECORDS + 5; i++) d = addRecord(d, rec({ totalKeys: i }));
     expect(d.records).toHaveLength(MAX_RECORDS);
-    expect(d.records[0]!.totalKeys).toBe(5);
+    // The best finish stays; after it come the newest.
+    expect(d.records.slice(0, 2).map((r) => r.totalKeys)).toEqual([0, 6]);
+  });
+  it('caps the keys over all records, so a year of long plays still fits on the server', () => {
+    const long = (at: number, extra = {}) => rec({ startedAt: new Date(at * 60_000).toISOString(), keys: Array.from({ length: 200 }, (_, t) => ({ key: 'l', t: t * 1000 })), totalKeys: 200, stars: 1, ...extra });
+    let d = addRecord(emptySave(), rec({ levelId: 'first', totalKeys: 3, keys: [{ key: 'w', t: 1 }], startedAt: new Date(0).toISOString() }));
+    for (let i = 1; i <= 600; i++) d = addRecord(d, long(i));
+    expect(d.records.reduce((n, r) => n + r.keys.length, 0)).toBeLessThanOrEqual(MAX_KEYS);
+    expect(d.records[0]!.levelId).toBe('first');
+    expect(d.records.at(-1)!.startedAt).toBe(new Date(600 * 60_000).toISOString());
+    expect(JSON.stringify(d).length).toBeLessThan(1_900_000);
+    // One play longer than the limit is still there right after it was made.
+    d = addRecord(d, long(601, { keys: Array.from({ length: MAX_KEYS + 1 }, () => ({ key: 'l', t: 1 })) }));
+    expect(d.records.at(-1)!.keys).toHaveLength(MAX_KEYS + 1);
+  });
+  it('gives up old plays, not stars, when the browser has little room', () => {
+    let d = emptySave();
+    for (let i = 0; i < 300; i++) d = addRecord(d, rec({ totalKeys: i, startedAt: new Date(i * 60_000).toISOString() }));
+    const small = (room: number) => {
+      const store = new MemStore();
+      const set = store.setItem.bind(store);
+      store.setItem = (k, v) => {
+        if (v.length > room) throw new Error('QuotaExceededError');
+        set(k, v);
+      };
+      return store;
+    };
+    const some = small(JSON.stringify(d).length - 1);
+    expect(writeSave(some, d)).toBe(true);
+    expect(loadSave(some).records).toEqual(d.records.slice(-100));
+    const least = small(JSON.stringify({ ...d, records: [] }).length);
+    expect(writeSave(least, d)).toBe(true);
+    expect(loadSave(least)).toEqual({ ...d, records: [] });
+    expect(writeSave(small(10), d)).toBe(false);
   });
   it('reads stage 1 saves (version 1) without losing progress', () => {
     const { hintsUsed: _h, ...old } = rec({ stars: 2, totalKeys: 12 });

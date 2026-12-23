@@ -1,5 +1,5 @@
 import type { PlayRecord } from './types';
-import { MAX_RECORDS, addRecord, emptySave, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData, type Start } from './storage';
+import { addRecord, emptySave, keepRecords, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData, type Start } from './storage';
 import { MASTERY_STEPS } from './growth';
 
 /**
@@ -57,10 +57,7 @@ function mergeRecords(a: readonly PlayRecord[], b: readonly PlayRecord[]): PlayR
     // The same play saved twice: keep the one that got further.
     if (!prev || (r.completed && !prev.completed) || (r.completed === prev.completed && r.keys.length > prev.keys.length)) byKey.set(recordKey(r), r);
   }
-  return [...byKey.entries()]
-    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
-    .map(([, r]) => r)
-    .slice(-MAX_RECORDS);
+  return keepRecords([...byKey.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, r]) => r));
 }
 
 function mergeMap<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, y: T) => T): Record<string, T> {

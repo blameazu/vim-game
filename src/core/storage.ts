@@ -2,8 +2,13 @@ import type { DailyTier, Key, PlayMode, PlayRecord } from './types';
 
 export const SAVE_VERSION = 4;
 export const STORAGE_KEY = 'vim-path-coach/save';
-/** Keep the newest records only, so localStorage never fills up. */
+/** Records kept: the newest, and the best finish of each level however old (see keepRecords). */
 export const MAX_RECORDS = 1000;
+/**
+ * Keys kept over all records, about 1.3 MB. Without a limit a player with long plays reached the size
+ * the server refuses within a year: sync stopped for good, and the browser's storage was nearly full.
+ */
+export const MAX_KEYS = 50_000;
 /**
  * Keys kept of an attempt that was not finished. A key held down for minutes makes tens of thousands,
  * and the server takes no save past its size limit, so sync would stop for good.
@@ -225,7 +230,7 @@ function readGrowth(x: unknown): Growth {
 export function migrate(raw: unknown): SaveData {
   const data = obj(raw);
   if (!data) return emptySave();
-  const records = (Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r);
+  const records = keepRecords((Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r));
   switch (data.version) {
     case 1:
       return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {}, review: {}, growth: emptyGrowth() };
@@ -259,21 +264,56 @@ export function loadSave(store: KeyValueStore | null): SaveData {
   }
 }
 
-/** Returns false if the save could not be written (private mode, full storage...). */
+/**
+ * Returns false if the save could not be written (private mode, full storage...). Other pages on the same
+ * address share the storage: when there is no room for everything, old plays go first, never the stars.
+ */
 export function writeSave(store: KeyValueStore | null, data: SaveData): boolean {
   if (!store) return false;
-  try {
-    store.setItem(STORAGE_KEY, JSON.stringify(data));
-    return true;
-  } catch {
-    return false;
+  for (const keep of [data.records.length, 100, 0]) {
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(keep < data.records.length ? { ...data, records: data.records.slice(data.records.length - keep) } : data));
+      return true;
+    } catch {
+      // Try again with less.
+    }
   }
+  return false;
+}
+
+/**
+ * Drop the oldest records past the limits. The best finish of each level stays however old it is:
+ * the ghost races it, and the leaderboard gets it when the player makes an account later.
+ * Daily shortest puzzles and kata rounds are one-offs, so theirs may go.
+ */
+export function keepRecords(records: readonly PlayRecord[]): PlayRecord[] {
+  const keysOf = (rs: Iterable<PlayRecord>) => [...rs].reduce((n, r) => n + r.keys.length, 0);
+  if (records.length <= MAX_RECORDS && keysOf(records) <= MAX_KEYS) return [...records];
+  const best = new Map<string, PlayRecord>();
+  for (const r of records) {
+    if (!r.completed || r.mode?.kind === 'kata' || r.mode?.kind === 'golf' || r.keys.length > MAX_UNFINISHED_KEYS) continue;
+    // Apart from the plays of the level list: only those go to the leaderboard.
+    const id = `${r.levelId}|${r.mode ? 'extra' : 'main'}`;
+    const cur = best.get(id);
+    if (!cur || r.levelVersion > cur.levelVersion || (r.levelVersion === cur.levelVersion && r.totalKeys < cur.totalKeys)) best.set(id, r);
+  }
+  const kept = new Set(best.values());
+  let keys = keysOf(kept);
+  for (let i = records.length - 1; i >= 0 && kept.size < MAX_RECORDS; i--) {
+    const r = records[i]!;
+    if (kept.has(r)) continue;
+    keys += r.keys.length;
+    // The play just made always stays, however long it was.
+    if (keys > MAX_KEYS && i < records.length - 1) break;
+    kept.add(r);
+  }
+  return records.filter((r) => kept.has(r));
 }
 
 /** Add a play record and update the best result. Pure: returns a new object. */
 export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const kept = record.completed || record.keys.length <= MAX_UNFINISHED_KEYS ? record : { ...record, keys: record.keys.slice(0, MAX_UNFINISHED_KEYS) };
-  const records = [...data.records, kept].slice(-MAX_RECORDS);
+  const records = keepRecords([...data.records, kept]);
   const best = { ...data.best };
   // Kata rounds and daily shortest puzzles are one-offs, so they keep no best result.
   if (record.completed && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
@@ -296,16 +336,30 @@ export function setPersonalBest(data: SaveData, levelId: string, pb: PersonalBes
   return { ...data, personalBest: { ...data.personalBest, [levelId]: pb } };
 }
 
-/** Safe access to window.localStorage (it can throw when blocked). */
+/**
+ * Safe access to window.localStorage (it can throw when blocked). A full storage still counts:
+ * it takes nothing new, but the progress in it must be read, or the player would seem to have lost it all.
+ */
 export function browserStore(): KeyValueStore | null {
   try {
     const s = globalThis.localStorage;
     if (!s) return null;
-    const probe = '__vim_path_coach_probe__';
-    s.setItem(probe, '1');
-    s.removeItem(probe);
+    s.getItem(STORAGE_KEY);
     return s;
   } catch {
     return null;
+  }
+}
+
+/** Whether the store takes anything new right now. */
+export function canWrite(store: KeyValueStore | null): boolean {
+  const probe = '__vim_path_coach_probe__';
+  try {
+    if (!store) return false;
+    store.setItem(probe, '1');
+    (store as Partial<Storage>).removeItem?.(probe);
+    return true;
+  } catch {
+    return false;
   }
 }

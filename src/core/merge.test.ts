@@ -85,13 +85,18 @@ describe('mergeSaves', () => {
     expect(mergeSaves(now, old).best[id]!.levelVersion).toBe(2);
   });
 
-  it('keeps at most the newest records', () => {
+  it('keeps the newest records, and the best finish of a level', () => {
     const many = (from: number): SaveData => ({
       ...emptySave(),
       records: Array.from({ length: MAX_RECORDS }, (_, i) => play(LEVELS[0]!.id, new Date(Date.UTC(2026, 0, 1) + (from + i) * 60_000).toISOString(), 1, 9)),
     });
     const r = mergeSaves(many(0), many(MAX_RECORDS)).records;
     expect(r).toHaveLength(MAX_RECORDS);
-    expect(r[0]!.startedAt).toBe(many(MAX_RECORDS).records[0]!.startedAt);
+    // All tie, so the first one is the best; the rest are the newest.
+    expect(r[0]).toEqual(many(0).records[0]);
+    expect(r.slice(1)).toEqual(many(MAX_RECORDS).records.slice(1));
+    // The same on both devices, and merging again changes nothing.
+    expect(mergeSaves(many(MAX_RECORDS), many(0)).records).toEqual(r);
+    expect(mergeSaves({ ...emptySave(), records: r }, many(0)).records).toEqual(r);
   });
 });

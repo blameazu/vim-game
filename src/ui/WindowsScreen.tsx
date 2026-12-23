@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { classifyKeyEvent } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import type { KeyValueStore } from '../core/storage';
@@ -176,7 +176,8 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
     setPlay(next);
   }, [level]);
 
-  useEffect(() => {
+  // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
+  useLayoutEffect(() => {
     if (index === null || !level || !ready) return;
     const onKey = (e: KeyboardEvent) => {
       const p = playRef.current;

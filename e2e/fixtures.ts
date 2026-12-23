@@ -5,11 +5,21 @@ import { STORAGE_KEY } from '../src/core/storage';
 /** Where playwright.config.ts serves the game. */
 export const BASE_URL = `http://localhost:${process.env.E2E_PORT ?? 5199}`;
 
+/**
+ * E2E_SLOW=6 runs every test on a processor that much slower: a test that only fails there would fail now and
+ * then on a busy CI machine too. Use it with --timeout 240000 (docs/stages/68.md).
+ */
+const SLOW = Number(process.env.E2E_SLOW ?? 1);
+
 /** Fails the test on any console error or uncaught page error. */
 export const test = base.extend<{ errors: string[] }>({
   errors: [
     async ({ page }, use) => {
       const errors: string[] = [];
+      if (SLOW > 1) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+      }
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
       });

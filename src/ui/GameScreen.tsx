@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
 import { CommandGate, exName, splitCommands } from '../core/commands';
 import { isTouchOnly } from '../core/device';
@@ -171,7 +171,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   }, [level]);
 
   // F2 restarts and F4 shows a hint even when the editor does not have focus. Holding the key does it once.
-  useEffect(() => {
+  // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();

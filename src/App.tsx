@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, PlayMode, PlayRecord } from './core/types';
-import { STORAGE_KEY, addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
+import { STORAGE_KEY, addRecord, browserStore, canWrite, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
 import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endlessData';
@@ -105,7 +105,7 @@ export function App() {
   const store = useMemo(() => browserStore(), []);
   // Older saves get their growth evidence from their records at once.
   const [save, setSave] = useState<SaveData>(() => grow(loadSave(store), todayNow()));
-  const [storageOk, setStorageOk] = useState(store !== null);
+  const [storageOk, setStorageOk] = useState(() => canWrite(store));
   const { screen, go, home } = useRouter();
   const touchOnly = useMemo(isTouchOnly, []);
   const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
@@ -178,14 +178,27 @@ export function App() {
       setSave(next);
       if (!sameSave(next, theirs)) writeSave(store, next);
     };
+    // The Back button can bring a page back as it was left. It heard nothing from other tabs meanwhile, and its
+    // next save would undo theirs.
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      swapped.current = true;
+      window.location.reload();
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onShow);
+    };
   }, [store]);
   const commit = useCallback(
     (next: SaveData) => {
+      // About to start again with newer progress: an answer that arrives now must not write the old one back.
+      if (swapped.current) return;
       saveRef.current = next;
       setSave(next);
-      if (!writeSave(store, next)) setStorageOk(false);
+      setStorageOk(writeSave(store, next));
     },
     [store],
   );

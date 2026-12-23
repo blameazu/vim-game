@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Level } from '../core/types';
 import { textEquals } from '../core/goals';
 import { lineDiff } from '../core/diff';
@@ -135,13 +135,18 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const [data, setDataState] = useState<EndlessData>(() => load(store));
   const dataRef = useRef(data);
   const [storeOk, setStoreOk] = useState(store !== null);
+  /** The browser had no room for the last round: what is stored is older than what this tab has. */
+  const unsaved = useRef(false);
   const setData = useCallback(
     (next: EndlessData) => {
       dataRef.current = next;
       setDataState(next);
       try {
         store?.setItem(STORAGE_KEY, JSON.stringify(next));
+        unsaved.current = false;
+        setStoreOk(store !== null);
       } catch {
+        unsaved.current = true;
         setStoreOk(false);
       }
     },
@@ -150,6 +155,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
 
   /** The latest saved data: another tab may have saved since its storage event reached this one. */
   const latest = useCallback((): EndlessData => {
+    if (unsaved.current) return dataRef.current;
     try {
       const raw = store?.getItem(STORAGE_KEY);
       if (raw) dataRef.current = parseEndless(raw);
@@ -415,7 +421,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   }, [ready]);
 
   // F2: a new target. Enter after a sprint: go again. Holding the key does it once.
-  useEffect(() => {
+  // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();

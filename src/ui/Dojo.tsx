@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { SaveData } from '../core/storage';
 import type { Look } from '../core/settings';
 import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, rankOf, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
@@ -63,7 +63,8 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
   const review = useMemo(() => new Set(reviewQueue(save, openLevels(save), levelById, today).map((i) => i.command)), [save, today]);
 
   // Vim keys on the dojo page: i for the Insert stance, Esc back to Normal, then home.
-  useEffect(() => {
+  // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;

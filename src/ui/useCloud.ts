@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { API_URL, Api, ApiError, loadAccount, saveAccount, sameSave, type Account } from '../core/cloud';
+import { ACCOUNT_KEY, API_URL, Api, ApiError, loadAccount, saveAccount, sameSave, type Account } from '../core/cloud';
 import { mergeSaves, withoutReset } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
@@ -84,6 +84,19 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     [store],
   );
 
+  /** Take over the account another tab wrote, without writing it again. */
+  const adopt = useCallback(
+    (a: Account | null) => {
+      accountRef.current = a;
+      setAccountState(a);
+      setLastState(loadLast(store));
+      setWaiting(null);
+      setNotice(null);
+      setStatus('idle');
+    },
+    [store],
+  );
+
   /**
    * The session ended on the server (expired, or the password changed elsewhere). A wrong password is
    * a 401 too, but not this; nor is a late answer to a session the player already left.
@@ -92,6 +105,13 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     (e: unknown, token: string | undefined) => {
       if (e instanceof ApiError && e.code === 'unauthorized') {
         if (accountRef.current?.token !== token) return true;
+        // Another tab signed in again meanwhile: only this tab's session is over, so go on with the new one.
+        const stored = loadAccount(store);
+        if (stored && stored.token !== token) {
+          adopt(stored);
+          window.setTimeout(() => void syncRef.current());
+          return true;
+        }
         setLast(accountRef.current ? { username: accountRef.current.username, expired: true } : null);
         setAccount(null);
         setStatus('idle');
@@ -99,11 +119,13 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       }
       return false;
     },
-    [setAccount, setLast],
+    [adopt, setAccount, setLast, store],
   );
 
+  /** Another player's progress took over in another tab, and this one is about to start again: send nothing more. */
+  const swapped = useRef(false);
   const sync = useCallback(async () => {
-    if (!accountRef.current) return;
+    if (!accountRef.current || swapped.current) return;
     if (running.current) {
       again.current = true;
       return;
@@ -182,6 +204,24 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   const syncRef = useRef(sync);
   syncRef.current = sync;
 
+  // Signed in before the game kept track of whose progress is here: it is this account's.
+  useEffect(() => {
+    if (accountRef.current && !loadOwner(store)) saveOwner(store, accountRef.current.username);
+  }, [store]);
+  // Another tab signed in or out: every tab is the same player.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SWAP_KEY) swapped.current = true;
+      if (e.key !== ACCOUNT_KEY || !enabled || swapped.current) return;
+      const a = loadAccount(store);
+      if (a?.token === accountRef.current?.token) return;
+      adopt(a);
+      if (a) void syncRef.current();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [store, enabled, adopt]);
+
   // Sync when the game opens, and when the player comes back to the tab.
   useEffect(() => {
     void sync();
@@ -209,7 +249,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       doneBefore.current = finishedLevels(saveRef.current, LEVELS).length;
       // Progress this player left here while someone else was signed in.
       const parked = loadParked(store, a.username);
-      if (parked) applyRef.current(mergeSaves(saveRef.current, parked));
+      // A reset made by the other player since then is not about it.
+      if (parked) applyRef.current(mergeSaves(withoutReset(saveRef.current, a.username), parked));
       saveOwner(store, a.username);
       setLast({ username: a.username, expired: false });
       setAccount(a);

@@ -45,8 +45,8 @@ export interface ChapterDone {
   /** Commands the chapter taught, in order. */
   commands: string[];
   next?: { chapter: number; commands: string[] };
-  /** Levels finished, this one included, of all main levels. */
-  levels: { done: number; total: number };
+  /** Levels finished, this one included, of all main levels; `half` when this chapter took the player past the middle. */
+  levels: { done: number; total: number; half: boolean };
   /** Real tasks this level opened. */
   tasks: Level[];
 }
@@ -60,11 +60,13 @@ export function chapterJustDone(levels: readonly Level[], level: Level, before: 
   if (!levels.includes(level) || before.best[level.id]) return null;
   const { chapter } = level;
   if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
-  const next = levels[levels.findIndex((l) => l.chapter === chapter) + levels.filter((l) => l.chapter === chapter).length]?.chapter;
+  const done = levels.filter((l) => l === level || before.best[l.id]).length;
+  const size = levels.filter((l) => l.chapter === chapter).length;
+  const next = levels[levels.findIndex((l) => l.chapter === chapter) + size]?.chapter;
   return {
     chapter,
     commands: commandsOf(levels, chapter),
-    levels: { done: levels.filter((l) => l === level || before.best[l.id]).length, total: levels.length },
+    levels: { done, total: levels.length, half: done * 2 >= levels.length && (done - size) * 2 < levels.length },
     tasks: tasks.filter((l) => l.unlockAfter === level.id),
     ...(next === undefined ? {} : { next: { chapter: next, commands: commandsOf(levels, next) } }),
   };
@@ -72,6 +74,12 @@ export function chapterJustDone(levels: readonly Level[], level: Level, before: 
 
 /** The level that teaches the last of the moves endless practice starts with. */
 export const ENDLESS_READY = 'move-w-b';
+
+/** The level after which every move of the daily set (`DAILY_SKILLS`) has been taught. */
+export const DAILY_SET_AFTER = 'move-mix';
+
+/** The optional window levels wait until the player can edit: several files at once are little use before that. */
+export const WINDOWS_AFTER = 'dot-challenge';
 
 /** Point to endless practice when its first moves are learned, and once more at the end of that chapter, until it has been tried. */
 export function inviteToEndless(levels: readonly Level[], level: Level, before: SaveData, roundsPlayed: number): boolean {

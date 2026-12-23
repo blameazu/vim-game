@@ -23,7 +23,7 @@ export function WeekQuests({ save, onPlay }: { save: SaveData; onPlay: (id: stri
   if (!week) return null;
   const finished = week.quests.filter((q) => questDone(save, week.id, q)).length;
   return (
-    <details className="side-part quests" data-testid="quests">
+    <details className="side-part side-fold" data-testid="quests">
       <summary className="side-sub" title={t.help} data-testid="quests-summary">
         {t.heading}
         <span className="side-note">{t.summary(finished, week.quests.length)}</span>

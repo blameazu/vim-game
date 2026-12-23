@@ -38,6 +38,8 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
 export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
+  // After the first level, then at the end of a chapter until it is answered: not under every result.
+  const asks = cloud.enabled && settings.stats === null && !mode && (Object.keys(save.best).length <= 1 || !!screen.chapterDone);
   let extra: React.ReactNode = null;
   if (mode?.kind === 'daily') {
     const best = dailyResult(save, mode.date, mode.tier) ?? record;
@@ -79,7 +81,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
       footer={
         <>
           {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={5} testId="result-board" />}
-          {cloud.enabled && !askAccount && settings.stats === null && <StatsAsk onAnswer={onStats} />}
+          {asks && !askAccount && <StatsAsk onAnswer={onStats} />}
           <FeedbackForm cloud={cloud} level={level.id} />
           <ReportProblem level={level} keys={record.keys.map((k) => k.key)} />
         </>

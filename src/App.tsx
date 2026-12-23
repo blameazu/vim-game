@@ -25,7 +25,7 @@ const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.Pr
 const RealVimPage = lazyScreen(() => import('./ui/RealVimPage').then((m) => m.RealVimPage));
 const ChaptersPage = lazyScreen(() => import('./ui/ChaptersPage').then((m) => m.ChaptersPage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
-import { ContinueBar, Home, Tasks, extraOpen, openLevels } from './ui/Home';
+import { ContinueBar, Home, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo } from './ui/Home';
 import { Intro } from './ui/Intro';
 import { commandText, endlessText } from './ui/commandText';
 import { COMEBACK_DAYS, daysAway } from './core/comeback';
@@ -345,11 +345,11 @@ export function App() {
           </>
         }
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
+        chaptersLink={(later) => <ChaptersLink go={go} later={later} />}
         bottom={
           isNewcomer(save) ? undefined : (
             <>
               <Tasks save={save} onPlay={play} />
-              <ChaptersLink go={go} />
               <RealVimLink go={go} />
             </>
           )
@@ -413,11 +413,14 @@ export function App() {
     const next = mode ? undefined : nextLevel(level.id);
     const kataSet = mode?.kind === 'kata' ? (mode.set as KataSetId) : undefined;
     const nextKata = kataSet ? () => play(`kata-${kataSet}-${newKataSeed(kataSet, kataFromId(level.id)?.seed)}`, mode) : undefined;
-    // After a real task, offer the next open task.
+    // After a real task, the next one still to do; after the last level too, where the tasks are what is left.
+    const toDo = mode?.kind === 'task' || (!mode && !next) ? tasksToDo(save) : [];
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
-    const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
+    const nextTask = toDo.find((l) => TASKS.findIndex((x) => x.id === l.id) > taskIndex) ?? toDo[0];
     // After a review, the next one of today; after the last, home, where the way on is.
     const nextReview = mode?.kind === 'review' ? queue[0] : undefined;
+    // After today's puzzle, the next thing the home screen would suggest.
+    const nextToday = mode?.kind === 'daily' && mode.date === today ? nextOfToday(save, today, queue) : null;
     body = (
       <ResultPage
         screen={screen}
@@ -430,14 +433,14 @@ export function App() {
         hasBoard={cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf')}
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
-        hasNext={mode ? true : !!next}
-        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: strings.review.next(nextReview.command) } : mode ? { nextLabel: strings.result.home } : {})}
+        hasNext={!!mode || !!next || !!nextTask}
+        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : {})}
         reviewsLeft={queue.length}
         onStats={answerStats}
         onEndless={toEndless}
         onTask={(id) => play(id, { kind: 'task' })}
         onRetry={() => play(level.id, mode)}
-        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : mode ? toSelect() : next && play(next.id))}
+        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : nextToday ? play(nextToday.levelId, nextToday.mode) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );

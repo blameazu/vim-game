@@ -39,7 +39,7 @@ export function ChapterCard({ done, onTask }: { done: ChapterDone; onTask: (id: 
         </p>
       )}
       <p className="dim" data-testid="way-done">
-        {t.way(done.levels.done, done.levels.total)}
+        {t.way(done.levels.done, done.levels.total, done.levels.half)}
       </p>
       {done.next && (
         <p>

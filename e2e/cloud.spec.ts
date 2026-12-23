@@ -243,6 +243,21 @@ test('a daily shortest finish goes to today’s board, checked on the server', a
   await page.screenshot({ path: 'test-results/leaderboard-golf.png', fullPage: true });
 });
 
+test('anonymous stats: without an answer, asked again only at the end of a chapter', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  await page.goto('/');
+  await page.getByTestId('continue').click();
+  for (const level of LEVELS.filter((l) => l.chapter === 0)) {
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
+    await pressKeys(page, level.recommended.keys);
+    await expect(page.getByTestId('result')).toBeVisible();
+    const asked = level === LEVELS[0] || !!(await page.getByTestId('chapter-done').count());
+    await expect(page.getByTestId('stats-ask')).toHaveCount(asked ? 1 : 0);
+    await page.keyboard.press('Enter');
+  }
+});
+
 test('anonymous stats: asked once after a level; yes sends totals with no account, no sends a nothing', async ({ page }) => {
   const store = new MemoryStore();
   await serve(page, store);

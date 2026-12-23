@@ -13,7 +13,7 @@ import { commandText } from './commandText';
 import { CheatSheet } from './CheatSheet';
 import { WeekQuests } from './WeekQuests';
 import { golfResult } from '../core/golf';
-import { isNewcomer } from '../core/newcomer';
+import { DAILY_SET_AFTER, isNewcomer } from '../core/newcomer';
 import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
@@ -23,6 +23,36 @@ const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, a
 /** Extras open once their `unlockAfter` level is finished or skipped. */
 export function extraOpen(level: Level, save: SaveData): boolean {
   return !level.unlockAfter || isPast(LEVELS, level.unlockAfter, save);
+}
+
+/** The real tasks the player can open but has not finished, in order. */
+export const tasksToDo = (save: SaveData): Level[] => TASKS.filter((l) => extraOpen(l, save) && !save.best[l.id]);
+
+/** One thing to do today: a review, a daily puzzle or the daily shortest. */
+export interface TodayStep {
+  /** The row it stands for on the home screen. */
+  row: string;
+  /** What the button that leads there says. */
+  label: string;
+  levelId: string;
+  mode: PlayMode;
+}
+
+/**
+ * The one suggestion for today: practice what you miss first, then today's daily puzzles, then the daily
+ * shortest. The home screen marks it, and the result of a daily puzzle leads on to it.
+ */
+export function nextOfToday(save: SaveData, today: string, queue: readonly ReviewItem[]): TodayStep | null {
+  const review = queue[0];
+  if (review) return { row: `review-${review.command}`, label: r.next(review.command), levelId: review.levelId, mode: { kind: 'review', command: review.command } };
+  for (const tier of ['beginner', 'advanced'] as const) {
+    const level = dailyPuzzle(POOLS[tier], tier, today);
+    if (extraOpen(level, save) && !dailyResult(save, today, tier))
+      return { row: `daily-${tier}`, label: t.nextOfToday(t.dailyName(tier)), levelId: level.id, mode: { kind: 'daily', date: today, tier } };
+  }
+  if (isPast(LEVELS, GOLF_AFTER, save) && golfResult(save, today).tries === 0)
+    return { row: 'golf', label: t.nextOfToday(t.golf), levelId: golfForDate(today).id, mode: { kind: 'golf', date: today } };
+  return null;
 }
 
 function chapterName(levelId: string | undefined): string {
@@ -89,7 +119,8 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'onPlay'> {
 /** Across the top of the home screen: where to go next, and how far the player is. */
 export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
-  // With every level done, the first one that can still give a star.
+  // With every level done: the real tasks, then the first level that can still give a star.
+  const task = allDone ? tasksToDo(save)[0] : undefined;
   const next = allDone ? LEVELS.find((l) => bestStars(l, save) < 3) : LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
   const done = LEVELS.filter((l) => save.best[l.id]).length;
@@ -98,8 +129,8 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
   const warm = comeback ? warmUp : undefined;
   const label = !started ? t.start : allDone ? t.moreStars : t.continue;
   const wayOn = (
-    <button type="button" className={warm ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm}>
-      {next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : <>∞ {strings.endless.title}</>}
+    <button type="button" className={warm ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm}>
+      {task ? <>{t.realTask} {loc(task.title)}</> : next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : <>∞ {strings.endless.title}</>}
     </button>
   );
   return (
@@ -188,14 +219,11 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
     return { tier, level, open: extraOpen(level, save) };
   });
   const anyDaily = tiers.some((d) => d.open);
-  // One suggestion among today's rows: practice what you miss first, then today's daily, then the daily shortest.
-  const suggest =
-    queue.length > 0
-      ? `review-${queue[0]!.command}`
-      : (tiers.find((d) => d.open && !dailyResult(save, today, d.tier)) && `daily-${tiers.find((d) => d.open && !dailyResult(save, today, d.tier))!.tier}`) ||
-        (isPast(LEVELS, GOLF_AFTER, save) && golfResult(save, today).tries === 0 ? 'golf' : null);
+  const suggest = nextOfToday(save, today, queue)?.row;
+  const setOpen = isPast(LEVELS, DAILY_SET_AFTER, save);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
+    ...(setOpen ? [] : [{ after: DAILY_SET_AFTER, name: t.dailySetName }]),
     ...(isPast(LEVELS, GOLF_AFTER, save) ? [] : [{ after: GOLF_AFTER, name: t.golf }]),
   ];
   return (
@@ -234,7 +262,7 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
             );
           })}
           <GolfRow save={save} today={today} onPlay={onPlay} suggested={suggest === 'golf'} />
-          {dailySet && (
+          {dailySet && setOpen && (
             <li>
               <button type="button" className="row-btn" onClick={dailySet.onPlay} data-testid="daily-set">
                 <span>{t.dailySet}</span>
@@ -337,13 +365,16 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
 
 /** Real tasks, shown after the chapters. */
 export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
+  // With every level done, the tasks are what is left to play.
+  const levelsDone = LEVELS.every((l) => save.best[l.id]);
+  const toDo = tasksToDo(save).length;
   return (
-    <details className="chapter" data-testid="tasks">
+    <details className="chapter" open={levelsDone && toDo > 0} data-testid="tasks">
       <summary className="chapter-head">
         <h2 id="tasks-h" className="chapter-title">
           {t.tasks}
         </h2>
-        <span className="chapter-meta">{t.tasksMeta(TASKS.filter((l) => save.best[l.id]).length, TASKS.length)}</span>
+        <span className="chapter-meta">{t.tasksMeta(TASKS.filter((l) => save.best[l.id]).length, TASKS.length, toDo)}</span>
       </summary>
       <ol className="rows level-list">
         {TASKS.map((level) => {

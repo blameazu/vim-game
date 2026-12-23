@@ -7,7 +7,8 @@ import { simulate } from './motions';
 import { naiveKeys } from './naive';
 import { START, LADDER } from './endless';
 import { learnedCommands } from './progress';
-import { ENDLESS_READY, chapterJustDone, inviteToEndless, isNewcomer, raceFrames, stepByStep } from './newcomer';
+import { DAILY_MOVES } from './endlessDaily';
+import { DAILY_SET_AFTER, ENDLESS_READY, chapterJustDone, inviteToEndless, isNewcomer, raceFrames, stepByStep } from './newcomer';
 
 const saveUpTo = (n: number): SaveData => ({
   ...emptySave(),
@@ -34,7 +35,7 @@ describe('chapterJustDone', () => {
   it('names what a chapter taught and what comes next, only the first time', () => {
     const last = index('survive-challenge');
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))).toEqual({
-      levels: { done: last + 1, total: LEVELS.length },
+      levels: { done: last + 1, total: LEVELS.length, half: false },
       tasks: [],
       chapter: 0,
       commands: ['i', '<Esc>', 'x', 'u', ':wq'],
@@ -50,9 +51,24 @@ describe('chapterJustDone', () => {
     const announced = LEVELS.flatMap((l, i) => chapterJustDone(LEVELS, l, saveUpTo(i), TASKS)?.tasks ?? []);
     expect(announced.map((l) => l.id).sort()).toEqual(TASKS.map((l) => l.id).sort());
   });
+  it('says you are past the middle once', () => {
+    const half = LEVELS.flatMap((l, i) => (chapterJustDone(LEVELS, l, saveUpTo(i))?.levels.half ? [i + 1] : []));
+    expect(half).toHaveLength(1);
+    expect(half[0]! * 2).toBeGreaterThanOrEqual(LEVELS.length);
+  });
   it('has no next chapter at the end', () => {
     const last = LEVELS.length - 1;
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))?.next).toBeUndefined();
+  });
+});
+
+describe('the daily set', () => {
+  it('opens once every move it uses has been taught, and not later', () => {
+    const missing = (i: number) => DAILY_MOVES.filter((m) => !learnedCommands(LEVELS, i).has(m));
+    const taught = LEVELS.findIndex((_, i) => missing(i).length === 0);
+    expect(missing(index(DAILY_SET_AFTER))).toEqual([]);
+    // At the end of the chapter that teaches the last one, like the other daily rows.
+    expect(LEVELS[taught]!.chapter).toBe(LEVELS[index(DAILY_SET_AFTER)]!.chapter);
   });
 });
 

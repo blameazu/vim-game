@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { WINDOW_LEVELS } from '../src/levels/windows';
 import { windowKeys } from '../src/core/windows';
 import { WINDOWS_KEY } from '../src/core/windowsSave';
-import { ENDLESS_READY } from '../src/core/newcomer';
+import { WINDOWS_AFTER } from '../src/core/newcomer';
 import { LEVELS } from '../src/levels';
 import { expect, pressKeys, test, unlockLevels } from './fixtures';
 
@@ -104,8 +104,8 @@ test('a refused full screen starts nothing', async ({ page }) => {
   await expect(page.getByTestId('windows-play')).toHaveCount(0);
 });
 
-test('the entry is optional: it waits for the basic moves and blocks nothing', async ({ page }) => {
-  await unlockLevels(page, LEVELS.findIndex((l) => l.id === ENDLESS_READY) + 1);
+test('the entry is optional: it waits for the first edits and blocks nothing', async ({ page }) => {
+  await unlockLevels(page, LEVELS.findIndex((l) => l.id === WINDOWS_AFTER) + 1);
   await page.goto('/');
   await page.getByTestId('windows-open').click();
   await expect(page).toHaveURL(/\/windows$/);

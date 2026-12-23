@@ -17,11 +17,13 @@ export interface LevelSelectProps {
   /** The side column: today (daily puzzles, review, quests) and practice. */
   side?: ReactNode;
   sideLabel?: string;
-  /** After the chapters: real tasks. */
+  /** Right after the chapters: the way to the list of all of them, given those not shown here yet. */
+  chaptersLink?: (later: readonly number[]) => ReactNode;
+  /** After that: real tasks. */
   bottom?: ReactNode;
 }
 
-export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, bottom }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
   const allDone = levels.every((l) => save.best[l.id]);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
@@ -106,12 +108,12 @@ export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, botto
     if (levels.every((l, i) => l.chapter !== ch || i < start || save.best[l.id])) doneLead.push(ch);
     else break;
   }
-  const grouped = doneLead.length >= 2 && doneLead.length < chapters.length ? doneLead : [];
+  const grouped = doneLead.length >= 2 ? doneLead : [];
   const groupLevels = levels.filter((l) => grouped.includes(l.chapter));
   const groupDone = groupLevels.filter((l) => save.best[l.id]).length;
   const groupStars = groupLevels.reduce((n, l) => n + bestStars(l, save), 0);
 
-  // Chapters past the next one fold too, while nothing in them can be played.
+  // Chapters past the next one are left to the page with all of them, while nothing in them can be played.
   const later: number[] = [];
   for (const ch of [...chapters].reverse()) {
     if (levels.some((l, i) => l.chapter === ch && isUnlocked(levels, i, save))) break;
@@ -135,20 +137,7 @@ export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, botto
         </details>
       )}
       {chapters.filter((ch) => !grouped.includes(ch) && !folded.includes(ch)).map(renderChapter)}
-      {folded.length > 0 && (
-        <details className="done-group" data-testid="later-chapters">
-          <summary className="chapter-head">
-            <h2 className="chapter-title">{t.laterChapters(folded.length)}</h2>
-            <span className="chapter-meta later-emblems" aria-hidden="true">
-              {/* The first ones, on one line: a taste of what is ahead. */}
-              {folded.slice(0, 12).map((ch) => (
-                <Emblem key={ch} chapter={ch} />
-              ))}
-            </span>
-          </summary>
-          {folded.map(renderChapter)}
-        </details>
-      )}
+      {chaptersLink?.(folded)}
 
       {bottom}
 

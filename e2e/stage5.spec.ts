@@ -142,6 +142,12 @@ function allLevelsDone(extra: Record<string, unknown> = {}) {
   return { version: 4, records: [], best, personalBest: {}, review: {}, growth: extra };
 }
 
+/** The three sets are folded until a round was played today. */
+async function openKata(page: Page, set: string) {
+  await page.getByTestId('kata-fold').locator('summary').click();
+  await page.getByTestId(`kata-${set}`).click();
+}
+
 // Kata: the stored proven shortest paths typed live in the real editor, a few seeds per set.
 for (const [set, seeds] of [['lines', [1, 2, 3]], ['finds', [1, 2]], ['jumps', [1, 2]]] as const) {
   for (const seed of seeds) {
@@ -151,7 +157,7 @@ for (const [set, seeds] of [['lines', [1, 2, 3]], ['finds', [1, 2]], ['jumps', [
       await seed_(page, allLevelsDone());
       await pickSeed(page, set, seed);
       await page.goto('/');
-      await page.getByTestId(`kata-${set}`).click();
+      await openKata(page, set);
       await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
       await expect(page.locator('.cm-content')).toBeFocused();
       const keys = level.recommended.keys;
@@ -185,7 +191,7 @@ for (const set of ['lines', 'finds', 'jumps'] as const) {
       await seed_(page, allLevelsDone());
       await pickSeed(page, set, seeds[0]!);
       await page.goto('/');
-      await page.getByTestId(`kata-${set}`).click();
+      await openKata(page, set);
       for (let i = 0; i < seeds.length; i++) {
         const { level } = makeKata(set, seeds[i]!);
         await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
@@ -238,7 +244,7 @@ test('a kata round in progress survives the app re-rendering (the 30-second cloc
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.goto('/');
-  await page.getByTestId('kata-lines').click();
+  await openKata(page, 'lines');
   await expect(page.locator('.cm-content')).toBeFocused();
   const keys = makeKata('lines', 1).level.recommended.keys;
   await pressKeys(page, keys.slice(0, 2));
@@ -257,6 +263,8 @@ test('kata sets open with their chapters', async ({ page }) => {
   for (const l of LEVELS.slice(0, LEVELS.findIndex((l) => l.id === 'move-mix') + 1)) best[l.id] = { levelVersion: l.version, stars: 1, keys: 99 };
   await seed_(page, { version: 4, records: [], best, personalBest: {}, review: {}, growth: {} });
   await page.goto('/');
+  await expect(page.getByTestId('kata-lines')).toBeHidden();
+  await page.getByTestId('kata-fold').locator('summary').click();
   await expect(page.getByTestId('kata-lines')).toBeEnabled();
   await expect(page.getByTestId('kata-finds')).toHaveCount(0);
   await expect(page.getByTestId('kata-jumps')).toHaveCount(0);

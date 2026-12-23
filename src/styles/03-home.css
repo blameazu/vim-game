@@ -334,10 +334,14 @@ summary.chapter-head:focus-visible .panel-title {
 }
 .later-emblems {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 2px;
+  margin-left: auto;
   opacity: 0.6;
+}
+@media (max-width: 760px) {
+  .later-emblems {
+    display: none;
+  }
 }
 /* Result: a chapter just finished. */
 .milestone {
@@ -367,8 +371,12 @@ summary.chapter-head:focus-visible .panel-title {
 }
 
 .page-row {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
   padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
   color: var(--text);
   text-decoration: none;
 }

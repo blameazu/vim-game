@@ -2,7 +2,7 @@ import type { SaveData } from '../core/storage';
 import type { PlayMode } from '../core/types';
 import { XP } from '../core/growth';
 import { isPast } from '../core/progress';
-import { ENDLESS_READY, isNewcomer } from '../core/newcomer';
+import { ENDLESS_READY, WINDOWS_AFTER, isNewcomer } from '../core/newcomer';
 import { LEVELS } from '../levels';
 import { KATA_SETS, newKataSeed } from '../levels/kata';
 import { strings } from '../i18n';
@@ -33,13 +33,14 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
       </div>
       <div className="side-part" data-testid="kata">
         {openSets.length > 0 && (
-          <>
-            <h3 className="side-sub" title={t.help}>
+          // Folded: endless practice trains the same moves, so the three sets do not need three rows.
+          <details className="side-fold" open={todayRounds > 0} data-testid="kata-fold">
+            <summary className="side-sub" title={t.help}>
               {t.heading}
               <span className="side-note" data-testid="kata-today">
                 {t.today(todayRounds, XP.kataPerDay)}
               </span>
-            </h3>
+            </summary>
             <ul className="rows">
               {openSets.map((set) => {
                 return (
@@ -57,7 +58,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
                 );
               })}
             </ul>
-          </>
+          </details>
         )}
         <NextUnlock locked={locked} testid="kata-next" />
       </div>
@@ -67,8 +68,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
           <span className="row-sub">{strings.sandbox.help}</span>
         </button>
       </div>
-      {/* Uses h j k l and w, so it waits for the same level as the full endless practice. */}
-      {isPast(LEVELS, ENDLESS_READY, save) && (
+      {isPast(LEVELS, WINDOWS_AFTER, save) && (
         <div className="side-part">
           <button type="button" className="row-btn" onClick={onWindows} data-testid="windows-open">
             <span>{strings.windows.title}</span>

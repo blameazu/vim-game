@@ -30,12 +30,14 @@ test('reduced motion: the race stands at its end', async ({ page }) => {
   await expect(page.getByTestId('race-again')).toHaveCount(0);
 });
 
-test('only the next chapter shows; the ones after it fold until they come near', async ({ page }) => {
+test('only the next chapter shows; the ones after it are one row that leads to all chapters', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('chapter-1')).toBeVisible();
-  await expect(page.getByTestId('chapter-2')).toBeHidden();
-  await page.getByTestId('later-chapters').locator('summary').first().click();
-  await expect(page.getByTestId('chapter-2')).toBeVisible();
+  await expect(page.getByTestId('chapter-2')).toHaveCount(0);
+  const row = page.getByTestId('chapters-link');
+  await expect(row).toContainText('more chapters');
+  await row.click();
+  await expect(page.getByTestId('route-2')).toBeVisible();
 });
 
 test('the way to the next level is on the first screen of the result', async ({ page }) => {

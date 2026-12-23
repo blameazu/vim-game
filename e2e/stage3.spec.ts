@@ -99,8 +99,8 @@ test('past daily puzzles can be replayed; replays are marked and do not add to d
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, today.recommended.keys);
   await expect(page.getByTestId('share-text')).not.toContainText('replay');
-  await page.getByTestId('next').click();
-  await expect(page.getByTestId('daily-counts')).toHaveText('1/7 days this week');
+  await page.goto('/');
+  await expect(page.getByTestId('daily-counts')).toHaveText('Daily puzzles: 1/7 days this week');
 });
 
 // Every real task, opened from the task list, typed live.
@@ -305,12 +305,14 @@ test('a finished real task leads to the next one; Enter on home continues the ma
   await expect(page.getByTestId('game')).toHaveAttribute('data-level', TASKS[1]!.id);
   await expect(page.getByTestId('game')).toContainText('Task');
 
-  // The last task goes home instead.
+  // From the last task, back to the ones still to do.
   await page.getByRole('button', { name: /Levels/ }).click();
   await clickLevel(page, `level-${TASKS.at(-1)!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, TASKS.at(-1)!.recommended.keys);
-  await expect(page.getByTestId('next')).toHaveText('Back to home (Enter)');
+  await expect(page.getByTestId('next')).toHaveText('Next task (Enter)');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('game')).toHaveAttribute('data-level', TASKS[1]!.id);
 });
 
 test('the Continue button has focus on the home screen, so Enter starts the next level', async ({ page }) => {

@@ -22,7 +22,7 @@ test('a new player sees only what they can play: no practice panel, no locked ro
   await pressKeys(page, LEVELS[0]!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await page.getByRole('button', { name: /Levels/ }).click();
-  await expect(page.getByTestId('today-next')).toHaveText('Finish "Words and lines" to open: beginner daily puzzle');
+  await expect(page.getByTestId('today-next')).toHaveText('Finish "Words and lines" to open: beginner daily puzzle, daily set');
 });
 
 test('free practice: learned commands only, no goal, no hints, nothing saved', async ({ page }) => {

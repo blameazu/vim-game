@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
+import { parseKeys } from '../src/core/keys';
 import { MemoryStore } from '../server/src/store';
 import { account, serve } from './server';
 
@@ -187,6 +188,81 @@ test('a new account for the same person can bring the progress along', async ({ 
   await account(page, 'up', 'ada2', 'correct horse');
   await page.getByTestId('mixed-bring').click();
   await expect(page.getByTestId('sync-status')).toContainText('1 finished level is in your account');
+});
+
+/** Finish endless rounds by their shortest paths. */
+async function practice(page: Page, rounds: number) {
+  const main = page.getByTestId('endless');
+  for (let i = 0; i < rounds; i++) {
+    const id = await main.getAttribute('data-round');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, '')));
+    await expect(main).not.toHaveAttribute('data-round', id!);
+  }
+}
+
+test('endless practice adds up over two devices', async ({ page, browser }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await unlockLevels(page, 3);
+  await page.goto('/endless');
+  await practice(page, 3);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+
+  // The second device already has rounds of its own.
+  const context = await browser.newContext({ locale: 'en-US' });
+  const phone = await context.newPage();
+  await serve(phone, store);
+  await phone.goto('/endless');
+  await practice(phone, 2);
+  await expect(phone.getByTestId('endless-today')).toContainText('2/25');
+  await phone.goto(SETTINGS);
+  await account(phone, 'in', 'ada', 'correct horse');
+  await expect(phone.getByTestId('sync-status')).toHaveText(/synced/);
+  await phone.goto('/');
+  await expect(phone.getByTestId('endless-entry-sub')).toContainText('5/25');
+  // Leaving the practice sends it.
+  await phone.getByTestId('endless-open').click();
+  await practice(phone, 1);
+  await expect(phone.getByTestId('endless-today')).toContainText('6/25');
+  await phone.goBack();
+  await expect(phone.getByTestId('endless-entry-sub')).toContainText('6/25');
+  await expect.poll(async () => Object.values(JSON.parse((await store.getSave(1))!.data).endless.devices as Record<string, { data: { totalRounds: number } }>).map((d) => d.data.totalRounds).sort()).toEqual([3, 3]);
+
+  await page.goto('/');
+  await expect(page.getByTestId('endless-entry-sub')).toContainText('6/25');
+  await context.close();
+});
+
+test('two players on one computer keep their own endless practice', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  await page.goto('/endless');
+  await practice(page, 2);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.getByTestId('sign-out').click();
+  await account(page, 'up', 'bob', 'battery staple');
+  await page.getByTestId('recovery-done').click();
+  // Practice alone is progress too.
+  await expect(page.getByTestId('mixed')).toContainText('2 endless practice rounds here came from ada. Are ada and bob both you?');
+  await page.getByTestId('mixed-apart').click();
+  await expect(page.getByTestId('signed-in')).toContainText('bob');
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless-today')).toContainText('0/25');
+  await practice(page, 1);
+  await page.goto(SETTINGS);
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.getByTestId('sign-out').click();
+  await account(page, 'in', 'ada', 'correct horse');
+  await page.getByTestId('mixed-apart').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless-today')).toContainText('2/25');
 });
 
 /** 40 other players: the first ones far ahead, and the shortest path of level 1 found by all of them. */

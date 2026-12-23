@@ -8,6 +8,11 @@ import { PLAYS_PER_UPLOAD, bestPlays, doneChanged, finishedLevels, forgetSent, g
 import { addDays, utcDate } from '../core/daily';
 import { SWAP_KEY, forgetParked, hasProgress, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, type LastAccount } from '../core/whoPlayed';
 import { emptySave } from '../core/storage';
+import { loadEndless } from '../core/endlessSync';
+
+/** Only players with an account need it, so the home screen does not wait for it. */
+const loadMerge = () => import('../core/endlessMerge');
+type Merge = Awaited<ReturnType<typeof loadMerge>>;
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
@@ -28,7 +33,7 @@ export interface Cloud {
   /** The account last used in this browser, and whether the server ended its session. */
   last: LastAccount | null;
   /** Signed in as `username`, but the progress in this browser is another player's: `choose` says what to do with it. */
-  mixed: { username: string; owner: string; done: number } | null;
+  mixed: { username: string; owner: string; done: number; rounds: number } | null;
   /** Bring the progress in this browser along (true), or put it aside for its owner (false). False when there is no room for that. */
   choose(bring: boolean): boolean;
   signIn(username: string, password: string): Promise<void>;
@@ -68,6 +73,10 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   // The caller passes a new function each render; keep the latest without restarting the sync effect.
   const applyRef = useRef(apply);
   applyRef.current = apply;
+  const merge = useRef<Merge | null>(null);
+  const ready = useCallback(async () => {
+    merge.current ??= await loadMerge().catch(() => null);
+  }, []);
   const running = useRef(false);
   const again = useRef(false);
   /** When the last sync finished (ms), and whether it failed. */
@@ -133,6 +142,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     running.current = true;
     setStatus('syncing');
     let token: string | undefined;
+    let takenBack = false;
     try {
       // A few rounds at most: each one only adds what changed meanwhile.
       for (let round = 0; round < 3 && (round === 0 || again.current); round++) {
@@ -142,11 +152,19 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         token = a.token;
         // Progress reset while signed out, or in another account, must not empty this one.
         const mine = () => withoutReset(saveRef.current, a.username);
-        const merged = await api.sync(a.token, mine());
+        // Without it (a new version came out while this tab was open) the levels still sync.
+        await ready();
+        // Practice this player left here while someone else was signed in.
+        takenBack = merge.current?.unparkEndless(store, a.username) ?? false;
+        const endless = merge.current?.endlessSync(store);
+        const merged = await api.sync(a.token, mine(), endless);
         if (accountRef.current?.token !== a.token) {
           again.current = true;
           continue;
         }
+        // Another player's practice may be in this browser by now.
+        if (swapped.current) break;
+        endless?.done();
         // The player may have finished a level while the request ran: keep that too.
         const next = mergeSaves(mine(), merged);
         if (!sameSave(next, saveRef.current)) applyRef.current(next);
@@ -158,6 +176,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         // Safe in the account now.
         saveOwner(store, a.username);
         forgetParked(store, a.username);
+        if (takenBack) merge.current?.forgetParkedEndless(store, a.username);
         if (doneBefore.current !== null) {
           const added = finishedLevels(saveRef.current, LEVELS).length - doneBefore.current;
           doneBefore.current = null;
@@ -200,7 +219,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       // Another account signed in while this ran, and its own sync had to wait.
       if (accountRef.current && accountRef.current.token !== token) window.setTimeout(() => void syncRef.current());
     }
-  }, [api, saveRef, lost, store]);
+  }, [api, saveRef, lost, store, ready]);
   const syncRef = useRef(sync);
   syncRef.current = sync;
 
@@ -262,7 +281,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   /** Start at once, or ask first when the progress in this browser came from another account. */
   const enter = (a: Account) => {
     const owner = loadOwner(store);
-    if (owner && owner !== a.username && hasProgress(saveRef.current)) setWaiting({ account: a, owner });
+    if (owner && owner !== a.username && (hasProgress(saveRef.current) || loadEndless(store).all.totalRounds > 0)) setWaiting({ account: a, owner });
     else started(a);
   };
 
@@ -273,11 +292,12 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     status,
     notice,
     last: lastAccount,
-    mixed: waiting && { username: waiting.account.username, owner: waiting.owner, done: finishedLevels(saveRef.current, LEVELS).length },
+    mixed: waiting && { username: waiting.account.username, owner: waiting.owner, done: finishedLevels(saveRef.current, LEVELS).length, rounds: loadEndless(store).all.totalRounds },
     choose(bring) {
       if (!waiting) return true;
       if (!bring) {
-        if (!park(store, waiting.owner, saveRef.current)) return false;
+        if (!merge.current?.parkEndless(store, waiting.owner) || !park(store, waiting.owner, saveRef.current)) return false;
+        merge.current.clearEndless(store);
         try {
           store?.setItem(SWAP_KEY, String(Date.now()));
         } catch {
@@ -289,17 +309,17 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       return true;
     },
     async signIn(username, password) {
-      const r = await api.login(username, password);
+      const [r] = await Promise.all([api.login(username, password), ready()]);
       enter({ username: r.username, token: r.token });
     },
     async signUp(username, password) {
-      const r = await api.signup(username, password);
+      const [r] = await Promise.all([api.signup(username, password), ready()]);
       forgetSent(store, r.username);
       enter({ username: r.username, token: r.token });
       return r.recovery;
     },
     async recover(username, code, newPassword) {
-      const r = await api.recover(username, code, newPassword);
+      const [r] = await Promise.all([api.recover(username, code, newPassword), ready()]);
       enter({ username: r.username, token: r.token });
       return r.recovery;
     },

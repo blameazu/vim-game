@@ -2,6 +2,7 @@ import type { StatEvent } from './anonStats';
 import { migrate, type KeyValueStore, type SaveData } from './storage';
 import { mergeSaves } from './merge';
 import type { ScorePlay } from './scores';
+import type { EndlessSync } from './endlessMerge';
 
 /**
  * Client for the account and cloud-save server (stage 7). The game works the
@@ -127,16 +128,23 @@ export class Api {
   /**
    * Merge this device's save with the cloud copy and upload the result.
    * Another device writing in between makes the upload fail with a conflict:
-   * then download, merge and try again.
+   * then download, merge and try again. Endless practice (stage 71) travels next to the save.
    */
-  async sync(token: string, local: SaveData): Promise<SaveData> {
+  async sync(token: string, local: SaveData, endless?: EndlessSync): Promise<SaveData> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const got = await this.request('GET', '/save', { token });
       const remote = got.save ? migrate(got.save) : null;
       const merged = remote ? mergeSaves(local, remote) : local;
-      if (remote && sameSave(merged, remote)) return merged;
+      const before: unknown = got.save?.endless;
+      const practice = endless ? endless.upload(before, merged.reset?.at) : before;
+      if (remote && sameSave(merged, remote) && canonical(practice) === canonical(before)) return merged;
+      const put = (extra: unknown) => this.request('PUT', '/save', { token, body: extra ? { ...merged, endless: extra } : merged, ifMatch: Number(got.version) || 0 });
       try {
-        await this.request('PUT', '/save', { token, body: merged, ifMatch: Number(got.version) || 0 });
+        await put(practice).catch((e: unknown) => {
+          // No room for more practice in the account: the levels still go in, and the practice stays on this device.
+          if (!(e instanceof ApiError) || e.code !== 'tooLarge' || practice === before) throw e;
+          return put(before);
+        });
         return merged;
       } catch (e) {
         if (!(e instanceof ApiError && e.code === 'conflict')) throw e;

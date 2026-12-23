@@ -113,7 +113,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
           <p>
             <strong>{t.mixedTitle(cloud.mixed.owner)}</strong>
           </p>
-          <p>{t.mixed(cloud.mixed.done, cloud.mixed.owner, cloud.mixed.username)}</p>
+          <p>{t.mixed(cloud.mixed.done, cloud.mixed.rounds, cloud.mixed.owner, cloud.mixed.username)}</p>
           <div className="actions">
             <button type="button" className="btn" onClick={() => setError(cloud.choose(false) ? null : 'mixedFull')} data-testid="mixed-apart">
               {t.mixedApart}

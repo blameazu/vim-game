@@ -139,6 +139,23 @@ describe('accounts', () => {
 });
 
 describe('saves', () => {
+  it('keeps the endless practice when a game from before stage 71 saves without it', async () => {
+    const { call, signup } = setup();
+    const { token } = await signup();
+    const endless = { v: 1, devices: { a: { rev: 1, data: { v: 1 } } } };
+    await call('PUT', '/save', { token, ifMatch: 0, body: { version: 4, endless } });
+    expect((await call('PUT', '/save', { token, ifMatch: 1, body: { version: 5 } })).status).toBe(200);
+    expect((await call('GET', '/save', { token })).body.save).toEqual({ version: 5, endless });
+    // A newer game decides for itself, also about leaving devices out.
+    await call('PUT', '/save', { token, ifMatch: 2, body: { version: 5, endless: { v: 1, devices: {} } } });
+    expect((await call('GET', '/save', { token })).body.save.endless.devices).toEqual({});
+    // No room for both: refused, and nothing is lost.
+    const big = { v: 1, devices: { a: { rev: 2, data: 'x'.repeat(1_000_000) } } };
+    await call('PUT', '/save', { token, ifMatch: 3, body: { version: 5, endless: big } });
+    expect((await call('PUT', '/save', { token, ifMatch: 4, body: { version: 5, records: 'x'.repeat(1_000_000) } })).status).toBe(413);
+    expect((await call('GET', '/save', { token })).body).toEqual({ version: 4, save: { version: 5, endless: big } });
+  });
+
   it('stores a save with a version and refuses stale writes', async () => {
     const { call, signup } = setup();
     const { token } = await signup();

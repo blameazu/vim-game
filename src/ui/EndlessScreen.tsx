@@ -28,7 +28,6 @@ import {
   openEdits,
   makeRound,
   openCommands,
-  parseEndless,
   pickFocus,
   LENGTH_BANDS,
   SET_ROUNDS,
@@ -52,6 +51,8 @@ import {
   type Track,
   type SessionStats,
 } from '../core/endless';
+import { SYNC_KEY, loadEndless } from '../core/endlessSync';
+import { ownAfter } from '../core/endlessMerge';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
@@ -144,27 +145,24 @@ interface Practice {
 
 const label = (c: string) => (c === 'count' ? '1-9' : c);
 
-function load(store: KeyValueStore | null): EndlessData {
-  try {
-    return parseEndless(store?.getItem(STORAGE_KEY) ?? null);
-  } catch {
-    return parseEndless(null);
-  }
-}
-
 export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd }: EndlessScreenProps) {
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
-  const [data, setDataState] = useState<EndlessData>(() => load(store));
+  // `all` is this device's practice (`own`) and the player's other devices' together: what is shown and played on.
+  const [atStart] = useState(() => loadEndless(store));
+  const practice = useRef(atStart);
+  const [data, setDataState] = useState<EndlessData>(atStart.all);
   const dataRef = useRef(data);
   const [storeOk, setStoreOk] = useState(store !== null);
   /** The browser had no room for the last round: what is stored is older than what this tab has. */
   const unsaved = useRef(false);
   const setData = useCallback(
     (next: EndlessData) => {
+      const { own, all } = practice.current;
+      practice.current = { own: ownAfter(own, all, next), all: next };
       dataRef.current = next;
       setDataState(next);
       try {
-        store?.setItem(STORAGE_KEY, JSON.stringify(next));
+        store?.setItem(STORAGE_KEY, JSON.stringify(practice.current.own));
         unsaved.current = false;
         setStoreOk(store !== null);
       } catch {
@@ -179,8 +177,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const latest = useCallback((): EndlessData => {
     if (unsaved.current) return dataRef.current;
     try {
-      const raw = store?.getItem(STORAGE_KEY);
-      if (raw) dataRef.current = parseEndless(raw);
+      if (store?.getItem(STORAGE_KEY)) {
+        practice.current = loadEndless(store);
+        dataRef.current = practice.current.all;
+      }
     } catch {
       // Keep what this tab has.
     }
@@ -190,8 +190,9 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   // Another tab saved rounds: go on from there. Every change here is saved at once, so nothing is lost.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) return;
-      dataRef.current = load(store);
+      if (e.key !== STORAGE_KEY && e.key !== SYNC_KEY) return;
+      practice.current = loadEndless(store);
+      dataRef.current = practice.current.all;
       setDataState(dataRef.current);
     };
     window.addEventListener('storage', onStorage);

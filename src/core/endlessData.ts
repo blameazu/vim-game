@@ -129,6 +129,8 @@ export interface EndlessData {
 
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
+/** Daily sets whose result is kept. */
+export const DAILY_SETS = 60;
 
 export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {} });
 
@@ -160,7 +162,7 @@ const dates = (x: unknown): Record<string, string> => (isObject(x) ? Object.from
 function parseDailySets(x: unknown): EndlessData['dailySets'] {
   const out: EndlessData['dailySets'] = {};
   if (!isObject(x)) return out;
-  for (const date of Object.keys(x).filter((k) => DATE.test(k)).sort().slice(-60)) {
+  for (const date of Object.keys(x).filter((k) => DATE.test(k)).sort().slice(-DAILY_SETS)) {
     const r = x[date];
     if (isObject(r) && num(r.kpm) > 0 && num(r.ms) > 0) out[date] = { kpm: num(r.kpm), ms: num(r.ms), perfect: num(r.perfect) };
   }
@@ -169,9 +171,17 @@ function parseDailySets(x: unknown): EndlessData['dailySets'] {
 
 /** Read stored data; anything unreadable starts fresh (the main save is not touched). */
 export function parseEndless(text: string | null): EndlessData {
-  if (!text) return emptyEndless();
   try {
-    const raw = JSON.parse(text) as Partial<EndlessData>;
+    return readEndless(JSON.parse(text ?? 'null'));
+  } catch {
+    return emptyEndless();
+  }
+}
+
+/** The same for data that is no longer text: another device's part of the cloud save (stage 71). */
+export function readEndless(data: unknown): EndlessData {
+  try {
+    const raw = data as Partial<EndlessData> | null;
     if (!raw || raw.v !== 1) return emptyEndless();
     const skills: Record<string, Sample[]> = {};
     for (const [k, list] of Object.entries(raw.skills ?? {}))

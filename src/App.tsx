@@ -3,7 +3,8 @@ import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, canWrite, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
-import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, drillOf, emptyEndless, parseEndless } from './core/endlessData';
+import { DAILY_GOAL, dayStreak, drillOf } from './core/endlessData';
+import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
@@ -84,22 +85,12 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
 
 /** Today's endless rounds and the days in a row, for the practice panel (never stops the home screen). */
 function endlessToday(store: KeyValueStore | null, today: string) {
-  try {
-    const d = parseEndless(store?.getItem(ENDLESS_KEY) ?? null);
-    return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null };
-  } catch {
-    return undefined;
-  }
+  const d = loadEndless(store).all;
+  return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null };
 }
 
 /** Endless rounds ever finished: once tried, the result screen stops pointing there. */
-function endlessRounds(store: KeyValueStore | null): number {
-  try {
-    return parseEndless(store?.getItem(ENDLESS_KEY) ?? null).totalRounds;
-  } catch {
-    return 0;
-  }
-}
+const endlessRounds = (store: KeyValueStore | null) => loadEndless(store).all.totalRounds;
 
 export function App() {
   const store = useMemo(() => browserStore(), []);
@@ -223,6 +214,11 @@ export function App() {
   const toEndless = () => go({ name: 'endless' }, 'push');
   const toWindows = () => go({ name: 'windows' }, 'push');
   const today = utcDate(new Date(now));
+  // Endless practice saves by itself: send it when the player leaves it.
+  const practicing = screen.name === 'endless';
+  const syncCloud = useRef(cloud.sync);
+  syncCloud.current = cloud.sync;
+  useEffect(() => (practicing ? () => syncCloud.current() : undefined), [practicing]);
   // A new week brings new quests, even while the game stays open.
   useEffect(() => {
     const next = grow(saveRef.current, today);
@@ -245,7 +241,7 @@ export function App() {
   const listsReviews = screen.name === 'select' || screen.name === 'result';
   const { back, queue } = useMemo(() => {
     if (!listsReviews) return { back: null, queue: [] };
-    const away = daysAway(save, today, endlessToday(store, today)?.dates);
+    const away = daysAway(save, today, endlessToday(store, today).dates);
     const back = away !== null && away >= COMEBACK_DAYS ? { daysAway: away, next: LEVELS[firstUnfinished(LEVELS, save)]! } : null;
     return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back) };
   }, [listsReviews, save, today, store]);
@@ -297,13 +293,14 @@ export function App() {
         onStats={answerStats}
         onReset={() => {
           // The time tells every other device and tab to drop what was played before it.
+          const at = new Date().toISOString();
           try {
-            store?.setItem(ENDLESS_KEY, JSON.stringify(emptyEndless()));
+            resetEndless(store, at);
             store?.setItem(WINDOWS_KEY, JSON.stringify(emptyWindows()));
           } catch {
             // Blocked storage holds nothing to delete.
           }
-          const saved = grow({ ...emptySave(), reset: { at: new Date().toISOString(), by: cloud.account?.username ?? '' } }, today);
+          const saved = grow({ ...emptySave(), reset: { at, by: cloud.account?.username ?? '' } }, today);
           commit(saved);
           cloud.sync();
         }}
@@ -349,7 +346,7 @@ export function App() {
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} /> :
           <>
-            <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today)?.dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
+            <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
             <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
           </>
         }

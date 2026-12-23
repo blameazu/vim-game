@@ -513,7 +513,17 @@ class Api {
       fail(400, 'badRequest');
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) fail(400, 'badRequest');
-    const version = await this.store.putSave(userId, text, Number(m![1]), this.now);
+    // A game from before stage 71 does not know endless practice and sends the save without it: keep what is stored.
+    // The same version as the upload, or the upload fails below anyway.
+    let data = text;
+    const save = parsed as Json;
+    if (!('endless' in save)) {
+      const cur = await this.store.getSave(userId);
+      const endless = cur && (JSON.parse(cur.data) as { endless?: unknown }).endless;
+      if (endless) data = JSON.stringify({ ...save, endless });
+      if (new TextEncoder().encode(data).length > LIMITS.saveBytes) fail(413, 'tooLarge');
+    }
+    const version = await this.store.putSave(userId, data, Number(m![1]), this.now);
     if (version === null) {
       const cur = await this.store.getSave(userId);
       return fail(409, 'conflict', { version: cur?.version ?? 0 });

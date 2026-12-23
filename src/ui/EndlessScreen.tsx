@@ -625,7 +625,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               </span>
               {streakDays > 0 ? t.days(streakDays) : ' '}
               {pace.rounds > 0 && (
-                <span className="endless-pace" data-testid="endless-pace">
+                <span className="endless-pace" data-testid="endless-pace" title={t.paceHelp}>
                   {pace.goal === null ? t.paceNoGoal(pace.kpm) : `${pace.beaten ? '✓ ' : ''}${t.pace(pace.kpm, pace.goal)}`}
                 </span>
               )}
@@ -728,7 +728,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           <span key={bump} className="hint-bump">
             ⓘ <CodeText text={hint} />
           </span>
-        ) : feedback ? (
+        ) : feedback && !ended ? (
           feedback.used <= feedback.bestLength ? (
             <span className="endless-perfect">{feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
           ) : (
@@ -755,7 +755,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           {track === 'edit' ? t.editSkillsHelp : t.skillsHelp} {t.pinHelp}
         </p>
         <ul className="endless-skills">
-          {ladder.map((c, i) => {
+          {ladder.slice(0, open.length + 1).map((c, i) => {
             const isOpen = i < open.length;
             const v = skillView(data, c);
             const pct = Math.round(v.mastery * 100);
@@ -772,12 +772,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
                   {!isOpen ? '🔒 ' : done ? '✓ ' : ''}
                   {state}
                   {pinned === c && ` · ${t.pinned}`}
-                  {isOpen && detail && <span className="skill-detail">{detail}</span>}
                 </span>
               </>
             );
             return (
-              <li key={c} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focusCmd ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
+              <li key={c} title={detail || undefined} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focusCmd ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
                 {isOpen ? (
                   <button
                     type="button"
@@ -802,42 +801,16 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
             );
           })}
         </ul>
+        {ladder.length > open.length + 1 && (
+          <p className="dim small" data-testid="endless-later">
+            🔒 <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
+          </p>
+        )}
       </section>
 
-      <Days data={data} today={today} track={track} />
-      <History data={data} />
+      <Progress data={data} today={today} track={track} streak={s.maxStreak} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}
     </main>
-  );
-}
-
-/** Recent sessions: a line of keys/min, with the numbers in text too. */
-function History({ data }: { data: EndlessData }) {
-  const list = data.sessions.slice(-20);
-  return (
-    <section className="panel" aria-labelledby="history-h" data-testid="endless-history">
-      <h2 id="history-h" className="panel-title">
-        {t.historyHeading}
-      </h2>
-      {list.length === 0 ? (
-        <p className="dim">{t.historyEmpty}</p>
-      ) : (
-        <>
-          <Spark values={list.map((x) => x.kpm)} />
-          <ol className="endless-history">
-            {list
-              .slice(-5)
-              .reverse()
-              .map((x, i) => (
-                <li key={i}>
-                  <span className="dim">{x.date}</span> {t.modes[x.mode]} · {t.sprintScore(x.kpm)} · {Math.round(x.accuracy * 100)}% · {t.rounds(x.rounds)}
-                </li>
-              ))}
-          </ol>
-          {data.bestSprint > 0 && <p className="dim small">{t.bestSprint(data.bestSprint)}</p>}
-        </>
-      )}
-    </section>
   );
 }
 
@@ -894,11 +867,21 @@ function DailyEndPanel({ end, onAgain, onBack, againRef }: { end: DailyEnd; onAg
   );
 }
 
-/** Keys per minute day by day (the last two weeks of this track), and this week against the last. */
-function Days({ data, today, track }: { data: EndlessData; today: string; track: Track }) {
+/**
+ * Progress in one place (stage 56): keys per minute day by day (the last two weeks of this track),
+ * this week against the last, the bests, and recent sessions folded away.
+ */
+function Progress({ data, today, track, streak }: { data: EndlessData; today: string; track: Track; streak: number }) {
   const days = recentDays(data, today, track, 14);
-  if (!days.some((d) => d.log)) return null;
   const trend = weekTrend(data, today, track);
+  const edit = track === 'edit';
+  const bests = [
+    (data.bestSet[edit ? 'e' : 'm'] ?? 0) > 0 && t.bestSetShort(data.bestSet[edit ? 'e' : 'm']!),
+    (edit ? data.bestEditSprint : data.bestSprint) > 0 && t.bestSprintShort(edit ? data.bestEditSprint : data.bestSprint),
+    Math.max(data.bestStreak, streak) > 0 && t.bestStreakShort(Math.max(data.bestStreak, streak)),
+  ].filter((x): x is string => !!x);
+  const sessions = data.sessions.filter((x) => (x.track ?? 'move') === track).slice(-5).reverse();
+  if (!days.some((d) => d.log) && sessions.length === 0) return null;
   const max = Math.max(1, ...days.map((d) => d.kpm));
   const w = 14 * 22;
   const h = 64;
@@ -907,7 +890,7 @@ function Days({ data, today, track }: { data: EndlessData; today: string; track:
       <h2 id="days-h" className="panel-title">
         {t.daysHeading}
       </h2>
-      <svg className="endless-days" viewBox={`-14 0 ${w + 28} ${h + 14}`} width={w + 28} height={h + 14} role="img" aria-label={days.filter((d) => d.log).map((d) => t.dayBar(d.date, d.kpm, d.log!.r)).join('; ')}>
+      {days.some((d) => d.log) && <svg className="endless-days" viewBox={`-14 0 ${w + 28} ${h + 14}`} width={w + 28} height={h + 14} role="img" aria-label={days.filter((d) => d.log).map((d) => t.dayBar(d.date, d.kpm, d.log!.r)).join('; ')}>
         {days.map((d, i) => {
           const bh = d.log ? Math.max(2, (d.kpm / max) * (h - 4)) : 0;
           return (
@@ -921,25 +904,28 @@ function Days({ data, today, track }: { data: EndlessData; today: string; track:
             </g>
           );
         })}
-      </svg>
+      </svg>}
       <p className="small" data-testid="endless-trend">
         {trend.now === null ? t.trendNeed : trend.before === null ? t.trendWeek(trend.now) : t.trend(trend.now, trend.before)}
       </p>
+      {bests.length > 0 && (
+        <p className="small dim" data-testid="endless-bests">
+          {t.bests} {bests.join(' · ')}
+        </p>
+      )}
+      {sessions.length > 0 && (
+        <details className="earlier" data-testid="endless-history">
+          <summary>{t.historyHeading}</summary>
+          <ol className="endless-history">
+            {sessions.map((x, i) => (
+              <li key={i}>
+                <span className="dim">{x.date}</span> {t.modes[x.mode]} · {t.sprintScore(x.kpm)} · {Math.round(x.accuracy * 100)}% · {t.rounds(x.rounds)}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </section>
-  );
-}
-
-function Spark({ values }: { values: number[] }) {
-  const w = 300;
-  const h = 48;
-  const max = Math.max(1, ...values);
-  const step = values.length > 1 ? w / (values.length - 1) : 0;
-  const pts = values.map((v, i) => `${(i * step).toFixed(1)},${(h - 4 - (v / max) * (h - 8)).toFixed(1)}`).join(' ');
-  return (
-    <svg className="spark" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={values.join(', ')}>
-      <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2" />
-      {values.length > 0 && <circle cx={(values.length - 1) * step} cy={h - 4 - (values.at(-1)! / max) * (h - 8)} r="3" fill="var(--accent)" />}
-    </svg>
   );
 }
 

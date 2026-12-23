@@ -19,8 +19,8 @@ export type Track = 'move' | 'edit';
 
 /** Recent rounds kept per command. */
 export const SAMPLES = 12;
-/** Rounds a day for the daily goal. */
-export const DAILY_GOAL = 30;
+/** Rounds a day for the daily goal: one set (stage 56; was 30, which did not match the 25-round set). */
+export const DAILY_GOAL = 25;
 
 export interface Sample {
   /** Shortest keys / used keys, at most 1. */

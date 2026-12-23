@@ -2,7 +2,7 @@ import type { Key, Pos } from './types';
 import { FINDS, MOTIONS, solveShortest } from './solver';
 import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
-import { EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+import { DAILY_GOAL, EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { hasBigCount } from './endlessEdit';
 
 export * from './endlessData';
@@ -444,7 +444,7 @@ export function summarize(s: SessionStats, mode: EndlessModeName, date: string, 
 }
 
 /** A set: this many rounds in endless mode, then a short summary (a natural place to stop, or to go again). */
-export const SET_ROUNDS = 25;
+export const SET_ROUNDS = DAILY_GOAL;
 
 /** What a set ends with. */
 export interface SetSummary {

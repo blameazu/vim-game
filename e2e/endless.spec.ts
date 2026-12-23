@@ -48,7 +48,8 @@ test('endless opens from home; shortest paths land in the real editor round afte
   await expect(page).toHaveURL(/\/endless$/);
   for (let i = 0; i < ROUNDS; i++) {
     await playRound(page);
-    await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    // When a set ends, its summary stands alone (stage 56).
+    if (!(await page.getByTestId('endless-set-end').isVisible())) await expect(page.getByTestId('endless-feedback')).toContainText('✓');
   }
   await expect(page.getByTestId('endless-streak')).toHaveText(String(ROUNDS));
   await expect(page.getByTestId('endless-acc')).toHaveText('100%');
@@ -60,6 +61,9 @@ test('a longer path shows the shortest one, and mastering the first moves opens 
   await unlockLevels(page, 1);
   await page.goto('/endless');
   await expect(page.getByTestId(`skill-${LADDER[6]}`)).toContainText('🔒');
+  // Only the open moves and the next one have a row; the rest wait on one line (stage 56).
+  await expect(page.getByTestId(`skill-${LADDER[7]}`)).toHaveCount(0);
+  await expect(page.getByTestId('endless-later')).toContainText(LADDER[7]!);
   // A blocked command does not count.
   await page.locator('.cm-content').focus();
   await page.keyboard.press('G');
@@ -125,7 +129,8 @@ test('edit rounds: the suggested path fixes the text in the real editor, round a
   await expect(page.getByTestId('endless-target')).toBeVisible();
   for (let i = 0; i < EDIT_ROUNDS; i++) {
     await playRound(page);
-    await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    // When a set ends, its summary stands alone (stage 56).
+    if (!(await page.getByTestId('endless-set-end').isVisible())) await expect(page.getByTestId('endless-feedback')).toContainText('✓');
   }
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
   expect(saved.totalRounds).toBe(EDIT_ROUNDS);
@@ -156,7 +161,7 @@ test('a pinned move is asked for every round; home shows today and the days in a
   await page.getByTestId('pin-w').click();
   await expect(page.getByTestId('pin-w')).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/');
-  await expect(page.getByTestId('endless-entry-sub')).toContainText('4/30');
+  await expect(page.getByTestId('endless-entry-sub')).toContainText('4/25');
 });
 
 test('half screens: <C-d> and <C-u> rounds on a long text with line numbers, typed with the real Ctrl keys', async ({ page }) => {

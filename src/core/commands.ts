@@ -77,6 +77,10 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
   return { status: 'invalid' };
 }
 
+/** After Ctrl-r in Insert mode the next key names what to paste. The whole command is called `<C-r>0`. */
+const PASTE = '<C-r>';
+const PASTE_REGISTER = /^[a-z0-9"]$/;
+
 const isRegister = (k: Key) => /^[a-z]$/.test(k);
 const isMark = (k: Key) => /^[a-z]$/.test(k);
 /** Registers a command can name with ": a-z, and 0 (the last yank). */
@@ -198,6 +202,8 @@ export class CommandGate {
   private pending: Key[] = [];
   /** A macro is being recorded (`qa` ... `q`). */
   private recording = false;
+  /** Ctrl-r was pressed in Insert mode, and Vim waits for a register. */
+  private pasting = false;
 
   constructor(allowed: readonly string[]) {
     this.allowed = new Set(allowed);
@@ -206,7 +212,7 @@ export class CommandGate {
 
   /** Keys of a command that is not finished yet, like `2d` (what Vim's showcmd shows). */
   get waiting(): string {
-    return this.pending.join('');
+    return this.pasting ? PASTE : this.pending.join('');
   }
 
   private isAllowed(part: string): boolean {
@@ -223,9 +229,20 @@ export class CommandGate {
   feed(key: Key, mode: GateMode, vimIdle = true, prompt?: { kind: ':' | '/'; text: string }): GateResult {
     if (mode === 'insert') {
       this.pending = [];
+      if (this.pasting) {
+        // Esc only gives up the Ctrl-r; typing goes on.
+        const ok = key === '<Esc>' || (PASTE_REGISTER.test(key) && this.allowed.has(PASTE + key));
+        if (ok) this.pasting = false;
+        return ok ? { ok } : { ok, reason: 'notAllowed', command: PASTE + key };
+      }
+      if (key === PASTE && [...this.allowed].some((a) => a.startsWith(PASTE) && a !== PASTE)) {
+        this.pasting = true;
+        return { ok: true };
+      }
       if (isChar(key) || key === '<BS>' || key === '<CR>' || key === '<Esc>') return { ok: true };
       return { ok: false, reason: 'insertKey' };
     }
+    this.pasting = false;
     if (mode === 'prompt') {
       this.pending = [];
       if (key === '<CR>' && prompt?.kind === ':') {
@@ -260,6 +277,7 @@ export class CommandGate {
 
   reset(): void {
     this.pending = [];
+    this.pasting = false;
     this.recording = false;
   }
 }
@@ -309,8 +327,8 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
 }
 
 /**
- * Split keys into the Normal-mode commands they form. Text typed in Insert mode
- * or in the : and / prompt is not a command and is skipped.
+ * Split keys into the commands they form. Text typed in Insert mode or in the : and /
+ * prompt is not a command and is skipped; Ctrl-r with a register in Insert mode is one.
  */
 export function splitCommands(keys: readonly Key[]): CommandUse[] {
   const out: CommandUse[] = [];
@@ -323,7 +341,10 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
   let recording = false;
   keys.forEach((k, i) => {
     if (mode === 'insert') {
-      if (k === '<Esc>') mode = 'normal';
+      if (keys[i - 1] === PASTE && start === i - 1) {
+        if (PASTE_REGISTER.test(k)) out.push({ parts: [PASTE + k], from: start, to: i + 1 });
+      } else if (k === PASTE) start = i;
+      else if (k === '<Esc>') mode = 'normal';
       return;
     }
     if (mode === 'prompt') {

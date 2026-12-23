@@ -91,6 +91,8 @@ export function moveJumps(u: ViewUpdate): void {
  * - Ctrl-d and Ctrl-u move HALF_SCREEN lines and land on the first letter, like Vim's default
  *   (codemirror-vim measures pixels and keeps the column).
  * - Ctrl-o and Ctrl-i walk a jump list kept by Vim's rules, and `gd` exists.
+ * - Ctrl-r in Insert mode does not stop `.` from repeating the whole command.
+ * - `J` puts no space next to an empty line or before a `)`, like Vim.
  * - `it` and `at` work on HTML tags (codemirror-vim needs a language package for that).
  * - `:wq` exists and tells the level it ran.
  * - `*` on a symbol run with a dash (`->`), `/]`, and `di<` before a < > block search instead of
@@ -310,6 +312,35 @@ export function patchVim(): void {
     }
   }
 
+  V.defineAction('joinLines', (cm: any, args: any, vim: any) => {
+    let from = cm.getCursor().line;
+    let to = from + Math.max(args.repeat, 2) - 1;
+    const { visualMode } = vim;
+    if (visualMode) {
+      const { anchor, head } = vim.sel;
+      from = Math.min(anchor.line, head.line);
+      to = Math.max(anchor.line, head.line, from + 1);
+      V.exitVisualMode(cm, false);
+    }
+    // One line further than there is: Vim joins nothing. A larger count takes what there is.
+    if (!visualMode && to > cm.lastLine() && args.repeat <= 2) return;
+    to = Math.min(to, cm.lastLine());
+    if (to === from) return cm.setCursor(from, 0);
+    let ch = 0;
+    for (let n = from; n < to; n++) {
+      const line: string = cm.getLine(from);
+      const next: string = cm.getLine(from + 1);
+      const indent = /^[ \t]*/.exec(next)![0].length;
+      ch = line.length;
+      // One space in between, but none next to nothing, before a `)`, or after a space that is there.
+      const space = /^[^)]/.test(next.slice(indent)) && /[^ \t]$/.test(line);
+      cm.replaceRange(space ? ' ' : '', new Pos(from, ch), new Pos(from + 1, indent));
+    }
+    cm.setCursor(from, Math.min(ch, Math.max(0, cm.getLine(from).length - 1)));
+  });
+
+  // codemirror-vim files Ctrl-r 0 as a change of its own, and `.` then forgot the command it was typed in.
+  V.mapCommand('<C-r><register>', 'action', 'insertRegister', {}, { context: 'insert' });
   const tagAt = (cm: any, head: { line: number; ch: number }) =>
     tagAround(cm.getValue(), cm.indexFromPos(new Pos(head.line, tagOffset(cm.getLine(head.line), head.ch))));
   (CodeMirror as any).findMatchingTag = (cm: any, head: { line: number; ch: number }) => {
@@ -344,6 +375,11 @@ export function patchVim(): void {
   let macroEx: { text: string; run: (text: string) => void } | null = null;
   const patchedKey = function (this: any, cm: any, key: string, origin: string) {
     const macro = V.getVimGlobalState_().macroModeState;
+    if (key === '<Esc>' && cm.state.vim?.insertMode && cm.state.vim.inputState.keyBuffer.length > 0) {
+      // Ctrl-r Esc in Insert mode gives up the paste only, as in Vim.
+      cm.state.vim.inputState.keyBuffer.length = 0;
+      return true;
+    }
     if (macroEx && origin === 'macro') {
       const ex = macroEx;
       if (key === '<CR>' || key === '<Esc>') macroEx = null;

@@ -21,13 +21,17 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
   let before: GateMode = 'normal';
   let opener: string[] = [];
   let recording = false;
+  /** Ctrl-r was pressed in Insert mode. */
+  let pasting = false;
   /** Something was searched for, so gn can select it. */
   let searched = false;
   for (const k of keys) {
     const r = gate.feed(k, mode, pending.length === 0, mode === 'prompt' ? { kind: promptKind, text: promptText } : undefined);
     if (!r.ok) return `${k}: ${r.reason}`;
     if (mode === 'insert') {
-      if (k === '<Esc>') mode = 'normal';
+      // Esc after Ctrl-r only gives up the paste.
+      if (k === '<Esc>' && !pasting) mode = 'normal';
+      pasting = k === '<C-r>';
       continue;
     }
     if (mode === 'prompt') {

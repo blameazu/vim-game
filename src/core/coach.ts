@@ -10,7 +10,7 @@ export type WhyCode =
   | 'find' | 'till' | 'repeatFind' | 'repeatFindBack' | 'count' | 'fileEdge' | 'paragraph' | 'percent' | 'search'
   | 'deleteOp' | 'changeOp' | 'textObject' | 'dot' | 'cInstead' | 'dInstead' | 'xInstead' | 'oneByOne'
   | 'ge' | 'lineStart' | 'column' | 'deleteThenType' | 'keepColumn' | 'visualOp' | 'saveOnce' | 'undone'
-  | 'redo' | 'halfScreen' | 'number' | 'block' | 'jumpBack' | 'declaration';
+  | 'redo' | 'halfScreen' | 'number' | 'block' | 'jumpBack' | 'declaration' | 'insertPaste';
 
 export type Habit =
   | 'repeatMove' | 'wordCrawl' | 'repeatX' | 'insertBackspace' | 'deleteThenType' | 'repeatChange'
@@ -136,6 +136,8 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   const normal: Key[] = [];
   for (const use of splitCommands(keys)) {
     if (use.parts.some((p) => p.startsWith(':'))) normal.push(':');
+    // Ctrl-r while typing pastes; in Normal mode it is redo.
+    else if (use.parts[0]!.startsWith('<C-r>') && use.parts[0] !== '<C-r>') return 'insertPaste';
     else normal.push(...keys.slice(use.from, use.to));
   }
   // The letter after f, F, t, T or r is an argument, not a command (f, finds a comma).

@@ -347,8 +347,9 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     return;
   }
   if (mode === 'insert') {
-    if (key === '<Esc>') {
-      handleVimKey(cm, '<Esc>');
+    // Ctrl-r, and the register after it, are Vim's; the rest is typed.
+    if (key === '<Esc>' || key === '<C-r>' || cm.state.vim.inputState.keyBuffer.length > 0) {
+      handleVimKey(cm, key);
       return;
     }
     if (key === '<BS>') {

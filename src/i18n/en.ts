@@ -49,6 +49,7 @@ export const en = {
     24: 'Ctrl commands',
     25: 'There and back',
     26: 'HTML tags',
+    27: 'Paste while typing',
   } as Record<number, string>,
 
   select: {
@@ -686,6 +687,8 @@ export const en = {
       '<C-u>': 'moves half a screen up',
       '<C-a>': 'adds 1 to the number under the cursor or after it; `10<C-a>` adds 10',
       '<C-x>': 'subtracts 1 from the number under the cursor or after it; `5<C-x>` subtracts 5',
+      '<C-r>0': 'pastes the last copied text while you are typing',
+      '<C-r>"': 'pastes the last deleted or copied text while you are typing',
       it: 'means the text between a start tag and its end tag, for example `cit`',
       at: 'means a tag with everything in it, from `<` of the start tag to `>` of the end tag',
       '<C-o>': 'goes back to where you were before the last jump',
@@ -743,6 +746,7 @@ export const en = {
       halfScreen: '`<C-d>` and `<C-u>` move half a screen at a time, many lines in one key.',
       number: '`<C-a>` and `<C-x>` find the number on the line and do the sum, so you do not type digits.',
       jumpBack: '`<C-o>` goes back to the exact place you jumped from, so you do not look for it again.',
+      insertPaste: '`<C-r>` and a register name paste while you are typing, so you do not have to stop.',
       declaration: '`gd` jumps to where the word under the cursor is defined, without typing it.',
       block: '`<C-v>` selects a rectangle, so one change reaches the same columns on every line.',
     } satisfies Record<WhyCode, string>,

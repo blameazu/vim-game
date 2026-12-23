@@ -1,5 +1,6 @@
 import type { Key, Pos } from './types';
-import { solveShortest } from './solver';
+import { FINDS, MOTIONS, solveShortest } from './solver';
+import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
 import { EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { hasBigCount } from './endlessEdit';
@@ -16,6 +17,8 @@ export * from './endlessData';
 
 /** Moves whose rounds need a text longer than the window. */
 export const LONG_MOVES: ReadonlySet<string> = new Set(['<C-d>', '<C-u>']);
+/** Whether a round for this move needs a long text. With { open, gg is never the shortest way up a short one. */
+export const needsLongText = (focus: string, open: readonly string[]) => LONG_MOVES.has(focus) || (focus === 'gg' && open.includes('{'));
 
 /** A round counts as mastered speed when it took at most this long per key of the shortest path. */
 export const TARGET_MS_PER_KEY = 900;
@@ -161,17 +164,20 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
   let from = start;
   for (let i = 0; i < tries; i++) {
     // After the first try, a start somewhere else may suit the command better (`0` from the start of a line cannot work).
-    if (i > 0) from = pick(every);
+    // On a long text gg is asked for from the lower half: near the top { is shorter, and every try costs a search.
+    const low = focus === 'gg' && text.length > SCREEN_ROWS ? every.filter((p) => p.line >= text.length / 2) : [];
+    if (low.length > 0 && (i > 0 || from.line < text.length / 2)) from = pick(low);
+    else if (i > 0) from = pick(every);
     // One search gives the shortest path to every place within MAX_PATH keys (the first time a place settles).
     const found: Round[] = [];
-    const seen = new Set<string>();
+    const costs = new Map<string, number>();
     solveShortest(text, from, [], allowed, {
       maxStates: 80_000,
       maxCost: MAX_PATH,
       visit: (p, cost, path) => {
         const k = `${p.line},${p.ch}`;
-        if (seen.has(k)) return 'go';
-        seen.add(k);
+        if (costs.has(k)) return 'go';
+        costs.set(k, cost);
         if (cost >= 1 && worth.has(k)) {
           const keys = path();
           // Left out rather than given a longer path: the round says "shortest", and that must stay true.
@@ -181,7 +187,8 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
       },
     });
     const longer = found.filter((r) => r.best.length >= 2);
-    const hits = longer.filter((r) => r.uses.includes(focus));
+    let hits = longer.filter((r) => r.uses.includes(focus));
+    if (hits.length === 0) hits = tiedRounds(text, from, allowed, focus, costs, random).filter((r) => worth.has(`${r.goal.line},${r.goal.ch}`));
     if (hits.length > 0) {
       // Line moves mostly stay on the start line; half screens go about half a screen (or a whole one) away.
       const sameLine = hits.filter((r) => r.goal.line === from.line);
@@ -194,6 +201,40 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
     if (i === 0) fallback = longer.length > 0 ? pick(longer) : found.length > 0 ? pick(found) : null;
   }
   return fallback;
+}
+
+/**
+ * Rounds whose path begins with the focus move and is as short as the shortest. The main search keeps one
+ * path of each length, so moves that only ever tie (gg with {, 0 with ^) were almost never asked for.
+ */
+function tiedRounds(text: readonly string[], from: Pos, allowed: readonly string[], focus: string, costs: ReadonlyMap<string, number>, random: () => number): Round[] {
+  if (!MOTIONS.some((m) => m === focus) && !FINDS.some((f) => f === focus)) return [];
+  const motion = focus as MotionCommand['motion'];
+  let firsts: MotionCommand[] = [{ motion }];
+  if (FINDS.some((f) => f === focus)) {
+    const chars = [...new Set(text[from.line])];
+    firsts = Array.from({ length: Math.min(3, chars.length) }, () => ({ motion, char: chars.splice(Math.floor(random() * chars.length), 1)[0]! }));
+  }
+  const out: Round[] = [];
+  const seen = new Set<string>();
+  for (const first of firsts) {
+    const to = applyMotion(text, initialCursor(from), first);
+    if (to.line === from.line && to.ch === from.ch) continue;
+    solveShortest(text, from, [], allowed, {
+      first,
+      maxStates: 80_000,
+      maxCost: MAX_PATH,
+      visit: (p, cost, path) => {
+        const k = `${p.line},${p.ch}`;
+        if (cost < 2 || costs.get(k) !== cost || seen.has(k)) return 'go';
+        seen.add(k);
+        const keys = path();
+        if (!hasBigCount(keys)) out.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
+        return 'go';
+      },
+    });
+  }
+  return out;
 }
 
 /** Commands that move within a line: their rounds mostly stay on the start line. */

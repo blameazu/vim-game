@@ -8,8 +8,8 @@ export interface Solution {
   proven: boolean;
 }
 
-const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'];
-const FINDS = ['f', 'F', 't', 'T'] as const;
+export const MOTIONS: readonly MotionName[] = ['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '{', '}', '%', ';', ',', 'n', '*', '#', 'ge', 'gE', '_', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'];
+export const FINDS = ['f', 'F', 't', 'T'] as const;
 /** Motions where a count equals repeating the motion. */
 export const REPEATABLE: ReadonlySet<MotionName> = new Set(['h', 'j', 'k', 'l', 'w', 'b', 'e', 'W', 'B', 'E', 'ge', 'gE', '{', '}']);
 
@@ -30,6 +30,8 @@ interface Options {
   maxStates?: number;
   /** Give up on paths longer than this many keys (null result, quickly). */
   maxCost?: number;
+  /** Only paths that begin with this motion. */
+  first?: MotionCommand;
   /** Internal: called for each settled state in cost order; 'stop' ends the search. */
   visit?: (pos: Pos, cost: number, path: () => Key[]) => 'go' | 'stop';
 }
@@ -149,11 +151,12 @@ export function solveShortest(
   const buckets: { s: CursorState; goal: number; key: string }[][] = [];
   const dist = new Map<string, number>();
   const parent = new Map<string, { prev: string; cmd: MotionCommand } | null>();
-  const s0 = initialCursor(start);
+  const s0 = opts.first ? applyMotion(lines, initialCursor(start), opts.first) : initialCursor(start);
+  const firstKeys = opts.first ? motionKeys(opts.first) : [];
   const k0 = keyOf(s0, 0);
-  dist.set(k0, 0);
+  dist.set(k0, firstKeys.length);
   parent.set(k0, null);
-  buckets[0] = [{ s: s0, goal: 0, key: k0 }];
+  buckets[firstKeys.length] = [{ s: s0, goal: 0, key: k0 }];
   let exceeded = false;
 
   const maxCost = opts.maxCost ?? Infinity;
@@ -173,7 +176,7 @@ export function solveShortest(
           at = p.prev;
         }
         cmds.reverse();
-        return cmds.flatMap(motionKeys);
+        return [...firstKeys, ...cmds.flatMap(motionKeys)];
       };
       if (opts.visit) {
         if (opts.visit(s, cost, pathTo) === 'stop') return null;

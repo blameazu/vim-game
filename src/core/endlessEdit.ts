@@ -367,7 +367,10 @@ export function makeEditRound(
   random: () => number,
 ): EditRound | null {
   const allowed = editAllowed(openEdits, motions);
-  for (let tries = 0; tries < 12; tries++) {
+  // Few texts suit some moves (ci" needs quotes), and looking is cheap: only the searches are counted closely.
+  // With 12 looks in all, a pinned ci" round turned into another move one time in five.
+  let searches = 0;
+  for (let looks = 0; looks < 400 && searches < 30; looks++) {
     const clean = texts[Math.floor(random() * texts.length)]!;
     const task = MAKERS[focus](clean, random);
     if (!task) continue;
@@ -387,6 +390,7 @@ export function makeEditRound(
       }
       return best;
     };
+    searches++;
     const sol = solveToFinish(task.text, start, (p) => keysAt(p)?.length ?? null, allowed, { maxStates: 60_000 });
     if (!sol || sol.keys.length === 0 || hasBigCount(sol.keys)) continue;
     const edit = keysAt(sol.at)!;

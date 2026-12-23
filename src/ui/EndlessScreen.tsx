@@ -12,7 +12,7 @@ import { SCREEN_ROWS } from '../core/motions';
 import type { Key } from '../core/types';
 import {
   DAILY_GOAL,
-  LONG_MOVES,
+  needsLongText,
   ROUNDS_PER_TEXT,
   SPRINT_SECONDS,
   STORAGE_KEY,
@@ -181,7 +181,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const pin = pinnedRef.current;
       const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random, 'move', today);
       // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
-      const long = LONG_MOVES.has(focus) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
+      const long = needsLongText(focus, openCommands(d)) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
       const texts = long ? LONG_TEXTS : KATA_TEXTS;
       const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
       let textIndex = prev && !changeText ? prev.textIndex : Math.floor(random() * texts.length);

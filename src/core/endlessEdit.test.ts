@@ -26,7 +26,8 @@ describe('edit rounds', () => {
         expect(splitCommands(rd.best.slice(motion)).length, rd.best.join(' ')).toBeGreaterThan(0);
         expect(solveShortest(rd.text, rd.start, [rd.at], editAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(" ")} at ${JSON.stringify(rd.at)}`).toBe(motion);
       }
-      expect(made, focus).toBeGreaterThanOrEqual(12);
+      // A player can pin any of these: none may turn into another move.
+      expect(made, focus).toBe(15);
     }
   });
 

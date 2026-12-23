@@ -16,6 +16,7 @@ import {
   emptySession,
   kpmOf,
   makeRound,
+  needsLongText,
   mastery,
   openCommands,
   parseEndless,
@@ -178,6 +179,20 @@ describe('endless practice', () => {
     for (let i = 0; i < 24; i++) {
       const rd = makeRound(KATA_TEXTS[i % KATA_TEXTS.length]!, { line: 1, ch: 2 }, LADDER, LADDER[i]!, r)!;
       expect(hasBigCount(rd.best), rd.best.join('')).toBe(false);
+    }
+  });
+
+  it('with every move open, a round for any of them uses it and is still the shortest', () => {
+    const r = rng(21);
+    for (const focus of LADDER) {
+      const texts = needsLongText(focus, LADDER) ? LONG_TEXTS : KATA_TEXTS;
+      let hits = 0;
+      for (let i = 0; i < 6; i++) {
+        const rd = makeRound(texts[(i * 5) % texts.length]!, { line: 0, ch: 0 }, LADDER, focus, r)!;
+        if (rd.uses.includes(focus)) hits++;
+        expect(solveShortest(rd.text, rd.start, [rd.goal], LADDER)!.length, rd.best.join('')).toBe(rd.best.length);
+      }
+      expect(hits, focus).toBeGreaterThanOrEqual(5);
     }
   });
 

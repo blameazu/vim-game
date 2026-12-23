@@ -28,7 +28,7 @@ test('Ctrl-r goes to Vim in a Ctrl level, one step past the target can be undone
   await page.keyboard.press('Control+u');
   await expect(page.getByTestId('hint')).toContainText('<C-u>');
   await expect(page.getByTestId('key-count')).toHaveText('2');
-  expect((await page.evaluate(() => (window as any).__stopped)).filter((s: string) => /^[ru]:/.test(s))).toEqual(['u:true', 'r:true', 'u:true']);
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__stopped)).filter((s: string) => /^[ru]:/.test(s))).toEqual(['u:true', 'r:true', 'u:true']);
   await pressKeys(page, ['<C-r>']);
   await expect(page.getByTestId('result')).toBeVisible();
 });
@@ -44,7 +44,7 @@ test('other levels leave Ctrl shortcuts to the browser', async ({ page }) => {
   await watchKeys(page);
   await page.keyboard.press('Control+d');
   await expect(page.getByTestId('hint')).toContainText('Chapter 24');
-  expect(await page.evaluate(() => (window as any).__stopped)).toContain('d:false');
+  await expect.poll(() => page.evaluate(() => (window as any).__stopped)).toContain('d:false');
   await expect(page.getByTestId('key-count')).toHaveText('0');
 });
 

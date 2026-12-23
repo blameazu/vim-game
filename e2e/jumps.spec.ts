@@ -20,7 +20,7 @@ test('Ctrl-o and Ctrl-i reach Vim, not the browser', async ({ page }) => {
   // Nowhere to go yet: a key like any other, and nothing moves.
   await pressKeys(page, ['<C-o>', '<C-i>']);
   await expect(page.getByTestId('key-count')).toHaveText('2');
-  expect((await page.evaluate(() => (window as any).__stopped)).filter((s: string) => /^[oi]:/.test(s))).toEqual(['o:true', 'i:true']);
+  await expect.poll(async () => (await page.evaluate(() => (window as any).__stopped)).filter((s: string) => /^[oi]:/.test(s))).toEqual(['o:true', 'i:true']);
   await pressKeys(page, parseKeys('5GG<C-o><C-o><C-i>'));
   await expect(page.getByTestId('result')).toBeVisible();
 });

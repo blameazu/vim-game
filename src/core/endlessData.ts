@@ -29,6 +29,17 @@ export interface Sample {
   t: number;
 }
 
+/** One day of one track: rounds, shortest-path keys, keys used and time (stage 44). */
+export interface DayLog {
+  r: number;
+  k: number;
+  u: number;
+  ms: number;
+}
+
+/** Days kept in the log. */
+export const LOG_DAYS = 120;
+
 export type EndlessModeName = 'endless' | 'sprint';
 
 export interface SessionSummary {
@@ -63,14 +74,43 @@ export interface EndlessData {
   bestEditSprint: number;
   /** Most recent last, at most 30. */
   sessions: SessionSummary[];
+  /** Per UTC date and track (m moves, e edits): what the speed chart and the daily pace goal read (stage 44). */
+  log: Record<string, { m?: DayLog; e?: DayLog }>;
+  /** The UTC date each command was last practiced: moves not seen for days come back (stage 44). */
+  last: Record<string, string>;
+  /** The date the daily pace goal was last beaten, per track, so it is celebrated once a day. */
+  paceDone: { m?: string; e?: string };
 }
 
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [] });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {} });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function dayLog(x: unknown): DayLog | undefined {
+  if (!isObject(x)) return undefined;
+  const l = { r: num(x.r), k: num(x.k), u: num(x.u), ms: num(x.ms) };
+  return l.r > 0 && l.ms > 0 ? l : undefined;
+}
+
+function parseLog(x: unknown): EndlessData['log'] {
+  const out: EndlessData['log'] = {};
+  if (!isObject(x)) return out;
+  for (const date of Object.keys(x).filter((k) => DATE.test(k)).sort().slice(-LOG_DAYS)) {
+    const day = x[date];
+    if (!isObject(day)) continue;
+    const m = dayLog(day.m);
+    const e = dayLog(day.e);
+    if (m || e) out[date] = { ...(m && { m }), ...(e && { e }) };
+  }
+  return out;
+}
+
+const dates = (x: unknown): Record<string, string> => (isObject(x) ? Object.fromEntries(Object.entries(x).filter((e): e is [string, string] => typeof e[1] === 'string' && DATE.test(e[1]))) : {});
 
 /** Read stored data; anything unreadable starts fresh (the main save is not touched). */
 export function parseEndless(text: string | null): EndlessData {
@@ -93,6 +133,10 @@ export function parseEndless(text: string | null): EndlessData {
       bestSprint: num(raw.bestSprint),
       bestEditSprint: num(raw.bestEditSprint),
       sessions: Array.isArray(raw.sessions) ? raw.sessions.slice(-MAX_SESSIONS) : [],
+      // Missing before stage 44: an empty log.
+      log: parseLog(raw.log),
+      last: dates(raw.last),
+      paceDone: dates(raw.paceDone),
     };
   } catch {
     return emptyEndless();

@@ -1,7 +1,7 @@
 import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
 import { missedCommands, splitCommands } from './commands';
-import { EDIT_LADDER, LADDER, MAX_SESSIONS, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+import { EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { hasBigCount } from './endlessEdit';
 
 export * from './endlessData';
@@ -88,14 +88,27 @@ export const settled = (d: EndlessData, c: string) => mastery(d.skills[c], msTar
  */
 export const focusWeight = (m: number) => (1 - Math.min(1, m)) ** 2 + 0.03;
 
-export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move'): string {
+/** Whole days from one UTC date to another. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * A move not practiced for a few days comes up more (up to three times as often),
+ * so the first rounds of a new day review what is getting rusty.
+ */
+export const staleBoost = (last: string | undefined, today: string | undefined) => {
+  if (!last || !today) return 1;
+  const days = daysBetween(last, today);
+  return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
+};
+
+export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string): string {
   const all = openOf(d, track);
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
   const open = hard.length > 0 ? hard : all;
   // A move with no rounds yet (just opened) comes first.
   const fresh = open.filter((c) => !d.skills[c]?.length);
   if (fresh.length > 0) return fresh.at(-1)!;
-  const weights = open.map((c) => focusWeight(mastery(d.skills[c], msTarget(c))));
+  const weights = open.map((c) => focusWeight(mastery(d.skills[c], msTarget(c))) * staleBoost(d.last[c], today));
   let x = random() * weights.reduce((a, w) => a + w, 0);
   for (let i = 0; i < open.length; i++) {
     x -= weights[i]!;
@@ -209,7 +222,9 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   const skills = { ...d.skills };
   for (const c of round.uses) skills[c] = [...(skills[c] ?? []), missed.has(c) ? { ...sample, e: sample.e / 2 } : sample].slice(-SAMPLES);
   const misses = round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
-  let data: EndlessData = { ...d, skills, misses, days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
+  const last = { ...d.last };
+  for (const c of new Set([...round.uses, round.focus])) last[c] = date;
+  let data: EndlessData = { ...d, skills, misses, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {
     if (data.editOpen < EDIT_LADDER.length && openEdits(data).every((c) => settled(data, c))) {
@@ -221,6 +236,87 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
     data = { ...data, open: data.open + 1 };
   }
   return { data, opened };
+}
+
+function logRound(log: EndlessData['log'], date: string, t: 'm' | 'e', best: number, r: RoundResult): EndlessData['log'] {
+  const day = log[date] ?? {};
+  const was = day[t] ?? { r: 0, k: 0, u: 0, ms: 0 };
+  const next = { ...log, [date]: { ...day, [t]: { r: was.r + 1, k: was.k + best, u: was.u + r.used, ms: was.ms + Math.round(r.ms) } } };
+  const keys = Object.keys(next);
+  if (keys.length <= LOG_DAYS) return next;
+  for (const k of keys.sort().slice(0, keys.length - LOG_DAYS)) delete next[k];
+  return next;
+}
+
+const trackKey = (track: Track) => (track === 'edit' ? 'e' : 'm');
+
+/** Shortest-path keys per minute of a day (or of several added up). */
+export const logKpm = (l: DayLog | undefined) => (l && l.ms > 0 ? Math.round((l.k * 60_000) / l.ms) : 0);
+
+const addLogs = (list: (DayLog | undefined)[]): DayLog => list.reduce<DayLog>((a, l) => (l ? { r: a.r + l.r, k: a.k + l.k, u: a.u + l.u, ms: a.ms + l.ms } : a), { r: 0, k: 0, u: 0, ms: 0 });
+
+/** A day counts for the pace goal and the weekly numbers once it has this many rounds. */
+export const PACE_MIN_ROUNDS = 10;
+
+/** One day of the chart: its date and the track's numbers, if played. */
+export interface DayPoint {
+  date: string;
+  log?: DayLog;
+  kpm: number;
+}
+
+/** The last `n` days up to today, played or not (gaps show as empty days). */
+export function recentDays(d: EndlessData, today: string, track: Track, n = 14): DayPoint[] {
+  const out: DayPoint[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const date = new Date(Date.parse(`${today}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10);
+    const log = d.log[date]?.[trackKey(track)];
+    out.push({ date, log, kpm: logKpm(log) });
+  }
+  return out;
+}
+
+/**
+ * Today's pace goal (keys per minute): a little above the middle of the last
+ * seven days played (with enough rounds), so it is reachable and still a step up.
+ * Null until three such days exist.
+ */
+export function paceGoal(d: EndlessData, today: string, track: Track): number | null {
+  const t = trackKey(track);
+  const days = Object.keys(d.log)
+    .filter((date) => date < today && daysBetween(date, today) <= 28 && (d.log[date]?.[t]?.r ?? 0) >= PACE_MIN_ROUNDS)
+    .sort()
+    .slice(-7)
+    .map((date) => logKpm(d.log[date]![t]))
+    .sort((a, b) => a - b);
+  if (days.length < 3) return null;
+  const mid = days.length % 2 ? days[(days.length - 1) / 2]! : (days[days.length / 2 - 1]! + days[days.length / 2]!) / 2;
+  return Math.max(Math.round(mid) + 1, Math.round(mid * 1.03));
+}
+
+/** Today's pace so far, its goal, and whether the goal is beaten (enough rounds at or above it). */
+export function paceToday(d: EndlessData, today: string, track: Track): { kpm: number; rounds: number; goal: number | null; beaten: boolean } {
+  const log = d.log[today]?.[trackKey(track)];
+  const kpm = logKpm(log);
+  const goal = paceGoal(d, today, track);
+  return { kpm, rounds: log?.r ?? 0, goal, beaten: goal !== null && (log?.r ?? 0) >= PACE_MIN_ROUNDS && kpm >= goal };
+}
+
+/** Marks today's pace goal as celebrated; true the first time it is beaten today. */
+export function celebratePace(d: EndlessData, today: string, track: Track): { data: EndlessData; first: boolean } {
+  const t = trackKey(track);
+  if (d.paceDone[t] === today || !paceToday(d, today, track).beaten) return { data: d, first: false };
+  return { data: { ...d, paceDone: { ...d.paceDone, [t]: today } }, first: true };
+}
+
+/** Keys per minute over the last seven days and the seven before them (each null without enough rounds). */
+export function weekTrend(d: EndlessData, today: string, track: Track): { now: number | null; before: number | null } {
+  const days = recentDays(d, today, track, 14);
+  const sum = (list: DayPoint[]) => {
+    const l = addLogs(list.map((p) => p.log));
+    return l.r >= PACE_MIN_ROUNDS ? logKpm(l) : null;
+  };
+  return { now: sum(days.slice(7)), before: sum(days.slice(0, 7)) };
 }
 
 export function addSession(d: EndlessData, s: SessionSummary): EndlessData {

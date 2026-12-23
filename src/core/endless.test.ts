@@ -20,6 +20,12 @@ import {
   openCommands,
   parseEndless,
   focusWeight,
+  celebratePace,
+  paceGoal,
+  paceToday,
+  recentDays,
+  staleBoost,
+  weekTrend,
   pickFocus,
   retryFocus,
   summarize,
@@ -189,5 +195,62 @@ describe('endless practice', () => {
       }
       expect(hits, focus).toBeGreaterThanOrEqual(12);
     }
+  });
+
+  it('day log: rounds add up per day and track; old data without it still loads', () => {
+    let d: EndlessData = emptyEndless();
+    d = addRound(d, round(['w']), { used: 2, ms: 2000 }, '2026-12-20').data;
+    d = addRound(d, round(['w']), { used: 4, ms: 4000 }, '2026-12-20').data;
+    d = addRound(d, { ...round(['x']), target: ['a'] }, { used: 1, ms: 1000 }, '2026-12-21').data;
+    expect(d.log['2026-12-20']!.m).toEqual({ r: 2, k: 4, u: 6, ms: 6000 });
+    expect(d.log['2026-12-21']!.e).toEqual({ r: 1, k: 2, u: 1, ms: 1000 });
+    expect(d.last['w']).toBe('2026-12-20');
+    const back = parseEndless(JSON.stringify(d));
+    expect(back.log).toEqual(d.log);
+    expect(back.last).toEqual(d.last);
+    const old = { ...emptyEndless() } as Partial<EndlessData>;
+    delete old.log;
+    delete old.last;
+    delete old.paceDone;
+    expect(parseEndless(JSON.stringify(old)).log).toEqual({});
+    expect(parseEndless(JSON.stringify({ ...d, log: { bad: 1, '2026-12-22': { m: { r: 'x' } } }, last: { w: 5 } })).log).toEqual({});
+  });
+
+  it('pace goal: a step above the middle of the last days played, beaten once a day', () => {
+    let d: EndlessData = emptyEndless();
+    const day = (_: string, kpm: number, r = 10) => ({ m: { r, k: kpm * r, u: kpm * r, ms: r * 60_000 } });
+    expect(paceGoal(d, '2026-12-23', 'move')).toBeNull();
+    d = { ...d, log: { '2026-12-19': day('', 40), '2026-12-20': day('', 50), '2026-12-21': day('', 44, 3), '2026-12-22': day('', 60) } };
+    // The day with 3 rounds does not count: 40, 50, 60 -> middle 50 -> goal 52.
+    expect(paceGoal(d, '2026-12-23', 'move')).toBe(52);
+    expect(paceGoal(d, '2026-12-23', 'edit')).toBeNull();
+    // Today: 9 rounds at 60 is not enough rounds yet; the 10th makes it.
+    d = { ...d, log: { ...d.log, '2026-12-23': day('', 60, 9) } };
+    expect(paceToday(d, '2026-12-23', 'move')).toMatchObject({ kpm: 60, goal: 52, beaten: false });
+    expect(celebratePace(d, '2026-12-23', 'move').first).toBe(false);
+    d = { ...d, log: { ...d.log, '2026-12-23': day('', 60, 10) } };
+    const c = celebratePace(d, '2026-12-23', 'move');
+    expect(c.first).toBe(true);
+    expect(celebratePace(c.data, '2026-12-23', 'move').first).toBe(false);
+    // Weekly speed: this week has the days above, the week before none.
+    expect(weekTrend(c.data, '2026-12-23', 'move')).toEqual({ now: 52, before: null });
+    expect(recentDays(c.data, '2026-12-23', 'move', 14)).toHaveLength(14);
+    expect(recentDays(c.data, '2026-12-23', 'move', 14).at(-1)).toMatchObject({ date: '2026-12-23', kpm: 60 });
+  });
+
+  it('moves not practiced for days come up more', () => {
+    expect(staleBoost('2026-12-22', '2026-12-23')).toBe(1);
+    expect(staleBoost('2026-12-20', '2026-12-23')).toBe(2);
+    expect(staleBoost('2026-11-01', '2026-12-23')).toBe(3);
+    expect(staleBoost(undefined, '2026-12-23')).toBe(1);
+    let d: EndlessData = emptyEndless();
+    for (let i = 0; i < 12; i++) for (const c of LADDER.slice(0, START)) d = addRound(d, round([c]), { used: 3, ms: 2000 }, c === 'w' ? '2026-12-01' : '2026-12-22').data;
+    const r = rng(4);
+    const count = (today: string) => {
+      let n = 0;
+      for (let i = 0; i < 3000; i++) if (pickFocus(d, r, 'move', today) === 'w') n++;
+      return n;
+    };
+    expect(count('2026-12-23')).toBeGreaterThan(2 * count('2026-12-02'));
   });
 });

@@ -29,6 +29,10 @@ import {
   openCommands,
   parseEndless,
   pickFocus,
+  celebratePace,
+  paceToday,
+  recentDays,
+  weekTrend,
   retryFocus,
   settled,
   skillView,
@@ -112,6 +116,17 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     [store],
   );
 
+  /** The latest saved data: another tab may have saved since its storage event reached this one. */
+  const latest = useCallback((): EndlessData => {
+    try {
+      const raw = store?.getItem(STORAGE_KEY);
+      if (raw) dataRef.current = parseEndless(raw);
+    } catch {
+      // Keep what this tab has.
+    }
+    return dataRef.current;
+  }, [store]);
+
   // Another tab saved rounds: go on from there. Every change here is saved at once, so nothing is lost.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -144,7 +159,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const newEditPlaying = useCallback(
     (prev: Playing | null, d: EndlessData, retry: EditSkill | null): Playing => {
       const pin = pinnedRef.current as EditSkill | null;
-      const first = pin && openEdits(d).includes(pin) ? pin : retry && openEdits(d).includes(retry) ? retry : (pickFocus(d, random, 'edit') as EditSkill);
+      const first = pin && openEdits(d).includes(pin) ? pin : retry && openEdits(d).includes(retry) ? retry : (pickFocus(d, random, 'edit', today) as EditSkill);
       const order = [first, ...openEdits(d).filter((e) => e !== first)];
       for (const focus of order) {
         const r = makeEditRound(KATA_TEXTS, focus, openEdits(d), openCommands(d), random);
@@ -155,7 +170,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       // Every text suits x; this is not reached.
       throw new Error('no edit round');
     },
-    [random],
+    [random, today],
   );
 
   const newPlaying = useCallback(
@@ -164,7 +179,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const retry = opts.retry ?? null;
       if (trackRef.current === 'edit') return newEditPlaying(prev, d, retry as EditSkill | null);
       const pin = pinnedRef.current;
-      const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random);
+      const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random, 'move', today);
       // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
       const long = LONG_MOVES.has(focus) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
       const texts = long ? LONG_TEXTS : KATA_TEXTS;
@@ -177,7 +192,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const round = makeRound(text, start, openCommands(d), focus, random) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
       return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
-    [random, newEditPlaying],
+    [random, today, newEditPlaying],
   );
 
   const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
@@ -185,6 +200,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const roundKeysRef = useRef<Key[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  // Today's pace goal, when it was just beaten.
+  const [paceBeat, setPaceBeat] = useState<number | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   // Counts blocked keys, so a repeated message moves again.
   const [bump, setBump] = useState(0);
@@ -226,10 +243,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const endSession = useCallback(
     (m: EndlessModeName, ms?: number) => {
       const s = sessionRef.current;
-      if (s.rounds > 0) setData(addSession(dataRef.current, summarize(s, m, today, ms, trackRef.current)));
+      if (s.rounds > 0) setData(addSession(latest(), summarize(s, m, today, ms, trackRef.current)));
       setSession(emptySession());
     },
-    [setData, today],
+    [setData, latest, today],
   );
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -336,8 +353,16 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     const round = playing.round;
     const keys = roundKeysRef.current;
     const result = { used: keysRef.current, keys, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
-    const { data: next, opened: newCmd } = addRound(dataRef.current, round, result, today);
+    const added = addRound(latest(), round, result, today);
+    const newCmd = added.opened;
+    // Today's pace goal: celebrated the first time it is beaten today.
+    const paced = celebratePace(added.data, today, round.target ? 'edit' : 'move');
+    const next = paced.data;
     setData(next);
+    if (paced.first) {
+      sfx.fanfare();
+      setPaceBeat(paceToday(next, today, round.target ? 'edit' : 'move').goal);
+    }
     const nextSession = addToSession(sessionRef.current, round, result);
     setSession(nextSession);
     // The note rises with the perfect streak.
@@ -350,7 +375,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     if (newCmd) setOpened(newCmd);
     restart(false);
     return nextSession.streak > 1 ? `×${nextSession.streak}` : undefined;
-  }, [playing, today, setData, restart]);
+  }, [playing, today, setData, latest, restart]);
 
   // Edit rounds end when the text matches the target, back in Normal mode.
   const [lines, setLines] = useState<string[]>(() => [...playing.round.text]);
@@ -432,6 +457,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const s = session;
   const streakDays = dayStreak(data, today);
   const todayRounds = data.days[today] ?? 0;
+  const pace = paceToday(data, today, track);
   const ladder = ladderOf(track);
   const open = track === 'move' ? openCommands(data) : openEdits(data);
   const bestSprint = track === 'edit' ? data.bestEditSprint : data.bestSprint;
@@ -495,11 +521,21 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
                 <span style={{ width: `${Math.min(100, (todayRounds / DAILY_GOAL) * 100)}%` }} />
               </span>
               {streakDays > 0 ? t.days(streakDays) : ' '}
+              {pace.rounds > 0 && (
+                <span className="endless-pace" data-testid="endless-pace">
+                  {pace.goal === null ? t.paceNoGoal(pace.kpm) : `${pace.beaten ? '✓ ' : ''}${t.pace(pace.kpm, pace.goal)}`}
+                </span>
+              )}
             </span>
           </div>
         )}
       </section>
 
+      {paceBeat !== null && (
+        <p className="endless-opened" role="status" data-testid="endless-pace-beat">
+          ★ {t.paceBeat(paceBeat)}
+        </p>
+      )}
       {opened && (
         <p className="endless-opened" role="status" data-testid="endless-opened">
           ★ <CodeText text={t.opened(label(opened), describe(opened))} />
@@ -632,6 +668,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         </ul>
       </section>
 
+      <Days data={data} today={today} track={track} />
       <History data={data} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}
     </main>
@@ -664,6 +701,41 @@ function History({ data }: { data: EndlessData }) {
           {data.bestSprint > 0 && <p className="dim small">{t.bestSprint(data.bestSprint)}</p>}
         </>
       )}
+    </section>
+  );
+}
+
+/** Keys per minute day by day (the last two weeks of this track), and this week against the last. */
+function Days({ data, today, track }: { data: EndlessData; today: string; track: Track }) {
+  const days = recentDays(data, today, track, 14);
+  if (!days.some((d) => d.log)) return null;
+  const trend = weekTrend(data, today, track);
+  const max = Math.max(1, ...days.map((d) => d.kpm));
+  const w = 14 * 22;
+  const h = 64;
+  return (
+    <section className="panel" aria-labelledby="days-h" data-testid="endless-days">
+      <h2 id="days-h" className="panel-title">
+        {t.daysHeading}
+      </h2>
+      <svg className="endless-days" viewBox={`-14 0 ${w + 28} ${h + 14}`} width={w + 28} height={h + 14} role="img" aria-label={days.filter((d) => d.log).map((d) => t.dayBar(d.date, d.kpm, d.log!.r)).join('; ')}>
+        {days.map((d, i) => {
+          const bh = d.log ? Math.max(2, (d.kpm / max) * (h - 4)) : 0;
+          return (
+            <g key={d.date}>
+              {d.log ? <rect x={i * 22 + 3} y={h - bh} width={16} height={bh} fill={d.date === today ? 'var(--goal)' : 'var(--accent)'} /> : <rect x={i * 22 + 3} y={h - 1} width={16} height={1} fill="var(--text-dim)" />}
+              {(i % 7 === 0 || d.date === today) && (
+                <text x={i * 22 + 11} y={h + 12} textAnchor="middle" fontSize="9" fill="var(--text-dim)">
+                  {d.date.slice(5)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <p className="small" data-testid="endless-trend">
+        {trend.now === null ? t.trendNeed : trend.before === null ? t.trendWeek(trend.now) : t.trend(trend.now, trend.before)}
+      </p>
     </section>
   );
 }

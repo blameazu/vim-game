@@ -268,3 +268,39 @@ test('two tabs add up their rounds, and resetting progress deletes them', async 
   await page.getByTestId('confirm-yes').click();
   expect(await total()).toBe(0);
 });
+
+test('a daily pace goal from the last days: beating it is celebrated once, and the days show as a chart', async ({ page }) => {
+  await unlockLevels(page, 1);
+  // Three earlier days at 5 keys/min: today's goal is 6, which real typing beats.
+  const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+  const slow = { m: { r: 10, k: 50, u: 60, ms: 600_000 } };
+  const log = { [day(9)]: slow, [day(3)]: slow, [day(2)]: slow, [day(1)]: slow };
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), log })],
+  );
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless-days')).toBeVisible();
+  await expect(page.getByTestId('endless-pace')).toHaveCount(0);
+  for (let i = 0; i < 10; i++) {
+    await playRound(page);
+    if (i < 9) await expect(page.getByTestId('endless-pace-beat')).toHaveCount(0);
+  }
+  await expect(page.getByTestId('endless-pace')).toContainText('6');
+  await expect(page.getByTestId('endless-pace')).toContainText('✓');
+  await expect(page.getByTestId('endless-pace-beat')).toBeVisible();
+  // The weekly line compares with the week before (one slow day there).
+  await expect(page.getByTestId('endless-trend')).toContainText('5');
+  await page.reload();
+  await playRound(page);
+  // Celebrated once a day.
+  await expect(page.getByTestId('endless-pace-beat')).toHaveCount(0);
+  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
+  expect(saved.log[day(0)].m.r).toBe(11);
+  expect(saved.paceDone.m).toBe(day(0));
+});

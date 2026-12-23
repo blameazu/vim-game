@@ -147,3 +147,13 @@
 .skill-detail {
   display: block;
 }
+.endless-pace {
+  display: block;
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}
+.endless-days {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

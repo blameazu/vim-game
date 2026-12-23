@@ -67,6 +67,8 @@ export const EMBLEMS: Record<number, readonly string[]> = {
   24: ['.........', '.ttttttt.', 'td.....dt', 't..aaa..t', 't.a.....t', 't..aaa..t', 'td.....dt', 'ttttttttt', '.ddddddd.'],
   // There and back: an arrow out and an arrow home.
   25: ['......a..', 'aaaaaaaa.', 'aaaaaaaaa', 'aaaaaaaa.', '......a..', '..t......', '.tttttttt', 'ttttttttt', '.tttttttt'],
+  // HTML tags: < / >.
+  26: ['.........', '.........', '..t...t..', '.t..a..t.', 't..a....t', '.t.a...t.', '..t...t..', '.........', '.........'],
 };
 
 export const EMBLEM_SIZE = 9;

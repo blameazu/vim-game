@@ -48,6 +48,7 @@ export const en = {
     23: 'Do it again',
     24: 'Ctrl commands',
     25: 'There and back',
+    26: 'HTML tags',
   } as Record<number, string>,
 
   select: {
@@ -685,6 +686,8 @@ export const en = {
       '<C-u>': 'moves half a screen up',
       '<C-a>': 'adds 1 to the number under the cursor or after it; `10<C-a>` adds 10',
       '<C-x>': 'subtracts 1 from the number under the cursor or after it; `5<C-x>` subtracts 5',
+      it: 'means the text between a start tag and its end tag, for example `cit`',
+      at: 'means a tag with everything in it, from `<` of the start tag to `>` of the end tag',
       '<C-o>': 'goes back to where you were before the last jump',
       '<C-i>': 'goes forward again after `<C-o>`',
       gd: 'goes to where the word under the cursor is defined',

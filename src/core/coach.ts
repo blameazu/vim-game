@@ -152,7 +152,7 @@ export function explainKeys(keys: readonly Key[], frames?: readonly Frame[], off
   if (has('<C-r>')) return 'redo';
   if (joined.includes('gd')) return 'declaration';
   if (has('<C-o>') || has('<C-i>')) return 'jumpBack';
-  if (/[dcy][ia][wW"'()bp]/.test(joined)) return 'textObject';
+  if (/[dcy][ia][wW"'()bpt]/.test(joined)) return 'textObject';
   if (has('c')) return 'changeOp';
   if (has('d')) return 'deleteOp';
   if (has('/')) return 'search';

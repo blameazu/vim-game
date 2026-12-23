@@ -3,6 +3,8 @@ import { Annotation, EditorSelection } from '@codemirror/state';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
 import { NO_JUMPS, pushJump, walkJumps, type JumpList } from '../core/jumps';
 import { findCharacter, findDeclaration, HALF_SCREEN, wordUnderCursor } from '../core/motions';
+import { quoteObject } from '../core/quotes';
+import { tagAround, tagOffset, type TagPair } from '../core/tags';
 import { jsExCommand, jsPattern } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,6 +38,17 @@ const jumpLists = new WeakMap<EditorView, JumpList>();
 const jumpsOf = (cm: any): JumpList => jumpLists.get(viewOf(cm)) ?? NO_JUMPS;
 function leaveMark(cm: any, from: { line: number; ch: number }): void {
   jumpLists.set(viewOf(cm), pushJump(jumpsOf(cm), from));
+}
+
+/** Will this key paste letters (not lines or a block) in front of the cursor? */
+function pastesLettersBefore(cm: any, key: string): boolean {
+  const vim = cm.state.vim;
+  if (!vim || vim.insertMode || vim.visualMode || vim.inputState.operator || /\D/.test(vim.inputState.keyBuffer.filter((k: string) => k !== '"').slice(-1).join(''))) return false;
+  const again = key === '.' && vim.lastEditActionCommand?.keys === 'P';
+  if (key !== 'P' && !again) return false;
+  const name = again ? vim.lastEditInputState?.registerName : vim.inputState.registerName;
+  const register = (Vim as any).getRegisterController().getRegister(name);
+  return !register.linewise && !register.blockwise && !register.toString().includes('\n');
 }
 
 /** A search whose only match is where the cursor already is counts as a jump too; codemirror-vim does not report it. */
@@ -78,6 +91,7 @@ export function moveJumps(u: ViewUpdate): void {
  * - Ctrl-d and Ctrl-u move HALF_SCREEN lines and land on the first letter, like Vim's default
  *   (codemirror-vim measures pixels and keeps the column).
  * - Ctrl-o and Ctrl-i walk a jump list kept by Vim's rules, and `gd` exists.
+ * - `it` and `at` work on HTML tags (codemirror-vim needs a language package for that).
  * - `:wq` exists and tells the level it ran.
  * - `*` on a symbol run with a dash (`->`), `/]`, and `di<` before a < > block search instead of
  *   throwing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
@@ -134,7 +148,9 @@ export function patchVim(): void {
 
   V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any) {
     leaveMark(cm, head);
-    return paragraphMotion(cm, head, motionArgs, Pos);
+    const to = paragraphMotion(cm, head, motionArgs, Pos) as { line: number; ch: number };
+    toParagraph = motionArgs.forward && to.ch === 0 && to.line > head.line;
+    return to;
   });
 
   // gg and G. With a count past the end (99G) codemirror-vim lands in column 0 of the last line;
@@ -206,14 +222,23 @@ export function patchVim(): void {
   V.mapCommand('-', 'motion', 'moveByLines', { forward: false, toFirstChar: true, linewise: true });
   V.mapCommand('_', 'motion', 'moveByLines', { forward: true, toFirstChar: true, repeatOffset: -1, linewise: true });
 
+  // d} and y} from the first letter of a line take whole lines (Vim's :help exclusive-linewise).
+  const takesLines = (cm: any, args: any, { anchor, head }: any) =>
+    toParagraph && !args.linewise && head.ch === cm.getLine(head.line).length && !cm.getLine(anchor.line).slice(0, anchor.ch).trim();
   V.defineOperator('delete', (cm: any, args: any, ranges: any[]) => {
     const vim = cm.state.vim;
     let text: string;
     let finalHead: { line: number; ch: number };
     if (!vim.visualBlock) {
-      let anchor = ranges[0].anchor;
-      const head = ranges[0].head;
+      let { anchor, head } = ranges[0];
       const last = cm.lastLine();
+      // Deleting letters over several lines so that only a blank line would be left takes the lines (dat).
+      const rest = (cm.getLine(anchor.line) as string).slice(0, anchor.ch) + (cm.getLine(head.line) ?? '').slice(head.ch);
+      if (!args.linewise && !vim.visualMode && ((anchor.line < head.line && rest.trim() === '') || takesLines(cm, args, ranges[0]))) {
+        args.linewise = true;
+        anchor = new Pos(anchor.line, 0);
+        head = head.line < last ? new Pos(head.line + 1, 0) : new Pos(last, cm.getLine(last).length);
+      }
       const reachesEnd = head.line > last || (head.line === last && head.ch >= cm.getLine(last).length);
       let tookNewline = false;
       if (args.linewise && reachesEnd && anchor.ch === 0 && anchor.line > cm.firstLine()) {
@@ -243,6 +268,56 @@ export function patchVim(): void {
     const len: number = cm.getLine(line).length;
     return new Pos(line, Math.max(0, Math.min(finalHead.ch, len - 1)));
   });
+
+  // Copying leaves the cursor at the start of what was copied (yiw, yi", yb, yk). codemirror-vim left it in place.
+  V.defineOperator('yank', (cm: any, args: any, ranges: any[], oldAnchor: any, newHead: any) => {
+    const vim = cm.state.vim;
+    const before = (a: any, b: any) => (a.line < b.line || (a.line === b.line && a.ch < b.ch) ? a : b);
+    const start = ranges.flatMap((r) => [r.anchor, r.head]).reduce(before);
+    if (!vim.visualMode && takesLines(cm, args, ranges[0])) {
+      const { anchor, head } = ranges[0];
+      V.getRegisterController().pushText(args.registerName, 'yank', cm.getRange(new Pos(anchor.line, 0), head) + '\n', true, false);
+      return anchor;
+    }
+    V.getRegisterController().pushText(args.registerName, 'yank', cm.getSelection(), args.linewise, vim.visualBlock);
+    if (vim.visualMode) return [vim.sel.anchor, vim.sel.head, start].reduce(before);
+    if (!args.linewise) return start;
+    // Whole lines: yk and ygg land where the motion does, yj and yG stay, yip starts at its first letter.
+    return textObject ? new Pos(start.line, 0) : before(oldAnchor, newHead);
+  });
+  /** The command being run ends in a text object (iw, ap). */
+  let textObject = false;
+  /** The motion of this key was }, and it stopped on an empty line. */
+  let toParagraph = false;
+  /** The tag a key works on, once it is known. */
+  let tagInUse: TagPair | null = null;
+
+  for (const quote of ['"', "'", '`']) {
+    for (const kind of ['i', 'a']) {
+      const name = `quote ${kind}${quote}`;
+      V.defineMotion(name, (cm: any, head: any) => {
+        const span = quoteObject(cm.getLine(head.line), head.ch, quote, kind === 'a');
+        if (!span) return null;
+        const { vim } = cm.state;
+        if (!vim.visualMode) return [new Pos(head.line, span[0]), new Pos(head.line, span[1])];
+        // A selection includes its last letter. One that was only just started begins with the string.
+        const { anchor } = vim.sel;
+        const fresh = anchor.line === head.line && anchor.ch === head.ch;
+        const start = fresh || anchor.line > head.line ? span[0] : Math.min(anchor.ch, span[0]);
+        return [new Pos(fresh ? head.line : Math.min(anchor.line, head.line), start), new Pos(head.line, Math.max(span[0], span[1] - 1))];
+      });
+      V.mapCommand(kind + quote, 'motion', name, {});
+    }
+  }
+
+  const tagAt = (cm: any, head: { line: number; ch: number }) =>
+    tagAround(cm.getValue(), cm.indexFromPos(new Pos(head.line, tagOffset(cm.getLine(head.line), head.ch))));
+  (CodeMirror as any).findMatchingTag = (cm: any, head: { line: number; ch: number }) => {
+    const tag = tagInUse ?? tagAt(cm, head);
+    const span = ([from, to]: [number, number]) => ({ from: cm.posFromIndex(from), to: cm.posFromIndex(to) });
+    return tag && { open: span(tag.open), close: span(tag.close) };
+  };
+  (CodeMirror as any).findEnclosingTag = () => null;
 
   const commands = (CodeMirror as any).commands;
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
@@ -279,6 +354,23 @@ export function patchVim(): void {
     if (key === '@' && !macro.latestRegister && (cm.state.vim?.inputState?.keyBuffer ?? []).at(-1) === '@') {
       // @@ before any macro: codemirror-vim would run the last deleted or copied text as keys.
       return handleKey.call(this, cm, '<Esc>', origin);
+    }
+    if (key === 't' && /^[ia]$/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''))) {
+      const { vim } = cm.state;
+      const tag = tagAt(cm, vim.visualMode ? vim.sel.head : cm.getCursor());
+      // No tag here: Vim gives the command up. codemirror-vim would start typing for cit.
+      if (!tag) return handleKey.call(this, cm, vim.visualMode ? 'l' : '<Esc>', origin);
+      if (vim.visualMode && vim.sel.anchor.line === vim.sel.head.line && vim.sel.anchor.ch === vim.sel.head.ch) {
+        // A selection that was only just started begins with the tag, not where v was pressed.
+        const from = cm.posFromIndex(vim.inputState.keyBuffer[0] === 'i' ? tag.open[1] : tag.open[0]);
+        vim.sel = { anchor: from, head: from };
+        tagInUse = tag;
+        try {
+          return handleKey.call(this, cm, key, origin);
+        } finally {
+          tagInUse = null;
+        }
+      }
     }
     if (key === 'q' && macro.isRecording && (cm.state.vim?.inputState?.keyBuffer ?? []).length > 0) {
       // fq, rq...: this q is the letter to find, not the end of the recording.
@@ -323,10 +415,18 @@ export function patchVim(): void {
     const from = cm.getCursor();
     const jumps = jumpsOf(cm);
     motionBefore = cm.state.vim?.lastMotion;
+    if (handling === 1 || origin === 'macro') textObject = /^[ia]$/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
+    toParagraph = false;
     const newCommand = !/\D/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
     try {
       const wasVisual = !!cm.state.vim?.visualMode && cm.state.vim.inputState.keyBuffer.length === 0;
+      const pasteBefore = pastesLettersBefore(cm, key);
       const handled = patchedKey.call(this, cm, key, origin);
+      if (pasteBefore) {
+        // P leaves the cursor on the last pasted letter, as p does; codemirror-vim put it one further.
+        const at = cm.getCursor();
+        if (at.line === from.line && at.ch > from.ch) cm.setCursor(at.line, at.ch - 1);
+      }
       const word = key === '*' || key === '#' ? wordUnderCursor(cm.getLine(from.line), from.ch) : null;
       if (handled && newCommand && (key === 'n' || key === 'N' || word)) searchedInPlace(cm, from, jumps);
       // p with an empty register gives up in codemirror-vim, but forgets to leave Visual mode.

@@ -29,7 +29,7 @@ const BLOCK_INSERT = new Set(['I', 'A']);
 const VISUAL_CASE: Record<string, string> = { u: 'gu', U: 'gU', '~': 'g~' };
 /** Visual keys that start typing. */
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
-const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
+const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', t: 't', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
 
 /**
  * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,

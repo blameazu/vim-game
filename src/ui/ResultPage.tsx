@@ -21,12 +21,14 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
   look: Settings['look'];
   cloud: Cloud;
   hasBoard: boolean;
+  /** Reviews still open today, after this play. */
+  reviewsLeft: number;
   onStats: (on: boolean) => void;
   onEndless: () => void;
 }
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, hasBoard, onStats, onEndless, ...result }: ResultPageProps) {
+export function ResultPage({ screen, save, settings, look, cloud, hasBoard, reviewsLeft, onStats, onEndless, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
   let extra: React.ReactNode = null;
@@ -42,6 +44,7 @@ export function ResultPage({ screen, save, settings, look, cloud, hasBoard, onSt
     extra = (
       <p className="dim" data-testid="review-note">
         {good ? strings.result.practiceDone : strings.result.practiceAgain}
+        {reviewsLeft === 0 && ` ${strings.review.allDone}`}
       </p>
     );
   }

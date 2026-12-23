@@ -193,7 +193,9 @@ test('review explains why a command comes up and schedules it after practice', a
   const save = await readSave(page);
   expect(save.version).toBe(4);
   expect(save.review.f).toMatchObject({ box: 0, due: addDays(BASE_DATE, 1) });
-  await page.keyboard.press('Enter');
+  // Enter would go on with the next review of today.
+  await page.goto('/');
+  await expect(page.getByTestId('review-count')).toContainText('1/');
   await expect(page.getByTestId('review-f')).toHaveCount(0);
   // Due again tomorrow, with the reason.
   await atDate(page, addDays(BASE_DATE, 1));

@@ -1,0 +1,80 @@
+import { test, expect, pressKeys } from './fixtures';
+import { LEVELS, levelById } from '../src/levels';
+import { STORAGE_KEY } from '../src/core/storage';
+
+// Stage 47: players who come back after a break.
+const TODAY = '2026-12-20';
+
+/** The first `n` levels finished with the recommended path on `date`. */
+function finished(n: number, date: string, stars = 3) {
+  const best: Record<string, unknown> = {};
+  const records = LEVELS.slice(0, n).map((l) => {
+    const keys = l.recommended.keys;
+    best[l.id] = { levelVersion: l.version, stars, keys: keys.length };
+    return { levelId: l.id, levelVersion: l.version, startedAt: `${date}T10:00:00.000Z`, keys: keys.map((key, t) => ({ key, t })), totalKeys: keys.length, stars, completed: true, hintsUsed: 0 };
+  });
+  return { version: 4, records, best, personalBest: {}, review: {}, growth: {} };
+}
+
+async function open(page: import('@playwright/test').Page, save: unknown) {
+  await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00Z`));
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!);
+    },
+    [STORAGE_KEY, JSON.stringify(save)],
+  );
+  await page.goto('/');
+}
+
+test('after a long break: welcome, a warm-up of three, then on with the next level', async ({ page }) => {
+  await open(page, finished(60, '2026-10-20'));
+  await expect(page.getByTestId('welcome-back')).toContainText('@@ v V');
+  await expect(page.getByTestId('review-count')).toContainText('0/3');
+  await expect(page.getByTestId('review')).toContainText('Not used for 61 days');
+  // The commands learned so far are one click away.
+  await page.getByTestId('cheat-sheet').locator('summary').click();
+  await expect(page.getByTestId('cheat-sheet')).toContainText('inner word');
+  await page.getByTestId('cheat-sheet').locator('summary').click();
+
+  await page.getByTestId('warm-up').click();
+  for (let i = 0; i < 3; i++) {
+    await expect(page.locator('.cm-content')).toBeFocused();
+    const level = levelById((await page.getByTestId('game').getAttribute('data-level'))!)!;
+    await pressKeys(page, level.recommended.keys);
+    await expect(page.getByTestId('next')).toContainText(i < 2 ? 'Next review' : 'Back to home');
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByTestId('review')).toContainText("Today's reviews are done");
+  await expect(page.getByTestId('review-count')).toContainText('3/3');
+  await expect(page.getByTestId('warm-up')).toHaveCount(0);
+  await expect(page.getByTestId('continue')).toBeFocused();
+  await expect(page.getByTestId('continue')).toContainText('61.');
+});
+
+test('the next day there is no welcome, only Continue', async ({ page }) => {
+  await open(page, finished(10, '2026-12-19'));
+  await expect(page.getByTestId('continue')).toBeFocused();
+  await expect(page.getByTestId('welcome-back')).toHaveCount(0);
+});
+
+test('a review on a level that does not teach the command says what it does', async ({ page }) => {
+  await open(page, finished(40, '2026-12-19'));
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await page.goto('/levels/op-challenge?review=;');
+  await expect(page.getByTestId('reminder')).toContainText('repeat the last f/t');
+  await page.goto('/levels/repeat-find?review=;');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('reminder')).toHaveCount(0);
+});
+
+test('with every level done, the button leads to missing stars, or to endless practice', async ({ page }) => {
+  const save = finished(LEVELS.length, '2026-12-19');
+  await open(page, save);
+  await expect(page.getByTestId('continue')).toContainText('Endless practice');
+  save.best[LEVELS[9]!.id] = { levelVersion: LEVELS[9]!.version, stars: 2, keys: 99 };
+  save.records = [];
+  await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify(save)]);
+  await page.reload();
+  await expect(page.getByTestId('continue')).toContainText('More stars: 10.');
+});

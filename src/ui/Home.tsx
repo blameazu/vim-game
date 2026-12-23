@@ -1,19 +1,23 @@
-  import { useMemo } from 'react';
-  import type { DailyTier, Level, PlayMode } from '../core/types';
+    import type { DailyTier, Level, PlayMode } from '../core/types';
   import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
-import { reviewQueue } from '../core/review';
-import { bestStars, firstUnfinished, isUnlocked } from '../core/progress';
+import { REVIEWS_A_DAY, reviewedToday, type ReviewItem } from '../core/review';
+import { lastLearned } from '../core/comeback';
+import { XP } from '../core/growth';
+import { bestStars, cheatSheet, firstUnfinished, isUnlocked } from '../core/progress';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
+import { commandText } from './commandText';
+import { CheatSheet } from './CheatSheet';
 import { WeekQuests } from './WeekQuests';
 import { golfResult } from '../core/golf';
 import { isNewcomer } from '../core/newcomer';
 import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
+const r = strings.review;
 const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
 
 /** Extras open once their `unlockAfter` level is finished. */
@@ -58,6 +62,8 @@ export interface HomeProps {
   today: string;
   /** Current time (ms), for the countdown to the next daily puzzles. */
   now: number;
+  /** Today's reviews still to do. */
+  queue: readonly ReviewItem[];
   onPlay: (id: string, mode?: PlayMode) => void;
 }
 
@@ -68,14 +74,32 @@ export function untilNextDay(now: number): { h: number; m: number } {
   return { h: Math.floor(mins / 60), m: mins % 60 };
 }
 
+export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'onPlay'> {
+  monk?: React.ReactNode;
+  onEndless: () => void;
+  /** Back after a break: say what came last, and offer a warm-up first. */
+  comeback: boolean;
+  /** The first of today's reviews, and how many there are. */
+  warmUp?: ReviewItem;
+  warmUps?: number;
+}
+
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'onPlay'> & { monk?: React.ReactNode }) {
+export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
-  const next = LEVELS[firstUnfinished(LEVELS, save)]!;
+  // With every level done, the first one that can still give a star.
+  const next = allDone ? LEVELS.find((l) => bestStars(l, save) < 3) : LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
   const done = LEVELS.filter((l) => save.best[l.id]).length;
   const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   const isNew = isNewcomer(save);
+  const warm = comeback ? warmUp : undefined;
+  const label = !started ? t.start : allDone ? t.moreStars : t.continue;
+  const wayOn = (
+    <button type="button" className={warm ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm}>
+      {next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : <>∞ {strings.endless.title}</>}
+    </button>
+  );
   return (
     <div className="home-lead">
       {monk && <div className="lead-monk">{monk}</div>}
@@ -85,15 +109,21 @@ export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'on
           <p className="dim">{strings.intro.lead}</p>
         </div>
       )}
-      {allDone ? (
-        <p className="all-done">{t.allDone}</p>
-      ) : (
-        <div className="continue">
-          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(next.id)} data-testid="continue" autoFocus>
-            {started ? t.continue : t.start} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}
+      <div className="continue">
+        {allDone && !comeback && <p className="all-done">{t.allDone}</p>}
+        {comeback && (
+          <p className="welcome-back" data-testid="welcome-back">
+            <CodeText text={r.welcome(lastLearned(LEVELS, save))} />
+          </p>
+        )}
+        {warm && (
+          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(warm.levelId, { kind: 'review', command: warm.command })} data-testid="warm-up" autoFocus>
+            {r.warmUp(warmUps)}
           </button>
-        </div>
-      )}
+        )}{' '}
+        {wayOn}
+        {comeback && <CheatSheet entries={cheatSheet(LEVELS, save)} />}
+      </div>
       {/* Zero of everything says nothing to someone who just arrived. */}
       {!isNew && <p className="lead-stats" data-testid="lead-stats">
         <span>
@@ -147,8 +177,8 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
 }
 
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
-export function Home({ save, today, now, onPlay }: HomeProps) {
-  const queue = useMemo(() => reviewQueue(save, openLevels(save), levelById, today), [save, today]);
+export function Home({ save, today, now, queue, onPlay }: HomeProps) {
+  const reviewed = Math.min(REVIEWS_A_DAY, reviewedToday(save, today));
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
   const tiers = (['beginner', 'advanced'] as const).map((tier) => {
@@ -195,7 +225,7 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                     {suggest === `daily-${tier}` && <Suggested />}
                   </span>
                   <span className="row-sub">
-                    {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen}
+                    {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen(XP.daily)}
                   </span>
                 </button>
               </li>
@@ -248,16 +278,24 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
           </details>
         )}
 
-        {queue.length > 0 && (
+        {queue.length + reviewed > 0 && (
           <div className="side-part" data-testid="review">
-          <h3 className="side-sub">{t.review}</h3>
+          <h3 className="side-sub">
+            {t.review}
+            <span className="side-note" data-testid="review-count">{r.count(reviewed, queue.length + reviewed, XP.review)}</span>
+          </h3>
+          {queue.length === 0 && <p className="small dim">✓ {r.allDone}</p>}
           <ul className="rows review-list">
             {queue.map((item) => {
               const level = levelById(item.levelId)!;
               const why =
                 item.reason.kind === 'missed'
                   ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
-                  : t.reviewDue(item.reason.daysSince);
+                  : item.reason.kind === 'rusty'
+                    ? r.rusty(item.reason.daysSince)
+                    : t.reviewDue(item.reason.daysSince);
+              const what = commandText(item.command);
+              const sameLevel = item.reason.kind === 'missed' && item.reason.levelId === item.levelId;
               return (
                 <li key={item.command}>
                   <button
@@ -270,8 +308,9 @@ export function Home({ save, today, now, onPlay }: HomeProps) {
                       <CodeText text={t.reviewItem(item.command)} />
                       {suggest === `review-${item.command}` && <Suggested />}
                     </span>
+                    {what && <span className="row-sub review-what">{what}</span>}
                     <span className="row-sub review-why" data-testid="review-why">
-                      <CodeText text={why} /> {t.reviewIn(loc(level.title))}
+                      <CodeText text={why} />{sameLevel ? '' : ` ${t.reviewIn(loc(level.title))}`}
                     </span>
                   </button>
                 </li>

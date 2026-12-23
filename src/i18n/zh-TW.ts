@@ -3,6 +3,8 @@ import type { Strings } from './en';
 
 const keysText = (n: number) => `${n} 鍵`;
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+/** A command as a player types it: the list of commands calls a number before one `count`. */
+const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 const starText = (stars: number) => `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
 
 /** Traditional Chinese. Command names and code stay in English. */
@@ -122,6 +124,7 @@ export const zhTW: Strings = {
     nextIn: (h: number, m: number) => `${h > 0 ? `${h} 小時 ` : ''}${m} 分後換題`,
     continue: '繼續：',
     allDone: '所有關卡都完成了。',
+    moreStars: '再拿星星：',
     leadLevels: (n: number) => `/ ${n} 關`,
     leadStars: (n: number) => `/ ${n} 顆星`,
     lockedShort: '未開放',
@@ -129,7 +132,7 @@ export const zhTW: Strings = {
     tier: { beginner: '初學', advanced: '進階' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `完成「${chapter}」這一章後開放。`,
     dailyDone: (stars: number, keys: number) => `✓ ${starText(stars)} ${keysText(keys)}`,
-    dailyOpen: '還沒玩',
+    dailyOpen: (xp: number) => `還沒玩 · +${xp} XP`,
     golf: '每日最短',
     suggested: '先做這個',
     dailyName: (tier: 'beginner' | 'advanced') => (tier === 'beginner' ? '初學每日題' : '進階每日題'),
@@ -143,9 +146,9 @@ export const zhTW: Strings = {
     earlier: '之前的題目',
     earlierHelp: '補玩不算進完成天數。',
     review: '複習',
-    reviewItem: (cmd: string) => `練習 ${k(cmd)}`,
+    reviewItem: (cmd: string) => `練習 ${k(name(cmd))}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
-      `有 ${n} 次用 ${k(cmd)} 會更好，但你沒用。最近一次是在「${title}」。`,
+      `有 ${n} 次用 ${k(name(cmd))} 會更好，但你沒用。最近一次是在「${title}」。`,
     reviewDue: (days: number) => `上次練習是${days === 0 ? '今天' : days === 1 ? '昨天' : ` ${days} 天前`}。`,
     reviewIn: (title: string) => `關卡：${title}`,
     tasks: '實際情境',
@@ -154,9 +157,19 @@ export const zhTW: Strings = {
     practiceHeading: '練習',
   },
 
+  review: {
+    welcome: (cmds: readonly string[]) => `歡迎回來！${cmds.length ? `上次學到 ${cmds.map((c) => k(c)).join(' ')}。` : ''}`,
+    warmUp: (n: number) => `先暖身：${n} 個短關`,
+    count: (done: number, total: number, xp: number) => `${done}/${total} · 三星 +${xp} XP`,
+    rusty: (days: number) => `已經 ${days} 天沒用到了。`,
+    allDone: '今天的複習都做完了。',
+    next: (cmd: string) => `下一個複習：${name(cmd)}（Enter）`,
+    reminder: (cmd: string, what: string) => `複習 ${k(name(cmd))}${what ? `：${what}` : ''}`,
+  },
+
   modeLabel: {
     daily: (tier: string, replayOf: string | null) => `每日題 · ${tier} ·${replayOf ? ` 補玩 ${replayOf} ·` : ''}`,
-    review: (cmd: string) => `複習 ${cmd} ·`,
+    review: (cmd: string) => `複習 ${name(cmd)} ·`,
     task: '實際情境 ·',
   },
 
@@ -176,7 +189,7 @@ export const zhTW: Strings = {
     noPlays: '沒有遊玩',
     practice: '接下來練習這些',
     practiceEmpty: '目前沒有特別需要加強的。',
-    practiceWhy: (cmd: string, what: string) => `${k(cmd)} ${what}。`,
+    practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}。`,
   },
 
   share: {
@@ -233,7 +246,7 @@ export const zhTW: Strings = {
     gained: (xp: number) => `+${xp} XP`,
     noXp: '這次沒有新的 XP：這裡的 XP 已經拿過了。試著拿更多星星，或玩新的關卡。',
     rankUp: (rank: number, belt: string | null) => `升級了！你現在是等級 ${rank}${belt ? `，升上${belt}` : ''}。`,
-    masteryUp: (cmd: string, level: number) => `${k(cmd)} 的熟練度到 ${level}/5 了。`,
+    masteryUp: (cmd: string, level: number) => `${k(name(cmd))} 的熟練度到 ${level}/5 了。`,
     masteryWhy: '像推薦解那樣用到指令、沒有多按，熟練度就會成長。',
   },
 
@@ -280,7 +293,7 @@ export const zhTW: Strings = {
       stars: (n: number) => `${n} 關拿到 3 星`,
       under: (n: number) => `${n} 關不超過推薦解的鍵數`,
     },
-    skill: (cmd: string, n: number) => `在 ${n} 關像推薦解那樣用 ${k(cmd)}`,
+    skill: (cmd: string, n: number) => `在 ${n} 關像推薦解那樣用 ${k(name(cmd))}`,
     progress: (n: number, target: number) => `${n}/${target}`,
     summary: (done: number, total: number) => `完成 ${done}/${total}`,
     done: '+30 XP',

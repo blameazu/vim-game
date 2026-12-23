@@ -11,6 +11,7 @@ import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { KeyChips } from './KeyChips';
+import { commandText } from './commandText';
 import { CodeText } from './CodeText';
 import { Monk } from './Monk';
 import { Emblem } from './Emblem';
@@ -21,7 +22,8 @@ const t = strings.game;
 
 export interface GameScreenProps {
   level: Level;
-  /** 1-based position in the level list, shown in the title. */
+  /** One line above the mission: what the command of this review does, where the level does not say it. */
+  reminder?: string;
   /** Shown before the title: the level number, or the mode ("Daily"). */
   levelLabel: string;
   onComplete: (record: PlayRecord) => void;
@@ -61,7 +63,7 @@ function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode
   return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
 }
 
-export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
+export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
@@ -353,6 +355,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         <h2 id="mission-h" className="panel-title">
           {t.mission}
         </h2>
+        {reminder && (
+          <p data-testid="reminder">
+            <CodeText text={reminder} />
+          </p>
+        )}
         {level.intro.map((line, i) => (
           <p key={i}>
             <CodeText text={loc(line)} />
@@ -522,7 +529,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         <p className="allowed">
           <span className="dim">{t.allowed}{strings.colon.trim()}</span>{' '}
           {level.allowed.map((a) => (
-            <kbd key={a} className={newKeys.has(a) ? 'kbd-new' : undefined}>
+            <kbd key={a} className={newKeys.has(a) ? 'kbd-new' : undefined} title={commandText(a) || undefined}>
               {a === 'count' ? '1-9' : a}
               {newKeys.has(a) && <span className="sr-only"> ({t.newLabel})</span>}
             </kbd>

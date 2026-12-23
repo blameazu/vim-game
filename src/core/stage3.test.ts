@@ -113,7 +113,7 @@ describe('review', () => {
     ]);
     // Not due yet on 12-04; b is never due before 12-20.
     expect(reviewQueue(save, LV, byId, '2026-12-04').map((i) => i.command)).toEqual(['f']);
-    expect(reviewQueue(save, LV, byId, '2026-12-07', 1)).toHaveLength(1);
+    expect(reviewQueue(save, LV, byId, '2026-12-07', null, 1)).toHaveLength(1);
   });
 
   it('drops a missed command after practice until it is missed again', () => {

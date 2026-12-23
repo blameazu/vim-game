@@ -352,3 +352,21 @@ summary.chapter-head:focus-visible .panel-title {
   font-size: var(--fs-lead);
   margin: 0 0 var(--space-2);
 }
+
+/* Back after a break: one line above the buttons. */
+.welcome-back {
+  margin: 0 0 var(--space-2);
+}
+.continue:has(.welcome-back) {
+  flex: 1 1 0;
+}
+.review-what {
+  color: var(--text);
+}
+.continue .cheat {
+  margin: var(--space-3) 0 0;
+}
+/* The list of commands may open here: the monk and the numbers stay at the top. */
+.home-lead:has(.welcome-back) {
+  align-items: flex-start;
+}

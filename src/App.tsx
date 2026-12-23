@@ -5,17 +5,16 @@ import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
 import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endlessData';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { coachCommands, firstUnfinished, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
-import { applyReview } from './core/review';
+import { applyReview, reviewQueue, teaches } from './core/review';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
-import { extraOpen } from './ui/Home';
-import { loc, strings } from './i18n';
+import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
 const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
@@ -23,8 +22,10 @@ const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => 
 const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
 const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
-import { ContinueBar, Home, Tasks } from './ui/Home';
+import { ContinueBar, Home, Tasks, extraOpen, openLevels } from './ui/Home';
 import { Intro } from './ui/Intro';
+import { commandText, endlessText } from './ui/commandText';
+import { COMEBACK_DAYS, daysAway } from './core/comeback';
 import { chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
@@ -73,24 +74,11 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
   return `${LEVELS.indexOf(level) + 1}.`;
 }
 
-/** What a command does, from the level that teaches it (endless practice). */
-const COMMAND_TEXT = new Map<string, import('./core/types').Localized>();
-for (const l of LEVELS) for (const c of l.newCommands) {
-  const k = c.keys === '1-9' ? 'count' : c.keys;
-  if (!COMMAND_TEXT.has(k)) COMMAND_TEXT.set(k, c.description);
-}
-const describeCommand = (cmd: string) => {
-  const own = strings.endless.editSkills[cmd];
-  if (own) return own;
-  const d = COMMAND_TEXT.get(cmd);
-  return d ? loc(d) : '';
-};
-
 /** Today's endless rounds and the days in a row, for the practice panel (never stops the home screen). */
 function endlessToday(store: KeyValueStore | null, today: string) {
   try {
     const d = parseEndless(store?.getItem(ENDLESS_KEY) ?? null);
-    return { today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today) };
+    return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today) };
   } catch {
     return undefined;
   }
@@ -229,6 +217,15 @@ export function App() {
     [practiceIndex, learned],
   );
 
+  // Back after a break: a warm-up comes before the next level, for the rest of this day.
+  const listsReviews = screen.name === 'select' || screen.name === 'result';
+  const { back, queue } = useMemo(() => {
+    if (!listsReviews) return { back: null, queue: [] };
+    const away = daysAway(save, today, endlessToday(store, today)?.dates);
+    const back = away !== null && away >= COMEBACK_DAYS ? { daysAway: away, next: LEVELS[firstUnfinished(LEVELS, save)]! } : null;
+    return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back) };
+  }, [listsReviews, save, today, store]);
+
   let body: React.ReactNode = null;
   const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId)) : undefined;
   // An address for a level that does not exist, or one that is still locked, goes home.
@@ -285,7 +282,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={describeCommand} onExit={toSelect} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
     body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
@@ -298,12 +295,15 @@ export function App() {
           <ContinueBar
             save={save}
             onPlay={play}
+            onEndless={toEndless}
+            comeback={back !== null}
+            {...(queue[0] ? { warmUp: queue[0], warmUps: queue.length } : {})}
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} /> :
           <>
-            <Home save={save} today={today} now={now} onPlay={play} />
+            <Home save={save} today={today} now={now} queue={queue} onPlay={play} />
             <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} endless={endlessToday(store, today)} />
           </>
         }
@@ -359,6 +359,7 @@ export function App() {
         {...(settings.terminal ? {} : { monk: { gi: look.gi, belt: rankInfo.belt, label: strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt) } })}
         ghostOn={settings.ghost}
         onGhost={(ghost) => updateSettings({ ghost })}
+        {...(mode?.kind === 'review' && !teaches(level, mode.command) ? { reminder: strings.review.reminder(mode.command, commandText(mode.command)) } : {})}
       />
     );
   } else if (screen.name === 'result') {
@@ -369,6 +370,8 @@ export function App() {
     // After a real task, offer the next open task.
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
     const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
+    // After a review, the next one of today; after the last, home, where the way on is.
+    const nextReview = mode?.kind === 'review' ? queue[0] : undefined;
     body = (
       <ResultPage
         screen={screen}
@@ -381,11 +384,12 @@ export function App() {
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
         hasNext={mode ? true : !!next}
-        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
+        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: strings.review.next(nextReview.command) } : mode ? { nextLabel: strings.result.home } : {})}
+        reviewsLeft={queue.length}
         onStats={answerStats}
         onEndless={toEndless}
         onRetry={() => play(level.id, mode)}
-        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
+        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );

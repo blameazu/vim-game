@@ -4,6 +4,8 @@ import type { Key } from '../core/types';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const keysText = (n: number) => plural(n, 'key', 'keys');
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+/** A command as a player types it: the list of commands calls a number before one `count`. */
+const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 
 /** All interface text. Add another locale by copying this object's shape. */
 export const en = {
@@ -125,6 +127,7 @@ export const en = {
     nextIn: (h: number, m: number) => `new in ${h > 0 ? `${h}h ` : ''}${m}m`,
     continue: 'Continue:',
     allDone: 'Every level done.',
+    moreStars: 'More stars:',
     leadLevels: (n: number) => `of ${n} levels`,
     leadStars: (n: number) => `of ${n} stars`,
     lockedShort: 'locked',
@@ -132,7 +135,7 @@ export const en = {
     tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,
     dailyLocked: (chapter: string) => `Finish the chapter "${chapter}" to open this.`,
     dailyDone: (stars: number, keys: number) => `✓ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
-    dailyOpen: 'Not played yet',
+    dailyOpen: (xp: number) => `Not played yet · +${xp} XP`,
     golf: 'Daily shortest',
     suggested: 'first',
     dailyName: (tier: 'beginner' | 'advanced'): string => (tier === 'beginner' ? 'beginner daily puzzle' : 'advanced daily puzzle'),
@@ -146,9 +149,9 @@ export const en = {
     earlier: 'Earlier puzzles',
     earlierHelp: 'Replays do not count toward days done.',
     review: 'Review',
-    reviewItem: (cmd: string) => `Practice ${k(cmd)}`,
+    reviewItem: (cmd: string) => `Practice ${k(name(cmd))}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
-      `You left out ${k(cmd)} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
+      `You left out ${k(name(cmd))} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
     reviewDue: (days: number) => `Last practiced ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`,
     reviewIn: (title: string) => `Level: ${title}`,
     tasks: 'Real tasks',
@@ -157,9 +160,20 @@ export const en = {
     practiceHeading: 'Practice',
   },
 
+  /** Reviews, and the welcome after a break. */
+  review: {
+    welcome: (cmds: readonly string[]) => `Welcome back!${cmds.length ? ` The last commands you learned: ${cmds.map((c) => k(c)).join(' ')}.` : ''}`,
+    warmUp: (n: number) => (n === 1 ? 'Warm up first: 1 short level' : `Warm up first: ${n} short levels`),
+    count: (done: number, total: number, xp: number) => `${done}/${total} · +${xp} XP for 3 stars`,
+    rusty: (days: number) => `Not used for ${days} days.`,
+    allDone: "Today's reviews are done.",
+    next: (cmd: string) => `Next review: ${name(cmd)} (Enter)`,
+    reminder: (cmd: string, what: string) => `Review ${k(name(cmd))}${what ? `: ${what}` : ''}`,
+  },
+
   modeLabel: {
     daily: (tier: string, replayOf: string | null) => `Daily · ${tier} ·${replayOf ? ` replay ${replayOf} ·` : ''}`,
-    review: (cmd: string) => `Review ${cmd} ·`,
+    review: (cmd: string) => `Review ${name(cmd)} ·`,
     task: 'Task ·',
   },
 
@@ -179,7 +193,7 @@ export const en = {
     noPlays: 'no plays',
     practice: 'Practice these next',
     practiceEmpty: 'Nothing stands out yet.',
-    practiceWhy: (cmd: string, what: string) => `${k(cmd)} ${what}.`,
+    practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}.`,
   },
 
   share: {
@@ -236,7 +250,7 @@ export const en = {
     gained: (xp: number) => `+${xp} XP`,
     noXp: 'No new XP this time: you already earned it here. Try for more stars, or play something new.',
     rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
-    masteryUp: (cmd: string, level: number) => `${k(cmd)} reached mastery ${level} of 5.`,
+    masteryUp: (cmd: string, level: number) => `${k(name(cmd))} reached mastery ${level} of 5.`,
     masteryWhy: 'Mastery grows each time you use a command without extra keys, like the recommended path.',
   },
 
@@ -283,7 +297,7 @@ export const en = {
       stars: (n: number) => `Get 3 stars on ${n} levels`,
       under: (n: number) => `Finish ${n} levels within the recommended keys`,
     },
-    skill: (cmd: string, n: number) => `Use ${k(cmd)} like the recommended path in ${n} levels`,
+    skill: (cmd: string, n: number) => `Use ${k(name(cmd))} like the recommended path in ${n} levels`,
     progress: (n: number, target: number) => `${n}/${target}`,
     summary: (done: number, total: number) => `${done}/${total} done`,
     done: '+30 XP',

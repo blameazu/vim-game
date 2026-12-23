@@ -836,6 +836,9 @@ export function coach(input: CoachInput): CoachReport {
   if (onTopic.length) return onTopic[0]!.report;
   if (names(compare)) return compare;
   const best = candidates[0];
+  // s for xi saves 8 of 210 keys when one :s does the whole job: then the other command is the lesson.
+  const outside = best && 'missed' in best.report.tip && best.report.tip.missed.length > 0 && !best.report.tip.missed.some((m) => own.has(m));
+  if (outside && missed.length > 0 && p > 5 * r && best.saving * 10 < p - r) return compare;
   if (best && best.saving > 0) return best.report;
   // A habit with nothing better to suggest only wins when the comparison names nothing either.
   if (best && best.report.tip.kind === 'habit' && missed.length === 0) return best.report;

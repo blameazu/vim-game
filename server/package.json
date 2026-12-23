@@ -1,6 +1,7 @@
 {
   "name": "vim-game-api",
   "private": true,
+  "type": "module",
   "description": "Only the deploy tool, with every package version locked (see .github/workflows/pages.yml).",
   "devDependencies": {
     "wrangler": "4.177.0"

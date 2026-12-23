@@ -5,7 +5,7 @@ import { simulate, type Frame } from './motions';
 import { learnedCommands } from './progress';
 import { splitCommands } from './commands';
 import { ALL_LEVELS, LEVELS } from '../levels';
-import { en } from '../i18n/en';
+import { enPages } from '../i18n/en-pages';
 import { coachWhy } from '../ui/coachText';
 import type { Key, Level } from './types';
 
@@ -52,7 +52,7 @@ describe('coach', () => {
     expect(r.tip).toMatchObject({ kind: 'segment', goal: 1, pattern: 'repeat', repeatKey: 'l', repeatCount: 11, why: 'w' });
     expect(r.playerRange).toEqual({ from: 0, to: 11 });
     expect(r.betterRange).toEqual({ from: 0, to: 3 });
-    const text = en.coach.tip(r.tip);
+    const text = enPages.coach.tip(r.tip);
     expect(text).toContain('pressed `l` 11 times');
     expect(text).toContain('`www` gets there in 3 keys');
   });
@@ -124,7 +124,7 @@ describe('coach', () => {
       bestProven: false,
     });
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'repeatX', count: 5, suggestion: ['d', 'w'] });
-    expect(en.coach.tip(r.tip)).toContain('`dw` deletes the same text in 2 keys');
+    expect(enPages.coach.tip(r.tip)).toContain('`dw` deletes the same text in 2 keys');
   });
 
   it('spots long Backspace runs in Insert mode', () => {
@@ -151,7 +151,7 @@ describe('coach', () => {
     const r = run(wb, 'lllllllllll' + 'jwwbb');
     // The player used w later, so it is not "missed": the coach explains why w helps here.
     expect(r.tip).toMatchObject({ missed: [] });
-    expect(coachWhy(r.tip, '')).toBe(en.coach.why.w);
+    expect(coachWhy(r.tip, '')).toBe(enPages.coach.why.w);
     // A player who never pressed w is told it was missing.
     const never = coach({
       level: wb,
@@ -187,14 +187,14 @@ describe('coach', () => {
   it('keeps the explanation short', () => {
     for (const [lvl, keys] of [[wb, 'lllllllllll' + 'jwwbb'], [byId('repeat-find'), 'f,;;F,'], [edges, '$' + 'hj' + 'l'.repeat(30) + '0j$']] as const) {
       const r = run(lvl, keys);
-      const text = en.coach.tip(r.tip) + ' ' + coachWhy(r.tip, '');
+      const text = enPages.coach.tip(r.tip) + ' ' + coachWhy(r.tip, '');
       expect(text.split(/[.!](\s|$)/).filter((x) => x.trim()).length, keys).toBeLessThanOrEqual(5);
     }
   });
 
   it('has a plain explanation for every command any level allows', () => {
     const names = new Set(ALL_LEVELS.flatMap((l) => [...l.allowed, ...(l.allowed.some((a) => a.startsWith(':')) ? [':'] : [])]));
-    for (const n of names) expect(en.coach.command[n], n).toBeTruthy();
+    for (const n of names) expect(enPages.coach.command[n], n).toBeTruthy();
   });
 
   it('explains , as the backward repeat, and does not mistake f, (find a comma) for it', () => {
@@ -204,7 +204,7 @@ describe('coach', () => {
     const why = coachWhy(r.tip, '');
     expect(why).toBe('You did not use `,`, which repeats your last `f` or `t` jump backward.');
     expect(why).toContain('backward');
-    expect(en.coach.why.repeatFindBack).toContain('backward');
+    expect(enPages.coach.why.repeatFindBack).toContain('backward');
     // f, on its own is a find, not a repeat.
     const f = run(byId('repeat-find'), 'f,lf,;,');
     if (f.tip.kind === 'segment') expect(f.tip.why).not.toBe('repeatFindBack');
@@ -258,7 +258,7 @@ describe('coach habits from stage 21', () => {
     const r = runKeys(byId('op-change'), 'wdwicolor<Space><Esc>frdwiblue<Esc>');
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'deleteThenType', count: 2, suggestion: ['c', 'w'], playerKeys: ['d', 'w', 'i'] });
     expect(r.playerRange).toEqual({ from: 1, to: 4 });
-    expect(en.coach.tip(r.tip)).toBe('You deleted and then started typing with `dwi`. `cw` does both in 2 keys. You did this 2 times.');
+    expect(enPages.coach.tip(r.tip)).toBe('You deleted and then started typing with `dwi`. `cw` does both in 2 keys. You did this 2 times.');
   });
 
   it('turns x then i into s, dd then O into cc, D then a into C', () => {
@@ -307,7 +307,7 @@ describe('coach habits from stage 21', () => {
     const r = runKeys(l, 'cwtotal<Esc>jcwtotal<Esc>0cwtotal<Esc>');
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'repeatChange', count: 3, suggestion: ['.'], playerKeys: parseKeys('cwtotal<Esc>') });
     expect(r.playerRange).toEqual({ from: 9, to: 26 });
-    expect(en.coach.tip(r.tip)).toContain('After the first one, `.` repeats it in 1 key.');
+    expect(enPages.coach.tip(r.tip)).toContain('After the first one, `.` repeats it in 1 key.');
   });
 
   it('does not call different changes, an undo in between, or changes without . learned a repeat', () => {
@@ -358,7 +358,7 @@ describe('coach on edit levels, line by line (stage 24)', () => {
     expect(r.tip).toMatchObject({ kind: 'editLine', line: 2, playerKeys: parseKeys('+f1c3wnone<Esc>'), betterKeys: parseKeys('+f13.') });
     expect(r.playerRange).toEqual({ from: 7, to: 18 });
     expect(r.betterRange).toEqual({ from: 7, to: 12 });
-    expect(en.coach.tip(r.tip)).toBe('To change line 2, you used 11 keys (`+f1c3wnone<Esc>`). The recommended path uses 5 keys there: `+f13.`.');
+    expect(enPages.coach.tip(r.tip)).toBe('To change line 2, you used 11 keys (`+f1c3wnone<Esc>`). The recommended path uses 5 keys there: `+f13.`.');
   });
 
   it('stays quiet when every change is on one line, and lets a habit speak first', () => {
@@ -404,7 +404,7 @@ describe('coach habits from stage 27', () => {
   it('suggests an operator with a count instead of a line selection', () => {
     const r = runFrames('Vjjd', [['normal', 0, 0], ['visual line', 0, 0], ['visual line', 1, 0], ['visual line', 2, 0], ['normal', 0, 0, ['d', 'e']]]);
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'visualOp', suggestion: ['d', '2', 'j'], playerKeys: ['V', 'j', 'j', 'd'] });
-    expect(en.coach.tip(r.tip)).toContain('`d2j` does the same in 3 keys');
+    expect(enPages.coach.tip(r.tip)).toContain('`d2j` does the same in 3 keys');
   });
 
   it('says nothing for a selection with a letter that is not in the line', () => {
@@ -451,7 +451,7 @@ describe('coach habits from stage 27', () => {
   it('spots a change undone right after, but not Visual u or an undo that restores nothing', () => {
     const r = runFrames('xuu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['three']]], 'u');
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'undone', playerKeys: ['x', 'u'], why: 'undone' });
-    expect(en.coach.tip(r.tip)).toContain('undid it');
+    expect(enPages.coach.tip(r.tip)).toContain('undid it');
     const visual = runFrames('xvu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['visual', 0, 0], ['normal', 0, 0, lines]]);
     expect(visual.tip).not.toMatchObject({ habit: 'undone' });
     const other = runFrames('xu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, ['x']]]);

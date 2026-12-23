@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Key, Level } from '../core/types';
 import { browserName, buildReport, MAX_REPORT_MESSAGE, reportUrl } from '../core/report';
-import { loc, locale, strings } from '../i18n';
+import { loc, locale } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import '../styles/09-report.css';
 
-const t = strings.report;
+const t = pageStrings.report;
 
 /**
  * "Report a problem", folded at the end of a level. It shows the exact text, then opens GitHub with

@@ -1,0 +1,331 @@
+import type { CoachTip, WhyCode } from '../core/coach';
+import { k, keysText, name, plural } from './en';
+
+/**
+ * English text that only the pages beside home show. It is apart from `en` so that home does not
+ * download it. Screens read it through `pageStrings` (./pages).
+ */
+export const enPages = {
+  stats: {
+    finished: (n: number) => `Finished plays: ${n}`,
+    summary: 'Progress',
+    levels: (done: number, total: number) => `Levels finished: ${done} of ${total}`,
+    stars: (got: number, total: number) => `Stars: ${got} of ${total}`,
+    tasks: (done: number, total: number) => `Real tasks finished: ${done} of ${total}`,
+    dailies: (n: number) => `Daily puzzles solved: ${n}`,
+    top: 'Most used commands',
+    topEmpty: 'No finished plays yet.',
+    uses: (n: number) => plural(n, 'time', 'times'),
+    trend: 'Last 7 days',
+    trendHelp: 'Efficiency: recommended keys divided by your keys (100% = as short as recommended).',
+    plays: (n: number) => plural(n, 'play', 'plays'),
+    noPlays: 'no plays',
+    practice: 'Practice these next',
+    practiceEmpty: 'Nothing stands out yet.',
+    practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}.`,
+  },
+  achievements: {
+    heading: 'Achievements',
+    count: (got: number, total: number) => `${got} of ${total} earned`,
+    groups: { path: 'Path coach', chapters: 'Chapters', daily: 'Daily and review', dojo: 'Dojo' } as Record<string, string>,
+    newOne: 'New achievement!',
+    locked: 'locked',
+    list: {
+      'first-level': ['First steps', 'Finish your first level.'],
+      'three-stars': ['Three stars', 'Get 3 stars on any level.'],
+      'under-par': ['Under par', 'Finish a level with fewer keys than the recommended path.'],
+      'new-best-known': ['Path finder', 'Find a path shorter than any the game knew.'],
+      comeback: ['Comeback', 'Play a level again and get more stars than before.'],
+      'dot-trick': ['Dot trick', 'Use `.` three times in one level.'],
+      'no-hints-chapter': ['On my own', 'Finish every level of a chapter without a hint.'],
+      survivor: ['Survivor', 'Finish chapter 0: you can leave Vim now.'],
+      mover: ['Mover', 'Finish every movement chapter (0 to 4).'],
+      'no-repeat': ['Never twice', 'Finish chapters 0 to 12 and learn macros.'],
+      'find-change': ['Find and change', 'Finish chapters 0 to 18.'],
+      'ctrl-hand': ['Left hand on Ctrl', 'Finish chapters 0 to 24.'],
+      editor: ['Editor', 'Finish all main levels.'],
+      'perfect-chapter': ['Perfect chapter', 'Get 3 stars on every level of a chapter.'],
+      'all-three-stars': ['Star collector', 'Get 3 stars on every main level.'],
+      'first-task': ['On the job', 'Finish a real task.'],
+      'all-tasks': ['Professional', 'Finish every real task.'],
+      'first-daily': ['Daily habit', 'Solve a daily puzzle.'],
+      'both-tiers': ['Double daily', 'Solve both daily puzzles of the same day.'],
+      'seven-days': ['Seven days', 'Solve daily puzzles on 7 different days (any 7, they need not be in a row).'],
+      'first-review': ['Fresh memory', 'Pass a review with 3 stars and no hint.'],
+      'first-quest': ['Quest done', 'Finish a weekly quest.'],
+      'yellow-belt': ['Yellow belt', 'Reach rank 3.'],
+      'green-belt': ['Green belt', 'Reach rank 7.'],
+      'black-belt': ['Black belt', 'Reach rank 15.'],
+      'master-one': ['Master', 'Bring one command to mastery 5.'],
+      'half-area': ['Half the garden', 'Reach 50% in one dojo area.'],
+    } as Record<string, [string, string]>,
+  },
+  report: {
+    open: 'Report a problem with this level',
+    intro: 'Something wrong or confusing? Write it here. Nothing leaves this page until you press the button.',
+    message: 'What happened?',
+    placeholder: 'What did you expect, and what happened instead?',
+    includeKeys: 'Include the keys I pressed',
+    preview: 'This is everything the report holds',
+    privacy: 'The game adds nothing else about you. On GitHub the report is public, under your GitHub username, so please do not write personal details.',
+    github: 'Continue on GitHub ↗',
+    copy: 'Copy the text',
+    writeFirst: 'Write what happened first.',
+    next: 'GitHub opens in a new tab with this text and asks you to submit it. That needs a GitHub account. Without one, copy the text and send it to whoever gave you the link.',
+    copied: 'Copied.',
+    copyFailed: 'Could not copy. The text is selected: press Ctrl+C or ⌘C.',
+    issue: {
+      title: (level: string) => `Problem in "${level}"`,
+      colon: ': ',
+      level: 'Level',
+      shown: 'Last message',
+      browser: 'Browser',
+      lang: 'Language',
+      keys: (n: number) => `Keys pressed (${n}):`,
+      keysCut: (n: number) => `the first ${n} are left out`,
+    },
+  },
+  feedback: {
+    heading: 'Feedback',
+    intro: 'Found a bug or have an idea? Tell me here.',
+    kinds: { bug: 'Bug', idea: 'Idea', other: 'Other' } as Record<string, string>,
+    kindLabel: 'Kind',
+    message: 'Message',
+    placeholder: 'What happened, or what would you like?',
+    sent: 'Thank you! Your feedback was sent.',
+    send: 'Send',
+    privacy: 'Sent with it: your browser name and version, the language, and the level you just played. Please do not write personal details.',
+    errors: {
+      tooLong: 'The message is too long (at most 2000 characters).',
+      rateLimited: 'You sent a lot just now. Try again in an hour.',
+      offline: 'Cannot reach the server. Check your connection.',
+      server: 'Could not send it. Try again later.',
+    } as Record<string, string>,
+  },
+  coach: {
+    tip(tip: CoachTip): string {
+      switch (tip.kind) {
+        case 'beat':
+          if (tip.isShortest) return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}. No path with these commands is shorter.`;
+          if (tip.newBest) return `New best known: your ${tip.player}-key path is shorter than any we knew.`;
+          return `You beat the recommended path: ${tip.player} keys instead of ${tip.recommended}.`;
+        case 'matched':
+          return tip.isShortest
+            ? `${keysText(tip.player)}, the same as the recommended path. No path is shorter.`
+            : `${keysText(tip.player)}, the same as the recommended path.`;
+        case 'segment': {
+          const better = `${k(tip.betterKeys)} gets there in ${keysText(tip.betterKeys.length)}.`;
+          if (tip.pattern === 'repeat' && tip.repeatKey)
+            return `To reach target ${tip.goal}, you pressed ${k(tip.repeatKey)} ${tip.repeatCount} times in a row. ${better}`;
+          if (tip.pattern === 'backtrack')
+            return `To reach target ${tip.goal}, you moved away and came back (${keysText(tip.playerKeys.length)}). ${better}`;
+          return `To reach target ${tip.goal}, you used ${keysText(tip.playerKeys.length)} (${k(tip.playerKeys)}). ${better}`;
+        }
+        case 'habit': {
+          if (tip.habit === 'insertBackspace') return `You pressed Backspace ${tip.count} times in Insert mode.`;
+          const again = tip.count > 1 ? ` You did this ${tip.count} times.` : '';
+          if (tip.habit === 'deleteThenType' && tip.suggestion && tip.playerKeys)
+            return `You deleted and then started typing with ${k(tip.playerKeys)}. ${k(tip.suggestion)} does both in ${keysText(tip.suggestion.length)}.${again}`;
+          if (tip.habit === 'repeatChange' && tip.playerKeys)
+            return `You typed the same change (${k(tip.playerKeys)}, ${keysText(tip.playerKeys.length)}) ${tip.count} times in a row. After the first one, ${k('.')} repeats it in 1 key.`;
+          if (tip.habit === 'visualOp' && tip.suggestion && tip.playerKeys)
+            return `You selected first and then ran a command: ${k(tip.playerKeys)} (${keysText(tip.playerKeys.length)}). ${k(tip.suggestion)} does the same in ${keysText(tip.suggestion.length)}.${again}`;
+          if (tip.habit === 'earlyWq' && tip.playerKeys)
+            return `You saved with ${k(':wq')} before the text matched, so the level did not end (${keysText(tip.playerKeys.length)}).${again}`;
+          if (tip.habit === 'undone' && tip.playerKeys)
+            return `You made a change and then undid it with ${k('u')} (${k(tip.playerKeys)}).${again}`;
+          const did = `You pressed ${k(tip.key)} ${tip.count} times in a row.`;
+          if (!tip.suggestion) return `${did} That deletes one letter at a time.`;
+          const verb = tip.habit === 'repeatX' ? 'deletes the same text in' : 'gets there in';
+          return `${did} ${k(tip.suggestion)} ${verb} ${keysText(tip.suggestion.length)}.`;
+        }
+        case 'editLine':
+          return `To change line ${tip.line}, you used ${keysText(tip.playerKeys.length)} (${k(tip.playerKeys)}). The recommended path uses ${keysText(tip.betterKeys.length)} there: ${k(tip.betterKeys)}.`;
+        case 'compare':
+          return `You used ${tip.player} keys. The recommended path uses ${tip.recommended}: ${k(tip.betterKeys)}.`;
+      }
+    },
+    /** What each command does, as a phrase that follows the command's name. Keys match the allowed list. */
+    command: {
+      h: 'moves one letter left',
+      j: 'moves one line down',
+      k: 'moves one line up',
+      l: 'moves one letter right',
+      w: 'jumps to the start of the next word',
+      b: 'jumps back to the start of a word',
+      e: 'jumps to the end of a word',
+      W: 'jumps to the next big word, where only spaces count, so a whole path or link is one word',
+      B: 'jumps back to the start of a big word, where only spaces count',
+      E: 'jumps to the end of a big word, the last letter before a space',
+      '0': 'goes to the very start of the line',
+      '^': 'goes to the first letter of the line, after the spaces',
+      $: 'goes to the end of the line',
+      f: 'jumps right to the letter you type after it',
+      F: 'jumps left to the letter you type after it',
+      t: 'stops just before the letter you type after it',
+      T: 'goes left and stops just after the letter you type after it',
+      ';': 'repeats your last `f` or `t` jump in the same direction',
+      ',': 'repeats your last `f` or `t` jump backward',
+      count: 'repeats the command, so `3w` is `w` three times',
+      gg: 'goes to the first line',
+      G: 'goes to the last line',
+      '{': 'jumps up to the previous empty line',
+      '}': 'jumps down to the next empty line',
+      '%': 'jumps to the matching bracket',
+      '/': 'jumps to the text you type after it (then Enter)',
+      n: 'jumps to the next match of your last search',
+      '*': 'searches for the word under the cursor and jumps to its next use',
+      '#': 'searches for the word under the cursor and jumps back to its previous use',
+      i: 'starts typing before the cursor',
+      a: 'starts typing after the cursor',
+      A: 'starts typing at the end of the line, wherever the cursor is',
+      I: 'starts typing at the first letter of the line, wherever the cursor is',
+      D: 'deletes from the cursor to the end of the line',
+      C: 'deletes from the cursor to the end of the line, then starts typing',
+      J: 'joins the next line onto this one, with one space between',
+      '~': 'switches a letter between upper and lower case and moves right',
+      o: 'opens a new line below and starts typing',
+      O: 'opens a new line above and starts typing',
+      x: 'deletes the letter under the cursor',
+      r: 'replaces one letter with the one you type next, and stays in Normal mode',
+      u: 'undoes the last change',
+      dd: 'deletes the whole line',
+      d: 'deletes everything the motion after it moves over',
+      c: 'deletes what the motion after it moves over, then starts typing',
+      y: 'copies what the motion after it moves over',
+      yy: 'copies the whole line',
+      p: 'pastes after the cursor, or below for a whole line',
+      P: 'pastes before the cursor, or above for a whole line',
+      iw: 'means the word under the cursor, from any letter in it',
+      aw: 'means the word plus one space next to it',
+      'i"': 'means the text inside the quotes around the cursor',
+      'i(': 'means the text inside the brackets around the cursor',
+      'i{': 'means the text inside the curly braces around the cursor',
+      'i[': 'means the text inside the square brackets around the cursor',
+      ip: 'means the block of lines around the cursor',
+      '.': 'repeats your last change',
+      q: 'records keys into a register: `qa` starts, `q` stops',
+      '@': 'plays the keys recorded in a register, for example `@a`; a number before it plays them that many times',
+      '@@': 'plays the last macro again',
+      v: 'starts selecting characters at the cursor; move to grow the selection, then `d`, `c` or `y` acts on it',
+      V: 'selects whole lines; move up or down to add lines, then `d`, `c` or `y`',
+      ':wq': 'saves and quits (press Enter after it)',
+      ':s': 'replaces text on the cursor line, `:s/old/new/`, or every match with g at the end',
+      ':%s': 'replaces text on every line of the file, `:%s/old/new/g`',
+      ':g': 'runs a command on every line that matches, for example `:g/debug/d` deletes them all',
+      ':%s///c': 'replaces like `:%s`, but asks at every match, `:%s/old/new/gc`',
+      ":'<,'>s": 'replaces only in the selected lines: `V`, then `:s/old/new/g`',
+      ":'<,'>sort": 'sorts only the selected lines',
+      ':norm': 'runs Normal-mode keys on lines, for example `:%norm A;` adds ; to every line',
+      ':sort': 'sorts the lines of the file',
+      '?': 'searches upward; type the text, then Enter',
+      N: 'goes to the search match in the other direction',
+      gn: 'is the next search match; `cgn` changes it, and `.` changes the next one',
+      cc: 'replaces the whole line and keeps its indent',
+      S: 'replaces the whole line and keeps its indent (the same as `cc`)',
+      'a"': 'means a string together with its quotes',
+      "i'": 'means the text inside the single quotes around the cursor',
+      ap: 'means a paragraph and the empty line after it',
+      'i<': 'means the text inside the angle brackets around the cursor',
+      ':v': 'runs a command on every line that does not match, for example `:v/keep/d`',
+      '>>': 'indents the line, from anywhere on it',
+      '<<': 'unindents the line, from anywhere on it',
+      '>': 'indents every line a motion covers, for example `>}` for the paragraph',
+      '<': 'unindents every line a motion covers, for example `<}` for the paragraph',
+      gU: 'makes the text a motion covers upper case, for example `gUiw` for the word',
+      gu: 'makes the text a motion covers lower case, for example `guiw` for the word',
+      gUU: 'makes the whole line upper case',
+      guu: 'makes the whole line lower case',
+      m: 'sets a mark you can jump back to, for example `ma`',
+      "'": "jumps to the line of a mark, for example `'a`; after `d` it deletes up to the mark",
+      '==': 'gives the line the indent it should have, however far off it is',
+      '=': 'straightens every line a motion covers: `=ip` for the paragraph, `gg=G` for the whole file',
+      '"+': 'names the clipboard: `"+p` pastes from other programs, `"+y` copies for them',
+      '<C-r>+': 'pastes the clipboard while you are typing',
+      gv: 'selects the same text again',
+      '"': 'picks a register for the next copy or paste; `"0p` pastes your last copy even after a delete',
+      ':': 'opens the command line, for example `:wq` to save and quit',
+      ge: 'goes back to the end of the previous word',
+      gE: 'goes back to the end of the previous big word, where only spaces count',
+      '+': 'goes down a line to its first letter, after the spaces',
+      '-': 'goes up a line to its first letter, after the spaces',
+      _: 'goes to the first letter of the line, like `^`',
+      '|': 'goes to a column: `21|` is column 21 of the line',
+      X: 'deletes the letter before the cursor',
+      s: 'deletes the letter under the cursor and starts typing',
+      Y: 'copies the whole line, like `yy`',
+      'g~': 'switches upper and lower case over a motion, for example `g~w`',
+      'g~~': 'switches upper and lower case of the whole line',
+      '@:': 'runs your last `:` command again; `@@` repeats it after that',
+      '<C-r>': 'redoes: it brings back a change you undid with `u`',
+      '<C-d>': 'moves half a screen down',
+      '<C-u>': 'moves half a screen up',
+      '<C-a>': 'adds 1 to the number under the cursor or after it; `10<C-a>` adds 10',
+      '<C-x>': 'subtracts 1 from the number under the cursor or after it; `5<C-x>` subtracts 5',
+      '<C-r>0': 'pastes the last copied text while you are typing',
+      '<C-r>"': 'pastes the last deleted or copied text while you are typing',
+      it: 'means the text between a start tag and its end tag, for example `cit`',
+      at: 'means a tag with everything in it, from `<` of the start tag to `>` of the end tag',
+      '<C-o>': 'goes back to where you were before the last jump',
+      '<C-i>': 'goes forward again after `<C-o>`',
+      gd: 'goes to where the word under the cursor is defined',
+      '<C-v>': 'selects a rectangle; then `d` deletes it, and `I` or `A` types on every line',
+    } as Record<string, string>,
+    /** The technique the better path uses and the player did not, with what it does. */
+    missed(names: readonly string[]): string {
+      const label = (n: string) => (n === 'count' ? 'a number before a command' : k(n));
+      const what = (n: string) => enPages.coach.command[n] ?? '';
+      if (names.length === 1) return `You did not use ${label(names[0]!)}, which ${what(names[0]!)}.`;
+      const sentences = names.map((n) => {
+        const l = label(n);
+        return `${l[0]!.toUpperCase()}${l.slice(1)} ${what(n)}.`;
+      });
+      return `You did not use ${names.map(label).join(' or ')}. ${sentences.join(' ')}`;
+    },
+    why: {
+      w: '`w` jumps over a whole word at once.',
+      b: '`b` jumps back over a whole word at once.',
+      e: '`e` lands right on the last letter of a word.',
+      dollar: '`$` goes to the end of the line in one key, however far it is.',
+      zero: '`0` goes to the start of the line in one key.',
+      caret: '`^` goes to the first letter of the line, skipping the spaces.',
+      visualOp: 'A verb like `d` takes a motion directly, so there is no need to select first.',
+      saveOnce: '`:wq` ends the level only when the text matches. Fix everything first, then save once.',
+      undone: 'Look where the cursor is before a change. `u` fixes mistakes, but the change and the `u` both count.',
+      keepColumn: '`j` and `k` remember your column across a short line. An `h` or `l` on the way makes Vim forget it.',
+      sticky: 'After `$`, `j` and `k` stay at the end of each line, even when the lines have different lengths.',
+      wrapW: 'At the end of a line, `w` goes on to the first word of the next line.',
+      direct: 'Each key should bring you closer. Plan the route before you move.',
+      find: '`f` plus a letter jumps straight to that letter on the line.',
+      till: '`t` plus a letter stops just before that letter.',
+      repeatFind: '`;` repeats your last `f` or `t` jump, so you do not type the letter again.',
+      repeatFindBack: '`,` repeats your last `f` or `t` jump backward, so you can go back without typing the letter again.',
+      count: 'A number before a command repeats it, so `5j` is 2 keys instead of 5.',
+      fileEdge: '`gg` and `G` jump to the first and last line in one go.',
+      paragraph: '`{` and `}` jump over a whole block of lines to the next empty line.',
+      percent: '`%` jumps to the matching bracket.',
+      search: '`/` jumps to the text you type, anywhere in the file.',
+      deleteOp: '`d` plus a motion deletes everything the motion moves over.',
+      changeOp: '`c` plus a motion deletes and starts typing in one go.',
+      textObject: 'Text objects like `iw` and `i"` work from anywhere inside, so you do not need to move first.',
+      dot: '`.` repeats your last change in one key.',
+      cInstead: 'Next time, leave Insert mode and use `c` with a motion: it deletes and starts typing in one go.',
+      dInstead: 'Next time, press Esc first: in Normal mode, `d` with a motion deletes a lot at once.',
+      xInstead: 'After many wrong letters, you can also press Esc and delete them with `x` in Normal mode.',
+      oneByOne: 'Each `x` deletes one letter. Look for a command that removes the whole piece.',
+      ge: '`ge` goes back to the end of the previous word in one move.',
+      lineStart: '`+` and `-` go to the first letter of the next or previous line, whatever the indent.',
+      column: 'A number and `|` goes straight to that column of the line.',
+      deleteThenType: '`c` with a motion, `s`, `cc` and `C` delete and start typing at once, so no `i` is needed after.',
+      redo: '`<C-r>` brings back what `u` undid, so nothing has to be typed again.',
+      halfScreen: '`<C-d>` and `<C-u>` move half a screen at a time, many lines in one key.',
+      number: '`<C-a>` and `<C-x>` find the number on the line and do the sum, so you do not type digits.',
+      jumpBack: '`<C-o>` goes back to the exact place you jumped from, so you do not look for it again.',
+      insertPaste: '`<C-r>` and a register name paste while you are typing, so you do not have to stop.',
+      declaration: '`gd` jumps to where the word under the cursor is defined, without typing it.',
+      block: '`<C-v>` selects a rectangle, so one change reaches the same columns on every line.',
+    } satisfies Record<WhyCode, string>,
+  },
+};
+
+export type PageStrings = typeof enPages;

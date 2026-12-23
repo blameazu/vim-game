@@ -4,7 +4,7 @@ import { syncGrowth } from './growth';
 import { addRecord, emptySave, migrate, setPersonalBest, type SaveData } from './storage';
 import type { PlayRecord } from './types';
 import { LEVELS, TASKS, levelById } from '../levels';
-import { en } from '../i18n/en';
+import { enPages } from '../i18n/en-pages';
 import { zhTW } from '../i18n/zh-TW';
 
 const ctx = (save: SaveData): AchievementContext => ({ save: syncGrowth(save, levelById), main: LEVELS, tasks: TASKS, levelById });
@@ -22,10 +22,10 @@ describe('achievements', () => {
     const ids = ACHIEVEMENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
-      expect(en.achievements.list[id], id).toHaveLength(2);
+      expect(enPages.achievements.list[id], id).toHaveLength(2);
       expect(zhTW.achievements.list[id], id).toHaveLength(2);
     }
-    expect(Object.keys(en.achievements.list).sort()).toEqual([...ids].sort());
+    expect(Object.keys(enPages.achievements.list).sort()).toEqual([...ids].sort());
   });
 
   it('a new player has none; the first finished level earns the first ones', () => {

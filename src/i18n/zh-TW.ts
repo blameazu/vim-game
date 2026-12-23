@@ -1,5 +1,6 @@
 import type { Key } from '../core/types';
 import type { Strings } from './en';
+import type { PageStrings } from './en-pages';
 
 const keysText = (n: number) => `${n} 鍵`;
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
@@ -8,7 +9,7 @@ const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 const starText = (stars: number) => `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
 
 /** Traditional Chinese. Command names and code stay in English. */
-export const zhTW: Strings = {
+export const zhTW: Strings & PageStrings = {
   appTitle: 'Vim Path Coach',
   pageTitles: { home: 'Vim Path Coach：邊玩邊學 Vim', profile: '我的' },
   mobileNotice: '這個遊戲需要實體鍵盤，請用電腦玩。',

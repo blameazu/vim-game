@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ApiError } from '../core/cloud';
-import { locale, strings } from '../i18n';
+import { locale } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import type { Cloud } from './useCloud';
 
-const t = strings.feedback;
+const t = pageStrings.feedback;
 const MAX = 2000;
 
 /** The in-game feedback form: a kind, a message, and the level it is about. */

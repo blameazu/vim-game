@@ -5,7 +5,7 @@ import { learnedCommands, topicCommands } from './progress';
 import { splitCommands } from './commands';
 import { solveShortest } from './solver';
 import { ALL_LEVELS, LEVELS } from '../levels';
-import { en } from '../i18n/en';
+import { enPages } from '../i18n/en-pages';
 import { coachWhy } from '../ui/coachText';
 import type { Level } from './types';
 
@@ -44,7 +44,7 @@ describe('coach on a plain h j k l path, every movement level', () => {
         expect('hjkl').not.toContain(m);
         expect(own.has(m), `${m} is in the recommended path`).toBe(true);
       }
-      const text = `${en.coach.tip(tip)} ${coachWhy(tip, level.recommended.reason.en)}`;
+      const text = `${enPages.coach.tip(tip)} ${coachWhy(tip, level.recommended.reason.en)}`;
       expect(text).not.toMatch(/undefined|NaN|``/);
       expect(text.split(/[.!](\s|$)/).filter((x) => x.trim()).length, text).toBeLessThanOrEqual(6);
     });

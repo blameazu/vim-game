@@ -7,6 +7,7 @@ import { goalProgress } from '../core/goals';
 import { keysForStars } from '../core/scoring';
 import { recordFrames } from '../editor/engine';
 import { loc, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { Replay } from './Replay';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
@@ -191,7 +192,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           {t.coach}
         </h2>
         <p data-testid="coach-tip">
-          <CodeText text={strings.coach.tip(tip)} />
+          <CodeText text={pageStrings.coach.tip(tip)} />
         </p>
         <p className="coach-why" data-testid="coach-why">
           <CodeText text={why} />

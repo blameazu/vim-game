@@ -7,6 +7,7 @@ import { ACHIEVEMENTS } from '../core/achievements';
 import { reviewQueue } from '../core/review';
 import { LEVELS, TASKS, levelById } from '../levels';
 import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { Monk } from './Monk';
 import { openLevels } from './Home';
 import { CodeText } from './CodeText';
@@ -14,7 +15,7 @@ import { questText } from './WeekQuests';
 import { Badge, BeltPath } from './Badges';
 
 const t = strings.growth;
-const a = strings.achievements;
+const a = pageStrings.achievements;
 const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY - level);
 
 

@@ -1,6 +1,7 @@
 import type { Localized } from '../core/types';
 import { loadSettings, type LanguagePref } from '../core/settings';
 import { en, type Strings } from './en';
+import type { PageStrings } from './en-pages';
 
 export type Locale = 'en' | 'zh-TW';
 
@@ -33,6 +34,8 @@ function startLocale(): Locale {
  */
 export let locale: Locale = 'en';
 export let strings: Strings = en;
+/** The Chinese text, once loaded. It holds the other pages' text too; English keeps that apart (./pages). */
+export let chinese: (Strings & PageStrings) | null = null;
 let levelTable: Record<string, string> = {};
 
 /** Switch the locale (loads its text). Call before any screen module is imported. */
@@ -40,9 +43,11 @@ export async function setLocale(l: Locale): Promise<void> {
   if (l === 'zh-TW') {
     const [ui, table] = await Promise.all([import('./zh-TW'), import('./zh-TW-levels')]);
     strings = ui.zhTW;
+    chinese = ui.zhTW;
     levelTable = table.ZH_LEVELS;
   } else {
     strings = en;
+    chinese = null;
     levelTable = {};
   }
   locale = l;

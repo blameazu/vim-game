@@ -6,7 +6,7 @@ import { naiveEditPath } from '../src/core/naive';
 import { learnedCommands, topicCommands } from '../src/core/progress';
 import { splitCommands } from '../src/core/commands';
 import { textEquals } from '../src/core/goals';
-import { en } from '../src/i18n/en';
+import { enPages } from '../src/i18n/en-pages';
 import { coachWhy } from '../src/ui/coachText';
 import type { EditLevel, Level } from '../src/core/types';
 
@@ -44,7 +44,7 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
       topic: topicCommands(LEVELS, level),
     });
     const tip = r.tip;
-    const text = `${en.coach.tip(tip)} ${coachWhy(tip, level.recommended.reason.en)}`;
+    const text = `${enPages.coach.tip(tip)} ${coachWhy(tip, level.recommended.reason.en)}`;
     const missed = 'missed' in tip ? tip.missed : [];
     const own = new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts));
     checked++;

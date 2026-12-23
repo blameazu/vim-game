@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFERENCES, FIRST_STEPS, STARTER, TROUBLE } from '../core/realVim';
 import { ALL_LEVELS } from '../levels';
-import { en } from './en';
+import { enPages } from './en-pages';
 import { zhTW } from './zh-TW';
 import { loc, pickLocale, setLocale } from './index';
 import { levelTexts } from './levelTexts';
@@ -52,7 +52,7 @@ describe('Traditional Chinese level text', () => {
 
 describe('Traditional Chinese interface', () => {
   it('explains the same commands as English', () => {
-    expect(Object.keys(zhTW.coach.command).sort()).toEqual(Object.keys(en.coach.command).sort());
+    expect(Object.keys(zhTW.coach.command).sort()).toEqual(Object.keys(enPages.coach.command).sort());
   });
 
   it('builds coach sentences without missing parts', () => {

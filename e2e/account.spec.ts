@@ -48,6 +48,7 @@ test('a lost recovery code can be replaced, and the new one works', async ({ pag
   await serve(page, new MemoryStore());
   await page.goto(SETTINGS);
   await account(page, 'up', 'ada', 'correct horse');
+  await expect(page.getByTestId('recovery')).toBeVisible();
   // Closed before the code was saved.
   await expect(page.getByTestId('recovery')).toBeVisible();
   await page.reload();

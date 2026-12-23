@@ -2,10 +2,10 @@ import type { SaveData } from '../core/storage';
 import { solvedDailies, toPractice, topCommands, trend } from '../core/stats';
 import { LEVELS, TASKS, levelById } from '../levels';
 import { bestStars } from '../core/progress';
-import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { CodeText } from './CodeText';
 
-const t = strings.stats;
+const t = pageStrings.stats;
 
 export interface StatsScreenProps {
   save: SaveData;
@@ -19,7 +19,7 @@ export function StatsScreen({ save, today }: StatsScreenProps) {
   const practice = toPractice(save, levelById, 3);
   const finished = save.records.filter((r) => r.completed).length;
   const maxUses = Math.max(1, ...top.map((c) => c.uses));
-  const phrases = strings.coach.command as Record<string, string | undefined>;
+  const phrases = pageStrings.coach.command as Record<string, string | undefined>;
 
   return (
     <div className="stats" data-testid="stats">

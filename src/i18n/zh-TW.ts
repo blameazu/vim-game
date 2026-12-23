@@ -485,7 +485,7 @@ export const zhTW: Strings = {
       allowed.length ? `這裡不用 ${k(cmd)}。試試 ${allowed.map((a) => k(a)).join(' ')}。` : `這裡不用 ${k(cmd)}。`,
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
     firstUse: (cmd: string, what: string) => `✓ 用到 ${k(cmd)} 了：${what}`,
-    typeInNormal: (key: string, insert: string) => `現在是 Normal 模式，${k(key)} 是指令，不是字母。要打字，先按 ${k(insert)}。`,
+    typeInNormal: (key: string, insert: string) => `這一關不用 ${k(key)}。想打字嗎？Normal 模式裡字母是指令，先按 ${k(insert)}。`,
     wqNotYet: '還不行：文字和目標不一樣。改好後再 :wq 一次。',
     arrows: '這裡不能用方向鍵，請用 h j k l。',
     laterGoal: (goal: number, current: number) => `這是目標 ${goal}。目標要照順序到：先去目標 ${current}。`,

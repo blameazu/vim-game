@@ -36,7 +36,7 @@ test('typing text in Normal mode says to press i first', async ({ page }) => {
   await expect(page.locator('.cm-content')).toBeFocused();
   await page.keyboard.press('V');
   await expect(page.getByTestId('key-count')).toHaveText('0');
-  await expect(page.getByTestId('hint')).toContainText('You are in Normal mode, where V is a command, not a letter. To type, press i first.');
+  await expect(page.getByTestId('hint')).toContainText('V is not used in this level. Typing text? In Normal mode letters are commands: press i first.');
 });
 
 test('IME input is detected and not counted', async ({ page }) => {

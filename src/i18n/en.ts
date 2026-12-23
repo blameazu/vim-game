@@ -488,7 +488,7 @@ export const en = {
       allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
     firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
-    typeInNormal: (key: string, insert: string) => `You are in Normal mode, where ${k(key)} is a command, not a letter. To type, press ${k(insert)} first.`,
+    typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
     laterGoal: (goal: number, current: number) => `This is target ${goal}. Targets count in order: go to target ${current} first.`,

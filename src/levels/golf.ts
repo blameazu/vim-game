@@ -45,7 +45,7 @@ export function makeGolf(date: string, seed: number, opts: { solve?: typeof solv
     intro: [
       {
         en: `Reach the five targets in order. The shortest path is ${n} keys; the solver has proven nothing shorter exists.`,
-        'zh-TW': `依序踩到五個目標。最短走法是 ${n} 鍵，求解器證明過沒有更短的。`,
+        'zh-TW': `照順序走到五個目標。最短走法是 ${n} 鍵，電腦算過，沒有更短的。`,
       },
       { en: 'Try as often as you like today. Your fewest keys count.', 'zh-TW': '今天可以一直重來，算你最少的那一次。' },
     ],
@@ -56,12 +56,12 @@ export function makeGolf(date: string, seed: number, opts: { solve?: typeof solv
     allowed,
     recommended: {
       keys: best.keys,
-      reason: { en: 'This is the proven shortest path for these targets.', 'zh-TW': '這是這些目標證明過的最短走法。' },
+      reason: { en: 'This is the proven shortest path for these targets.', 'zh-TW': '這是電腦算過、確定最短的走法。' },
     },
     best: { keys: best.keys, proven: best.proven },
     unlockAfter: GOLF_AFTER,
     hints: [
-      { en: 'Before moving, look at all five targets and the commands that reach each in one go.', 'zh-TW': '先看完五個目標，想想哪個指令能一次到達。' },
+      { en: 'Before moving, look at all five targets and the commands that reach each in one go.', 'zh-TW': '先看完五個目標，想想每一個用哪個指令能一次到達。' },
       { en: `The shortest path starts with \`${best.keys[0]}\`.`, 'zh-TW': `最短走法的第一鍵是 \`${best.keys[0]}\`。` },
     ],
   };

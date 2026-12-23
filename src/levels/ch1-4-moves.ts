@@ -49,7 +49,7 @@ export const CH1: MoveLevel[] = [
     version: 1,
     chapter: 1,
     title: L('Letter box'),
-    intro: [L('Visit the letters in order: b, c, d, e.'), L('Count the steps before you go.')],
+    intro: [L('Go to the letters in order: b, c, d, e.'), L('Count the steps before you go.')],
     newCommands: [],
     text: maze,
     start: at(maze, 1, 'a'),

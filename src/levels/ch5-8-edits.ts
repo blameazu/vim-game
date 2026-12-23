@@ -208,7 +208,7 @@ export const CH7: EditLevel[] = [
     chapter: 7,
     title: L('Inside a word'),
     intro: [
-      L('After `d`, `c` or `y` you can name a thing instead of a motion.'),
+      L('After `d`, `c` or `y` you can name a thing instead of a motion. Vim calls it a text object.'),
       L('`iw` is the word under the cursor. `aw` is the word plus a space.'),
       L('They work from any letter in the word.'),
     ],

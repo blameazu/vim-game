@@ -189,7 +189,7 @@ test('review explains why a command comes up and schedules it after practice', a
   const played = levelById((await page.getByTestId('game').getAttribute('data-level'))!)!;
   expect(played.recommended.keys).toContain('f');
   await pressKeys(page, played.recommended.keys);
-  await expect(page.getByTestId('review-note')).toContainText('come back later');
+  await expect(page.getByTestId('review-note')).toContainText('comes back later');
   const save = await readSave(page);
   expect(save.version).toBe(4);
   expect(save.review.f).toMatchObject({ box: 0, due: addDays(BASE_DATE, 1) });

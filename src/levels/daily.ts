@@ -48,7 +48,7 @@ function base(c: Common) {
 const move = (c: Common & { goals: Pos[]; proven: boolean }): Level => ({
   ...base(c),
   kind: 'move',
-  intro: [L('Daily challenge: reach every target in order with as few keys as you can.')],
+  intro: [L('Daily puzzle: reach every target in order with as few keys as you can.')],
   goals: c.goals,
   best: c.proven ? proven(c.best ?? c.rec) : known(c.best ?? c.rec),
 });
@@ -56,7 +56,7 @@ const move = (c: Common & { goals: Pos[]; proven: boolean }): Level => ({
 const edit = (c: Common & { target: string[] }): Level => ({
   ...base(c),
   kind: 'edit',
-  intro: [L('Daily challenge: make the text match the target with as few keys as you can.')],
+  intro: [L('Daily puzzle: make the text match the target with as few keys as you can.')],
   target: c.target,
   best: known(c.best ?? c.rec),
 });
@@ -184,7 +184,7 @@ export const DAILY_ADVANCED: Level[] = [
     hints: ['The first two targets are empty lines.', 'Press `}` twice.'] }),
   move({ ...A, id: 'daily-a05', title: 'Commas', text: a5, allowed: JUMP, proven: false,
     goals: [at(a5, 0, ',', 0), at(a5, 0, ',', 2), at(a5, 0, ',', 1)],
-    rec: 'f,;;,', reason: '; repeats the find forward, , repeats it backward.',
+    rec: 'f,;;,', reason: '; finds the same letter again to the right, , to the left.',
     hints: ['All targets are commas.', '`f,` then `;`.'] }),
   move({ ...A, id: 'daily-a06', title: 'Two lines', text: a6, allowed: JUMP, proven: false,
     goals: [at(a6, 1, 'greeting'), at(a6, 0, 'Hello')],

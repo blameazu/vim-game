@@ -20,7 +20,7 @@ export const CH30: EditLevel[] = [
     chapter: 30,
     title: L('From the browser'),
     intro: [
-      L('Text you copied in another program is not in `p`. It waits in the clipboard, and Vim calls that register `+`.'),
+      L('`p` does not paste text you copied in another program. That is in the clipboard, and Vim calls that register `+`.'),
       L('`"+p` pastes it. In this chapter the game shows its own clipboard here and leaves your real one alone.'),
     ],
     newCommands: [cmd('"+', 'the clipboard: "+p pastes what another program copied')],
@@ -70,7 +70,7 @@ export const CH30: EditLevel[] = [
     allowed: [...MOVES.filter((m) => m !== '}'), ...EDITS, 'y', 'yy', '=', '=='],
     recommended: { keys: keys('=ip"+yip'), reason: L('Both commands use the same text object, so you never look for the start or the end of the function.') },
     best: known('=ip"+yip'),
-    hints: [L('Two operators on the same paragraph: first `=`, then `y` with the clipboard in front.'), L('`=ip`, then `"+yip`.')],
+    hints: [L('Two verbs on the same paragraph: first `=`, then `y` with the clipboard in front.'), L('`=ip`, then `"+yip`.')],
   },
   {
     kind: 'edit',

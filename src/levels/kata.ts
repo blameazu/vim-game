@@ -114,7 +114,7 @@ export function makeKata(set: KataSetId, seed: number, opts: { solve?: typeof so
     intro: [
       {
         en: 'Kata: reach four random targets in order. The solver knows the shortest path. Can you match it?',
-        'zh-TW': '型：依序踩到四個隨機目標。求解器知道最短的走法，你追得上嗎？',
+        'zh-TW': '「型」是短練習：照順序走到四個隨機目標。你能按得和最短走法一樣少嗎？',
       },
     ],
     newCommands: [],
@@ -124,7 +124,7 @@ export function makeKata(set: KataSetId, seed: number, opts: { solve?: typeof so
     allowed,
     recommended: {
       keys: best.keys,
-      reason: { en: 'This is the shortest path the solver found for these targets.', 'zh-TW': '這是求解器為這些目標找到的最短走法。' },
+      reason: { en: 'This is the shortest path the solver found for these targets.', 'zh-TW': '這是電腦算出來的最短走法。' },
     },
     best: { keys: best.keys, proven: best.proven },
     unlockAfter: def.after,

@@ -269,7 +269,7 @@ test('a daily shortest finish goes to today’s board, checked on the server', a
   await expect(board.locator('tbody tr')).toHaveCount(1);
   await expect(board.locator('tbody tr').first()).toContainText('ada');
   await expect(board.locator('tbody tr').first()).toContainText(String(level.best.keys.length));
-  await expect(page.getByTestId('board-golf-section')).toContainText(`shortest possible is ${level.best.keys.length} keys`);
+  await expect(page.getByTestId('board-golf-section')).toContainText(`shortest path is ${level.best.keys.length} keys`);
   await page.screenshot({ path: 'test-results/leaderboard-golf.png', fullPage: true });
 });
 

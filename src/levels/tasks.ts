@@ -208,7 +208,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['react', 'vite', 'codemirror', 'zod', 'axios', 'lodash'],
     target: ['axios', 'codemirror', 'lodash', 'react', 'vite', 'zod'],
     rec: ':sort<CR>', reason: ':sort orders every line of the file at once.',
-    hints: ['Six names, a to z.', 'One Ex command does it.'],
+    hints: ['Six names, a to z.', 'One `:` command does it.'],
   }),
   task({
     id: 'task-servers', title: 'More servers', after: 'ctrl-challenge',
@@ -265,7 +265,7 @@ export const TASKS: readonly EditLevel[] = [
     story: 'Every address moves to https, but the two on localhost stay on http.',
     text: ['api: http://api.example/v2', 'login: http://login.example', 'test: http://localhost:3000', 'help: http://help.example/start', 'mail: http://localhost:2525', 'shop: http://shop.example'],
     target: ['api: https://api.example/v2', 'login: https://login.example', 'test: http://localhost:3000', 'help: https://help.example/start', 'mail: http://localhost:2525', 'shop: https://shop.example'],
-    rec: ':%s/http/https/gc<CR>yynyny', reason: 'c shows you each address, so you decide with your eyes and not with a clever pattern.',
+    rec: ':%s/http/https/gc<CR>yynyny', reason: 'c shows you each address, so you decide by looking and need no clever pattern.',
     best: ':%s/tp/&s/c<CR>yynyny', whyLonger: 'The letters tp are in the same places, and & in the new text stands for what was found. With one match on each line, g is not needed.',
     hints: ['One replacement, and a question at each address.', '`:%s/http/https/gc`, then `y` or `n`.'],
   }),

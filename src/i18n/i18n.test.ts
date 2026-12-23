@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFERENCES, FIRST_STEPS, STARTER, TROUBLE } from '../core/realVim';
 import { ALL_LEVELS } from '../levels';
 import { en } from './en';
 import { zhTW } from './zh-TW';
@@ -63,6 +64,28 @@ describe('Traditional Chinese interface', () => {
       zhTW.modeLabel.daily('初學', '2026-12-01'),
     ];
     for (const l of lines) expect(l).not.toMatch(/undefined|NaN/);
-    expect(zhTW.coach.missed(['w'])).toBe('你沒有用 `w`，它會跳到下一個字的開頭。');
+    expect(zhTW.coach.missed(['w'])).toBe('你沒有用 `w`，它會往右跳到下一個字的開頭。');
+  });
+});
+
+/** Every string of a nested object; functions as their source, which holds their words. */
+function strings(x: unknown): string[] {
+  if (typeof x === 'string') return [x];
+  if (typeof x === 'function') return [String(x)];
+  return x && typeof x === 'object' ? Object.values(x).flatMap(strings) : [];
+}
+
+// docs/wording.md: one word for one thing, from the first level to the last page.
+describe('agreed terms', () => {
+  it('are the only ones used in Chinese', () => {
+    const avoid = /插入模式|一般模式|運算子|變更|撤銷|還原|記號|匹配|區塊選取|空格|互換|對調|連接埠|每日挑戰|往前|往後/;
+    const page = [FIRST_STEPS, DIFFERENCES, TROUBLE, STARTER];
+    expect([...Object.values(ZH_LEVELS), ...strings(zhTW), ...strings(page)].filter((s) => avoid.test(s))).toEqual([]);
+  });
+
+  it('are the only ones used in English levels', () => {
+    const avoid = /\bEx commands?|\boperators?\b|\bblank line|\byanks?\b/i;
+    const intro = '`y` copies (yank). `yy` copies the whole line.';
+    expect(ALL_LEVELS.flatMap(levelTexts).filter((s) => s !== intro && avoid.test(s))).toEqual([]);
   });
 });

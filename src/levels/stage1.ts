@@ -15,7 +15,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 1,
     title: { en: 'Four directions' },
     intro: [
-      { en: 'In Vim, your fingers stay on the home row.' },
+      { en: 'In Vim, your fingers stay on the middle row of the keyboard.' },
       { en: '`h` `j` `k` `l` move the cursor one step at a time.' },
       { en: 'Land on each target in order: 1, 2, 3.' },
     ],

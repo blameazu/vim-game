@@ -84,7 +84,7 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Back to where you were'),
     intro: [
-      L('You often leave a line only to look at something, and then want to go on where you were.'),
+      L('Often you leave a line only to look at something, and then want to go back.'),
       L('`G`, `gg`, `{`, `}`, `%` and searches are jumps. Vim remembers where each jump started, and `<C-o>` takes you back to that exact letter.'),
     ],
     newCommands: [cmd('<C-o>', 'back to where you were before the jump')],
@@ -123,9 +123,9 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Where does it come from?'),
     intro: [
-      L('`gd` means go to definition: it jumps to the first use of the word under the cursor, which is where it gets its value here.'),
-      L('It works from any letter of the word, and it is a jump too. So `gd` to look, and `<C-o>` to come back.'),
-      L('Many people set up their editor so that `gd` finds the definition in other files as well. The keys stay the same.'),
+      L('`gd` means go to definition: it jumps to where the word under the cursor first appears. Here that is the line that sets it.'),
+      L('It is a jump too. So `gd` to look, and `<C-o>` to come back.'),
+      L('Many editors can find definitions in other files with the same two keys.'),
     ],
     newCommands: [cmd('gd', 'go to the definition of this word')],
     text: shop,

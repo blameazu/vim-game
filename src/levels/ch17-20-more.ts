@@ -226,19 +226,19 @@ export const CH19: EditLevel[] = [
     chapter: 19,
     title: L('Move a block'),
     intro: [
-      L('`ap` is a paragraph and the blank line after it. `dap` cuts a whole block; `p` puts it back somewhere else.'),
+      L('`ap` is a paragraph and the empty line after it. `dap` cuts a whole block; `p` puts it back somewhere else.'),
     ],
-    newCommands: [cmd('ap', 'a paragraph with its blank line, after d, c, y or v')],
+    newCommands: [cmd('ap', 'a paragraph with its empty line, after d, c, y or v')],
     text: op1,
     start: { line: 0, ch: 0 },
     target: ['function a() {', '  return 1;', '}', '', 'function b() {', '  return a();', '}', '', 'main();'],
     allowed: [...JUMP, 'i', 'x', 'u', 'd', 'dd', 'y', 'yy', 'p', 'P', 'ip', 'ap', '.'],
     recommended: {
       keys: keys('dap}p'),
-      reason: L('dap takes the function and its blank line, so the spacing stays right when you put it back below the other one.'),
+      reason: L('dap takes the function and its empty line, so the spacing stays right when you put it back below the other one.'),
     },
     best: known('dap}p'),
-    hints: [L('Cut the first function with its blank line, and put it after the second.'), L('`dap`, then `}` and `p`.')],
+    hints: [L('Cut the first function with its empty line, and put it after the second.'), L('`dap`, then `}` and `p`.')],
   },
   {
     kind: 'edit',
@@ -342,7 +342,7 @@ export const CH20: EditLevel[] = [
     allowed: [...JUMP, 'i', 'a', 'A', 'x', 'u', 'dd', 'p', 'P', '.', ':sort', ':norm'],
     recommended: {
       keys: keys(':sort<CR>:%norm<Space>A,<CR>'),
-      reason: L('Two Ex commands: one sorts, one adds the commas. Neither depends on how long the list is.'),
+      reason: L('Two `:` commands: one sorts, one adds the commas. A longer list takes no more keys.'),
     },
     best: known(':sort<CR>:%norm<Space>A,<CR>'),
     hints: [L('Sort first, then add the commas to every line.'), L('`:sort` and Enter. Then `:%norm A,` and Enter.')],

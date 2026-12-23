@@ -43,7 +43,7 @@ test('other levels leave Ctrl shortcuts to the browser', async ({ page }) => {
   await openLevel(page, LEVELS[0]!.id);
   await watchKeys(page);
   await page.keyboard.press('Control+d');
-  await expect(page.getByTestId('hint')).toContainText('Chapter 24');
+  await expect(page.getByTestId('hint')).toContainText('chapter 24');
   await expect.poll(() => page.evaluate(() => (window as any).__stopped)).toContain('d:false');
   await expect(page.getByTestId('key-count')).toHaveText('0');
 });

@@ -18,9 +18,9 @@ export const CH27: EditLevel[] = [
     chapter: 27,
     title: L('Paste in the middle of a sentence'),
     intro: [
-      L('You are typing, and the next word is one you copied. You do not have to leave Insert mode: hold Ctrl, press `r`, let go, then press `0`.'),
-      L('`0` is the register that holds your last copy. Vim writes these two keys as `<C-r>0`.'),
-      L('In Normal mode `<C-r>` is still redo. Only while you type does it paste.'),
+      L('You are typing, and the next word is one you copied. Stay in Insert mode: hold Ctrl and press `r`, let go, then press `0`.'),
+      L('Vim writes these two keys as `<C-r>0`. `0` is the register with your last copy.'),
+      L('In Normal mode, `<C-r>` is still redo.'),
     ],
     newCommands: [cmd('<C-r>0', 'while typing: paste the last copied text')],
     text: order,
@@ -38,7 +38,7 @@ export const CH27: EditLevel[] = [
     chapter: 27,
     title: L('One copy, many places'),
     intro: [
-      L('Pasting over a selection swaps the texts, so the next `p` pastes the wrong one. `<C-r>0` always gives you the copy.'),
+      L('After you paste over a selection, the next `p` pastes the text you replaced. `<C-r>0` always gives you the copy.'),
       L('And because you typed it as part of a change, `.` repeats the whole thing.'),
     ],
     newCommands: [],

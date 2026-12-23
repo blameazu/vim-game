@@ -27,7 +27,7 @@ export const CH21: MoveLevel[] = [
     title: L('Back to the end of a word'),
     intro: [
       L('`e` goes forward to the end of a word. `ge` goes back to the end of the previous one.'),
-      L('From the middle of a word, `ge` is one move where `b` needs two or three.'),
+      L('From the middle of a word, `ge` gets there in one move. With `b` and `e` it takes three.'),
     ],
     newCommands: [cmd('ge', 'end of the previous word'), cmd('gE', 'end of the previous big word')],
     text: ge1,
@@ -123,7 +123,7 @@ export const CH22: EditLevel[] = [
     allowed: [...FIND, 'i', 'x', 'X', 'u', 'a', 's', 'r'],
     recommended: {
       keys: keys('f)XjFnstotal<Esc>'),
-      reason: L('f) lands on the bracket, so X takes the extra e behind it. s turns the one-letter name into a word.'),
+      reason: L('f) lands on the bracket, so X deletes the extra e before it. s turns the one-letter name into a word.'),
     },
     best: known('f)XjFnstotal<Esc>'),
     hints: [L('Delete the second e, then turn n into total.'), L('`f)` and `X`. Then `j`, `Fn`, `s`, total and Esc.')],
@@ -217,10 +217,10 @@ export const CH23: EditLevel[] = [
     chapter: 23,
     title: L('A number before the dot'),
     intro: [
-      L('A number before `.` repeats the last change with that count instead.'),
+      L('A number before `.` repeats the last change with that number instead.'),
       L('After `cw` and typing none, `3.` changes three words to none.'),
     ],
-    newCommands: [cmd('1-9', 'before . it sets a new count')],
+    newCommands: [cmd('1-9', 'before . it sets a new number')],
     text: cd1,
     start: at(cd1, 0, 'red'),
     target: ['outline: none;', 'border: none;'],

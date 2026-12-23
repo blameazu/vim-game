@@ -119,7 +119,7 @@ export const DIFFERENCES: readonly GuideRow[] = [
     editors: TERMINAL,
     needs: ['/', '?', ':%s', ':s'],
     title: T('Search sees capital letters', '搜尋會分大小寫'),
-    text: T('Here `/name` finds Name too. There it finds only name, until you add the settings below.', '在這裡 `/name` 也會找到 Name。在那裡只會找到 name，加上下面的設定才會一樣。'),
+    text: T('Here `/name` finds Name too. A real editor finds only name, until you add the settings below.', '在遊戲裡，`/name` 也會找到 Name。真正的編輯器只會找到 name，加上下面的設定才會和遊戲一樣。'),
   },
   {
     id: 'highlight',
@@ -140,7 +140,7 @@ export const DIFFERENCES: readonly GuideRow[] = [
     editors: TERMINAL,
     needs: ['>>', '<<', '>', '<', '=', '=='],
     title: T('Indents are wider', '縮排比較寬'),
-    text: T('One step is 2 spaces in the game. Without settings it is 8 columns there, made with a tab.', '遊戲裡縮排一次是 2 個空格。沒有設定時，那裡一次是 8 格，而且用 Tab。'),
+    text: T('One step is 2 spaces in the game. Without settings, a real editor uses 8 columns, made with a tab.', '遊戲裡縮排一次是 2 個空白。真正的編輯器沒有設定時，一次是 8 格，而且用 Tab。'),
   },
   {
     id: 'format',
@@ -168,7 +168,7 @@ export const DIFFERENCES: readonly GuideRow[] = [
     editors: TERMINAL,
     needs: ['<C-v>'],
     title: T('Ctrl-V may paste', 'Ctrl-V 可能變成貼上'),
-    text: T('Some programs on Windows keep Ctrl-V for pasting. Ctrl-Q starts the same block selection.', '在 Windows 上，有些程式會把 Ctrl-V 拿去貼上。按 Ctrl-Q 一樣可以開始區塊選取。'),
+    text: T('Some programs on Windows keep Ctrl-V for pasting. Ctrl-Q starts the same block selection.', '在 Windows 上，有些程式會把 Ctrl-V 拿去貼上。按 Ctrl-Q 一樣可以開始選取矩形。'),
   },
   {
     id: 'ctrl-vscode',
@@ -222,7 +222,7 @@ export const TROUBLE: readonly GuideRow[] = [
     id: 'e37',
     editors: TERMINAL,
     title: T('`E37: No write since last change`', '`E37: No write since last change`'),
-    text: T('You tried to leave with unsaved changes. `:wq` keeps them, `:q!` throws them away.', '還有沒存的修改就想離開。`:wq` 會留下修改，`:q!` 會丟掉。'),
+    text: T('You tried to leave with unsaved changes. `:wq` keeps them, `:q!` throws them away.', '你還有修改沒存檔就要離開。`:wq` 會留下修改，`:q!` 會丟掉。'),
   },
   {
     id: 'e32',

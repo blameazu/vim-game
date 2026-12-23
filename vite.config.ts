@@ -36,9 +36,11 @@ const CACHE = 'vim-path-coach-${version}';
 const FILES = ${JSON.stringify(files)};
 
 self.addEventListener('install', (event) => {
-  // Straight from the server: the browser's own cache may still hold the page of the version before,
-  // which asks for files that this cache does not have.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // The page comes straight from the server: the browser's own cache may still hold the one of the version
+  // before, which asks for files that this cache does not have. Built files have hashed names, so a copy the
+  // browser already has is the right one, and a first visit does not download them twice.
+  const ask = (f) => new Request(f, { cache: f.startsWith('assets/') ? 'default' : 'reload' });
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map(ask))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -69,6 +71,41 @@ self.addEventListener('fetch', (event) => {
 }
 
 /**
+ * main.tsx loads the language and then the app, so the browser would find those files one after another.
+ * Naming them in the page lets them download together with the first one; they still run in the same order.
+ * The Chinese text is named only for a Chinese browser. It is a guess: the saved setting still decides.
+ */
+function preloadStart(): Plugin {
+  let base = '/';
+  return {
+    name: 'preload-start',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle }) {
+        const fileOf = (module: string) => {
+          const chunk = Object.values(bundle ?? {}).find((f) => f.type === 'chunk' && f.moduleIds.some((id) => id.endsWith(module)));
+          if (!chunk) throw new Error(`No built file has ${module}.`);
+          return base + chunk.fileName;
+        };
+        const chinese = ['/src/i18n/zh-TW.ts', '/src/i18n/zh-TW-levels.ts'].map(fileOf);
+        return [
+          { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: fileOf('/src/App.tsx') }, injectTo: 'head' },
+          {
+            tag: 'script',
+            children: `if (/^zh/i.test(navigator.language)) for (const href of ${JSON.stringify(chinese)}) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', crossOrigin: '', href }));`,
+            injectTo: 'head',
+          },
+        ];
+      },
+    },
+  };
+}
+
+/**
  * GitHub Pages has no server to send every page address to the game. It does
  * serve 404.html for addresses it does not know, so that file is the game too.
  */
@@ -87,7 +124,7 @@ function notFoundPage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), serviceWorker(), notFoundPage()],
+  plugins: [react(), preloadStart(), serviceWorker(), notFoundPage()],
   build: {
     rollupOptions: {
       output: {

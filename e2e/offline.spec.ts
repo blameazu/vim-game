@@ -128,3 +128,22 @@ test('the home screen loads within its size budget and without the editor', asyn
   expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });
+
+for (const locale of ['en-US', 'zh-TW']) {
+  test(`the page names every file the ${locale} home screen needs, so they download together`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ locale, baseURL, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    const loaded: string[] = [];
+    page.on('request', (req) => {
+      if (req.resourceType() === 'script') loaded.push(new URL(req.url()).pathname);
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('continue')).toBeVisible();
+    const named = await page.evaluate(() =>
+      [...document.querySelectorAll('script[src], link[rel="modulepreload"]')].map((e) => new URL(e.getAttribute('src') ?? e.getAttribute('href')!, location.href).pathname),
+    );
+    expect([...new Set(loaded)].sort()).toEqual([...new Set(named)].sort());
+    expect(named.some((f) => f.includes('zh-TW')), 'Chinese text only for a Chinese browser').toBe(locale === 'zh-TW');
+    await context.close();
+  });
+}

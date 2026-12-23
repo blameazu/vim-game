@@ -206,5 +206,7 @@
 
 - 公開 repo `blameazu/vim-game`，GitHub Pages 用 Actions 部署；commit 作者信箱是 GitHub noreply｜免費 Pages 需要公開 repo；個人信箱不外流。
 - workflow 每次 push／PR 跑型別檢查、單元和 e2e，main 或 master 通過後才部署。
+- 首次開啟（階段 33）：頁面直接寫出 App 檔和（瀏覽器是中文時）中文文字檔，和第一個檔一起下載；service worker 安裝時，檔名帶雜湊的檔案用瀏覽器已有的那份，不再下載第二次｜1.6 Mbps、延遲 150 ms 時，首頁能按的時間中文 1.75 → 1.48 秒、英文 1.35 → 1.22 秒；第一次造訪總下載 527 → 365 KB。
+- CI 把瀏覽器測試平均分給 4 台機器同時跑，型別檢查和單元測試另外一台，全部通過才部署（階段 33）｜原本一台要約 14 分鐘；測試一個都沒少，本機的指令也不變。
 - PWA：自寫的 Vite plugin 產生 `sw.js`，導覽 network-first，其餘 cache-first 並 `ignoreVary`；快取名含雜湊；service worker 和 manifest 跟著 `base`；進度只在 localStorage。
 - `sw.js` 安裝時直接向伺服器拿檔案（不用瀏覽器快取），之後不再更換快取的頁面（階段 33）｜新頁面配舊檔案，離線時會打不開。

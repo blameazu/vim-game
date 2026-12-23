@@ -21,11 +21,15 @@ export function PageLink({ to, go, current, testId, className, children }: { to:
   );
 }
 
+/** Where accounts are: the settings tab. */
+export const ACCOUNT_SCREEN: Screen = { name: 'profile', tab: 'settings' };
+
 /**
  * The main pages: levels, the leaderboard (only with a server) and the player's page.
  * `account`: the signed-in name, null when signed out, undefined without a server.
+ * `signInAgain`: the session ended on its own, so new progress is not in the account until the player signs in.
  */
-export function NavBar({ current, go, account }: { current: Screen['name']; go: Go; account: string | null | undefined }) {
+export function NavBar({ current, go, account, signInAgain = false }: { current: Screen['name']; go: Go; account: string | null | undefined; signInAgain?: boolean }) {
   const page = current === 'leaderboard' || current === 'profile' ? current : 'select';
   return (
     <nav className="nav" aria-label={t.label}>
@@ -37,8 +41,8 @@ export function NavBar({ current, go, account }: { current: Screen['name']; go: 
           {t.leaderboard}
         </PageLink>
       )}
-      <PageLink to={{ name: 'profile', tab: 'growth' }} go={go} current={page === 'profile'} testId="nav-profile" className="nav-link">
-        {account ?? t.profile}
+      <PageLink to={signInAgain ? ACCOUNT_SCREEN : { name: 'profile', tab: 'growth' }} go={go} current={page === 'profile'} testId="nav-profile" className="nav-link">
+        {account ?? (signInAgain ? t.signInAgain : t.profile)}
       </PageLink>
     </nav>
   );

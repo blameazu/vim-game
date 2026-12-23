@@ -49,7 +49,7 @@ export function RouteMap({ levels, save, others, me }: RouteMapProps) {
                   .slice(0, SHOWN)
                   .map((p) => p.username)
                   .join(', ')}
-                {players.length > SHOWN && ` ${t.more(players.length - SHOWN)}`}
+                {players.length > SHOWN && t.more(players.length - SHOWN)}
               </span>
             )}
           </li>

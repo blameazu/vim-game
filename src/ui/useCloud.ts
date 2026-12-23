@@ -6,6 +6,8 @@ import { strings } from '../i18n';
 import { LEVELS } from '../levels';
 import { PLAYS_PER_UPLOAD, bestPlays, doneChanged, finishedLevels, forgetSent, golfPlays, markSent, unsentPlays } from '../core/scores';
 import { addDays, utcDate } from '../core/daily';
+import { SWAP_KEY, forgetParked, hasProgress, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, type LastAccount } from '../core/device';
+import { emptySave } from '../core/storage';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
@@ -23,10 +25,18 @@ export interface Cloud {
   status: SyncStatus;
   /** A one-line note for the account area ("Signed out..."). */
   notice: string | null;
+  /** The account last used in this browser, and whether the server ended its session. */
+  last: LastAccount | null;
+  /** Signed in as `username`, but the progress in this browser is another player's: `choose` says what to do with it. */
+  mixed: { username: string; owner: string; done: number } | null;
+  /** Bring the progress in this browser along (true), or put it aside for its owner (false). False when there is no room for that. */
+  choose(bring: boolean): boolean;
   signIn(username: string, password: string): Promise<void>;
   /** Returns the recovery code to show once. */
   signUp(username: string, password: string): Promise<string>;
   recover(username: string, code: string, newPassword: string): Promise<string>;
+  /** Replace a lost recovery code; returns the new one to show once. */
+  newRecovery(password: string): Promise<string>;
   signOut(): Promise<void>;
   changePassword(password: string, newPassword: string): Promise<void>;
   deleteAccount(password: string): Promise<void>;
@@ -43,6 +53,17 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   const [account, setAccountState] = useState<Account | null>(() => (enabled ? loadAccount(store) : null));
   const [status, setStatus] = useState<SyncStatus>('idle');
   const [notice, setNotice] = useState<string | null>(null);
+  const [lastAccount, setLastState] = useState<LastAccount | null>(() => loadLast(store));
+  const setLast = useCallback(
+    (l: LastAccount | null) => {
+      setLastState(l);
+      saveLast(store, l);
+    },
+    [store],
+  );
+  const [waiting, setWaiting] = useState<{ account: Account; owner: string } | null>(null);
+  /** Levels finished before signing in: after the first sync, say what the account brought. */
+  const doneBefore = useRef<number | null>(null);
   const accountRef = useRef(account);
   // The caller passes a new function each render; keep the latest without restarting the sync effect.
   const applyRef = useRef(apply);
@@ -71,14 +92,14 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     (e: unknown, token: string | undefined) => {
       if (e instanceof ApiError && e.code === 'unauthorized') {
         if (accountRef.current?.token !== token) return true;
+        setLast(accountRef.current ? { username: accountRef.current.username, expired: true } : null);
         setAccount(null);
-        setNotice(strings.account.expired);
         setStatus('idle');
         return true;
       }
       return false;
     },
-    [setAccount],
+    [setAccount, setLast],
   );
 
   const sync = useCallback(async () => {
@@ -111,6 +132,16 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       }
       // Then the leaderboard: best plays not sent yet (all of them the first time).
       const a = accountRef.current;
+      if (a && a.token === token) {
+        // Safe in the account now.
+        saveOwner(store, a.username);
+        forgetParked(store, a.username);
+        if (doneBefore.current !== null) {
+          const added = finishedLevels(saveRef.current, LEVELS).length - doneBefore.current;
+          doneBefore.current = null;
+          if (added > 0) setNotice(strings.account.brought(added));
+        }
+      }
       if (a && Date.now() >= scoresFrom.current) {
         token = a.token;
         const today = utcDate(new Date());
@@ -174,12 +205,25 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
 
   const started = useCallback(
     (a: Account) => {
+      setWaiting(null);
+      doneBefore.current = finishedLevels(saveRef.current, LEVELS).length;
+      // Progress this player left here while someone else was signed in.
+      const parked = loadParked(store, a.username);
+      if (parked) applyRef.current(mergeSaves(saveRef.current, parked));
+      saveOwner(store, a.username);
+      setLast({ username: a.username, expired: false });
       setAccount(a);
       setNotice(null);
       void sync();
     },
-    [setAccount, sync],
+    [setAccount, setLast, sync, store, saveRef],
   );
+  /** Start at once, or ask first when the progress in this browser came from another account. */
+  const enter = (a: Account) => {
+    const owner = loadOwner(store);
+    if (owner && owner !== a.username && hasProgress(saveRef.current)) setWaiting({ account: a, owner });
+    else started(a);
+  };
 
   return {
     enabled,
@@ -187,23 +231,50 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     account,
     status,
     notice,
+    last: lastAccount,
+    mixed: waiting && { username: waiting.account.username, owner: waiting.owner, done: finishedLevels(saveRef.current, LEVELS).length },
+    choose(bring) {
+      if (!waiting) return true;
+      if (!bring) {
+        if (!park(store, waiting.owner, saveRef.current)) return false;
+        try {
+          store?.setItem(SWAP_KEY, String(Date.now()));
+        } catch {
+          // Other tabs, if any, notice at their next start.
+        }
+        applyRef.current(emptySave());
+      }
+      started(waiting.account);
+      return true;
+    },
     async signIn(username, password) {
       const r = await api.login(username, password);
-      started({ username: r.username, token: r.token });
+      enter({ username: r.username, token: r.token });
     },
     async signUp(username, password) {
       const r = await api.signup(username, password);
       forgetSent(store, r.username);
-      started({ username: r.username, token: r.token });
+      enter({ username: r.username, token: r.token });
       return r.recovery;
     },
     async recover(username, code, newPassword) {
       const r = await api.recover(username, code, newPassword);
-      started({ username: r.username, token: r.token });
+      enter({ username: r.username, token: r.token });
       return r.recovery;
+    },
+    async newRecovery(password) {
+      const a = accountRef.current;
+      if (!a) throw new ApiError(401, 'unauthorized');
+      try {
+        return (await api.newRecovery(a.token, password)).recovery;
+      } catch (e) {
+        lost(e, a.token);
+        throw e;
+      }
     },
     async signOut() {
       const a = accountRef.current;
+      if (a) setLast({ username: a.username, expired: false });
       setAccount(null);
       setStatus('idle');
       setNotice(strings.account.signedOut);
@@ -231,6 +302,9 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         throw e;
       }
       forgetSent(store, a.username);
+      // The progress here belongs to nobody's account now: the next one takes it without a question.
+      saveOwner(store, null);
+      setLast(null);
       setAccount(null);
       setStatus('idle');
       setNotice(strings.account.deleted);

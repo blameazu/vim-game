@@ -115,7 +115,7 @@ export interface Store {
   putScores(userId: number, list: readonly Score[]): Promise<void>;
   /** The best plays of one level version, in board order. */
   levelBoard(level: string, version: number, limit: number): Promise<BoardRow[]>;
-  /** How many plays of this level version rank before this one. */
+  /** How many plays of this level version took fewer keys: the same number of keys is the same place. */
   rankBefore(level: string, version: number, s: Score): Promise<number>;
   /** The time only changes with the progress: it breaks ties. */
   setProgress(userId: number, done: number, furthest: number, now: number): Promise<void>;
@@ -264,7 +264,7 @@ export class MemoryStore implements Store {
       .map((s) => ({ username: this.users.get(s.userId)?.username ?? '?', keys: s.keys, verified: s.verified, at: s.at }));
   }
   async rankBefore(level: string, version: number, s: Score) {
-    return this.ranked(level, version).filter((o) => boardOrder(o, s) < 0).length;
+    return this.ranked(level, version).filter((o) => o.keys < s.keys).length;
   }
   async setProgress(userId: number, done: number, furthest: number, now: number) {
     const cur = this.progress.get(userId);
@@ -451,13 +451,9 @@ export class D1Store implements Store {
     return r.results.map((x) => ({ username: x.username, keys: x.keys, verified: x.verified === 1, at: x.at }));
   }
   async rankBefore(level: string, version: number, s: Score) {
-    const v = s.verified ? 1 : 0;
     const r = await this.db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM scores WHERE level = ? AND version = ? AND ' +
-          '(keys < ? OR (keys = ? AND verified > ?) OR (keys = ? AND verified = ? AND at < ?))',
-      )
-      .bind(level, version, s.keys, s.keys, v, s.keys, v, s.at)
+      .prepare('SELECT COUNT(*) AS n FROM scores WHERE level = ? AND version = ? AND keys < ?')
+      .bind(level, version, s.keys)
       .first<{ n: number }>();
     return r?.n ?? 0;
   }

@@ -1,0 +1,246 @@
+import type { Page } from '@playwright/test';
+import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { LEVELS } from '../src/levels';
+import { MemoryStore } from '../server/src/store';
+import { account, serve } from './server';
+
+/** Accounts, sync and the leaderboard as a player meets them (stage 64). */
+
+const SETTINGS = '/profile/settings';
+
+async function finish(page: Page, index: number) {
+  await page.goto(`/levels/${LEVELS[index]!.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[index]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+}
+
+/** The browser reports refused requests on its own; the test checks what the player sees. */
+const dropHttpErrors = (errors: string[]) => {
+  const other = errors.filter((e) => !/status of 4\d\d/.test(e));
+  errors.length = 0;
+  expect(other).toEqual([]);
+};
+
+const doneOf = async (page: Page) => Object.keys((await readSave(page)).best).sort();
+
+test('someone who played first is told what an account is for, and signs up', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  await page.goto(SETTINGS);
+  await expect(page.getByTestId('account-tab-in')).toHaveAttribute('aria-pressed', 'true');
+  await finish(page, 0);
+  await page.goto(SETTINGS);
+  await expect(page.getByTestId('account-tab-up')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('account-intro')).toContainText('Your 1 finished level is only in this browser');
+  // Capital letters are not an error: names are small letters.
+  await page.getByTestId('account-username').fill('Ada');
+  await expect(page.getByTestId('account-username')).toHaveValue('ada');
+  await page.getByTestId('account-password').fill('correct horse');
+  await page.getByTestId('show-password').check();
+  await expect(page.getByTestId('account-password')).toHaveAttribute('type', 'text');
+  await page.getByTestId('account-submit').click();
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toContainText('1 finished level is in your account');
+});
+
+test('a lost recovery code can be replaced, and the new one works', async ({ page, context, errors }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await serve(page, new MemoryStore());
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  // Closed before the code was saved.
+  await page.reload();
+  await expect(page.getByTestId('recovery')).toHaveCount(0);
+  await page.getByTestId('new-code').click();
+  await page.getByTestId('confirm-password').fill('wrong password');
+  await page.getByTestId('account-confirm').click();
+  await expect(page.getByTestId('account-error')).toHaveText('Wrong password.');
+  await page.getByTestId('confirm-password').fill('correct horse');
+  await page.getByTestId('account-confirm').click();
+  const code = (await page.getByTestId('recovery-code').textContent())!;
+  await page.getByTestId('recovery-copy').click();
+  await expect(page.getByTestId('recovery')).toContainText('Copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('sign-out').click();
+  await account(page, 'forgot', 'ada', 'another horse', code);
+  await expect(page.getByTestId('signed-in')).toContainText('ada');
+  dropHttpErrors(errors);
+});
+
+test('a forgotten name: this browser remembers it, and a wrong try says where to look', async ({ page, errors }) => {
+  await serve(page, new MemoryStore());
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('sign-out').click();
+  await page.reload();
+  await expect(page.getByTestId('account-username')).toHaveValue('ada');
+  await expect(page.getByTestId('account-help')).toHaveCount(0);
+  await account(page, 'in', 'adda', 'correct horse');
+  await expect(page.getByTestId('account-error')).toHaveText('Wrong username or password.');
+  await expect(page.getByTestId('account-help')).toContainText('Forgot your username?');
+  await page.getByTestId('account-names').click();
+  await expect(page.getByTestId('leaderboard')).toBeVisible();
+  dropHttpErrors(errors);
+});
+
+test('signed out by the server: the menu says so on every page, and nothing played meanwhile is lost', async ({ page, browser, errors }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  // The password changes on another device: every other session ends.
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await serve(page2, store);
+  await page2.goto(SETTINGS);
+  await account(page2, 'in', 'ada', 'correct horse');
+  await page2.getByRole('button', { name: 'Change password' }).click();
+  await page2.getByTestId('confirm-password').fill('correct horse');
+  await page2.getByLabel('New password').fill('another horse');
+  await page2.getByTestId('account-confirm').click();
+  await expect(page2.getByTestId('account-notice')).toContainText('Password changed');
+
+  await finish(page, 0);
+  await expect(page.getByTestId('nav-profile')).toHaveText('Sign in again');
+  await page.reload();
+  await page.getByTestId('nav-profile').click();
+  await expect(page.getByTestId('account-expired')).toContainText('ada was signed out');
+  await account(page, 'in', 'ada', 'another horse');
+  await expect(page.getByTestId('sync-status')).toContainText('1 finished level is in your account');
+  await expect(page.getByTestId('nav-profile')).toHaveText('ada');
+  await page2.goto(SETTINGS);
+  await expect.poll(() => doneOf(page2)).toEqual([LEVELS[0]!.id]);
+  await other.close();
+  dropHttpErrors(errors);
+});
+
+test('a second device is told what the account brought', async ({ page, browser }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await finish(page, 0);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await serve(page2, store);
+  await page2.goto(SETTINGS);
+  await account(page2, 'in', 'ada', 'correct horse');
+  await expect(page2.getByTestId('account-notice')).toHaveText('Your account brought 1 finished level to this device.');
+  await other.close();
+});
+
+test('two players on one computer keep their own progress, in every open tab', async ({ page, context }) => {
+  const store = new MemoryStore();
+  await serve(context, store);
+  await finish(page, 0);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.getByTestId('sign-out').click();
+  // Played after signing out: only this browser has it.
+  await finish(page, 1);
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(second.getByTestId('continue')).toBeVisible();
+
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'bob', 'battery staple');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('mixed')).toContainText('2 finished levels here came from ada. Are ada and bob both you?');
+  await page.getByTestId('mixed').screenshot({ path: 'test-results/account-mixed.png' });
+  await page.getByTestId('mixed-apart').click();
+  await expect(page.getByTestId('signed-in')).toContainText('bob');
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  expect(await doneOf(page)).toEqual([]);
+  // The other tab does not bring ada's progress back.
+  await second.bringToFront();
+  await expect(second.getByTestId('nav-profile')).toHaveText('bob');
+  await finish(second, 0);
+  expect(await doneOf(second)).toEqual([LEVELS[0]!.id]);
+  await expect.poll(async () => Object.keys(JSON.parse((await store.getSave(2))?.data ?? '{}').best ?? {})).toEqual([LEVELS[0]!.id]);
+
+  // ada comes back, and has both levels: also the one that was never uploaded.
+  await second.close();
+  await page.goto(SETTINGS);
+  await page.getByTestId('sign-out').click();
+  await account(page, 'in', 'ada', 'correct horse');
+  await page.getByTestId('mixed-apart').click();
+  await expect(page.getByTestId('sync-status')).toContainText('2 finished levels are in your account');
+  expect(await doneOf(page)).toEqual([LEVELS[0]!.id, LEVELS[1]!.id].sort());
+});
+
+test('a new account for the same person can bring the progress along', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  await finish(page, 0);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.getByTestId('sign-out').click();
+  await account(page, 'up', 'ada2', 'correct horse');
+  await page.getByTestId('mixed-bring').click();
+  await expect(page.getByTestId('sync-status')).toContainText('1 finished level is in your account');
+});
+
+/** 40 other players: the first ones far ahead, and the shortest path of level 1 found by all of them. */
+async function crowd(store: MemoryStore) {
+  for (let i = 0; i < 40; i++) {
+    const id = (await store.createUser(`p${i}`, 'x', 'x'))!;
+    await store.setProgress(id, 80 - 2 * i, 79 - 2 * i, i);
+    await store.putScores(id, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: LEVELS[0]!.best.keys.length, verified: true, at: i }]);
+  }
+}
+
+test('a beginner on a busy leaderboard: their place, the players around them, and who is next', async ({ page }) => {
+  const store = new MemoryStore();
+  await crowd(store);
+  await serve(page, store);
+  await unlockLevels(page, 5);
+  await page.goto('/leaderboard');
+  // Without an account too.
+  const table = page.getByTestId('board-progress');
+  await expect(page.getByTestId('board-next')).toHaveText('1 more level and you are level with p37.');
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('you, not signed in');
+  await expect(table.locator('tr[aria-current="true"] td').first()).toHaveText('39');
+  await expect(table.locator('tbody tr')).toHaveCount(3 + 1 + 5);
+  await page.getByTestId('board-all').click();
+  await expect(table.locator('tbody tr')).toHaveCount(41);
+  await page.getByTestId('board-join').click();
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await page.getByTestId('nav-leaderboard').click();
+  await expect(table.locator('tr[aria-current="true"]')).toContainText('ada (you)');
+});
+
+test('the shortest path is first place, also for the forty-first player who finds it', async ({ page }) => {
+  const store = new MemoryStore();
+  await crowd(store);
+  await serve(page, store);
+  test.skip(LEVELS[0]!.recommended.keys.length !== LEVELS[0]!.best.keys.length, 'needs a level whose recommended path is the shortest');
+  await finish(page, 0);
+  await expect(page.getByTestId('result-board-me')).toContainText('You share first place');
+  await page.getByTestId('result-board-join').click();
+  await account(page, 'up', 'ada', 'correct horse');
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  await page.goto(`/levels/${LEVELS[0]!.id}`);
+  await expect(page.getByTestId('level-board-me')).toContainText('You share first place');
+});
+
+test('at the end of a chapter, a player without an account is asked once', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  const last = LEVELS.findIndex((l) => l.chapter === 2) - 1;
+  await unlockLevels(page, last);
+  await finish(page, last);
+  await expect(page.getByTestId('account-ask')).toContainText('only in this browser');
+  // One question at a time.
+  await expect(page.getByTestId('stats-ask')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/account-ask.png', fullPage: true });
+  await page.getByTestId('account-ask-no').click();
+  await expect(page.getByTestId('account-ask')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('vim-path-coach/account-ask'))).toBe('no');
+});

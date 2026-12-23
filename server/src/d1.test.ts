@@ -122,6 +122,8 @@ describe.skipIf(!sqlite)('the database queries', () => {
       tick(1000);
     }
     expect((await call('GET', '/leaderboard')).body.rows.map((x: any) => x.username)).toEqual(['ada', 'bob']);
+    // On a level's board, the same number of keys is the same place.
+    expect((await call('GET', `/leaderboard/${LEVELS[0]!.id}`, undefined, b.token)).body.me).toMatchObject({ rank: 1 });
   });
 
   it('the game uploads few enough plays at once for the server that is live now', () => {

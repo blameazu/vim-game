@@ -19,8 +19,8 @@ describe('placeOnBoard', () => {
 
   it('puts a local best the server does not have yet in its place, after equal ones', () => {
     const p = placeOnBoard(board([['zoe', 5], ['bob', 7], ['amy', 9]]), 'ada', 7);
-    expect(names(p)).toEqual(['1.zoe:5', '2.bob:7', '3.ada:7*', '4.amy:9']);
-    expect(p.mine).toEqual({ rank: 3, keys: 7 });
+    expect(names(p)).toEqual(['1.zoe:5', '2.bob:7', '2.ada:7*', '4.amy:9']);
+    expect(p.mine).toEqual({ rank: 2, keys: 7 });
   });
 
   it('uses the better of the server and local scores', () => {
@@ -32,7 +32,7 @@ describe('placeOnBoard', () => {
 
   it('keeps the server order when the score did not change', () => {
     const p = placeOnBoard(board([['ada', 5], ['zoe', 5]], { keys: 5, verified: true, rank: 1 }), 'ada', 5);
-    expect(names(p)).toEqual(['1.ada:5*', '2.zoe:5']);
+    expect(names(p)).toEqual(['1.ada:5*', '1.zoe:5']);
   });
 
   it('shows only five rows, with the player’s rank below them', () => {
@@ -45,6 +45,13 @@ describe('placeOnBoard', () => {
     const full = Array.from({ length: SERVER_BOARD_SIZE }, (_, i) => [`p${i}`, i + 1] as [string, number]);
     expect(placeOnBoard(board(full), 'ada', 99).mine).toEqual({ rank: null, keys: 99 });
     expect(placeOnBoard(board(full, { keys: 99, verified: false, rank: 41 }), 'ada', 99).mine).toEqual({ rank: 41, keys: 99 });
+  });
+
+  it('is first place for everyone who finds the shortest path, however late', () => {
+    const full = Array.from({ length: SERVER_BOARD_SIZE }, (_, i) => [`p${i}`, 3] as [string, number]);
+    const p = placeOnBoard(board(full), 'ada', 3);
+    expect(names(p)).toEqual(['1.p0:3', '1.p1:3', '1.p2:3', '1.p3:3', '1.p4:3']);
+    expect(p.mine).toEqual({ rank: 1, keys: 3 });
   });
 
   it('shows nothing of the player who has not finished the level', () => {

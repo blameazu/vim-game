@@ -288,9 +288,17 @@ class Api {
   /**
    * Change the password: signed in with the old password, or with the
    * username and recovery code. Other devices are logged out, and the
-   * recovery code is replaced when it was used.
+   * recovery code is replaced when it was used. `newRecovery` only replaces a lost
+   * recovery code: signed in, with the password.
    */
   async password(req: Request, b: Json) {
+    if (b.newRecovery === true) {
+      const { userId } = await this.auth(req);
+      const user = await this.confirmPassword(userId, str(b, 'password'));
+      const recovery = newRecoveryCode();
+      await this.store.setSecrets(userId, user.pass, await hashSecret(normalizeCode(recovery), this.config.iterations));
+      return { recovery };
+    }
     const newPassword = str(b, 'newPassword');
     checkPassword(newPassword);
     if (typeof b.recovery === 'string') {

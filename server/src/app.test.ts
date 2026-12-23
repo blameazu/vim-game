@@ -110,6 +110,20 @@ describe('accounts', () => {
     expect((await call('POST', '/password', { body: { username: 'ada', recovery: s.recovery, newPassword: 'again pass' } })).body.error).toBe('badRecovery');
   });
 
+  it('gives a new recovery code to a signed-in player with the password', async () => {
+    const { call, signup } = setup();
+    const s = await signup();
+    expect((await call('POST', '/password', { body: { password: 'correct horse', newRecovery: true } })).body.error).toBe('unauthorized');
+    expect((await call('POST', '/password', { token: s.token, body: { password: 'wrong', newRecovery: true } })).body.error).toBe('badLogin');
+    const r = await call('POST', '/password', { token: s.token, body: { password: 'correct horse', newRecovery: true } });
+    expect(r.status).toBe(200);
+    // The session and the password stay; only the code changed.
+    expect((await call('GET', '/save', { token: s.token })).status).toBe(200);
+    expect((await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } })).status).toBe(200);
+    expect((await call('POST', '/password', { body: { username: 'ada', recovery: s.recovery, newPassword: 'new password' } })).body.error).toBe('badRecovery');
+    expect((await call('POST', '/password', { body: { username: 'ada', recovery: r.body.recovery, newPassword: 'new password' } })).status).toBe(200);
+  });
+
   it('deletes the account and its save with the password', async () => {
     const { call, signup, store } = setup();
     const s = await signup();
@@ -220,6 +234,9 @@ describe('leaderboard', () => {
     expect(board.body.me).toMatchObject({ keys: move.recommended.keys.length, rank: 2 });
     // Without an account the board is still public.
     expect((await call('GET', `/leaderboard/${move.id}`)).body.me).toBeNull();
+    // As few keys as the first player, only later: the same place.
+    await call('POST', '/scores', { token: a.token, body: { scores: [play(move, move.best.keys)] } });
+    expect((await call('GET', `/leaderboard/${move.id}`, { token: a.token })).body.me).toMatchObject({ keys: move.best.keys.length, rank: 1 });
     expect((await call('GET', `/leaderboard/${edit.id}`)).body.rows[0]).toMatchObject({ username: 'ada', verified: false });
     expect((await call('GET', '/leaderboard/no-such-level')).status).toBe(404);
 

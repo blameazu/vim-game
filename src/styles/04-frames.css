@@ -200,19 +200,26 @@ summary.chapter-head .chapter-title::before {
   text-align: right;
 }
 
-/* Leaderboard: the route of chapters beside the progress table. */
+/* Leaderboard: the progress table beside the route of chapters. */
 .board-progress {
   display: grid;
   gap: var(--space-4) var(--space-6);
 }
 @media (min-width: 860px) {
   .board-progress {
-    grid-template-columns: minmax(14rem, 1fr) minmax(0, 1.4fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 1fr);
     align-items: start;
   }
 }
 .board-progress .board-table {
   margin-top: 0;
+}
+.board-table .board-gap td {
+  color: var(--text-dim);
+  text-align: center;
+}
+.board-progress .btn {
+  margin-top: var(--space-3);
 }
 .app:has(.board) {
   max-width: var(--max-width-home);

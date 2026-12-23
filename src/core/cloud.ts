@@ -98,6 +98,9 @@ export class Api {
   changePassword(token: string, password: string, newPassword: string) {
     return this.request('POST', '/password', { token, body: { password, newPassword } });
   }
+  newRecovery(token: string, password: string) {
+    return this.request('POST', '/password', { token, body: { password, newRecovery: true } }) as Promise<{ recovery: string }>;
+  }
   recover(username: string, recovery: string, newPassword: string) {
     return this.request('POST', '/password', { body: { username, recovery, newPassword } }) as Promise<{ token: string; username: string; recovery: string }>;
   }

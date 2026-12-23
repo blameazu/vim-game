@@ -1,5 +1,6 @@
 import { cheatSheet } from '../core/progress';
 import type { LanguagePref, Look, Settings, TextSize } from '../core/settings';
+import { finishedLevels } from '../core/scores';
 import type { SaveData } from '../core/storage';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
@@ -53,7 +54,7 @@ export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSet
       )}
       {tab === 'settings' && (
         <SettingsPanel
-          account={cloud.enabled ? <AccountPanel cloud={cloud} /> : undefined}
+          account={cloud.enabled ? <AccountPanel cloud={cloud} go={go} done={finishedLevels(save, LEVELS).length} /> : undefined}
           feedback={cloud.enabled ? <FeedbackForm cloud={cloud} /> : undefined}
           textSize={settings.textSize}
           onTextSize={onTextSize}

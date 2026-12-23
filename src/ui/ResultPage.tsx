@@ -1,4 +1,7 @@
 import { dailyResult, shareText } from '../core/daily';
+import { finishedLevels } from '../core/scores';
+import { LEVELS } from '../levels';
+import { AccountAsk, accountAskOff } from './AccountAsk';
 import { golfResult, golfShareText } from '../core/golf';
 import type { Settings } from '../core/settings';
 import type { SaveData } from '../core/storage';
@@ -7,6 +10,7 @@ import { GrowthNote } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { LevelBoardPanel } from './LevelBoardPanel';
 import { ChapterCard, EndlessInvite } from './Milestone';
+import type { Go } from './NavBar';
 import { ReportProblem } from './ReportProblem';
 import { ResultScreen, type ResultScreenProps } from './ResultScreen';
 import type { Screen } from './routes';
@@ -21,6 +25,7 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
   settings: Settings;
   look: Settings['look'];
   cloud: Cloud;
+  go: Go;
   hasBoard: boolean;
   /** Reviews still open today, after this play. */
   reviewsLeft: number;
@@ -30,7 +35,7 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
 }
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, hasBoard, reviewsLeft, onStats, onEndless, onTask, ...result }: ResultPageProps) {
+export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
   let extra: React.ReactNode = null;
@@ -50,6 +55,9 @@ export function ResultPage({ screen, save, settings, look, cloud, hasBoard, revi
       </p>
     );
   }
+  // At the end of a chapter there is something to lose. One question at a time, and never again after a no.
+  const done = finishedLevels(save, LEVELS).length;
+  const askAccount = cloud.enabled && !cloud.account && !!screen.chapterDone && screen.chapterDone.chapter > 0 && !accountAskOff();
   return (
     <ResultScreen
       {...result}
@@ -63,14 +71,15 @@ export function ResultPage({ screen, save, settings, look, cloud, hasBoard, revi
           {screen.invite && <EndlessInvite onEndless={onEndless} />}
           {mode?.kind !== 'golf' && <GrowthNote change={screen.growth} earned={screen.earned} quests={screen.quests} save={save} look={look} terminal={settings.terminal} />}
           {extra}
+          {askAccount && <AccountAsk done={done} go={go} />}
         </>
       }
       {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} onTask={onTask} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>
-          {hasBoard && <LevelBoardPanel cloud={cloud} level={level} save={save} size={5} testId="result-board" />}
-          {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={onStats} />}
+          {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={5} testId="result-board" />}
+          {cloud.enabled && !askAccount && settings.stats === null && <StatsAsk onAnswer={onStats} />}
           <FeedbackForm cloud={cloud} level={level.id} />
           <ReportProblem level={level} keys={record.keys.map((k) => k.key)} />
         </>

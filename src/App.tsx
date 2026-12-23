@@ -39,6 +39,7 @@ import { WINDOWS_KEY, emptyWindows } from './core/windowsSave';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
+import { SWAP_KEY } from './core/device';
 import { useRouter } from './ui/useRouter';
 import { NavBar } from './ui/NavBar';
 import { ChaptersLink, RealVimLink } from './ui/PageRows';
@@ -162,8 +163,15 @@ export function App() {
     if (store && JSON.stringify(saveRef.current.growth) !== JSON.stringify(loadSave(store).growth)) writeSave(store, saveRef.current);
   }, [store]);
   // Another tab saved: take its progress in, or the next save from this tab would drop it.
+  const swapped = useRef(false);
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
+      // Another player's progress took over in another tab: start again with it, never mix the two.
+      if (e.key === SWAP_KEY) {
+        swapped.current = true;
+        window.location.reload();
+      }
+      if (swapped.current) return;
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       const theirs = loadSave(store);
       // The other tab wrote after it saw this tab's reset, if there was one: only its own word counts.
@@ -308,7 +316,7 @@ export function App() {
   } else if (screen.name === 'realVim') {
     body = <RealVimPage save={save} onBack={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
-    body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
+    body = <LeaderboardScreen cloud={cloud} go={go} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
     body = (
       <LevelSelect
@@ -386,6 +394,7 @@ export function App() {
         onRestart={() => play(level.id, mode)}
         onExit={toSelect}
         cloud={cloud}
+        go={go}
         save={save}
         hasBoard={hasBoard}
         {...(settings.terminal ? {} : { monk: { gi: look.gi, belt: rankInfo.belt, label: strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt) } })}
@@ -412,6 +421,7 @@ export function App() {
         settings={settings}
         look={look}
         cloud={cloud}
+        go={go}
         hasBoard={cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf')}
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
@@ -436,7 +446,7 @@ export function App() {
         </span>
         <span className="app-title">{strings.appTitle}</span>
         {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless' || screen.name === 'windows') && <SoundButton />}
-        <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} />
+        <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} signInAgain={cloud.enabled && !cloud.account && cloud.last?.expired === true} />
       </header>
       {touchOnly && (
         <p className="notice" role="note">

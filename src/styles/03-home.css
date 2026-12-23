@@ -243,7 +243,7 @@ summary.chapter-head:focus-visible .panel-title {
   display: grid;
   gap: var(--space-1);
 }
-.account-form input:not([type='radio']),
+.account-form input:not([type='radio'], [type='checkbox']),
 .account-form textarea {
   font: inherit;
   color: var(--text);
@@ -268,7 +268,8 @@ summary.chapter-head:focus-visible .panel-title {
   padding: 0;
   margin: 0;
 }
-.account-form .feedback-kinds label {
+.account-form .feedback-kinds label,
+.account-form .check {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -290,6 +291,13 @@ summary.chapter-head:focus-visible .panel-title {
   font-size: 1.25rem;
   letter-spacing: 0.05em;
   user-select: all;
+}
+
+/* A link inside text or under a panel. */
+.text-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* First visit: what the game is, and the race between two ways to walk the same text. */

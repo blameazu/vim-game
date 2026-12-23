@@ -51,7 +51,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 ### 輸入
 - 關卡中停用滑鼠移動游標和方向鍵。
 - 偵測輸入法（`isComposing`、`key` 為 `Process` 或 `keyCode` 為 229），提示切換成英文輸入，不計鍵。
-- 教的 Ctrl 指令用真正的鍵，不用替代鍵（使用者決定，2026-12-22）。只在編輯器裡、而且那一關有開放 Ctrl 指令時才攔下。網頁攔不到的 Ctrl-W、Ctrl-N、Ctrl-T 不教。
+- 教的 Ctrl 指令用真正的鍵，不用替代鍵（使用者決定，2026-12-22）。只在編輯器裡、而且那一關有開放 Ctrl 指令時才攔下。一般分頁攔不到的 Ctrl-W 只在選修的「分割視窗」頁教（`/windows`，全螢幕加鎖定鍵盤；階段 50），不放進主線；Ctrl-N、Ctrl-T 不教。
 - 重來：按鈕和 F2。
 
 ### 無障礙

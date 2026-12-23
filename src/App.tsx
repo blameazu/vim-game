@@ -19,6 +19,7 @@ import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
 const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
 const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => m.EndlessScreen));
+const WindowsScreen = lazyScreen(() => import('./ui/WindowsScreen').then((m) => m.WindowsScreen));
 const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
 const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
@@ -32,6 +33,7 @@ import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { useAnonStats } from './ui/useAnonStats';
 import { clearStats } from './core/anonStats';
 import { emptySave } from './core/storage';
+import { WINDOWS_KEY, emptyWindows } from './core/windowsSave';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
@@ -198,6 +200,7 @@ export function App() {
   );
   const toSelect = home;
   const toEndless = () => go({ name: 'endless' }, 'push');
+  const toWindows = () => go({ name: 'windows' }, 'push');
   const today = utcDate(new Date(now));
   // A new week brings new quests, even while the game stays open.
   useEffect(() => {
@@ -271,6 +274,7 @@ export function App() {
           // The time tells every other device and tab to drop what was played before it.
           try {
             store?.setItem(ENDLESS_KEY, JSON.stringify(emptyEndless()));
+            store?.setItem(WINDOWS_KEY, JSON.stringify(emptyWindows()));
           } catch {
             // Blocked storage holds nothing to delete.
           }
@@ -283,6 +287,8 @@ export function App() {
     );
   } else if (screen.name === 'endless') {
     body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} />;
+  } else if (screen.name === 'windows') {
+    body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
     body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
@@ -304,7 +310,7 @@ export function App() {
         side={isNewcomer(save) ? <Intro onEndless={toEndless} /> :
           <>
             <Home save={save} today={today} now={now} queue={queue} onPlay={play} />
-            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} endless={endlessToday(store, today)} />
+            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
           </>
         }
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
@@ -403,7 +409,7 @@ export function App() {
           &gt;_
         </span>
         <span className="app-title">{strings.appTitle}</span>
-        {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless') && <SoundButton />}
+        {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless' || screen.name === 'windows') && <SoundButton />}
         <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} />
       </header>
       {touchOnly && (

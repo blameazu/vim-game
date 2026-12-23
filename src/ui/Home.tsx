@@ -1,5 +1,5 @@
-    import type { DailyTier, Level, PlayMode } from '../core/types';
-  import type { SaveData } from '../core/storage';
+import type { DailyTier, Level, PlayMode } from '../core/types';
+import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
 import { REVIEWS_A_DAY, reviewedToday, type ReviewItem } from '../core/review';
 import { lastLearned } from '../core/comeback';

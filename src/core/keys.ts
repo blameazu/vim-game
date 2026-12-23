@@ -46,7 +46,7 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform
 /**
  * Vim's Ctrl commands the game teaches. A page can catch all of these in an ordinary tab
  * (checked with real key presses in Chromium). Ctrl-W, Ctrl-N and Ctrl-T never reach a
- * page outside full screen, so they are not here.
+ * page outside full screen, so they are not here (Ctrl-W has its own page: src/ui/WindowsScreen.tsx).
  */
 export const CTRL_KEYS: readonly Key[] = ['<C-r>', '<C-d>', '<C-u>', '<C-a>', '<C-x>', '<C-v>', '<C-o>', '<C-i>'];
 

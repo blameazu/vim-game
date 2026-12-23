@@ -142,3 +142,20 @@ test('endless practice, after a round, and the end of a sprint', async ({ page }
   await expect(page.getByTestId('endless-sprint-end')).toBeVisible();
   await check(page, 'endless (sprint over)');
 });
+
+test('split windows: the list, a level, paused and the result', async ({ page }) => {
+  await page.goto('/windows');
+  await expect(page.getByTestId('windows')).toBeVisible();
+  await check(page, 'windows (list)');
+  await page.getByTestId('window-win-split').click();
+  await expect(page.getByTestId('win-target')).toBeVisible();
+  await check(page, 'windows (level)');
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByTestId('windows-paused')).toBeVisible();
+  await check(page, 'windows (paused)');
+  await page.getByTestId('windows-resume').click();
+  await expect(page.getByTestId('windows-paused')).toHaveCount(0);
+  await pressKeys(page, ['<C-w>', 'v', '<C-w>', 'l', '<C-w>', 's']);
+  await expect(page.getByTestId('windows-result')).toBeVisible();
+  await check(page, 'windows (result)');
+});

@@ -1,0 +1,124 @@
+/* Split windows (stage 50). Loads with its page. */
+.win-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.win-board {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.win-screen {
+  flex: 1;
+  min-width: 0;
+  height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-editor);
+}
+.win-split {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.win-col {
+  flex-direction: column;
+}
+.win-part {
+  flex-basis: 0;
+  min-width: 0;
+  min-height: 0;
+}
+.win-row > .win-part + .win-part {
+  border-left: 1px solid var(--text-dim);
+}
+.win {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.win-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+}
+.win-active .win-text {
+  color: var(--text);
+}
+.win-cursor {
+  background: var(--cursor-bg);
+  color: var(--cursor-fg);
+}
+.win-status {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  background: var(--rule);
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Vim shows the window with the cursor by its brighter status line. */
+.win-active > .win-status {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+}
+.win-goal {
+  color: var(--goal);
+}
+.win-active > .win-status .win-goal {
+  color: inherit;
+}
+.win-board > :last-child:not(:first-child) {
+  width: 260px;
+}
+.win-picture {
+  width: 260px;
+  height: 170px;
+  border: 1px dashed var(--goal);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.win-picture .win-text {
+  visibility: hidden;
+}
+.win-picture .win-status {
+  font-size: var(--fs-label);
+}
+.win-hint {
+  color: var(--warn);
+}
+.win-paused {
+  border-color: var(--warn);
+}
+.win-keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+.win-keys dt {
+  color: var(--text-dim);
+}
+.win-keys dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .win-board {
+    flex-direction: column;
+  }
+  .win-screen {
+    width: 100%;
+    flex: none;
+  }
+}

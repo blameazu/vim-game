@@ -10,7 +10,7 @@ import { NextUnlock } from './Home';
 const t = strings.kata;
 
 /** Practice beside the path: the three kata sets and free practice. */
-export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, endless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void; endless?: { today: number; goal: number; days: number } }) {
+export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWindows, endless }: { save: SaveData; today: string; onPlay: (id: string, mode?: PlayMode) => void; onSandbox: () => void; onEndless: () => void; onWindows: () => void; endless?: { today: number; goal: number; days: number } }) {
   const todayRounds = Math.min(XP.kataPerDay, save.growth.kata[today] ?? 0);
   const sandboxOpen = Object.keys(save.best).length > 0;
   // Nothing to practice before the first level: the panel waits.
@@ -66,6 +66,15 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, endle
           <span className="row-sub">{strings.sandbox.help}</span>
         </button>
       </div>
+      {/* Uses h j k l and w, so it waits for the same level as the full endless practice. */}
+      {save.best[ENDLESS_READY] && (
+        <div className="side-part">
+          <button type="button" className="row-btn" onClick={onWindows} data-testid="windows-open">
+            <span>{strings.windows.title}</span>
+            <span className="row-sub">{strings.windows.entry}</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }

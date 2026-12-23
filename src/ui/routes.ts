@@ -20,6 +20,7 @@ export type Screen =
   | { name: 'profile'; tab: ProfileTab }
   | { name: 'leaderboard'; levelId?: string }
   | { name: 'endless' }
+  | { name: 'windows' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
   | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean };
 
@@ -74,6 +75,8 @@ export function pathOf(s: Screen): string {
       return s.tab === 'growth' ? 'profile' : `profile/${s.tab}`;
     case 'endless':
       return 'endless';
+    case 'windows':
+      return 'windows';
     case 'leaderboard':
       return s.levelId ? `leaderboard/${encodeURIComponent(s.levelId)}` : 'leaderboard';
     case 'play': {
@@ -108,6 +111,7 @@ export function screenOf(path: string, search: string): Screen {
     if ((PROFILE_TABS as readonly string[]).includes(id) && id !== 'growth') return { name: 'profile', tab: id as ProfileTab };
   }
   if (head === 'endless' && parts.length === 1) return { name: 'endless' };
+  if (head === 'windows' && parts.length === 1) return { name: 'windows' };
   if (head === 'leaderboard' && parts.length <= 2) return id ? { name: 'leaderboard', levelId: id } : { name: 'leaderboard' };
   if (head === 'shortest' && id && DATE.test(id) && (parts.length === 2 || (parts.length === 3 && tail === 'result')))
     return { name: 'play', levelId: `golf-${id}`, attempt: 0, mode: { kind: 'golf', date: id } };

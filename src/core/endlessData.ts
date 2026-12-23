@@ -74,6 +74,8 @@ export interface EndlessData {
   skills: Record<string, Sample[]>;
   /** Rounds asked to practice a command whose shortest path did not use it (some commands rarely are the shortest way). */
   misses: Record<string, number>;
+  /** Rounds that asked for each move (stage 58): a move asked for many times stops holding back the next. */
+  asked: Record<string, number>;
   /** Finished rounds per UTC date. */
   days: Record<string, number>;
   totalRounds: number;
@@ -98,7 +100,7 @@ export interface EndlessData {
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {} });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {} });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -150,6 +152,7 @@ export function parseEndless(text: string | null): EndlessData {
       editOpen: Math.min(EDIT_LADDER.length, Math.max(EDIT_START, num(raw.editOpen, EDIT_START))),
       skills,
       misses: raw.misses && typeof raw.misses === 'object' ? { ...raw.misses } : {},
+      asked: isObject(raw.asked) ? Object.fromEntries(Object.entries(raw.asked).filter((e): e is [string, number] => num(e[1]) > 0)) : {},
       days: raw.days && typeof raw.days === 'object' ? { ...raw.days } : {},
       totalRounds: num(raw.totalRounds),
       bestStreak: num(raw.bestStreak),

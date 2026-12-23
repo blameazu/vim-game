@@ -27,7 +27,25 @@ export const TARGET_MS_PER_KEY_EDIT = 1100;
 
 export const ladderOf = (track: Track): readonly string[] => (track === 'move' ? LADDER : EDIT_LADDER);
 const isEditSkill = (c: string) => (EDIT_LADDER as readonly string[]).includes(c);
-const msTarget = (c: string) => (isEditSkill(c) ? TARGET_MS_PER_KEY_EDIT : TARGET_MS_PER_KEY);
+const baseTarget = (c: string) => (isEditSkill(c) ? TARGET_MS_PER_KEY_EDIT : TARGET_MS_PER_KEY);
+
+/**
+ * The speed a move must reach (ms per key): the fixed target, or the player's usual speed on
+ * that track if slower (stage 58). A move is mastered when it is as quick as the player's
+ * others; a slow typist's speed grows with the daily pace goal instead of holding back every move.
+ */
+const usual = new WeakMap<EndlessData['skills'], { m: number; e: number }>();
+function usualSpeed(skills: EndlessData['skills'], edit: boolean): number {
+  let u = usual.get(skills);
+  if (!u) {
+    const median = (list: number[]) => (list.length ? list.sort((a, b) => a - b)[Math.floor(list.length / 2)]! : 0);
+    const of = (edits: boolean) => median(Object.entries(skills).filter(([c]) => isEditSkill(c) === edits).flatMap(([, l]) => l.map((x) => x.t)));
+    u = { m: of(false), e: of(true) };
+    usual.set(skills, u);
+  }
+  return edit ? u.e : u.m;
+}
+const msTargetOf = (d: EndlessData, c: string) => Math.max(baseTarget(c), Math.round(usualSpeed(d.skills, isEditSkill(c)) * 1.1));
 /** Efficiency (shortest / used keys) that counts as mastered. */
 export const TARGET_EFFICIENCY = 0.9;
 /** Rounds a command needs before it can count as mastered. */
@@ -71,7 +89,7 @@ export function skillView(d: EndlessData, command: string): SkillView {
   const n = s.length;
   return {
     command,
-    mastery: mastery(s, msTarget(command)),
+    mastery: mastery(s, msTargetOf(d, command)),
     rounds: n,
     efficiency: n ? s.reduce((a, x) => a + x.e, 0) / n : null,
     msPerKey: n ? s.reduce((a, x) => a + x.t, 0) / n : null,
@@ -82,14 +100,22 @@ export function skillView(d: EndlessData, command: string): SkillView {
 /** Rounds without the command before it stops holding back the next one. */
 export const MAX_MISSES = 12;
 
-/** Whether a command no longer holds back the next one: mastered, or rarely the shortest way. */
-export const settled = (d: EndlessData, c: string) => mastery(d.skills[c], msTarget(c)) >= 1 || (d.misses[c] ?? 0) >= MAX_MISSES;
+/**
+ * Rounds that asked for a move before it stops holding back the next one, mastered or not (stage 58):
+ * a player who never takes to one move still gets new ones, and the weak move keeps coming up.
+ */
+export const MAX_ASKED = 40;
+
+/** Whether a command no longer holds back the next one: mastered, rarely the shortest way, or asked for many times. */
+export const settled = (d: EndlessData, c: string) => mastery(d.skills[c], msTargetOf(d, c)) >= 1 || (d.misses[c] ?? 0) >= MAX_MISSES || (d.asked[c] ?? 0) >= MAX_ASKED;
 
 /**
  * How often a move comes up: weak moves much more than strong ones (the square of
  * what is missing), but a mastered move still now and then, so it stays fresh.
  */
-export const focusWeight = (m: number) => (1 - Math.min(1, m)) ** 2 + 0.03;
+// Stage 58: linear, so a nearly mastered move still comes up often enough to finish; and in
+// pickFocus no move weighs more than all the others together (at most about half the rounds).
+export const focusWeight = (m: number) => 1 - Math.min(1, m) + 0.05;
 
 /** Whole days from one UTC date to another. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -111,7 +137,9 @@ export function pickFocus(d: EndlessData, random: () => number, track: Track = '
   // A move with no rounds yet (just opened) comes first.
   const fresh = open.filter((c) => !d.skills[c]?.length);
   if (fresh.length > 0) return fresh.at(-1)!;
-  const weights = open.map((c) => focusWeight(mastery(d.skills[c], msTarget(c))) * staleBoost(d.last[c], today));
+  const raw = open.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
+  const sum = raw.reduce((a, w) => a + w, 0);
+  const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);
   for (let i = 0; i < open.length; i++) {
     x -= weights[i]!;
@@ -151,9 +179,11 @@ export const usesOf = (keys: readonly Key[]): string[] => [...new Set(splitComma
  * more keys. Null only when no target is reachable.
  */
 /** The move to practice next after a round that was not the shortest: the first move the shorter path used and the player did not. */
-export function retryFocus(round: Round, keys: readonly Key[], open: readonly string[]): string | null {
+export function retryFocus(round: Round, keys: readonly Key[], open: readonly string[], retried: string | null = null): string | null {
   if (keys.length <= round.best.length) return null;
-  return missedCommands(keys, round.best, 3).find((c) => open.includes(c)) ?? null;
+  const c = missedCommands(keys, round.best, 3).find((x) => open.includes(x)) ?? null;
+  // Once: a retry that misses the same move again does not ask for it a third time in a row (stage 58).
+  return c === retried ? null : c;
 }
 
 /**
@@ -170,12 +200,14 @@ export interface Difficulty {
   level: number;
   /** Perfect rounds in a row at this level. */
   up: number;
+  /** Rounds in a row that were not the shortest (stage 58: one slip does not step down). */
+  down?: number;
 }
-export const startDifficulty = (): Difficulty => ({ level: 1, up: 0 });
+export const startDifficulty = (): Difficulty => ({ level: 1, up: 0, down: 0 });
 export function adjustDifficulty(d: Difficulty, perfect: boolean): Difficulty {
-  if (!perfect) return { level: Math.max(0, d.level - 1), up: 0 };
-  if (d.up + 1 >= 3) return { level: Math.min(LENGTH_BANDS.length - 1, d.level + 1), up: 0 };
-  return { level: d.level, up: d.up + 1 };
+  if (!perfect) return (d.down ?? 0) + 1 >= 2 ? { level: Math.max(0, d.level - 1), up: 0, down: 0 } : { level: d.level, up: 0, down: (d.down ?? 0) + 1 };
+  if (d.up + 1 >= 3) return { level: Math.min(LENGTH_BANDS.length - 1, d.level + 1), up: 0, down: 0 };
+  return { level: d.level, up: d.up + 1, down: 0 };
 }
 
 export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 5, band?: readonly [number, number]): Round | null {
@@ -297,9 +329,10 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   const skills = { ...d.skills };
   for (const c of round.uses) skills[c] = [...(skills[c] ?? []), missed.has(c) ? { ...sample, e: sample.e / 2 } : sample].slice(-SAMPLES);
   const misses = round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
+  const asked = { ...d.asked, [round.focus]: (d.asked[round.focus] ?? 0) + 1 };
   const last = { ...d.last };
   for (const c of new Set([...round.uses, round.focus])) last[c] = date;
-  let data: EndlessData = { ...d, skills, misses, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
+  let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {
     if (data.editOpen < EDIT_LADDER.length && openEdits(data).every((c) => settled(data, c))) {
@@ -366,7 +399,9 @@ export function paceGoal(d: EndlessData, today: string, track: Track): number | 
     .sort((a, b) => a - b);
   if (days.length < 3) return null;
   const mid = days.length % 2 ? days[(days.length - 1) / 2]! : (days[days.length / 2 - 1]! + days[days.length / 2]!) / 2;
-  return Math.max(Math.round(mid) + 1, Math.round(mid * 1.03));
+  // The middle (stage 58): 3% above, as before, was beaten on a third of the days or fewer once
+  // progress levels off (simulated players, scripts/endless-sim.ts). A day as good as usual beats it.
+  return Math.round(mid);
 }
 
 /** Today's pace so far, its goal, and whether the goal is beaten (enough rounds at or above it). */
@@ -463,7 +498,7 @@ export interface SetSummary {
 
 /** Mastery of each open move of a track, 0 to 1. */
 export function masteryOf(d: EndlessData, track: Track): Record<string, number> {
-  return Object.fromEntries(openOf(d, track).map((c) => [c, mastery(d.skills[c], msTarget(c))]));
+  return Object.fromEntries(openOf(d, track).map((c) => [c, mastery(d.skills[c], msTargetOf(d, c))]));
 }
 
 /** The rounds of a set: the session now minus the session when the set began. */

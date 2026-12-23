@@ -236,17 +236,17 @@ describe('endless practice', () => {
     expect(parseEndless(JSON.stringify({ ...d, log: { bad: 1, '2026-12-22': { m: { r: 'x' } } }, last: { w: 5 } })).log).toEqual({});
   });
 
-  it('pace goal: a step above the middle of the last days played, beaten once a day', () => {
+  it('pace goal: the middle of the last days played, beaten once a day', () => {
     let d: EndlessData = emptyEndless();
     const day = (_: string, kpm: number, r = 10) => ({ m: { r, k: kpm * r, u: kpm * r, ms: r * 60_000 } });
     expect(paceGoal(d, '2026-12-23', 'move')).toBeNull();
     d = { ...d, log: { '2026-12-19': day('', 40), '2026-12-20': day('', 50), '2026-12-21': day('', 44, 3), '2026-12-22': day('', 60) } };
-    // The day with 3 rounds does not count: 40, 50, 60 -> middle 50 -> goal 52.
-    expect(paceGoal(d, '2026-12-23', 'move')).toBe(52);
+    // The day with 3 rounds does not count: 40, 50, 60 -> middle 50 -> goal 50.
+    expect(paceGoal(d, '2026-12-23', 'move')).toBe(50);
     expect(paceGoal(d, '2026-12-23', 'edit')).toBeNull();
     // Today: 9 rounds at 60 is not enough rounds yet; the 10th makes it.
     d = { ...d, log: { ...d.log, '2026-12-23': day('', 60, 9) } };
-    expect(paceToday(d, '2026-12-23', 'move')).toMatchObject({ kpm: 60, goal: 52, beaten: false });
+    expect(paceToday(d, '2026-12-23', 'move')).toMatchObject({ kpm: 60, goal: 50, beaten: false });
     expect(celebratePace(d, '2026-12-23', 'move').first).toBe(false);
     d = { ...d, log: { ...d.log, '2026-12-23': day('', 60, 10) } };
     const c = celebratePace(d, '2026-12-23', 'move');
@@ -290,14 +290,19 @@ describe('endless practice', () => {
     }
   });
 
-  it('difficulty: three perfect rounds step up, a longer one steps down, and rounds follow the band', () => {
+  it('difficulty: three perfect rounds step up, two longer ones in a row step down, and rounds follow the band', () => {
     let d = startDifficulty();
     for (let i = 0; i < 3; i++) d = adjustDifficulty(d, true);
     expect(d.level).toBe(2);
     for (let i = 0; i < 9; i++) d = adjustDifficulty(d, true);
     expect(d.level).toBe(LENGTH_BANDS.length - 1);
+    // One slip keeps the level (stage 58); a second in a row steps down; a perfect round between resets it.
     d = adjustDifficulty(d, false);
-    expect(d).toEqual({ level: LENGTH_BANDS.length - 2, up: 0 });
+    expect(d.level).toBe(LENGTH_BANDS.length - 1);
+    d = adjustDifficulty(adjustDifficulty(d, true), false);
+    expect(d.level).toBe(LENGTH_BANDS.length - 1);
+    d = adjustDifficulty(d, false);
+    expect(d).toEqual({ level: LENGTH_BANDS.length - 2, up: 0, down: 0 });
     const r = rng(12);
     const average = (open: number, band: readonly [number, number]) => {
       let sum = 0;

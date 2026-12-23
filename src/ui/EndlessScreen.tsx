@@ -183,6 +183,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   pinnedRef.current = pinned;
   // A move the last round missed: the next round asks for it once.
   const retryRef = useRef<string | null>(null);
+  // The move the current round asks for again, so a second miss does not ask a third time.
+  const retriedRef = useRef<string | null>(null);
   // How long the rounds are: up after perfect rounds, down after a longer one (stage 51).
   const difficultyRef = useRef(startDifficulty());
   const [session, setSessionState] = useState<SessionStats>(emptySession);
@@ -473,7 +475,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
     // Not when a move is pinned: the next round asks for that one anyway.
-    const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next));
+    const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next), retriedRef.current);
+    retriedRef.current = retry;
     retryRef.current = retry;
     setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry });
     if (newCmd) setOpened(newCmd);

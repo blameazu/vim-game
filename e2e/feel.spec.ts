@@ -68,8 +68,11 @@ test('sound plays, turns off from the header without leaving the editor, and sta
   await watch(page);
   await unlockLevels(page, index('find-f'));
   await openLevel(page, find.id);
+  // A new player hears effects (x does nothing here) but no click on every key.
   await pressKeys(page, ['l']);
-  expect(await sounds(page)).toBeGreaterThan(0);
+  expect(await sounds(page)).toBe(0);
+  await pressKeys(page, ['x']);
+  expect(await sounds(page)).toBe(1);
   await page.getByTestId('sound-button').click();
   await expect(page.getByTestId('sound-button')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.cm-content')).toBeFocused();
@@ -79,16 +82,14 @@ test('sound plays, turns off from the header without leaving the editor, and sta
   await page.reload();
   await expect(page.getByTestId('sound-button')).toHaveText('♪ Sound off');
 
-  // Settings has the choice between: effects without the key clicks.
+  // Settings can add the key clicks, and that choice is kept.
   await page.goto('/profile/settings');
   await expect(page.getByTestId('sound-off')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('sound-effects').click();
+  await page.getByTestId('sound-all').click();
   await page.goto(`/levels/${find.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, ['l']);
-  expect(await sounds(page)).toBe(0);
-  await pressKeys(page, ['x']);
-  expect(await sounds(page)).toBe(1);
+  expect(await sounds(page)).toBeGreaterThan(0);
   await settle(page);
 });
 

@@ -15,7 +15,7 @@ import type { SoundPref } from '../core/settings';
  */
 
 let pref: SoundPref = 'off';
-let lastOn: SoundPref = 'all';
+let lastOn: SoundPref = 'effects';
 let ctx: AudioContext | null = null;
 let out: AudioNode | null = null;
 let noise: AudioBuffer | null = null;

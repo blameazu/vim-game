@@ -106,8 +106,9 @@ test('daily shortest: an old day redirects home', async ({ page }) => {
 
 // Every pool puzzle: its proven shortest path, typed in the real editor. One day per seed (no repeats within the pool).
 const DAYS = GOLF_SEEDS.map((_, i) => addDays('2027-01-01', i));
-const CHUNK = Math.ceil(DAYS.length / 3);
-for (let c = 0; c < 3; c++) {
+// Small parts, so that they run side by side and no machine in CI gets one very long test.
+const CHUNK = 10;
+for (let c = 0; c * CHUNK < DAYS.length; c++) {
   const days = DAYS.slice(c * CHUNK, (c + 1) * CHUNK);
   test(`daily shortest pool part ${c + 1}: every proven path finishes in the real editor with its key count`, async ({ page }) => {
     test.setTimeout(300_000);

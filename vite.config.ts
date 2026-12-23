@@ -127,6 +127,8 @@ export default defineConfig({
   plugins: [react(), preloadStart(), serviceWorker(), notFoundPage()],
   build: {
     rollupOptions: {
+      // The browser tests in CI also need the harness page (playwright.config.ts).
+      ...(process.env.E2E_BUNDLE ? { input: ['index.html', 'harness.html'] } : {}),
       output: {
         // The editor libraries load only when a level starts.
         manualChunks: (id) => (/node_modules[\/](@codemirror|@replit|@lezer|style-mod|w3c-keyname|crelt)/.test(id) ? 'editor' : undefined),

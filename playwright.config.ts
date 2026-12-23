@@ -4,6 +4,11 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = Number(process.env.E2E_PORT ?? 5199);
 /** Production build (vite preview), for the offline test: the service worker only exists there. */
 const PREVIEW_PORT = PORT - 1000;
+/**
+ * In CI the game is bundled first: the dev server sends every source file on its own, about 120 per page.
+ * It is still a development build, so React's warnings reach the console, where every test looks for errors.
+ */
+const BUNDLED = 'npx vite build --mode development --outDir dist-e2e --emptyOutDir --minify false && npx vite preview --outDir dist-e2e';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -18,7 +23,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    trace: 'retain-on-failure',
+    // Recording slows every test down. In CI only the retry of a failed test is recorded.
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /offline\.spec/ },
@@ -28,10 +34,10 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npx vite --port ${PORT} --strictPort`,
+      command: `${process.env.CI ? BUNDLED : 'npx vite'} --port ${PORT} --strictPort`,
       url: `http://localhost:${PORT}`,
       // Accounts and feedback talk to this address; e2e/cloud.spec answers it with the real server code.
-      env: { VITE_API_URL: 'http://api.test' },
+      env: { VITE_API_URL: 'http://api.test', ...(process.env.CI ? { NODE_ENV: 'development', E2E_BUNDLE: '1' } : {}) },
       reuseExistingServer: !process.env.CI,
     },
     {

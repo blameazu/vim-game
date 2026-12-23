@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # The browser tests take most of the time: four machines each run a quarter of them.
+  # The browser tests take most of the time: eight machines share them.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -38,7 +38,7 @@ jobs:
       # One failure must not hide the others.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,7 +47,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

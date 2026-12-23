@@ -59,6 +59,7 @@ import { sfx } from './sound';
 import { ShareBox } from './ShareBox';
 import { siteUrl } from './useRouter';
 import { DAILY_MOVES, DAILY_ROUNDS, clock, dailyRound, dailyShareText, recordDaily, type DailySetResult } from '../core/endlessDaily';
+import '../styles/06-endless.css';
 
 const t = strings.endless;
 const tg = strings.game;

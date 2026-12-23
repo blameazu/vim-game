@@ -1,9 +1,4 @@
 /* Endless practice: big running numbers, a mastery bar per move. */
-.row-btn-lead > span:first-child {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .endless-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

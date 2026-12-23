@@ -1,3 +1,145 @@
+/* The editor: loads with it, not with the home page. */
+.editor-host .cm-editor {
+  background: var(--bg-editor);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--font-size-editor);
+  padding: var(--space-2);
+}
+.editor-host .cm-editor.cm-focused {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.editor-host .cm-scroller {
+  font-family: var(--font-mono);
+  line-height: var(--line-height-editor);
+  cursor: default;
+}
+.editor-host .cm-content {
+  caret-color: transparent;
+  /* Room for the target labels above the first line: the scroller clips anything higher. */
+  padding-top: 1em;
+}
+/* A long file (stage 35): a window of --screen-rows lines that scrolls, with line numbers. */
+.editor-host[data-scroll] {
+  --font-size-editor: 1.05rem;
+  --line-height-editor: 1.9;
+}
+.editor-host[data-scroll] .cm-scroller {
+  height: calc(var(--screen-rows) * var(--line-height-editor) * var(--font-size-editor));
+  overflow-y: auto;
+}
+.editor-host .cm-gutters {
+  background: transparent;
+  color: var(--text-dim);
+  border-right: 1px solid var(--border);
+}
+.editor-host .cm-fat-cursor {
+  background: var(--cursor-bg) !important;
+  color: var(--cursor-fg) !important;
+}
+/* Insert mode's caret: the editor's own is black, which disappears here. */
+.editor-host .cm-cursorLayer .cm-cursor {
+  border-left: 2px solid var(--cursor-bg);
+}
+.editor-host .cm-vimMode .cm-line ::selection,
+.editor-host .cm-vimMode .cm-line::selection {
+  background: transparent !important;
+}
+.editor-host .cm-selectionBackground,
+.editor-host .cm-focused .cm-selectionBackground {
+  background: var(--selection) !important;
+}
+
+/* `:s` that asks (only its line has a <strong>): the match it means is filled, the others are underlined. */
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-selectionBackground {
+  background: var(--warn) !important;
+  opacity: 0.45;
+}
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-searchMatch {
+  background: none;
+  text-decoration: underline;
+}
+.editor-host .cm-editor:has(.cm-vim-panel strong) .cm-fat-cursor {
+  display: none;
+}
+
+/* Targets: number label + outline, not color alone. */
+.cm-goal {
+  position: relative;
+  border-radius: 2px;
+}
+.cm-goal::after {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -1.2em;
+  font-size: 0.7em;
+  line-height: 1;
+  pointer-events: none;
+}
+.cm-goal-empty {
+  display: inline-block;
+  width: 1ch;
+}
+.cm-goal-current {
+  outline: 2px solid var(--goal);
+  color: var(--goal);
+  font-weight: 700;
+}
+.cm-goal-current::after {
+  content: '▼' attr(data-goal);
+  color: var(--goal);
+}
+.cm-goal-later {
+  outline: 1px dashed var(--text-dim);
+}
+.cm-goal-later::after {
+  content: attr(data-goal);
+  color: var(--text-dim);
+}
+.cm-goal-done {
+  color: var(--goal-done);
+  text-decoration: underline;
+}
+.cm-goal-done::after {
+  content: '✓';
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cm-goal-current {
+    animation: goal-pulse 1.6s ease-in-out infinite;
+  }
+}
+/* The ghost: a thick bar under the character (a shape, not only a color). */
+.cm-ghost {
+  box-shadow: inset 0 -3px 0 var(--ghost);
+  background: color-mix(in srgb, var(--ghost) 18%, transparent);
+}
+.cm-ghost-end {
+  display: inline-block;
+  width: 1ch;
+}
+@keyframes goal-pulse {
+  50% {
+    outline-color: transparent;
+  }
+}
+.editor-host .cm-line-diff {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.editor-host .cm-panels {
+  background: var(--bg-panel);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+}
+.editor-host .cm-vim-panel input {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size);
+}
+
 /* Stage 32: how playing feels. Everything that moves is inside the no-preference block at the end. */
 
 /* The effect layer covers the page and never catches the mouse (src/editor/effects.ts). */

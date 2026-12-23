@@ -191,8 +191,8 @@ test('stage 1 progress (save version 1) is read and keeps levels unlocked', asyn
 test('beating the best known path is congratulated and saved as a personal best', async ({ page }) => {
   const i = idx('open-o');
   const level = LEVELS[i]!;
-  // Serve the level data with an older, longer "best known" path, so the real best one beats it.
-  await page.route('**/src/levels/ch5-8-edits.ts*', async (route) => {
+  // Serve the level data (its own file, or in the bundle of CI) with an older, longer "best known" path, so the real best one beats it.
+  await page.route(/\/src\/levels\/ch5-8-edits\.ts|\/assets\/App-[^/]*\.js/, async (route) => {
     const res = await route.fetch();
     const src = await res.text();
     const body = src.replace(/best: known\(['"]Oeggs<Esc>Goapples<Esc>['"]\)/, 'best: known("Oeggs<Esc>jjoapples<Esc>")');
@@ -281,7 +281,7 @@ test('targets on empty lines are drawn', async ({ page }) => {
 });
 
 test('if a screen cannot load (old files after an update), the game reloads once and then explains', async ({ page, errors }) => {
-  await page.route('**/src/ui/GameScreen.tsx*', (route) => route.fulfill({ status: 404, body: 'gone' }));
+  await page.route(/\/src\/ui\/GameScreen\.tsx|\/assets\/PlayPage-[^/]*\.js/, (route) => route.fulfill({ status: 404, body: 'gone' }));
   await page.goto('/');
   const first = LEVELS[0]!;
   // First failure: reload to pick up the new version (the address keeps the level).

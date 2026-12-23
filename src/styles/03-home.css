@@ -56,17 +56,6 @@
 }
 
 /* Side blocks: a rule and a label, no box. Only the daily puzzles keep a frame. */
-.side-block {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-3);
-  margin: 0 0 var(--space-5);
-}
-.side-block .panel-title {
-  margin-bottom: var(--space-2);
-}
-.side-block p {
-  margin: var(--space-1) 0;
-}
 .home-side > .panel {
   margin-top: 0;
   margin-bottom: var(--space-5);
@@ -108,6 +97,10 @@
 .row-btn:hover:not(:disabled) {
   background: var(--bg-hover);
 }
+.row-btn-lead > span:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
 .row-btn:disabled {
   cursor: not-allowed;
   color: var(--text-dim);
@@ -120,11 +113,6 @@
   color: var(--text-dim);
   font-size: var(--fs-small);
   line-height: var(--lh-tight);
-}
-.row-side {
-  color: var(--text-dim);
-  font-size: var(--fs-small);
-  white-space: nowrap;
 }
 
 /* Level rows: number, title and commands, stars, best keys. */
@@ -227,7 +215,6 @@ summary.chapter-head:focus-visible .panel-title {
   color: var(--accent);
 }
 /* Side blocks read as secondary: body text one step smaller, no bold sentences. */
-.home-side .side-block,
 .home-side .panel {
   font-size: var(--fs-small);
 }

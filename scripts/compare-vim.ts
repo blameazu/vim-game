@@ -1,5 +1,6 @@
 // Checks the game against a real Vim (needs `vim` on the PATH; Linux or WSL).
 // Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels and real tasks gives the same text or reaches its targets
+//        npx vite-node scripts/compare-vim.ts starter     the same with the settings the game suggests; NVIM=path/to/nvim checks Neovim
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { join } from 'node:path';
 import { LEVELS, TASKS } from '../src/levels';
 import { copied } from '../src/core/goals';
 import { applyKeys, initialCursor } from '../src/core/motions';
+import { STARTER } from '../src/core/realVim';
 import type { Key, Pos } from '../src/core/types';
 
 interface Case {
@@ -52,14 +54,19 @@ call writefile([json_encode(s:out)], 'OUT')
 qa!
 `;
 
+const NVIM = process.env.NVIM;
+const STARTING = process.argv[2] === 'starter';
+const GAME_SETTINGS = /^" autoindent is[^]*?backspace=.*$/m;
+
 function runVim(cases: readonly Case[]): State[][] {
   const dir = mkdtempSync(join(tmpdir(), 'vim-'));
   try {
     const file = (n: string) => join(dir, n);
     writeFileSync(file('cases'), JSON.stringify(cases));
-    writeFileSync(file('run.vim'), SCRIPT.replace('CASES', file('cases')).replace('OUT', file('out')));
+    const script = STARTING ? SCRIPT.replace(GAME_SETTINGS, () => `${STARTER[NVIM ? 'nvim' : 'vim'].text}\n" Half a screen depends on the window anyway (defaults.vim keeps 5 lines around the cursor).\nset scrolloff=0`) : SCRIPT;
+    writeFileSync(file('run.vim'), script.replace('CASES', file('cases')).replace('OUT', file('out')));
     // Not Ex mode (-e): there `:s///c` would read its answers as whole lines.
-    spawnSync('vim', ['-u', 'NONE', '-i', 'NONE', '-n', '-S', file('run.vim')], { timeout: 120_000, stdio: 'ignore', env: { ...process.env, TERM: 'dumb' } });
+    spawnSync(NVIM ?? 'vim', [...(NVIM ? ['--headless', '--clean'] : ['-u', 'NONE', '-i', 'NONE']), '-n', '-S', file('run.vim')], { timeout: 120_000, stdio: 'ignore', env: { ...process.env, TERM: 'dumb' } });
     return JSON.parse(readFileSync(file('out'), 'utf8')) as State[][];
   } finally {
     rmSync(dir, { recursive: true });
@@ -134,4 +141,4 @@ function compareJumps(): number {
 }
 
 const arg = process.argv[2];
-process.exitCode = (arg === 'jumps' ? compareJumps() : compareLevels(arg ? Number(arg) : undefined)) ? 1 : 0;
+process.exitCode = (arg === 'jumps' ? compareJumps() : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;

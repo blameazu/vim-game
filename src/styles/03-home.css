@@ -370,3 +370,14 @@ summary.chapter-head:focus-visible .panel-title {
 .home-lead:has(.welcome-back) {
   align-items: flex-start;
 }
+
+.real-vim-link {
+  display: block;
+  padding: var(--space-3) 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.real-vim-link:hover strong,
+.real-vim-link:focus-visible strong {
+  text-decoration: underline;
+}

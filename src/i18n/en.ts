@@ -578,6 +578,11 @@ export const en = {
       server: 'Could not send it. Try again later.',
     } as Record<string, string>,
   },
+  realVim: {
+    link: 'Use it in real Vim',
+    linkText: 'How to start and get out, what is different, and your own cheat sheet',
+  },
+
   cheat: {
     heading: 'Cheat sheet: commands you learned',
     empty: 'Finish a level to fill this list.',

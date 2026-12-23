@@ -9,6 +9,7 @@ import { Dojo } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { PageLink, type Go } from './NavBar';
 import { PROFILE_TABS, type ProfileTab } from './routes';
+import { RealVimLink } from './RealVimLink';
 import { SettingsPanel } from './SettingsPanel';
 import { StatsScreen } from './StatsScreen';
 import { sfx } from './sound';
@@ -47,6 +48,7 @@ export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSet
         <>
           <StatsScreen save={save} today={today} />
           <CheatSheet entries={cheatSheet(LEVELS, save)} open />
+          <RealVimLink go={go} />
         </>
       )}
       {tab === 'settings' && (

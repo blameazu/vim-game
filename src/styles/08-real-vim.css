@@ -1,0 +1,74 @@
+/* The page about real editors, and its cheat sheet on paper. Loaded with that page. */
+.guide-rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.guide-rows div {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+}
+.guide-rows dt {
+  color: var(--text);
+}
+.guide-rows dd {
+  margin: 0;
+  color: var(--text-dim);
+}
+.guide-rows code,
+.real-vim code {
+  overflow-wrap: anywhere;
+}
+.real-vim .cheat-list dt {
+  white-space: nowrap;
+}
+.real-vim .panel {
+  margin-top: var(--space-4);
+}
+.editor-pick {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.editor-pick legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  color: var(--text-dim);
+}
+.starter {
+  overflow-x: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .guide-rows div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  :root,
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .app-header,
+  .notice,
+  .no-print,
+  .real-vim h1 {
+    display: none !important;
+  }
+  .print-sheet,
+  .print-sheet * {
+    background: none;
+    border: 0;
+    color: #000;
+    box-shadow: none;
+  }
+  .print-sheet .cheat-chapter {
+    break-inside: avoid;
+  }
+}

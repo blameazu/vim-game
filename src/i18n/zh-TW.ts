@@ -573,6 +573,11 @@ export const zhTW: Strings = {
       server: '送不出去，請稍後再試。',
     } as Record<string, string>,
   },
+  realVim: {
+    link: '用在真正的 Vim',
+    linkText: '怎麼打開和離開、哪裡不一樣，還有你自己的小抄',
+  },
+
   cheat: {
     heading: '小抄：你學過的指令',
     empty: '完成一關後，這裡就會有內容。',

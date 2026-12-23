@@ -22,6 +22,7 @@ const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => 
 const WindowsScreen = lazyScreen(() => import('./ui/WindowsScreen').then((m) => m.WindowsScreen));
 const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
 const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
+const RealVimPage = lazyScreen(() => import('./ui/RealVimPage').then((m) => m.RealVimPage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
 import { ContinueBar, Home, Tasks, extraOpen, openLevels } from './ui/Home';
 import { Intro } from './ui/Intro';
@@ -39,6 +40,7 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { useRouter } from './ui/useRouter';
 import { NavBar } from './ui/NavBar';
+import { RealVimLink } from './ui/RealVimLink';
 import { Monk } from './ui/Monk';
 import { SoundButton } from './ui/SoundButton';
 import { initSound } from './ui/sound';
@@ -289,6 +291,8 @@ export function App() {
     body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} {...(screen.daily ? { daily: screen.daily } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
+  } else if (screen.name === 'realVim') {
+    body = <RealVimPage save={save} onBack={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
     body = <LeaderboardScreen cloud={cloud} levels={LEVELS} levelId={screen.levelId} save={save} />;
   } else if (!level) {
@@ -314,7 +318,14 @@ export function App() {
           </>
         }
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
-        bottom={isNewcomer(save) ? undefined : <Tasks save={save} onPlay={play} />}
+        bottom={
+          isNewcomer(save) ? undefined : (
+            <>
+              <Tasks save={save} onPlay={play} />
+              <RealVimLink go={go} />
+            </>
+          )
+        }
       />
     );
   } else if (screen.name === 'play') {

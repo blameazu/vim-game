@@ -21,6 +21,7 @@ export type Screen =
   | { name: 'leaderboard'; levelId?: string }
   | { name: 'endless'; daily?: { date: string; vs?: number } }
   | { name: 'windows' }
+  | { name: 'realVim' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
   | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean };
 
@@ -77,6 +78,8 @@ export function pathOf(s: Screen): string {
       return s.daily ? `endless/daily/${s.daily.date}${s.daily.vs ? `?vs=${s.daily.vs}` : ''}` : 'endless';
     case 'windows':
       return 'windows';
+    case 'realVim':
+      return 'real-vim';
     case 'leaderboard':
       return s.levelId ? `leaderboard/${encodeURIComponent(s.levelId)}` : 'leaderboard';
     case 'play': {
@@ -117,6 +120,7 @@ export function screenOf(path: string, search: string): Screen {
     const vs = Number(new URLSearchParams(search).get('vs'));
     return { name: 'endless', daily: { date: tail, ...(Number.isInteger(vs) && vs > 0 && vs < 10_000 ? { vs } : {}) } };
   }
+  if (head === 'real-vim' && parts.length === 1) return { name: 'realVim' };
   if (head === 'leaderboard' && parts.length <= 2) return id ? { name: 'leaderboard', levelId: id } : { name: 'leaderboard' };
   if (head === 'shortest' && id && DATE.test(id) && (parts.length === 2 || (parts.length === 3 && tail === 'result')))
     return { name: 'play', levelId: `golf-${id}`, attempt: 0, mode: { kind: 'golf', date: id } };

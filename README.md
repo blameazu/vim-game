@@ -95,9 +95,9 @@ there; only impossible ones are refused.
 ## Project docs (Traditional Chinese)
 
 - `CLAUDE.md`: product, game and test rules for every change
-- `PLAN.md`: progress and the next directions to choose from
+- `PLAN.md`: how the work is planned; each stage is a file in `docs/stages/`
 - `docs/assessment.md`: where the project stands and what to do next
-- `docs/decisions.md`: decisions and their reasons, by topic
+- `docs/decisions.md`: decisions and their reasons, one file per topic in `docs/decisions/`
 - `docs/questions.md`: what is waiting for the owner's decision
 - `docs/playtest-kit.md`: how to watch a beginner play
 - `docs/backend-setup.md`, `docs/art.md`; finished plans and proposals in `docs/archive/`

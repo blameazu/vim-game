@@ -1,14 +1,15 @@
 # Vim 學習遊戲
 
-教 Vim 新手用更少按鍵移動和編輯的網頁遊戲。各階段的範圍、驗收和目前進度都在 `PLAN.md`。
+教 Vim 新手用更少按鍵移動和編輯的網頁遊戲。計畫在 `PLAN.md`，每個階段的範圍和驗收在 `docs/stages/`。
 
 ## 工作方式
 
-- 開工前先讀 `PLAN.md`，只做使用者指定的階段。沒有指定時，做第一個未完成的階段。
+- 開工前先讀 `PLAN.md`、那個階段的檔案（`docs/stages/<編號>.md`），和會動到的主題的決策（`docs/decisions/<主題>.md`）。只做使用者指定的階段；沒有指定時，做第一個未完成的階段。
 - 一次只做一個階段。使用者要求連續做（2026-12-12 起）：每階段驗收、push、CI 通過後直接開始下一階段；需要使用者決定的事寫進 `docs/questions.md`，先做不受影響的部分。專案變大時先整理再加功能。
-- 小決定自行判斷，記在 `docs/decisions.md` 對應的主題下；推翻舊決定時直接改寫那一條。會改變產品方向的決定先問使用者，待決定的事寫進 `docs/questions.md`。
-- 驗收項目真的通過後，才在 `PLAN.md` 打勾。沒做到的要直接說明。
-- 資料夾還不是 git repo 時先 `git init`。每階段驗收後 commit，然後直接 push（使用者要在 GitHub Pages 上測試，不必先問）。push 會部署到 GitHub Pages（`blameazu/vim-game`），push 後確認 CI 的測試和部署都通過。
+- 小決定自行判斷，記在 `docs/decisions/` 對應的主題檔案；推翻舊決定時直接改寫那一條。會改變產品方向的決定先問使用者，待決定的事寫進 `docs/questions.md`。
+- 驗收項目真的通過後，才在階段檔案裡打勾。沒做到的要直接說明。
+- 好幾個階段同時進行時，各用自己的分支、階段檔案和 `E2E_PORT`；不要把進度寫進共用的檔案。
+- 每階段驗收後 commit，然後直接 push（使用者要在 GitHub Pages 上測試，不必先問）。push 會部署到 GitHub Pages（`blameazu/vim-game`），push 後確認 CI 的測試和部署都通過。
 - 伺服器在 push 後由 CI 自動部署（要先設好兩個 GitHub secret，見 `docs/backend-setup.md`）；push 後看 `server` 那一步是真的部署了還是被略過，略過時提醒使用者手動部署。資料庫結構有變時，push 前先請使用者跑 schema。
 - 用繁體中文和使用者溝通。程式碼、註解和 commit 訊息用英文。
 
@@ -19,7 +20,7 @@
 - **語言**：簡單的英文和繁體中文，可切換，預設跟瀏覽器語言。指令名稱和關卡裡的程式碼維持英文。文字集中管理。用詞照 `docs/wording.md`。
 - **風格**：終端機風。深色背景、等寬字、少量動畫，文字要清楚好讀。
 - **平台**：桌面瀏覽器。遊戲本身是純前端，不登入也能完整遊玩；帳號、同步、排行榜和回饋是可選的，用 `server/` 的 Cloudflare Worker。手機顯示需要實體鍵盤的提示。
-- **目前狀態**：見 `PLAN.md` 開頭的表格；整體評估和下一步在 `docs/assessment.md`。
+- **目前狀態**和下一步：`docs/assessment.md`。
 
 ## 技術
 
@@ -75,8 +76,10 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 列出所有移動關的求解結果：`npx vite-node scripts/solve.ts [關卡 id]`
 - 重拍 README 和分享預覽的圖：`npx vite-node scripts/shots.ts`（先 build 再開 preview，見檔案開頭）
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
+- 和真正的 Vim 9.1 比對（電腦要有 `vim`）：`npx vite-node scripts/compare-vim.ts`、`npx vite-node scripts/windows-vim.ts`
+- 照 CI 的方式跑瀏覽器測試：`CI=1 npm run test:e2e`
 - 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`
 
 ## 決策紀錄
 
-在 `docs/decisions.md`，依主題整理。
+每個主題一個檔案，在 `docs/decisions/`；目錄和寫法在 `docs/decisions.md`。

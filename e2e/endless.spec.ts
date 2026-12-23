@@ -429,3 +429,76 @@ test('a daily set from a date to come opens as today\'s', async ({ page }) => {
   await expect(page.getByTestId('endless')).toHaveAttribute('data-best', dailyRound('2026-12-23', 0).best.join(' '));
   await expect(page.getByTestId('endless-daily-intro')).toContainText('2026-12-23');
 });
+
+// Stage 65: moves and edits from chapters 7-21 that endless practice had no rounds for.
+test('new rounds from the main path: + - gE and ~ >> C gU ci( land in the real editor', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
+  );
+  await page.goto('/endless');
+  const rounds = Number(process.env.NEW_ROUNDS ?? 4);
+  for (const c of ['+', '-', 'gE']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < rounds; i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+  await page.getByTestId('endless-track-edit').click();
+  for (const c of ['~', '>>', 'C', 'gU', 'ci(']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < rounds; i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+});
+
+test('a finished chapter can be drilled in one step: its commands only, open here or not', async ({ page }) => {
+  const { LEVELS } = await import('../src/levels');
+  const { STORAGE_KEY } = await import('../src/core/storage');
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: 1 };
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    [STORAGE_KEY, JSON.stringify({ version: 3, records: [], best, personalBest: {}, review: {} })],
+  );
+  await page.goto('/chapters');
+  // Chapter 21 teaches ge, gE, +, -, _ and |: endless practice has rounds for the first four.
+  await page.getByTestId('route-drill-21').click();
+  await expect(page).toHaveURL(/\/endless\/chapter\/21$/);
+  await expect(page.getByTestId('endless-drill')).toContainText('ge gE + -');
+  for (let i = 0; i < 6; i++) {
+    await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(/^(ge|gE|\+|-)$/);
+    await playRound(page);
+  }
+  await page.getByTestId('endless-drill-stop').click();
+  await expect(page).toHaveURL(/\/endless$/);
+  await expect(page.getByTestId('endless-drill')).toHaveCount(0);
+  // Chapter 15 has edits only: the drill starts on edit rounds.
+  await page.goto('/endless/chapter/15');
+  await expect(page.getByTestId('endless-track-edit')).toHaveAttribute('aria-pressed', 'true');
+  for (let i = 0; i < 3; i++) {
+    await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(/^(>>|gU)$/);
+    await playRound(page);
+  }
+  // A chapter with nothing to drill (macros) shows no button.
+  await page.goto('/chapters');
+  await expect(page.getByTestId('route-drill-12')).toHaveCount(0);
+});

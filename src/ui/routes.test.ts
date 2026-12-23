@@ -28,3 +28,11 @@ describe('daily set address (stage 54)', () => {
     expect(pathOf({ name: 'endless', daily: { date: '2026-12-23' } })).toBe('endless/daily?date=2026-12-23');
   });
 });
+
+describe('chapter drill address (stage 65)', () => {
+  it('opens a chapter drill', () => {
+    expect(screenOf('endless/chapter/21', '')).toEqual({ name: 'endless', chapter: 21 });
+    expect(pathOf({ name: 'endless', chapter: 7 })).toBe('endless/chapter/7');
+    expect(screenOf('endless/chapter/x', '')).toEqual({ name: 'select' });
+  });
+});

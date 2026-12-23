@@ -20,7 +20,7 @@ export type Screen =
   | { name: 'select' }
   | { name: 'profile'; tab: ProfileTab }
   | { name: 'leaderboard'; levelId?: string }
-  | { name: 'endless'; daily?: { date: string; vs?: number } }
+  | { name: 'endless'; daily?: { date: string; vs?: number }; chapter?: number }
   | { name: 'windows' }
   | { name: 'realVim' }
   | { name: 'chapters' }
@@ -77,7 +77,7 @@ export function pathOf(s: Screen): string {
     case 'profile':
       return s.tab === 'growth' ? 'profile' : `profile/${s.tab}`;
     case 'endless':
-      return s.daily ? dailyPath(s.daily.date, s.daily.vs) : 'endless';
+      return s.daily ? dailyPath(s.daily.date, s.daily.vs) : s.chapter !== undefined ? `endless/chapter/${s.chapter}` : 'endless';
     case 'windows':
       return 'windows';
     case 'chapters':
@@ -119,6 +119,8 @@ export function screenOf(path: string, search: string): Screen {
   }
   if (head === 'endless' && parts.length === 1) return { name: 'endless' };
   if (head === 'windows' && parts.length === 1) return { name: 'windows' };
+  // A chapter's commands (stage 65).
+  if (head === 'endless' && id === 'chapter' && parts.length === 3 && /^\d{1,2}$/.test(tail ?? '')) return { name: 'endless', chapter: Number(tail) };
   // Today's set, or a friend's set with their speed to race (stage 54). The date comes after the ?, so that
   // every date is the one real page chat apps can preview (src/site/pages.ts). Stage 54 put it in the path: those links still open.
   if (head === 'endless' && id === 'daily' && parts.length <= 3) {

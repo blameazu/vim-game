@@ -1,4 +1,5 @@
 import type { ChapterDone } from '../core/newcomer';
+import { drillOf } from '../core/endlessData';
 import { loc, strings } from '../i18n';
 import { Emblem } from './Emblem';
 
@@ -15,8 +16,9 @@ const Keys = ({ list }: { list: readonly string[] }) => (
 );
 
 /** On the result screen, the first time a chapter is finished: what the player can do now, and what is next. */
-export function ChapterCard({ done, onTask }: { done: ChapterDone; onTask: (id: string) => void }) {
+export function ChapterCard({ done, onTask, onDrill }: { done: ChapterDone; onTask: (id: string) => void; onDrill?: (chapter: number) => void }) {
   const name = (ch: number) => strings.chapters[ch] ?? '';
+  const drill = drillOf(done.commands);
   return (
     <section className="panel milestone" aria-labelledby="milestone-h" data-testid="chapter-done">
       <h2 id="milestone-h" className="milestone-title">
@@ -36,6 +38,13 @@ export function ChapterCard({ done, onTask }: { done: ChapterDone; onTask: (id: 
               {loc(l.title)}
             </button>
           ))}
+        </p>
+      )}
+      {onDrill && drill.moves.length + drill.edits.length > 0 && (
+        <p>
+          <button type="button" className="btn" onClick={() => onDrill(done.chapter)} data-testid="chapter-drill">
+            ∞ {t.drill}
+          </button>
         </p>
       )}
       <p className="dim" data-testid="way-done">

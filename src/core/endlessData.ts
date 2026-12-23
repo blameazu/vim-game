@@ -4,15 +4,45 @@
  */
 
 /** Commands in the order they open. The first `START` are open from the beginning. */
-export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>'] as const;
+export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>', '+', '-', 'gE'] as const;
 // Half screens come last (stage 36): appended, so saved progress keeps the moves it had open.
+// Stage 65: line starts (+ -) and gE from chapter 21, appended too. Not * and #: rarely the shortest way to one
+// place, and they make the search for rounds about ten times slower.
 // Left out: `;` `,` and `%` are almost never on a shortest path to one target, so rounds cannot ask for them.
 export const START = 6;
 
 /** Edit moves in the order they open. The first `EDIT_START` are open from the beginning. */
-export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>'] as const;
+// Stage 65: ~, >>, C, gU and ci( from chapters 7, 10 and 15, appended.
+export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>', '~', '>>', 'C', 'gU', 'ci('] as const;
 export type EditSkill = (typeof EDIT_LADDER)[number];
 export const EDIT_START = 3;
+
+/** How the main path names a command, for the endless move or edit that practices it (stage 65). */
+const DRILL_NAMES: Record<string, string> = {
+  '1-9': 'count',
+  '<<': '>>',
+  gu: 'gU',
+  gUU: 'gU',
+  guu: 'gU',
+  iw: 'ciw',
+  aw: 'daw',
+  'i"': 'ci"',
+  'i(': 'ci(',
+  'i{': 'ci(',
+  'i[': 'ci(',
+  d: 'dw',
+  c: 'cw',
+  '<C-x>': '<C-a>',
+};
+
+/** The endless moves and edits that practice a chapter's commands (its other commands have no rounds). */
+export function drillOf(commands: readonly string[]): { moves: string[]; edits: EditSkill[] } {
+  const names = [...new Set(commands.map((c) => DRILL_NAMES[c] ?? c))];
+  return {
+    moves: names.filter((c) => (LADDER as readonly string[]).includes(c)),
+    edits: names.filter((c): c is EditSkill => (EDIT_LADDER as readonly string[]).includes(c)),
+  };
+}
 
 /** Movement rounds or edit rounds: each has its own ladder. */
 export type Track = 'move' | 'edit';

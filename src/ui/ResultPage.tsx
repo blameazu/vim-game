@@ -32,10 +32,12 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
   onStats: (on: boolean) => void;
   onEndless: () => void;
   onTask: (id: string) => void;
+  /** Practice a chapter's commands in endless practice (stage 65). */
+  onDrill: (chapter: number) => void;
 }
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, ...result }: ResultPageProps) {
+export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
   // After the first level, then at the end of a chapter until it is answered: not under every result.
@@ -76,7 +78,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
           {askAccount && <AccountAsk done={done} go={go} />}
         </>
       }
-      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} onTask={onTask} /> } : {})}
+      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} onTask={onTask} onDrill={onDrill} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>

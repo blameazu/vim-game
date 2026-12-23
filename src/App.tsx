@@ -3,7 +3,7 @@ import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, canWrite, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
-import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endlessData';
+import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, drillOf, emptyEndless, parseEndless } from './core/endlessData';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
@@ -311,7 +311,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} {...(screen.daily ? { daily: screen.daily } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'chapters') {
@@ -448,6 +448,7 @@ export function App() {
         onStats={answerStats}
         onEndless={toEndless}
         onTask={(id) => play(id, { kind: 'task' })}
+        onDrill={(chapter) => go({ name: 'endless', chapter }, 'push')}
         onRetry={() => play(level.id, mode)}
         onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : nextToday ? play(nextToday.levelId, nextToday.mode) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}

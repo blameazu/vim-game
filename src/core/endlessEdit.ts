@@ -32,6 +32,14 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
   // Ctrl-a also stands for Ctrl-x: one changes a number up, the other down.
   '<C-a>': ['<C-a>', '<C-x>', 'count'],
   '<C-v>': ['<C-v>', 'I', 'd', 'count'],
+  '~': ['~'],
+  // >> also stands for <<: more indent or less.
+  '>>': ['>>', '<<'],
+  C: ['C'],
+  // gU also stands for gu: a word in capitals or not.
+  gU: ['gU', 'gu', 'iw'],
+  // Any bracket: ( [ {.
+  'ci(': ['c', 'i(', 'i[', 'i{'],
 };
 
 /** One way to fix a spoiled text: where it can start and the keys from there. */
@@ -88,6 +96,66 @@ function unlike(word: string, random: () => number): string | null {
 }
 
 const MAKERS: Record<EditSkill, Maker> = {
+  // A word starts with the wrong case: ~ on its first letter (stage 65).
+  '~': (clean, random) => {
+    const w = pick(words(clean), random);
+    if (!w) return null;
+    const line = clean[w.line]!;
+    const c = line[w.start]!;
+    const flipped = c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase();
+    const text = replaceLine(clean, w.line, line.slice(0, w.start) + flipped + line.slice(w.start + 1));
+    return { text, target: [...clean], fixes: [{ skill: '~', at: (q) => (q.line === w.line && q.ch === w.start ? ['~'] : null) }] };
+  },
+  // A line indented one step (2 spaces) too little or too much.
+  '>>': (clean, random) => {
+    const lines = clean.map((_, i) => i).filter((i) => clean[i]!.trim().length > 0 && indentOf(clean[i]!) >= 2 && indentOf(clean[i]!) % 2 === 0);
+    const i = pick(lines, random);
+    if (i === undefined) return null;
+    const line = clean[i]!;
+    const less = random() < 0.6;
+    const text = replaceLine(clean, i, less ? line.slice(2) : `  ${line}`);
+    return { text, target: [...clean], fixes: [{ skill: '>>', at: (q) => (q.line === i ? (less ? ['>', '>'] : ['<', '<']) : null) }] };
+  },
+  // The end of a line is wrong from a word on: C there and type the rest.
+  C: (clean, random) => {
+    const list = words(clean).filter((w) => {
+      const rest = clean[w.line]!.slice(w.start);
+      return rest.length >= 3 && rest.length <= 12 && w.start > indentOf(clean[w.line]!);
+    });
+    const w = pick(list, random);
+    if (!w) return null;
+    const line = clean[w.line]!;
+    const rest = line.slice(w.start);
+    const wrong = unlike(w.word, random);
+    if (!wrong) return null;
+    const text = replaceLine(clean, w.line, line.slice(0, w.start) + wrong + pick(['', ';', ' 0', '()'], random)!);
+    return { text, target: [...clean], fixes: [{ skill: 'C', at: (q) => (q.line === w.line && q.ch === w.start ? ['C', ...typed(rest), '<Esc>'] : null) }] };
+  },
+  // A word in the wrong case all through: gUiw or guiw from anywhere in it.
+  gU: (clean, random) => {
+    const w = pick(words(clean).filter((x) => x.word === x.word.toUpperCase() || x.word === x.word.toLowerCase()), random);
+    if (!w) return null;
+    const line = clean[w.line]!;
+    const upper = w.word === w.word.toUpperCase();
+    const text = replaceLine(clean, w.line, line.slice(0, w.start) + (upper ? w.word.toLowerCase() : w.word.toUpperCase()) + line.slice(w.start + w.word.length));
+    const end = w.start + w.word.length;
+    return { text, target: [...clean], fixes: [{ skill: 'gU', at: (q) => (q.line === w.line && q.ch >= w.start && q.ch < end ? (upper ? ['g', 'U', 'i', 'w'] : ['g', 'u', 'i', 'w']) : null) }] };
+  },
+  // Wrong text in brackets: ci( (or ci[, ci{) from inside them or on one of them.
+  'ci(': (clean, random) => {
+    const found: { i: number; open: number; close: number; o: string }[] = [];
+    clean.forEach((line, i) => {
+      for (const m of line.matchAll(/\(([^()]{1,16})\)|\[([^[\]]{1,16})\]|\{([^{}]{1,16})\}/g)) found.push({ i, open: m.index!, close: m.index! + m[0].length - 1, o: m[0][0]! });
+    });
+    const f = pick(found.filter((x) => !/["']/.test(clean[x.i]!.slice(x.open, x.close))), random);
+    if (!f) return null;
+    const line = clean[f.i]!;
+    const inside = line.slice(f.open + 1, f.close);
+    const wrong = unlike(inside.replace(/\W/g, ''), random) ?? 'zap';
+    const text = replaceLine(clean, f.i, line.slice(0, f.open + 1) + wrong + line.slice(f.close));
+    const close = f.open + 1 + wrong.length;
+    return { text, target: [...clean], fixes: [{ skill: 'ci(', at: (q) => (q.line === f.i && q.ch >= f.open && q.ch <= close ? ['c', 'i', f.o, ...typed(inside), '<Esc>'] : null) }] };
+  },
   // A number is off by a few: Ctrl-a or Ctrl-x with a count.
   '<C-a>': (clean, random) => number(clean, random),
   // A column on several lines: type into it or delete it with Visual block.

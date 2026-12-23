@@ -4,6 +4,7 @@ import { findCommand } from '../core/findCommand';
 import { firstUnfinished, isUnlocked, startIndex } from '../core/progress';
 import { loc, say, strings } from '../i18n';
 import { LEVELS } from '../levels';
+import { drillOf } from '../core/endlessData';
 import { CodeText } from './CodeText';
 import { Emblem } from './Emblem';
 import type { Go } from './NavBar';
@@ -39,6 +40,11 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
     onStart(chapter);
     onPlay(LEVELS.find((l) => l.chapter === chapter)!.id);
   };
+  // A finished chapter with commands endless practice has rounds for can be drilled there (stage 65).
+  const drillable = (levels: typeof LEVELS) => {
+    const d = drillOf(levels.flatMap((l) => l.newCommands.map((c) => c.keys)));
+    return d.moves.length + d.edits.length > 0;
+  };
   const chapterName = (ch: number) => `${ch}. ${strings.chapters[ch] ?? ''}`;
 
   const renderChapter = (ch: number) => {
@@ -63,6 +69,11 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
             </kbd>
           ))}
         </span>
+        {done === levels.length && drillable(levels) && (
+          <button type="button" className="btn btn-quiet small" onClick={() => go({ name: 'endless', chapter: ch })} data-testid={`route-drill-${ch}`} aria-label={`${say('Drill', '專練')}: ${chapterName(ch)}`}>
+            ∞ {say('Drill', '專練')}
+          </button>
+        )}
         {open(goOn.id) ? (
           <button type="button" className={here ? 'btn btn-primary small' : 'btn btn-quiet small'} onClick={() => onPlay(goOn.id)} data-testid={`route-play-${ch}`} aria-label={`${say('Play', '去玩')} ${chapterName(ch)}`}>
             {say('Play', '去玩')}

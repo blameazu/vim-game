@@ -5,6 +5,7 @@
  */
 import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
+import { makeEditRound } from './endlessEdit';
 import {
   LENGTH_BANDS,
   ROUNDS_PER_TEXT,
@@ -21,6 +22,9 @@ import {
   retryFocus,
   skillView,
   startDifficulty,
+  openEdits,
+  type EditSkill,
+  type Track,
   type EndlessData,
   type Round,
 } from './endless';
@@ -103,8 +107,8 @@ function play(p: Profile, round: Round, practiced: Record<string, number>, rando
 let lastAllowed: readonly string[] = [];
 const openWithout = (_round: Round, avoid: string) => lastAllowed.filter((c) => c !== avoid);
 
-/** Plays `days` days of movement rounds the way the game picks them. */
-export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01'): SimReport {
+/** Plays `days` days of movement rounds (or edit rounds, stage 65) the way the game picks them. */
+export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01', track: Track = 'move'): SimReport {
   const random = rng(seed);
   let d = emptyEndless();
   const asked: Record<string, number> = {};
@@ -125,6 +129,30 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
     for (;;) {
       if (p.rounds !== undefined && rounds >= p.rounds) break;
       if (p.minutes !== undefined && elapsed >= p.minutes * 60_000) break;
+      if (track === 'edit') {
+        const edits = openEdits(d);
+        const first = (retry && (edits as string[]).includes(retry) ? retry : pickFocus(d, random, 'edit', date)) as EditSkill;
+        let round: Round | null = null;
+        for (const focus of [first, ...edits.filter((e) => e !== first)]) {
+          const e = makeEditRound(TEXTS, focus, edits, openCommands(d), random);
+          if (e) {
+            round = { text: e.text, start: e.start, goal: e.at, target: e.target, best: e.best, uses: [e.skill], focus };
+            break;
+          }
+        }
+        asked[round!.focus] = (asked[round!.focus] ?? 0) + 1;
+        const r = play({ ...p, avoids: undefined }, round!, practiced, random);
+        practiced[round!.focus] = (practiced[round!.focus] ?? 0) + 1;
+        const added = addRound(d, round!, r, date);
+        d = celebratePace(added.data, date, 'edit').data;
+        if (added.opened) openedOn[added.opened] = day + 1;
+        const perfect = r.used <= round!.best.length;
+        retry = !perfect && round!.focus !== retried ? round!.focus : null;
+        retried = retry;
+        elapsed += r.ms;
+        rounds++;
+        continue;
+      }
       const open = openCommands(d);
       lastAllowed = open;
       const focus: string = retry && open.includes(retry) ? retry : pickFocus(d, random, 'move', date);
@@ -154,10 +182,10 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
       rounds++;
       prev = { round, onText: change ? 0 : prev!.onText + 1, long, textIndex };
     }
-    const today = paceToday(d, date, 'move');
-    out.push({ date, rounds, open: d.open, kpm: today.kpm, goal: paceGoal(d, date, 'move'), beaten: today.beaten, swings, level: rounds ? levels / rounds : 0 });
+    const today = paceToday(d, date, track);
+    out.push({ date, rounds, open: track === 'edit' ? d.editOpen : d.open, kpm: today.kpm, goal: paceGoal(d, date, track), beaten: today.beaten, swings, level: rounds ? levels / rounds : 0 });
   }
   const masteryOf: Record<string, number> = {};
-  for (const c of openCommands(d)) masteryOf[c] = skillView(d, c).mastery;
+  for (const c of track === 'edit' ? openEdits(d) : openCommands(d)) masteryOf[c] = skillView(d, c).mastery;
   return { profile: p.name, days: out, asked, mastery: masteryOf, openedOn, data: d };
 }

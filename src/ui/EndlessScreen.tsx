@@ -58,6 +58,7 @@ import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 import { sfx } from './sound';
 import { ShareBox } from './ShareBox';
+import { ReportProblem } from './ReportProblem';
 import { siteUrl } from './useRouter';
 import { DAILY_MOVES, DAILY_ROUNDS, clock, dailyRound, dailyShareText, recordDaily, type DailySetResult } from '../core/endlessDaily';
 import '../styles/06-endless.css';
@@ -75,6 +76,13 @@ const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
 
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
+/** What a problem report names as the level: endless practice, with the last round in `shown`. */
+const REPORT_LEVEL: Level = { kind: 'move', id: 'endless', version: 1, chapter: 0, title: { en: 'Endless practice', 'zh-TW': '無限練習' }, intro: [], newCommands: [], text: [], start: { line: 0, ch: 0 }, goals: [], allowed: [], recommended: { keys: [], reason: { en: '' } }, best: { keys: [], proven: true }, hints: [{ en: '' }, { en: '' }] };
+
+/** The last round as a report shows it, on one line: the move, start, goal, shortest path and the text (lines split by |). */
+const shownOf = (r: Round) =>
+  `last round: ${r.target ? 'edit' : 'move'} ${r.focus}, start ${r.start.line + 1}:${r.start.ch + 1}${r.target ? '' : `, target ${r.goal.line + 1}:${r.goal.ch + 1}`}, shortest \`${r.best.join('')}\`, text \`${r.text.join(' | ')}\`${r.target ? `, to make \`${r.target.join(' | ')}\`` : ''}`;
+
 export interface EndlessScreenProps {
   store: KeyValueStore | null;
   today: string;
@@ -85,6 +93,10 @@ export interface EndlessScreenProps {
   daily?: { date: string; vs?: number };
   /** The daily set started or ended here: the address follows. */
   onDaily?: (daily: { date: string; vs?: number } | null) => void;
+  /** Practice a chapter's commands (stage 65): its moves and edits, open here or not. */
+  drill?: { chapter: number; moves: string[]; edits: EditSkill[] };
+  /** The drill was stopped: back to plain endless practice. */
+  onDrillEnd?: () => void;
 }
 
 /** Endless, the 60 s sprint, or the daily set. */
@@ -130,7 +142,7 @@ function load(store: KeyValueStore | null): EndlessData {
   }
 }
 
-export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd }: EndlessScreenProps) {
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   const [data, setDataState] = useState<EndlessData>(() => load(store));
   const dataRef = useRef(data);
@@ -181,7 +193,13 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   // A set from a date to come is today's (it would only spoil tomorrow).
   const dailyRef = useRef<{ date: string; vs?: number; marks: boolean[] } | null>(dailyProp ? { ...dailyProp, date: dailyProp.date > today ? today : dailyProp.date, marks: [] } : null);
   const [dailyEnd, setDailyEnd] = useState<DailyEnd | null>(null);
-  const [track, setTrack] = useState<Track>('move');
+  // A chapter drill: rounds ask only for its commands, which are allowed even if not open here yet.
+  const [drill, setDrill] = useState(drillProp && !dailyProp && (drillProp.moves.length > 0 || drillProp.edits.length > 0) ? drillProp : null);
+  const drillRef = useRef(drill);
+  drillRef.current = drill;
+  const movesOf = (d: EndlessData) => (drillRef.current ? [...new Set([...openCommands(d), ...drillRef.current.moves])] : openCommands(d));
+  const editsOf = (d: EndlessData): EditSkill[] => (drillRef.current ? [...new Set([...openEdits(d), ...drillRef.current.edits])] : openEdits(d));
+  const [track, setTrack] = useState<Track>(drill && drill.moves.length === 0 ? 'edit' : 'move');
   const trackRef = useRef(track);
   trackRef.current = track;
   // A move the player chose to practice: every round asks for it until unpinned.
@@ -205,10 +223,12 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const newEditPlaying = useCallback(
     (prev: Playing | null, d: EndlessData, retry: EditSkill | null): Playing => {
       const pin = pinnedRef.current as EditSkill | null;
-      const first = pin && openEdits(d).includes(pin) ? pin : retry && openEdits(d).includes(retry) ? retry : (pickFocus(d, random, 'edit', today) as EditSkill);
-      const order = [first, ...openEdits(d).filter((e) => e !== first)];
+      const edits = editsOf(d);
+      const among = drillRef.current?.edits;
+      const first = pin && edits.includes(pin) ? pin : retry && edits.includes(retry) ? retry : (pickFocus(d, random, 'edit', today, among) as EditSkill);
+      const order = [first, ...(among && among.length > 0 ? among : edits).filter((e) => e !== first), ...edits.filter((e) => e !== first && !among?.includes(e))];
       for (const focus of order) {
-        const r = makeEditRound(TEXTS, focus, openEdits(d), openCommands(d), random);
+        const r = makeEditRound(TEXTS, focus, edits, movesOf(d), random);
         if (!r) continue;
         const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
         return { round, onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
@@ -227,9 +247,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       if (daily) return { round: dailyRound(daily.date, daily.marks.length), onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
       if (trackRef.current === 'edit') return newEditPlaying(prev, d, retry as EditSkill | null);
       const pin = pinnedRef.current;
-      const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random, 'move', today);
+      const moves = movesOf(d);
+      const focus = pin && moves.includes(pin) ? pin : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drillRef.current?.moves);
       // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
-      const long = needsLongText(focus, openCommands(d)) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
+      const long = needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
       const texts = long ? LONG_TEXTS : TEXTS;
       const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
       let textIndex = prev && !changeText ? prev.textIndex : Math.floor(random() * texts.length);
@@ -238,7 +259,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       // The cursor stays where the last round ended, unless the text changed or the round was skipped.
       const start = prev && !changeText && !opts.skip ? prev.round.goal : (text.flatMap((l, line) => (l.trim() ? [{ line, ch: l.search(/\S/) }] : []))[0] ?? { line: 0, ch: 0 });
       const band = LENGTH_BANDS[difficultyRef.current.level];
-      const round = makeRound(text, start, openCommands(d), focus, random, 5, band) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
+      const round = makeRound(text, start, moves, focus, random, 5, band) ?? makeRound(text, { line: 0, ch: 0 }, moves, focus, random)!;
       return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
     [random, today, newEditPlaying],
@@ -247,6 +268,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
   // The keys of this round, for what it missed.
   const roundKeysRef = useRef<Key[]>([]);
+  // The last finished round and its keys, for a problem report (stage 65).
+  const [lastRound, setLastRound] = useState<{ round: Round; keys: Key[] } | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   // Today's pace goal, when it was just beaten.
@@ -285,7 +308,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       text: [...r.text],
       start: r.start,
       scroll: r.text.length > SCREEN_ROWS,
-      allowed: r.target ? editAllowed(openEdits(d), openCommands(d)) : dailyRef.current ? [...DAILY_MOVES] : openCommands(d),
+      allowed: r.target ? editAllowed(editsOf(d), movesOf(d)) : dailyRef.current ? [...DAILY_MOVES] : movesOf(d),
       recommended: { keys: r.best, reason: { en: '' } },
       best: { keys: r.best, proven: true },
       hints: [{ en: '' }, { en: '' }] as [{ en: string }, { en: string }],
@@ -443,6 +466,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const round = playing.round;
     const keys = roundKeysRef.current;
     const result = { used: keysRef.current, keys, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
+    setLastRound({ round, keys: [...keys] });
     const added = addRound(latest(), round, result, today);
     const newCmd = added.opened;
     // Today's pace goal: celebrated the first time it is beaten today.
@@ -483,7 +507,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
     // Not when a move is pinned: the next round asks for that one anyway.
-    const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next), retriedRef.current);
+    const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? editsOf(next) : movesOf(next), retriedRef.current);
     retriedRef.current = retry;
     retryRef.current = retry;
     setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry });
@@ -696,6 +720,25 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         </section>
       ) : (
         <>
+          {drill && mode !== 'daily' && (
+            <p className="dim small" data-testid="endless-drill">
+              <CodeText text={t.drillIntro(drill.chapter, strings.chapters[drill.chapter] ?? '', [...drill.moves, ...drill.edits].map(label).join(' '))} />{' '}
+              <button
+                type="button"
+                className="btn btn-quiet small"
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  setDrill(null);
+                  drillRef.current = null;
+                  onDrillEnd?.();
+                  restart(true);
+                }}
+                data-testid="endless-drill-stop"
+              >
+                {t.drillStop}
+              </button>
+            </p>
+          )}
           {mode === 'daily' && dailyRef.current && (
             <p className="dim small" data-testid="endless-daily-intro">
               <CodeText text={t.dailyIntro(dailyRef.current.date)} />
@@ -824,6 +867,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
 
       <Progress data={data} today={today} track={track} streak={s.maxStreak} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}
+      <ReportProblem level={REPORT_LEVEL} keys={lastRound?.keys ?? []} shown={lastRound ? shownOf(lastRound.round) : null} />
     </main>
   );
 }

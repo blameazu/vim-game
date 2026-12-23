@@ -2,6 +2,7 @@
 // Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels and real tasks gives the same text or reaches its targets
 //        npx vite-node scripts/compare-vim.ts starter     the same with the settings the game suggests; NVIM=path/to/nvim checks Neovim
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
+//        npx vite-node scripts/compare-vim.ts endless [n] n movement rounds and n edit rounds of each move of endless practice
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +12,10 @@ import { copied } from '../src/core/goals';
 import { applyKeys, initialCursor } from '../src/core/motions';
 import { STARTER } from '../src/core/realVim';
 import type { Key, Pos } from '../src/core/types';
+import { EDIT_LADDER, LADDER, makeRound } from '../src/core/endless';
+import { makeEditRound } from '../src/core/endlessEdit';
+import { KATA_TEXTS, rng } from '../src/levels/kata';
+import { LONG_TEXTS, MORE_TEXTS } from '../src/levels/endlessTexts';
 
 interface Case {
   text: readonly string[];
@@ -140,5 +145,37 @@ function compareJumps(): number {
   return bad;
 }
 
+/** Endless practice (stage 65): every shown shortest path reaches the target, or makes the text, in Vim too. */
+function compareEndless(n: number): number {
+  const random = rng(65);
+  const texts = [...KATA_TEXTS, ...MORE_TEXTS];
+  const rounds: { what: string; text: readonly string[]; start: Pos; keys: Key[]; goal?: Pos; target?: readonly string[] }[] = [];
+  for (const focus of LADDER) {
+    for (let i = 0; i < n; i++) {
+      const long = focus === '<C-d>' || focus === '<C-u>' || (focus === 'gg' && i % 2 === 0);
+      const pool = long ? LONG_TEXTS : texts;
+      const text = pool[Math.floor(random() * pool.length)]!;
+      const r = makeRound(text, { line: 0, ch: 0 }, LADDER, focus, random);
+      if (r) rounds.push({ what: `move ${focus}`, text: r.text, start: r.start, keys: r.best, goal: r.goal });
+    }
+  }
+  for (const focus of EDIT_LADDER) {
+    for (let i = 0; i < n; i++) {
+      const r = makeEditRound(texts, focus, EDIT_LADDER, LADDER, random);
+      if (r) rounds.push({ what: `edit ${focus}`, text: r.text, start: r.start, keys: r.best, target: r.target });
+    }
+  }
+  const out = runVim(rounds.map((r) => ({ text: r.text, start: r.start, keys: [r.keys.map(raw).join('')] })));
+  let bad = 0;
+  rounds.forEach((r, i) => {
+    const end = out[i]![0]!;
+    const ok = r.goal ? end.line === r.goal.line && end.ch === r.goal.ch : end.text.join('\n') === r.target!.join('\n');
+    if (ok) return;
+    if (++bad <= 20) console.log(r.what, r.keys.join(''), JSON.stringify(r.text), r.start, 'vim', JSON.stringify(r.goal ? { line: end.line, ch: end.ch } : end.text));
+  });
+  console.log(`${rounds.length - bad} of ${rounds.length} endless rounds end the same in Vim`);
+  return bad;
+}
+
 const arg = process.argv[2];
-process.exitCode = (arg === 'jumps' ? compareJumps() : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;
+process.exitCode = (arg === 'endless' ? compareEndless(Number(process.argv[3] ?? 20)) : arg === 'jumps' ? compareJumps() : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;

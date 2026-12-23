@@ -130,8 +130,9 @@ export const staleBoost = (last: string | undefined, today: string | undefined) 
   return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
 };
 
-export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string): string {
-  const all = openOf(d, track);
+export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[]): string {
+  // A chapter drill (stage 65) picks among that chapter's moves, open in endless practice or not.
+  const all = among && among.length > 0 ? [...among] : openOf(d, track);
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
   const open = hard.length > 0 ? hard : all;
   // A move with no rounds yet (just opened) comes first.

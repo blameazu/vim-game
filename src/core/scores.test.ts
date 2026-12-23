@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
-import { bestPlays, doneChanged, finishedLevels, markSent, unsentPlays } from './scores';
+import { SENT_KEY, bestPlays, doneChanged, finishedLevels, markSent, unsentPlays } from './scores';
 import type { KeyValueStore, SaveData } from './storage';
 
 function memory(): KeyValueStore {
@@ -37,10 +37,28 @@ describe('leaderboard uploads', () => {
     const plays = bestPlays(save, LEVELS);
     const done = finishedLevels(save, LEVELS);
     expect(doneChanged(store, 'ada', done)).toBe(true);
-    markSent(store, 'ada', plays, done);
-    expect(unsentPlays(store, 'ada', plays)).toEqual([]);
+    markSent(store, 'ada', plays, new Set([a.id]), '2026-12-23', done);
+    expect(unsentPlays(store, 'ada', plays, '2026-12-23')).toEqual([]);
+    expect(unsentPlays(store, 'ada', plays, '2026-12-24')).toEqual([]);
     expect(doneChanged(store, 'ada', done)).toBe(false);
     expect(doneChanged(store, 'ada', [...done, LEVELS[2]!.id])).toBe(true);
     expect(doneChanged(store, 'bob', done)).toBe(true);
+  });
+
+  it('offers a refused play again the next day: the server may not know a new level yet', () => {
+    const store = memory();
+    const plays = bestPlays(save, LEVELS);
+    markSent(store, 'ada', plays, new Set(), '2026-12-23');
+    expect(unsentPlays(store, 'ada', plays, '2026-12-23')).toEqual([]);
+    expect(unsentPlays(store, 'ada', plays, '2026-12-24')).toEqual(plays);
+    markSent(store, 'ada', plays, new Set([a.id]), '2026-12-24');
+    expect(unsentPlays(store, 'ada', plays, '2026-12-25')).toEqual([]);
+  });
+
+  it('sends plays once more that an older game marked without knowing the answer', () => {
+    const store = memory();
+    const plays = bestPlays(save, LEVELS);
+    store.setItem(SENT_KEY, JSON.stringify({ ada: { [a.id]: `${a.version}:${a.recommended.keys.length}` } }));
+    expect(unsentPlays(store, 'ada', plays, '2026-12-23')).toEqual(plays);
   });
 });

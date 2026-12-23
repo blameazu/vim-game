@@ -113,18 +113,22 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       const a = accountRef.current;
       if (a && Date.now() >= scoresFrom.current) {
         token = a.token;
-        const plays = unsentPlays(store, a.username, [
-          ...bestPlays(saveRef.current, LEVELS),
-          ...golfPlays(saveRef.current, [utcDate(new Date()), addDays(utcDate(new Date()), -1)]),
-        ]);
+        const today = utcDate(new Date());
+        const plays = unsentPlays(store, a.username, [...bestPlays(saveRef.current, LEVELS), ...golfPlays(saveRef.current, [today, addDays(today, -1)])], today);
         // Also the finished-levels list, for the progress board (old versions count there too).
         const done = finishedLevels(saveRef.current, LEVELS);
         if (plays.length > 0 || doneChanged(store, a.username, done)) {
           try {
+            let list: string[] | undefined = done;
             for (let i = 0; i === 0 || i < plays.length; i += PLAYS_PER_UPLOAD) {
               const part = plays.slice(i, i + PLAYS_PER_UPLOAD);
-              await api.submitScores(a.token, part, done);
-              markSent(store, a.username, part, done);
+              const answer = await api.submitScores(a.token, part, list).catch((e: unknown) => {
+                // A server older than the game refuses a list longer than the levels it knows: the plays still count.
+                if (!list || !(e instanceof ApiError) || e.code !== 'badRequest') throw e;
+                list = undefined;
+                return api.submitScores(a.token, part);
+              });
+              markSent(store, a.username, part, new Set([...answer.verified, ...answer.unverified]), today, done);
             }
           } catch (e) {
             // The progress itself is saved by now. Only a lost connection or session concerns the sync.

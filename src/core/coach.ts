@@ -405,6 +405,9 @@ function visualOps(input: CoachInput): Candidate[] {
         const expected = line.slice(0, start.ch) + line.slice(end.ch + 1);
         if (after[start.line] !== expected) continue;
       }
+      // d over several lines with nothing before or after it takes the lines whole; v and d leave an empty line.
+      const [from, to] = end.line < start.line ? [end, start] : [start, end];
+      if (opKeys[0] === 'd' && from.line < to.line && !text[from.line]!.slice(0, from.ch).trim() && !text[to.line]!.slice(to.ch + 1).trim()) continue;
       options.push([...opKeys, ...(n > 1 ? [String(n)] : []), motion, ...(char ? [char] : [])]);
     }
     options = options.filter(ok).sort((a, b) => a.length - b.length);

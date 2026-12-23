@@ -10,12 +10,18 @@ import { RETRY_EVERY_MS, SYNC_EVERY_MS } from '../src/ui/useCloud';
 const API = 'http://api.test';
 
 /** Answer the game's API calls with the real server code and an in-memory store. */
-async function serve(target: Page | BrowserContext, store: MemoryStore, state = { down: false }) {
+async function serve(target: Page | BrowserContext, store: MemoryStore, state: { down: boolean; without?: string } = { down: false }) {
   await target.route(`${API}/**`, async (route) => {
     if (state.down) return route.abort('internetdisconnected');
     const req = route.request();
+    let body = req.postData();
+    if (state.without && body && req.url().endsWith('/scores')) {
+      // A server from before this level: it refuses a longer list of levels than its own, and does not know the play.
+      if (JSON.parse(body).done?.includes(state.without)) return route.fulfill({ status: 400, headers: { 'Access-Control-Allow-Origin': BASE_URL }, contentType: 'application/json', body: '{"error":"badRequest"}' });
+      body = body.replaceAll(state.without, 'not-known-yet');
+    }
     const res = await handle(
-      new Request(req.url(), { method: req.method(), headers: req.headers(), ...(req.postData() ? { body: req.postData()! } : {}) }),
+      new Request(req.url(), { method: req.method(), headers: req.headers(), ...(body ? { body } : {}) }),
       store,
       { origins: [BASE_URL], iterations: 1000 },
     );
@@ -213,6 +219,28 @@ test('each level shows its fewest keys, the new finish included; the map shows w
   await page.goto('/map');
   await expect(page).toHaveURL(/\/leaderboard$/);
   await expect(page.getByTestId('map')).toBeVisible();
+});
+
+test('a play the server does not know yet reaches the board after the server is updated', async ({ page, errors }) => {
+  const store = new MemoryStore();
+  const level = LEVELS[0]!;
+  const state: { down: boolean; without?: string } = { down: false, without: level.id };
+  await serve(page, store, state);
+  await page.clock.install();
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'ada', 'correct horse');
+  await expect(page.getByTestId('account')).toContainText('ada');
+  const refused = page.waitForResponse((r) => r.url().endsWith('/scores') && r.request().method() === 'POST' && r.status() === 200 && !!r.request().postData()?.includes('"keys"'));
+  await finishFirstLevel(page);
+  expect((await (await refused).json()).rejected).toEqual(['not-known-yet']);
+  expect(await store.levelBoard(level.id, level.version, 5)).toEqual([]);
+  delete state.without;
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.goto('/');
+  await expect.poll(async () => (await store.levelBoard(level.id, level.version, 5)).length).toBe(1);
+  // The browser itself reports each refused list.
+  expect(errors.every((e) => e.includes('400'))).toBe(true);
+  errors.length = 0;
 });
 
 test('a daily shortest finish goes to today’s board, checked on the server', async ({ page }) => {

@@ -428,6 +428,11 @@ describe('coach habits from stage 27', () => {
     expect(r.tip).toMatchObject({ habit: 'visualOp', suggestion: ['d', '2', 'e'] });
   });
 
+  it('does not offer d4e for v4ed when d would take the lines whole', () => {
+    const r = runFrames('veeeed', [['normal', 0, 0], ['visual', 0, 0], ['visual', 0, 2], ['visual', 0, 6], ['visual', 0, 12], ['visual', 1, 0], ['normal', 0, 0, ['', 'c', 'd', 'e']]]);
+    expect(r.tip).not.toMatchObject({ habit: 'visualOp' });
+  });
+
   it('leaves charwise selections across lines, and levels that teach Visual mode, alone', () => {
     const across = runFrames('vjjd', [['normal', 0, 0], ['visual', 0, 0], ['visual', 1, 0], ['visual', 2, 0], ['normal', 0, 0, ['d', 'e']]]);
     expect(across.tip).not.toMatchObject({ habit: 'visualOp' });

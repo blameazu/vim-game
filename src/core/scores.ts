@@ -59,7 +59,13 @@ function readSent(store: KeyValueStore | null): Sent {
   }
 }
 
-const tag = (p: ScorePlay) => `${p.version}:${p.keys.length}`;
+/**
+ * What is remembered for a play: taken by the server, or refused on a day. A refusal is asked again the next day,
+ * because the server may only be older than the game: it knows new levels after its own update. (Entries from before
+ * stage 43 say neither, so those plays go up once more; the server keeps the best anyway.)
+ */
+const taken = (p: ScorePlay) => `${p.version}:${p.keys.length}:ok`;
+const refused = (p: ScorePlay, today: string) => `${p.version}:${p.keys.length}:no:${today}`;
 /** Where the sent finished-levels list is kept, next to the plays (level ids never start with #). */
 const DONE = '#done';
 
@@ -73,10 +79,10 @@ export function doneChanged(store: KeyValueStore | null, username: string, done:
   return (readSent(store)[username] ?? {})[DONE] !== done.join(',');
 }
 
-/** Plays this account has not sent yet (a new level, a new version, or fewer keys). */
-export function unsentPlays(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[]): ScorePlay[] {
+/** Plays the server has not taken from this account yet (a new level, a new version, or fewer keys), without today's refusals. */
+export function unsentPlays(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[], today: string): ScorePlay[] {
   const mine = readSent(store)[username] ?? {};
-  return plays.filter((p) => mine[p.level] !== tag(p));
+  return plays.filter((p) => mine[p.level] !== taken(p) && mine[p.level] !== refused(p, today));
 }
 
 /** A new or deleted account has nothing on the server, even if an earlier account had the same name. */
@@ -89,11 +95,12 @@ export function forgetSent(store: KeyValueStore | null, username: string): void 
   }
 }
 
-export function markSent(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[], done?: readonly string[]): void {
+/** After an upload: `accepted` are the levels whose play the server took. */
+export function markSent(store: KeyValueStore | null, username: string, plays: readonly ScorePlay[], accepted: ReadonlySet<string>, today: string, done?: readonly string[]): void {
   try {
     const all = readSent(store);
     const mine = { ...(all[username] ?? {}) };
-    for (const p of plays) mine[p.level] = tag(p);
+    for (const p of plays) mine[p.level] = accepted.has(p.level) ? taken(p) : refused(p, today);
     // Daily shortest entries are only useful for two days.
     const old = `golf-${new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)}`;
     for (const k of Object.keys(mine)) if (k.startsWith('golf-') && k < old) delete mine[k];

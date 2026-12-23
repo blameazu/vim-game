@@ -29,6 +29,25 @@ test('a selection starts the : line, and u takes a whole replacement back', asyn
   await expect(page.getByTestId('result')).toBeVisible();
 });
 
+test('hints for : and a selection, and for a small i in a block', async ({ page }) => {
+  await open(page, 'select-sort');
+  const hint = page.getByTestId('hint');
+  await pressKeys(page, parseKeys(':sort<CR>'));
+  await expect(hint).toContainText('Select them with V first');
+
+  await openLevel(page, 'select-replace');
+  await pressKeys(page, parseKeys('Vjj:%s/,/;/g<CR>'));
+  await expect(hint).toContainText('Leave out the %');
+  // The prompt stays open, so the % can be taken out.
+  await pressKeys(page, parseKeys('<BS><BS><BS><BS><BS><BS><BS><BS>s/,/;/g<CR>'));
+  await expect(page.getByTestId('result')).toBeVisible();
+
+  await openLevel(page, 'ctrl-block-insert');
+  await pressKeys(page, parseKeys('<C-v>jjji/'));
+  await expect(hint).toContainText('press capital I');
+  await pressKeys(page, parseKeys('<Esc>'));
+});
+
 test('replacing, sorting and :norm end as in Vim', async ({ page }) => {
   await page.goto('/harness.html');
   await expect(page).toHaveTitle('harness ready');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
-import { CommandGate, splitCommands } from '../core/commands';
+import { CommandGate, exName, splitCommands } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { textEquals } from '../core/goals';
@@ -212,6 +212,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           }
           const m = engine.mode();
           const prompt = m === 'prompt' ? engine.prompt() ?? undefined : undefined;
+          const waitingBefore = gate.waiting;
           const r = gate.feed(c.key, m, engine.idle(), prompt);
           if (!r.ok) {
             // The most common first mistake: typing text in Normal mode. Say how to start typing.
@@ -222,6 +223,11 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
               if (level.allowed.includes('x')) return block(t.backspaceX);
               if (insert) return block(t.backspaceInsert(insert));
             }
+            // A small i in a block waits for a text object like iw, so the text that follows is refused.
+            if (m === 'visual block' && waitingBefore === 'i' && level.allowed.includes('I')) return block(t.blockInsert);
+            if (r.reason === 'notAllowed' && r.command === ':' && m === 'normal' && level.allowed.some((a) => a.startsWith(":'<,'>"))) return block(t.selectFirst);
+            if (r.reason === 'exNotAllowed' && level.allowed.includes(exName(`'<,'>${r.command.slice(1)}`))) return block(t.selectFirst);
+            if (r.reason === 'exNotAllowed' && r.command.startsWith(":'<,'>%")) return block(t.noPercent);
             if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
             if (r.reason === 'exNotAllowed') return block(t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':'))));
             if (r.reason === 'insertKey') return block(t.insertKey);

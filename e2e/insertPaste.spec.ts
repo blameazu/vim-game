@@ -6,14 +6,14 @@ import { parseKeys } from '../src/core/keys';
 test('Ctrl-r pastes while typing, with real keys', async ({ page }) => {
   await unlockLevels(page, LEVELS.findIndex((l) => l.id === 'insert-paste'));
   await openLevel(page, 'insert-paste');
-  await pressKeys(page, parseKeys('y$jjA<Space><C-r>'));
+  await pressKeys(page, parseKeys('y$jjA<Space>order<Space><C-r>'));
   await expect(page.getByTestId('mode')).toContainText('INSERT');
   // A register that is not taught here is refused, and Esc gives up only the paste.
   await pressKeys(page, ['z']);
-  await expect(page.getByTestId('key-count')).toHaveText('7');
+  await expect(page.getByTestId('key-count')).toHaveText('13');
   await pressKeys(page, ['<Esc>']);
   await expect(page.getByTestId('mode')).toContainText('INSERT');
-  await pressKeys(page, parseKeys('<C-r>0<Space>is<Space>on<Space>its<Space>way<Esc>'));
+  await pressKeys(page, parseKeys('<C-r>0<Space>is<Space>late<Esc>'));
   await expect(page.getByTestId('result')).toBeVisible();
 });
 

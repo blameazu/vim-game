@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { parseKeys } from './keys';
+import { hasBigCount } from './endlessEdit';
 import {
   DAILY_GOAL,
   LADDER,
@@ -158,6 +160,19 @@ describe('endless practice', () => {
     const a = addRound(emptyEndless(), rd, { used: 6, keys, ms: 3000 }, 'd').data.skills['w']!.at(-1)!;
     const b = addRound(emptyEndless(), rd, { used: 6, ms: 3000 }, 'd').data.skills['w']!.at(-1)!;
     expect(a.e).toBeCloseTo(b.e / 2);
+  });
+
+  it('no round needs a count that nobody can see at a glance', () => {
+    expect(hasBigCount(parseKeys('21l'))).toBe(true);
+    expect(hasBigCount(parseKeys('jj40ge'))).toBe(true);
+    expect(hasBigCount(parseKeys('6fa'))).toBe(true);
+    // Up to five is fine, line numbers are on the screen, and f7 looks for a 7.
+    for (const k of ['5w', '12j', '14G', 'f7w', '0w']) expect(hasBigCount(parseKeys(k)), k).toBe(false);
+    const r = rng(8);
+    for (let i = 0; i < 24; i++) {
+      const rd = makeRound(KATA_TEXTS[i % KATA_TEXTS.length]!, { line: 1, ch: 2 }, LADDER, LADDER[i]!, r)!;
+      expect(hasBigCount(rd.best), rd.best.join('')).toBe(false);
+    }
   });
 
   it('half-screen rounds: long texts, targets that ask for <C-d> and <C-u>', () => {

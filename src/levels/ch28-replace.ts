@@ -8,10 +8,10 @@ const ASK = ':%s///c';
 const EDITS = ['i', 'x', 'u', 'c', 'd', 'iw', 'aw', ':s', ':%s'];
 
 const trip = ['The plan: see every planet.', 'A plan needs a map, and a map needs a plan.', 'No planet is too far.', 'Write the plan down.'];
-const map = ['Old Town Guide', '', '1. Old Street', '2. Old Market', '3. Old Mill', '4. Old Harbor, by the Old Bridge'];
+const map = ['My Old Town Guide', '', '1. Old Street', '2. Old Market', '3. Old Mill', '4. Old Harbor, by the Old Bridge'];
 const shops = ['Shops', 'North,12,open,yes', 'South,7,closed,no', 'East,31,open,yes', '', 'Ask Ann, Bo, or Kim.'];
-const code = ['import time', 'import csv', 'import json', 'import os', '', 'load()', 'check()', 'save()'];
-const guests = ['Guests', 'Zoe;3;fish', 'Ann;1;soup', 'Kim;2;fish', '', 'Note; the fish is fresh; buy more fish.'];
+const code = ['import time', 'import json', 'import csv', 'import sys', 'import os', '', 'load()', 'check()', 'save()'];
+const guests = ['Guests', 'Zoe;3;soup', 'Kim;2;fish', 'Bo;4;soup', 'Tom;1;soup', 'Ann;2;fish', '', 'Note; the fish is fresh; buy more fish.'];
 
 export const CH28: EditLevel[] = [
   {
@@ -29,8 +29,12 @@ export const CH28: EditLevel[] = [
     start: at(trip, 0, 'plan'),
     target: ['The trip: see every planet.', 'A trip needs a map, and a map needs a trip.', 'No planet is too far.', 'Write the trip down.'],
     allowed: [...FIND, ...EDITS, ASK],
-    recommended: { keys: keys(':%s/plan/trip/gc<CR>ynyyny'), reason: L('One command finds every match, and one key decides about each of them.') },
-    best: known(':%s/plan/trip/gc<CR>ynyyny'),
+    recommended: {
+      keys: keys(':%s/plan/trip/gc<CR>ynyyny'),
+      reason: L('One command finds every match, and one key decides about each of them.'),
+      whyLonger: L('`\\>` in the search means the end of a word, so it skips planet by itself. With c you do not have to think of such a rule first.'),
+    },
+    best: known(':%s/plan\\>/trip/g<CR>'),
     hints: [L('Every plan becomes a trip, but a planet stays a planet.'), L('`:%s/plan/trip/gc`, Enter, then `y` or `n` for the marked match.')],
   },
   {
@@ -46,7 +50,7 @@ export const CH28: EditLevel[] = [
     newCommands: [],
     text: map,
     start: at(map, 0, 'Old'),
-    target: ['Old Town Guide', '', '1. New Street', '2. New Market', '3. New Mill', '4. New Harbor, by the New Bridge'],
+    target: ['My Old Town Guide', '', '1. New Street', '2. New Market', '3. New Mill', '4. New Harbor, by the New Bridge'],
     allowed: [...FIND, ...EDITS, ASK],
     recommended: { keys: keys(':%s/Old/New/gc<CR>na'), reason: L('n skips the title. Everything after it changes, so a does the rest in one key.') },
     best: known(':%s/Old/New/gc<CR>na'),
@@ -81,11 +85,11 @@ export const CH28: EditLevel[] = [
     newCommands: [cmd(":'<,'>sort", 'sort the selected lines: select, then :sort')],
     text: code,
     start: { line: 0, ch: 0 },
-    target: ['import csv', 'import json', 'import os', 'import time', '', 'load()', 'check()', 'save()'],
+    target: ['import csv', 'import json', 'import os', 'import sys', 'import time', '', 'load()', 'check()', 'save()'],
     allowed: [...FIND, ...EDITS, 'count', 'dd', 'p', 'P', 'v', 'V', 'ip', ":'<,'>s", ":'<,'>sort"],
-    recommended: { keys: keys('V3j:sort<CR>'), reason: L('The imports are sorted and the steps below keep their order.') },
-    best: known('V3j:sort<CR>'),
-    hints: [L('Only the imports change places.'), L('`V3j`, `:`, then `sort` and Enter.')],
+    recommended: { keys: keys('V4j:sort<CR>'), reason: L('The imports are sorted and the steps below keep their order.') },
+    best: known('V4j:sort<CR>'),
+    hints: [L('Only the imports change places.'), L('`V4j`, `:`, then `sort` and Enter.')],
   },
   {
     kind: 'edit',
@@ -93,17 +97,17 @@ export const CH28: EditLevel[] = [
     version: 1,
     chapter: 28,
     title: L('Challenge: the guest list'),
-    intro: [L('No new commands. Sort the three guests and give them commas. Then the fish becomes rice, but the note still says that the fish is fresh.')],
+    intro: [L('No new commands. Sort the five guests and give them commas. Then the fish becomes rice, but the note still says that the fish is fresh.')],
     newCommands: [],
     text: guests,
     start: { line: 1, ch: 0 },
-    target: ['Guests', 'Ann,1,soup', 'Kim,2,rice', 'Zoe,3,rice', '', 'Note; the fish is fresh; buy more rice.'],
+    target: ['Guests', 'Ann,2,rice', 'Bo,4,soup', 'Kim,2,rice', 'Tom,1,soup', 'Zoe,3,soup', '', 'Note; the fish is fresh; buy more rice.'],
     allowed: [...FIND, ...EDITS, 'count', 'dd', 'p', 'P', 'v', 'V', ASK, ":'<,'>s", ":'<,'>sort"],
     recommended: {
-      keys: keys('Vjj:sort<CR>Vjj:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
+      keys: keys('V4j:sort<CR>V4j:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
       reason: L('A selection for what belongs together, and c for what needs a decision each time.'),
     },
-    best: known('Vjj:sort<CR>Vjj:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
-    hints: [L('Three steps: sort the guests, commas for the guests, then the fish.'), L('`Vjj:sort`, `Vjj:s/;/,/g`, `:%s/fish/rice/gc` with `y`, `y`, `n`, `y`.')],
+    best: known('V4j:sort<CR>V4j:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
+    hints: [L('Three steps: sort the guests, commas for the guests, then the fish.'), L('`V4j:sort`, `V4j:s/;/,/g`, `:%s/fish/rice/gc` with `y`, `y`, `n`, `y`.')],
   },
 ];

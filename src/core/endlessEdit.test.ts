@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, makeEditRound } from './endlessEdit';
+import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound } from './endlessEdit';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
 import { gateAccepts } from './verify';
@@ -28,6 +28,15 @@ describe('edit rounds', () => {
       }
       expect(made, focus).toBeGreaterThanOrEqual(12);
     }
+  });
+
+  it('the way to the edit never needs a big count; the number a <C-a> adds may be big', () => {
+    const r = rng(4);
+    for (const focus of EDIT_LADDER)
+      for (let i = 0; i < 6; i++) {
+        const rd = makeEditRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, r);
+        if (rd) expect(hasBigCount(rd.best.slice(0, rd.best.length - rd.edit.length)), rd.best.join('')).toBe(false);
+      }
   });
 
   it('the edit allows only what the open moves need, plus i, a and u', () => {

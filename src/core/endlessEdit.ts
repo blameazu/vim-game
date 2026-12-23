@@ -1,4 +1,5 @@
 import type { Key, Pos } from './types';
+import { splitCommands } from './commands';
 import { solveToFinish } from './solver';
 import type { EditSkill } from './endlessData';
 
@@ -331,6 +332,15 @@ function missingLine(clean: readonly string[], random: () => number): Task | nul
   };
 }
 
+/** The largest count a round may ask for on moves within the text. More words or letters than this cannot be counted at a glance. */
+export const MAX_COUNT = 5;
+/** Counts of lines are fine: the line numbers are on the screen. */
+const LINE_COUNTS = new Set(['j', 'k', 'G', 'gg']);
+
+/** True when a path needs a count that nobody can see at a glance, like `21l`. */
+export const hasBigCount = (keys: readonly Key[]): boolean =>
+  splitCommands(keys).some((c) => c.parts.includes('count') && !LINE_COUNTS.has(c.parts.at(-1)!) && parseInt(keys.slice(c.from, c.to).join(''), 10) > MAX_COUNT);
+
 export interface EditRound {
   text: string[];
   target: string[];
@@ -378,7 +388,7 @@ export function makeEditRound(
       return best;
     };
     const sol = solveToFinish(task.text, start, (p) => keysAt(p)?.length ?? null, allowed, { maxStates: 60_000 });
-    if (!sol || sol.keys.length === 0) continue;
+    if (!sol || sol.keys.length === 0 || hasBigCount(sol.keys)) continue;
     const edit = keysAt(sol.at)!;
     return { text: task.text, target: task.target, start, at: sol.at, best: [...sol.keys, ...edit], skill: focus, edit };
   }

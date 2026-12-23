@@ -2,6 +2,7 @@ import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
 import { missedCommands, splitCommands } from './commands';
 import { EDIT_LADDER, LADDER, MAX_SESSIONS, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+import { hasBigCount } from './endlessEdit';
 
 export * from './endlessData';
 
@@ -139,7 +140,7 @@ export function retryFocus(round: Round, keys: readonly Key[], open: readonly st
   return missedCommands(keys, round.best, 3).find((c) => open.includes(c)) ?? null;
 }
 
-export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 3): Round | null {
+export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 5): Round | null {
   const every = spots(text);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
   const worth = new Set(every.map((p) => `${p.line},${p.ch}`));
@@ -160,7 +161,8 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
         seen.add(k);
         if (cost >= 1 && worth.has(k)) {
           const keys = path();
-          found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
+          // Left out rather than given a longer path: the round says "shortest", and that must stay true.
+          if (!hasBigCount(keys)) found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
         }
         return 'go';
       },

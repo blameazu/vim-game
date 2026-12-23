@@ -12,7 +12,7 @@ const site = [
 ];
 const title = ['<title>Rice and beans</title>', '<h1>Heading</h1>'];
 const block = ['<main>', '  <h2>News</h2>', '  <div class="ad">', '    <h3>Big sale</h3>', '    <p>Only today!</p>', '    <a href="/buy">Buy</a>', '  </div>', '  <p>The library is open again.</p>', '</main>'];
-const menu = ['<h1>Menu</h1>', '<p>Soup of the <b>day</b> with bread</p>', '<p><i>Sold out: </i>Juice</p>'];
+const menu = ['<h1>Menu</h1>', '<p>Soup of the <b>month</b> with bread</p>', '<p><i>Sold out: </i>Juice</p>'];
 
 const EDITS = ['i', 'a', 'x', 'u', 'c', 'd', '.', 'iw', 'aw', 'i"', 'a"', 'i<'];
 
@@ -102,16 +102,16 @@ export const CH26: EditLevel[] = [
     chapter: 26,
     title: L('Challenge: today on the menu'),
     intro: [
-      L('No new commands. The heading becomes Lunch, "day" is no longer bold, and the juice is back, so the note goes away.'),
+      L('No new commands. The heading becomes Lunch, "month" is no longer bold, and the juice is back, so the note goes away.'),
       L('To take tags off and keep the text, copy the inside and paste it over the whole tag.'),
     ],
     newCommands: [],
     text: menu,
     start: at(menu, 0, 'Menu'),
-    target: ['<h1>Lunch</h1>', '<p>Soup of the day with bread</p>', '<p>Juice</p>'],
+    target: ['<h1>Lunch</h1>', '<p>Soup of the month with bread</p>', '<p>Juice</p>'],
     allowed: [...FIND, ...EDITS, 'count', 'y', 'yy', 'p', 'P', 'v', 'it', 'at'],
-    recommended: { keys: keys('citLunch<Esc>jfdyitvatpjdat'), reason: L('Three tags, three ideas: change the inside, swap a tag for its own text, delete it with everything in it.') },
-    best: known('citLunch<Esc>jfdyitvatpjdat'),
-    hints: [L('Change inside h1. Take the b tags off. Delete the i tag.'), L('`cit`. Then `yit` and `vatp` on "day". Then `dat` on the last line.')],
+    recommended: { keys: keys('citLunch<Esc>jfmyitvatpjdat'), reason: L('Three tags, three ideas: change the inside, swap a tag for its own text, delete it with everything in it.') },
+    best: known('citLunch<Esc>jfmyitvatpjdat'),
+    hints: [L('Change inside h1. Take the b tags off. Delete the i tag.'), L('`cit`. Then `yit` and `vatp` on "month". Then `dat` on the last line.')],
   },
 ];

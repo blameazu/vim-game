@@ -1,4 +1,5 @@
 import type { Key } from '../core/types';
+import type { Deed, KeyAdvice } from '../core/keyAdvice';
 import type { Strings } from './en';
 import type { PageStrings } from './en-pages';
 
@@ -7,6 +8,25 @@ const sec = (ms: number) => (ms / 1000).toFixed(1);
 
 const keysText = (n: number) => `${n} 鍵`;
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+const COMMAND_LINE = `在這一行，Backspace 可以刪字，Enter 執行，Esc 關掉。`;
+/** A key by the name on the keyboard. */
+const keyName = (key: Key) => (NAMED[key] ?? k(key));
+const NAMED: Record<Key, string> = { '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace', '<Esc>': 'Esc' };
+const DEEDS: Record<Deed, string> = {
+  undo: '復原',
+  redo: '重做',
+  copy: '複製',
+  cut: '剪下',
+  paste: '貼上',
+  find: '搜尋',
+  delete: '刪除游標下的字母',
+  lineStart: '到行首',
+  lineEnd: '到行尾',
+  pageDown: '往下捲半個畫面',
+  pageUp: '往上捲半個畫面',
+  wordLeft: '往回一個字',
+  wordRight: '到下一個字',
+};
 /** A command as a player types it: the list of commands calls a number before one `count`. */
 const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 const starText = (stars: number) => `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
@@ -720,7 +740,7 @@ export const zhTW: Strings & PageStrings = {
     blockedOther: (name: string) => `這個遊戲不用 ${name}。`,
     unknown: (key: string) => `這裡能用的指令，沒有一個是 ${k(key)} 開頭的。`,
     exBlocked: (cmd: string, allowed: readonly string[]) =>
-      allowed.length ? `這裡不用 ${k(cmd)}。試試 ${allowed.map((a) => k(a)).join(' ')}。` : `這裡不用 ${k(cmd)}。`,
+      `這裡不用 ${k(cmd)}。${allowed.length ? `試試 ${allowed.map((a) => k(a)).join(' ')}。` : ''}${COMMAND_LINE}`,
     confirmKey: 'Vim 在問標出來的這一個：`y` 取代、`n` 跳過、`a` 後面全部取代、`l` 取代這個就停、`q` 停止。',
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
     blockInsert: '要在矩形前面打字，按大寫的 `I`，每一行都會加上。先按 Esc，再重新選一次矩形。',
@@ -731,7 +751,6 @@ export const zhTW: Strings & PageStrings = {
     firstUse: (cmd: string, what: string) => `✓ 用到 ${k(cmd)} 了：${what}`,
     typeInNormal: (key: string, insert: string) => `這一關不用 ${k(key)}。想打字嗎？Normal 模式裡字母是指令，先按 ${k(insert)}。`,
     wqNotYet: '還不行：文字和目標不一樣。改好後再 :wq 一次。',
-    arrows: '這裡不能用方向鍵，請用 h j k l。',
     noMoving: '這裡不能用方向鍵。這一關不用移動游標。游標跑掉的話，按 F2 重來。',
     backspaceX: `Normal 模式的 Backspace 不會刪字。要刪除游標下的字母，按 ${k('x')}。`,
     backspaceInsert: (insert: string) => `Backspace 只有在 Insert 模式才會刪字，先按 ${k(insert)}。`,
@@ -750,6 +769,60 @@ export const zhTW: Strings & PageStrings = {
     ghost: '影子',
     ghostHelp: (n: number) => `顯示你最佳紀錄（${keysText(n)}）在按了同樣鍵數時的位置。`,
     ghostKeys: (n: number) => `影子：${keysText(n)}`,
+  },
+
+  advice: {
+    key(a: KeyAdvice): string {
+      switch (a.kind) {
+        case 'foreign': {
+          const off = `這裡不能用 ${k(a.press)}。在 Vim 裡，${DEEDS[a.deed]}是 ${k(a.vim)}`;
+          if (a.where.at === 'here') return a.insert ? `${off}：先按 Esc，再按 ${k(a.vim)}。` : `${off}。`;
+          return a.where.at === 'later' ? `${off}，第 ${a.where.chapter} 章會教，這一關用不到。` : `${off}，不過這一關用不到。`;
+        }
+        case 'arrow': {
+          const keys = a.keys.map((x) => k(x)).join(' ');
+          if (a.mode === 'prompt') return `這裡不能用方向鍵。${COMMAND_LINE}`;
+          if (a.mode === 'insert') return `這裡不能用方向鍵。先打完字，按 Esc${keys ? `，再用 ${keys} 移動` : ''}。`;
+          return keys ? `這裡不能用方向鍵，請用 ${keys}。` : '這裡不能用方向鍵，請用可用指令清單裡的指令移動。';
+        }
+        case 'moveKey':
+          return `這裡不能用 ${keyName(a.key)}，請用 ${k(a.vim)}。`;
+        case 'typesNothing':
+          return `Normal 模式裡按 ${keyName(a.key)} 不會打出東西。想打字，先按 ${k(a.insert)}。`;
+        case 'letterCase':
+          if (a.caps) return `${keyName(a.key)} 和 ${k(a.needed)} 是不同的指令。你的 Caps Lock 開著，把它關掉。`;
+          return `${keyName(a.key)} 和 ${k(a.needed)} 是不同的指令。這裡要用 ${k(a.needed)}，${a.needed === a.needed.toUpperCase() ? '要' : '不用'}按 Shift。`;
+        case 'number': {
+          const what = '在 Vim 裡，數字會讓後面的指令重複幾次。這一關不用數字，直接多按幾次指令就好。';
+          return a.where.at === 'later' ? `${what}第 ${a.where.chapter} 章會教數字。` : what;
+        }
+        case 'visualUndo':
+          return `選取文字的時候，${k('u')} 不是復原，是把字母變成小寫。先按 Esc，再按 ${k('u')}。`;
+        case 'noUndo':
+          return a.moves
+            ? `${k(a.press)} 是復原文字的修改，這一關只有移動游標。直接走回來就好，或按 F2 重來。`
+            : `這一關還沒有復原（${k(a.press)}）可以用。按 F2 重來。`;
+        case 'cannotFollow':
+          return `${k(a.waiting)} 後面不能接 ${keyName(a.key)}。Vim 還在等 ${k(a.waiting)} 剩下的鍵，按 Esc 可以取消。`;
+        case 'noSave': {
+          const close = a.prompt ? `按 Esc 關掉這一行。` : '';
+          if (a.ends === 'wq') return `這裡不能用 ${k(a.press)}。這一關用 Vim 的方式存檔：${a.insert ? `先按 Esc，再打` : '打'} ${k(':wq')} 然後按 Enter。`;
+          const end = a.ends === 'move' ? '到了最後一個目標' : a.insert ? `文字對了再按 Esc` : '文字對了';
+          return `不用按 ${k(a.press)} 存檔，${end}就會自動過關。${close}`;
+        }
+        case 'noQuit':
+          return `${k(a.press)} 不會離開這一關。要離開，請按上面的「← 關卡」。${a.prompt ? `按 Esc 關掉這一行。` : ''}`;
+      }
+    },
+    nothingToUndo: '沒有東西可以復原了，這就是一開始的文字。',
+    nothingToRedo: '沒有東西可以重做了，這已經是最後一次修改。',
+    notFound: ({ letter, right, turn, other }) =>
+      `這一行游標的${right ? '右' : '左'}邊沒有 ${keyName(letter)}。${turn ? `要往另一邊找，用 ${k(turn)}。` : other ? `不過有 ${k(other)}：大寫和小寫是不同的字母。` : ''}`,
+    searchNotFound: (text) => `這段文字裡沒有 ${k(text)}。按 ${k('/')} 再找一次，看看有沒有打錯。`,
+    typedPast: `這一行本來已經對了，而且你還在 Insert 模式。用 Backspace 刪掉剛剛打的，再按 Esc。`,
+    cannotDelete: `文字還不一樣，這一關也沒有刪除的指令。按 F2 重來。下次打錯字，在按 Esc 之前用 Backspace 就能改。`,
+    capsOn: 'Caps Lock 開著。Normal 模式裡大寫字母是不同的指令，請把它關掉。',
+    commandLine: COMMAND_LINE,
   },
 
   result: {
@@ -792,6 +865,8 @@ export const zhTW: Strings & PageStrings = {
           return tip.isShortest
             ? `${keysText(tip.player)}，和推薦解一樣，沒有更短的走法。`
             : `${keysText(tip.player)}，和推薦解一樣。`;
+        case 'slips':
+          return `你的走法和推薦解一樣好：${keysText(tip.clean)}。另外 ${tip.player - tip.clean} 鍵是你自己改好的小失誤：${tip.fixes.map((f) => `${keyName(f.key)}${f.count > 1 ? ` ×${f.count}` : ''}`).join('、')}。`;
         case 'segment': {
           const better = `${k(tip.betterKeys)} 只要 ${keysText(tip.betterKeys.length)}。`;
           if (tip.pattern === 'repeat' && tip.repeatKey)

@@ -43,7 +43,7 @@ export interface KeyEventLike {
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'OS']);
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 
 /**
  * Vim's Ctrl commands the game teaches. A page can catch all of these in an ordinary tab

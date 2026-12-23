@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
+import type { EditLevel, Key, KeyStroke, Level, PlayRecord, Pos } from '../core/types';
 import { CommandGate, exName, splitCommands } from '../core/commands';
 import { isTouchOnly } from '../core/device';
-import { classifyKeyEvent } from '../core/keys';
+import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { copied, textEquals } from '../core/goals';
+import { INSERT_KEYS, adviseForeign, adviseLeaving, adviseRefused, movesCaret, notFound, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
 import { lineDiff } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { nextStreak, recommendedLegs } from '../core/feel';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
+import { chapterOf } from './chapterOf';
 import { KeyChips } from './KeyChips';
 import { commandText } from './commandText';
 import { CodeText } from './CodeText';
@@ -21,6 +23,7 @@ import { sfx } from './sound';
 import type { Belt } from '../core/growth';
 
 const t = strings.game;
+const ta = strings.advice;
 
 export interface GameScreenProps {
   level: Level;
@@ -54,9 +57,6 @@ const FINISH_DELAY_MS = 600;
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
 
-/** Commands that start typing, in the order to suggest them. */
-const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
-
 /** Edit levels: how many lines are right, then what is left to do once all are. */
 function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode): string {
   if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : level.copyTarget !== undefined && mode === 'normal' ? t.nowCopy : t.nowEsc;
@@ -68,6 +68,11 @@ function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode
 /** `:` commands that are typed to change text: :s, :%s, :g and :v. */
 const CHANGES_LINES = /^[%'<>,\d.$]*(s|g!?|v)\//;
 
+/** Commands that can take a wrong letter out again. The first level has none of them. */
+const REPAIRS = /^(u|x|X|s|S|r|dd?|cc?|C|D|~|:.*)$/;
+/** How soon the rest of `:wq` has to follow a refused `:` to belong to it. */
+const LEAVING_MS = 1200;
+
 /** From this many lines on, the target text stands beside the editor instead of above it, if both fit. */
 const BESIDE_LINES = 5;
 const BESIDE_CHARS = 30;
@@ -75,6 +80,23 @@ const BESIDE_CHARS = 30;
 const TALL_LINES = 14;
 const fitsBeside = (l: Level): boolean =>
   l.kind === 'edit' && !l.practice && Math.max(l.text.length, l.target.length) >= BESIDE_LINES && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
+
+/** What to say when Vim took a key and nothing happened: it only beeps, which a page cannot show. */
+function silentKey(key: Key, waiting: string, mode: EngineMode, search: string | null, lines: readonly string[], at: Pos, engine: Engine): string | null {
+  if (engine.mode() !== 'normal' && mode === 'normal') return null;
+  const now = engine.cursor();
+  if (!textEquals(engine.lines(), lines) || now.line !== at.line || now.ch !== at.ch) return null;
+  if (mode === 'prompt') {
+    // Only plain text: a pattern can match without standing in the text as it is typed.
+    return key === '<CR>' && search && /^[\w ]+$/.test(search) && !lines.some((l) => l.toLowerCase().includes(search.toLowerCase())) ? ta.searchNotFound(search) : null;
+  }
+  if (mode === 'insert' || mode === 'confirm') return null;
+  if (!waiting && mode === 'normal' && key === 'u') return ta.nothingToUndo;
+  if (!waiting && key === '<C-r>') return ta.nothingToRedo;
+  const find = /[fFtT]$/.exec(waiting)?.[0];
+  const missing = find && key !== '<Esc>' && notFound(find, key, lines[at.line]!, at.ch);
+  return missing ? ta.notFound(missing) : null;
+}
 
 export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
@@ -98,7 +120,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   const legStart = useRef(0);
   const legs = useMemo(() => (level.kind === 'move' ? recommendedLegs(level) : []), [level]);
   // Stage 14: the first time this try uses a command the level teaches, say what it did.
-  const [firstUse, setFirstUse] = useState<string | null>(null);
+  const [firstUse, setFirstUse] = useState<{ text: string; typing: boolean } | null>(null);
   const usedNew = useRef(new Set<string>());
   const [hintsShown, setHintsShown] = useState(0);
   const [focused, setFocused] = useState(true);
@@ -113,6 +135,12 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   const finishNow = useRef<(() => void) | null>(null);
   /** The finish that is waiting for the result screen (see FINISH_DELAY_MS). */
   const finishing = useRef<{ timer: number; record: PlayRecord } | null>(null);
+  /** The key refused just before, and the text typed after a refused `:` (see startsLeaving). */
+  const refusedBefore = useRef<string | null>(null);
+  const leaving = useRef<{ text: string; at: number } | null>(null);
+  /** The lines as last reported, and the right line that is being typed on (see typedPast). */
+  const linesRef = useRef<readonly string[]>(level.text);
+  const past = useRef<TypedPast | null>(null);
   const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
@@ -200,6 +228,12 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         }
         return 'block';
       };
+      const m = engine.mode();
+      const ctx: AdviceContext = { level, mode: m, chapterOf };
+      const foreign = () => {
+        const advice = adviseForeign(e, c, ctx);
+        return advice && ta.key(advice);
+      };
       switch (c.kind) {
         case 'ignore':
           return 'pass';
@@ -214,32 +248,48 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         case 'ime':
           return block(isTouchOnly() ? t.imeTouch : t.ime);
         case 'arrow':
-          return block(level.allowed.includes('h') ? t.arrows : t.noMoving);
+          if (level.chapter === 0 && m === 'normal') return block(t.noMoving);
+          return block(foreign() ?? t.noMoving);
         case 'modified':
-          // Leave browser shortcuts alone; just keep them away from Vim.
-          return block(t.modified, false);
+          // Leave browser shortcuts alone, except those that move the cursor; just keep them away from Vim.
+          return block(foreign() ?? t.modified, movesCaret(e, IS_MAC));
         case 'other':
           // The way out of the editor without a mouse: the browser moves the focus.
           if (c.name === 'Tab') return e.shiftKey ? block(null, false) : block(t.tabKey);
           if (/^F\d+$/.test(c.name)) return block(null, false);
-          return block(c.name === 'Dead' ? t.deadKey : t.blockedOther(c.name));
+          return block(c.name === 'Dead' ? t.deadKey : (foreign() ?? t.blockedOther(c.name)));
         case 'ctrl':
         case 'key': {
           // Where no Ctrl command is taught, the browser keeps its shortcuts (Ctrl-R reloads).
-          if (c.kind === 'ctrl' && !usesCtrl) return block(t.modified, false);
+          if (c.kind === 'ctrl' && !usesCtrl) return block(foreign() ?? t.modified, movesCaret(e, IS_MAC));
           if (finished.current) {
             // Enter skips the short pause before the result.
             if (c.key === '<CR>' && !e.repeat) finishNow.current?.();
             return block(null);
           }
-          const m = engine.mode();
           const prompt = m === 'prompt' ? engine.prompt() ?? undefined : undefined;
           const waitingBefore = gate.waiting;
+          const caps = e.getModifierState('CapsLock');
+          // The rest of a :wq whose : was refused: real Vim would not take these letters as commands.
+          const left = leaving.current;
+          leaving.current = null;
+          if (left && m === 'normal' && performance.now() - left.at < LEAVING_MS) {
+            const text = c.key === '<CR>' ? left.text : left.text + c.key.toLowerCase();
+            if (startsLeaving(text)) {
+              if (c.key !== '<CR>') leaving.current = { text, at: performance.now() };
+              const advice = adviseLeaving(text, ctx, false);
+              return block(advice ? ta.key(advice) : t.blocked(':', allowedText));
+            }
+          }
           const r = gate.feed(c.key, m, engine.idle(), prompt);
           if (!r.ok) {
+            const before = refusedBefore.current;
+            refusedBefore.current = c.key;
+            if (c.key === ':' && m === 'normal') leaving.current = { text: '', at: performance.now() };
+            const advice = r.reason === 'exNotAllowed' ? adviseLeaving(r.command.slice(1), ctx, true) : adviseRefused({ key: c.key, result: r, gate, waiting: waitingBefore, caps, before }, ctx);
             // The most common first mistake: typing text in Normal mode. Say how to start typing.
             const insert = INSERT_KEYS.find((k) => level.allowed.includes(k));
-            if (level.kind === 'edit' && m === 'normal' && engine.idle() && insert && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown'))
+            if (!advice && level.kind === 'edit' && m === 'normal' && engine.idle() && insert && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown'))
               return block(t.typeInNormal(c.key, insert));
             if (c.key === '<BS>' && m === 'normal' && level.kind === 'edit' && engine.idle()) {
               if (level.allowed.includes('x')) return block(t.backspaceX);
@@ -248,6 +298,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             // A small i in a block waits for a text object like iw, so the text that follows is refused.
             if (m === 'visual block' && waitingBefore === 'i' && level.allowed.includes('I')) return block(t.blockInsert);
             if (r.reason === 'notAllowed' && r.command === ':' && m === 'normal' && level.allowed.some((a) => a.startsWith(":'<,'>"))) return block(t.selectFirst);
+            if (advice) return block(ta.key(advice));
             if (r.reason === 'exNotAllowed' && level.allowed.includes(exName(`'<,'>${r.command.slice(1)}`))) return block(t.selectFirst);
             if (r.reason === 'exNotAllowed' && r.command.startsWith(":'<,'>%")) return block(t.noPercent);
             if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
@@ -256,27 +307,35 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             if (r.reason === 'confirmKey') return block(t.confirmKey);
             return block(t.unknown(c.key));
           }
-          if (m !== 'insert' && m !== 'prompt' && m !== 'confirm') engine.beforeNormalKey(c.key);
+          refusedBefore.current = null;
+          const commanding = m !== 'insert' && m !== 'prompt' && m !== 'confirm';
+          if (commanding) engine.beforeNormalKey(c.key);
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
           keysRef.current = [...keysRef.current, stroke];
           setKeys(keysRef.current);
           setWaiting(gate.waiting);
-          setHint(null);
+          // Capital letters that do work are other commands than the player means.
+          setHint(caps && commanding && /^[A-Z]$/.test(c.key) && !/[fFtTr]$/.test(waitingBefore) ? ta.capsOn : null);
           if (level.newCommands.length > 0) {
             const parts = new Set(splitCommands(keysRef.current.map((s) => s.key)).flatMap((u) => u.parts));
             const fresh = level.newCommands.find((nc) => !usedNew.current.has(nc.keys) && parts.has(nc.keys === '1-9' ? 'count' : nc.keys));
             if (fresh) {
               usedNew.current.add(fresh.keys);
-              setFirstUse(t.firstUse(fresh.keys, loc(fresh.description)) + (INSERT_KEYS.includes(fresh.keys) ? `${strings.stop}${t.thenEsc}` : ''));
+              setFirstUse({ text: t.firstUse(fresh.keys, loc(fresh.description)), typing: INSERT_KEYS.includes(fresh.keys) });
             }
           }
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
           const recording = engine.recording();
           // @a while a is being recorded plays nothing new: the q that ends the recording was forgotten.
           if (recording && waitingBefore === '@' && m === 'normal' && (c.key === recording || c.key === '@')) setHint(t.stillRecording(recording));
-          const replacing = c.key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) ? engine.lines() : null;
+          const linesBefore = engine.lines();
+          const at = engine.cursor();
+          const replacing = c.key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) ? linesBefore : null;
           window.setTimeout(() => {
             setMode(engine.mode());
+            const silent = !finished.current && silentKey(c.key, waitingBefore, m, prompt?.kind === '/' ? prompt.text : null, linesBefore, at, engine);
+            if (silent) setHint(silent);
+            if (m === 'insert' && c.key === '<Esc>' && level.kind === 'edit' && !level.practice && !level.allowed.some((a) => REPAIRS.test(a)) && !textEquals(engine.lines(), level.target)) setHint(ta.cannotDelete);
             if (replacing && engine.mode() === 'normal' && textEquals(engine.lines(), replacing)) setHint(t.nothingChanged);
             const now = engine.clipboard();
             if (now === clipboardRef.current) return;
@@ -308,6 +367,11 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
   const onState = useCallback(
     (current: string[], m: EngineMode) => {
+      if (level.kind === 'edit' && !level.practice) {
+        past.current = m === 'insert' && keysRef.current.at(-1)?.key !== '<CR>' ? typedPast(past.current, linesRef.current, current, level.target) : null;
+        if (past.current) setHint(ta.typedPast);
+      }
+      linesRef.current = current;
       setLines(current);
       setMode(m);
       if (level.kind === 'edit' && !level.practice && !level.requireWq && m === 'normal' && textEquals(current, level.target) && copied(level, clipboardRef.current)) finish();
@@ -535,7 +599,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           </span>
         ) : firstUse ? (
           <span className="first-use" data-testid="first-use">
-            <CodeText text={firstUse} />
+            <CodeText text={firstUse.typing && mode === 'insert' ? `${firstUse.text}${strings.stop}${t.thenEsc}` : firstUse.text} />
           </span>
         ) : (
           ' '

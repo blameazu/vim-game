@@ -6,7 +6,9 @@ import { editAllowed, makeEditRound, type EditSkill } from '../core/endlessEdit'
 import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
 import { isTouchOnly } from '../core/device';
-import { classifyKeyEvent } from '../core/keys';
+import { classifyKeyEvent, IS_MAC } from '../core/keys';
+import { adviseForeign, adviseRefused, movesCaret, type AdviceContext } from '../core/keyAdvice';
+import { chapterOf } from './chapterOf';
 import { rng, KATA_TEXTS } from '../levels/kata';
 import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
 import { SCREEN_ROWS } from '../core/motions';
@@ -67,6 +69,7 @@ import '../styles/06-endless.css';
 
 const t = strings.endless;
 const tg = strings.game;
+const ta = strings.advice;
 
 /** A round longer than this (the player walked away) counts as this long. */
 const MAX_ROUND_MS = 20_000;
@@ -580,6 +583,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     [playing, finishRound],
   );
 
+  const refusedBefore = useRef<string | null>(null);
   const filterKey = useCallback(
     (e: KeyboardEvent, engine: Engine): KeyDecision => {
       const c = classifyKeyEvent(e);
@@ -591,6 +595,12 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           sfx.blocked();
         }
         return 'block';
+      };
+      const m = engine.mode();
+      const ctx: AdviceContext = { level, mode: m, chapterOf };
+      const foreign = () => {
+        const advice = adviseForeign(e, c, ctx);
+        return advice && ta.key(advice);
       };
       switch (c.kind) {
         case 'ignore':
@@ -606,27 +616,32 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         case 'ime':
           return block(isTouchOnly() ? tg.imeTouch : tg.ime);
         case 'arrow':
-          return block(tg.arrows);
+          return block(foreign() ?? tg.noMoving);
         case 'modified':
-          return block(tg.modified, false);
+          return block(foreign() ?? tg.modified, movesCaret(e, IS_MAC));
         case 'other':
           // The way out of the editor without a mouse: the browser moves the focus.
           if (c.name === 'Tab') return e.shiftKey ? block(null, false) : block(tg.tabKey);
           if (/^F\d+$/.test(c.name)) return block(null, false);
-          return block(c.name === 'Dead' ? tg.deadKey : tg.blockedOther(c.name));
+          return block(c.name === 'Dead' ? tg.deadKey : (foreign() ?? tg.blockedOther(c.name)));
         case 'ctrl':
         case 'key': {
           // Where no Ctrl command is open, the browser keeps its shortcuts (Ctrl-R reloads).
-          if (c.kind === 'ctrl' && !usesCtrl) return block(tg.modified, false);
+          if (c.kind === 'ctrl' && !usesCtrl) return block(foreign() ?? tg.modified, movesCaret(e, IS_MAC));
           if (doneRef.current || ended) return block(null);
-          const m = engine.mode();
+          const waiting = gate.waiting;
           const r = gate.feed(c.key, m, engine.idle(), m === 'prompt' ? (engine.prompt() ?? undefined) : undefined);
           if (!r.ok) {
+            const before = refusedBefore.current;
+            refusedBefore.current = c.key;
+            const advice = adviseRefused({ key: c.key, result: r, gate, waiting, caps: e.getModifierState('CapsLock'), before }, ctx);
+            if (advice) return block(ta.key(advice));
             if (level.kind === 'edit' && m === 'normal' && engine.idle() && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown')) return block(tg.typeInNormal(c.key, 'i'));
             if (r.reason === 'insertKey') return block(tg.insertKey);
             if (r.reason === 'notAllowed') return block(tg.blocked(r.command, level.allowed.map(label)));
             return block(tg.unknown(c.key));
           }
+          refusedBefore.current = null;
           if (m !== 'insert' && m !== 'prompt' && m !== 'confirm') engine.beforeNormalKey(c.key);
           if (mode === 'sprint' && sprintStart === null) {
             setSprintStart(performance.now());

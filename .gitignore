@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-e2e/
 test-results/
+test-results-clumsy/
 playwright-report/
 *.log
 .wrangler/

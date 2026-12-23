@@ -352,7 +352,12 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       focusAgain();
     },
     onWq: (fn) => wqListeners.push(fn),
-    destroy: () => view.destroy(),
+    destroy: () => {
+      // A < typed just before could still start a <C-...> name for Vim: its timer must not look for this editor.
+      const v = state();
+      if (v) v.inputState.keyBuffer.length = 0;
+      view.destroy();
+    },
   };
   return engine;
 }

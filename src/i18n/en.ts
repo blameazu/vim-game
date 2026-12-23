@@ -1,4 +1,5 @@
 import type { Key } from '../core/types';
+import type { Deed, KeyAdvice, NotFound } from '../core/keyAdvice';
 
 /** Milliseconds as seconds with one decimal. */
 const sec = (ms: number) => (ms / 1000).toFixed(1);
@@ -6,6 +7,26 @@ const sec = (ms: number) => (ms / 1000).toFixed(1);
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const keysText = (n: number) => plural(n, 'key', 'keys');
 export const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+/** How to get out of the : and / line. */
+const COMMAND_LINE = `In this line Backspace deletes, Enter runs it, Esc closes it.`;
+/** A key by the name on the keyboard. */
+export const keyName = (key: Key) => (NAMED[key] ?? k(key));
+const NAMED: Record<Key, string> = { '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace', '<Esc>': 'Esc' };
+const DEEDS: Record<Deed, string> = {
+  undo: 'undo',
+  redo: 'redo',
+  copy: 'copy',
+  cut: 'cut',
+  paste: 'paste',
+  find: 'search',
+  delete: 'deleting the letter under the cursor',
+  lineStart: 'going to the start of the line',
+  lineEnd: 'going to the end of the line',
+  pageDown: 'scrolling down half a screen',
+  pageUp: 'scrolling up half a screen',
+  wordLeft: 'going back a word',
+  wordRight: 'going to the next word',
+};
 /** A command as a player types it: the list of commands calls a number before one `count`. */
 export const name = (cmd: string) => (cmd === 'count' ? '3w' : cmd);
 
@@ -632,7 +653,7 @@ export const en = {
     blockedOther: (name: string) => `${name} is not used in this game.`,
     unknown: (key: string) => `${k(key)} does not start a command you can use here.`,
     exBlocked: (cmd: string, allowed: readonly string[]) =>
-      allowed.length ? `${k(cmd)} is not used here. Try ${allowed.map((a) => k(a)).join(' ')}.` : `${k(cmd)} is not used here.`,
+      `${k(cmd)} is not used here. ${allowed.length ? `Try ${allowed.map((a) => k(a)).join(' ')}. ` : ''}${COMMAND_LINE}`,
     confirmKey: 'Vim is asking about the marked text: `y` replace, `n` skip, `a` replace all the rest, `l` replace this one and stop, `q` stop.',
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
     blockInsert: 'To type in front of a block, press capital `I`: the text goes on every line. Press Esc and select the block again.',
@@ -643,7 +664,6 @@ export const en = {
     firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
     typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
-    arrows: 'Arrow keys are off here. Use h j k l instead.',
     noMoving: 'Arrow keys are off here. This level needs no moving: if the cursor went astray, F2 starts over.',
     backspaceX: `In Normal mode, Backspace deletes nothing. ${k('x')} deletes the letter under the cursor.`,
     backspaceInsert: (insert: string) => `Backspace deletes only in Insert mode. Press ${k(insert)} first.`,
@@ -662,6 +682,61 @@ export const en = {
     ghost: 'Ghost',
     ghostHelp: (n: number) => `Shows where your best finish (${keysText(n)}) was after the same number of keys.`,
     ghostKeys: (n: number) => `ghost: ${keysText(n)}`,
+  },
+
+  /** Answers to keys that do not work (src/core/keyAdvice.ts). */
+  advice: {
+    key(a: KeyAdvice): string {
+      switch (a.kind) {
+        case 'foreign': {
+          const off = `${k(a.press)} is off here. In Vim, ${DEEDS[a.deed]} is ${k(a.vim)}`;
+          if (a.where.at === 'here') return a.insert ? `${off}: press Esc first, then ${k(a.vim)}.` : `${off}.`;
+          return a.where.at === 'later' ? `${off}. Chapter ${a.where.chapter} teaches it; this level does not need it.` : `${off}, but this level does not use it.`;
+        }
+        case 'arrow': {
+          const keys = a.keys.map((x) => k(x)).join(' ');
+          if (a.mode === 'prompt') return `Arrow keys are off here. ${COMMAND_LINE}`;
+          if (a.mode === 'insert') return `Arrow keys are off here. Finish typing and press Esc${keys ? `, then move with ${keys}` : ''}.`;
+          return keys ? `Arrow keys are off here. Use ${keys} instead.` : 'Arrow keys are off here. Move with the commands in the Allowed list.';
+        }
+        case 'moveKey':
+          return `${keyName(a.key)} is off here. Use ${k(a.vim)} instead.`;
+        case 'typesNothing':
+          return `In Normal mode ${keyName(a.key)} types nothing. To type, press ${k(a.insert)} first.`;
+        case 'letterCase':
+          if (a.caps) return `${keyName(a.key)} and ${k(a.needed)} are different commands. Caps Lock is on: turn it off.`;
+          return `${keyName(a.key)} and ${k(a.needed)} are different commands. Here it is ${k(a.needed)}, ${a.needed === a.needed.toUpperCase() ? 'with' : 'without'} Shift.`;
+        case 'number': {
+          const what = 'In Vim a number repeats the command after it. This level does without: press the command again instead.';
+          return a.where.at === 'later' ? `${what} Chapter ${a.where.chapter} teaches numbers.` : what;
+        }
+        case 'visualUndo':
+          return `While text is selected, ${k('u')} is not undo: it makes letters small. Press Esc first, then ${k('u')}.`;
+        case 'noUndo':
+          return a.moves
+            ? `${k(a.press)} would undo a change to the text, and here only the cursor moves. Just move back, or press F2 to start over.`
+            : `This level has no undo (${k(a.press)}) yet. F2 starts over.`;
+        case 'cannotFollow':
+          return `${keyName(a.key)} cannot come after ${k(a.waiting)}. Vim is still waiting for the rest of ${k(a.waiting)}; Esc cancels it.`;
+        case 'noSave': {
+          const close = a.prompt ? ` Esc closes this line.` : '';
+          if (a.ends === 'wq') return `${k(a.press)} is off here. This level saves the Vim way: ${a.insert ? `Esc, then ` : ''}${k(':wq')} and Enter.`;
+          const end = a.ends === 'move' ? 'once you reach the last target' : a.insert ? `once the text is right and you press Esc` : 'once the text is right';
+          return `No need to save with ${k(a.press)}: the level ends by itself ${end}.${close}`;
+        }
+        case 'noQuit':
+          return `${k(a.press)} does not leave the level. Use “← Levels” at the top.${a.prompt ? ` Esc closes this line.` : ''}`;
+      }
+    },
+    nothingToUndo: 'Nothing left to undo: this is the text you started with.',
+    nothingToRedo: 'Nothing to redo: you are at the last change.',
+    notFound: ({ letter, right, turn, other }: NotFound) =>
+      `There is no ${keyName(letter)} to the ${right ? 'right' : 'left'} of the cursor on this line.${turn ? ` To look the other way, use ${k(turn)}.` : other ? ` There is ${k(other)}: capital and small letters are different.` : ''}`,
+    searchNotFound: (text: string) => `${k(text)} is not in this text. Press ${k('/')} and check the spelling.`,
+    typedPast: `This line was already right, and you are still in Insert mode. Backspace removes what you just typed, then press Esc.`,
+    cannotDelete: `Not the same yet, and this level has no command to delete. F2 starts over. Next time Backspace fixes a typo before you press Esc.`,
+    capsOn: 'Caps Lock is on. In Normal mode capital letters are different commands: turn it off.',
+    commandLine: COMMAND_LINE,
   },
 
   result: {

@@ -1,5 +1,5 @@
 import type { CoachTip, WhyCode } from '../core/coach';
-import { k, keysText, name, plural } from './en';
+import { k, keyName, keysText, name, plural } from './en';
 
 /**
  * English text that only the pages beside home show. It is apart from `en` so that home does not
@@ -113,6 +113,8 @@ export const enPages = {
           return tip.isShortest
             ? `${keysText(tip.player)}, the same as the recommended path. No path is shorter.`
             : `${keysText(tip.player)}, the same as the recommended path.`;
+        case 'slips':
+          return `Your way was as good as the recommended one: ${keysText(tip.clean)}. The other ${tip.player - tip.clean} went into slips you fixed yourself: ${tip.fixes.map((f) => `${keyName(f.key)}${f.count > 1 ? ` ×${f.count}` : ''}`).join(', ')}.`;
         case 'segment': {
           const better = `${k(tip.betterKeys)} gets there in ${keysText(tip.betterKeys.length)}.`;
           if (tip.pattern === 'repeat' && tip.repeatKey)

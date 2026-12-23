@@ -291,6 +291,14 @@ export class CommandGate {
     if (r.status === 'complete' && r.parts.at(-1) === 'q') this.recording = !this.recording;
     return { ok: true };
   }
+
+  /** Would this key be taken now, instead of the one that was refused? Changes nothing. */
+  accepts(key: Key, mode: GateMode): boolean {
+    const copy = new CommandGate([...this.allowed]);
+    copy.pending = [...this.pending];
+    copy.recording = this.recording;
+    return copy.feed(key, mode, false).ok;
+  }
 }
 
 export interface CommandUse {

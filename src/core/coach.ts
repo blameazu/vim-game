@@ -19,6 +19,8 @@ export type Habit =
 export type CoachTip =
   | { kind: 'beat'; player: number; recommended: number; isShortest: boolean; newBest: boolean }
   | { kind: 'matched'; player: number; isShortest: boolean }
+  /** The path was as good as the recommended one; the rest went into slips the player fixed. */
+  | { kind: 'slips'; player: number; clean: number; fixes: { key: Key; count: number }[] }
   | {
       kind: 'segment';
       /** 1-based target number. */
@@ -793,6 +795,48 @@ function segmentCandidate(input: CoachInput): Candidate | null {
   };
 }
 
+/**
+ * The player's keys without the slips they took back: letters removed with Backspace, changes undone with u,
+ * and an Esc that had nothing to do. What is left is the way they chose.
+ */
+export function withoutSlips({ keys, frames }: PathData): { clean: Key[]; fixes: { key: Key; count: number }[]; first?: KeyRange } {
+  const kept: number[] = [];
+  const count = new Map<Key, number>();
+  let first: KeyRange | undefined;
+  const undoes = new Set(splitCommands(keys).filter((c) => c.parts.length === 1 && c.parts[0] === 'u').map((c) => c.from));
+  const starts = new Set(splitCommands(keys).map((c) => c.from));
+  const same = (a: Frame, b: Frame) => a.text.length === b.text.length && a.text.every((l, i) => l === b.text[i]);
+  const typed = (f: Frame) => f.mode === 'insert' || f.mode === 'prompt';
+  keys.forEach((key, i) => {
+    const before = frames[i];
+    const after = frames[i + 1];
+    let from = -1;
+    if (before && after) {
+      const last = kept.at(-1);
+      if (key === '<BS>' && last !== undefined && typed(before) && frames[last]!.mode === before.mode && keys[last] !== '<Esc>') from = last;
+      else if (key === '<Esc>' && before.mode === 'normal' && samePos(before.cursor, after.cursor) && same(before, after)) from = i;
+      else if (undoes.has(i) && before.mode === 'normal' && !same(before, after)) {
+        // Back to the command that made the change, over any moves since.
+        for (let n = kept.length - 1; n >= 0; n--) {
+          const f = frames[kept[n]!]!;
+          if (starts.has(kept[n]!) && f.mode === 'normal' && same(f, after)) {
+            if (samePos(f.cursor, after.cursor)) from = kept[n]!;
+            break;
+          }
+        }
+      }
+    }
+    if (from < 0) {
+      kept.push(i);
+      return;
+    }
+    while (kept.length > 0 && kept.at(-1)! >= from) kept.pop();
+    count.set(key, (count.get(key) ?? 0) + 1);
+    first ??= { from, to: i + 1 };
+  });
+  return { clean: kept.map((i) => keys[i]!), fixes: [...count].map(([key, n]) => ({ key, count: n })), ...(first ? { first } : {}) };
+}
+
 /** Pick the single most useful tip for a finished level. */
 export function coach(input: CoachInput): CoachReport {
   const p = input.player.keys.length;
@@ -801,6 +845,10 @@ export function coach(input: CoachInput): CoachReport {
   const newBest = !input.bestProven && p < input.bestLength;
   if (p < r || newBest) return { tip: { kind: 'beat', player: p, recommended: r, isShortest, newBest } };
   if (p === r) return { tip: { kind: 'matched', player: p, isShortest } };
+  const { clean, fixes, first } = withoutSlips(input.player);
+  // On a move level, as many keys is as good a route. An edit in other keys may still hold a habit worth naming.
+  const asGood = input.level.kind === 'move' ? clean.length <= r : clean.join() === input.better.keys.join();
+  if (asGood && first) return { tip: { kind: 'slips', player: p, clean: clean.length, fixes }, playerRange: first };
 
   const all = habitCandidates(input);
   const seg = segmentCandidate(input) ?? editLineCandidate(input);

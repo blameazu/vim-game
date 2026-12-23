@@ -6,6 +6,7 @@ import { learnedCommands } from './progress';
 import { splitCommands } from './commands';
 import { ALL_LEVELS, LEVELS } from '../levels';
 import { enPages } from '../i18n/en-pages';
+import { zhTW } from '../i18n/zh-TW';
 import { coachWhy } from '../ui/coachText';
 import type { Key, Level } from './types';
 
@@ -449,13 +450,36 @@ describe('coach habits from stage 27', () => {
   });
 
   it('spots a change undone right after, but not Visual u or an undo that restores nothing', () => {
-    const r = runFrames('xuu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['three']]], 'u');
+    const r = runFrames('xuu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['three']]], 'D');
     expect(r.tip).toMatchObject({ kind: 'habit', habit: 'undone', playerKeys: ['x', 'u'], why: 'undone' });
     expect(enPages.coach.tip(r.tip)).toContain('undid it');
     const visual = runFrames('xvu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['visual', 0, 0], ['normal', 0, 0, lines]]);
     expect(visual.tip).not.toMatchObject({ habit: 'undone' });
     const other = runFrames('xu', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, ['x']]]);
     expect(other.tip).not.toMatchObject({ habit: 'undone' });
+  });
+
+  describe('slips the player fixed (stage 67)', () => {
+    it('says the way was as good as the recommended one, and what the rest went into', () => {
+      const typo: Parameters<typeof runFrames>[1] = [
+        ['normal', 0, 0], ['insert', 0, 0], ['insert', 0, 1, ['aone two three']], ['insert', 0, 2, ['aqone two three']], ['insert', 0, 1, ['aone two three']], ['normal', 0, 0, ['aone two three']],
+      ];
+      const r = runFrames('iaq<BS><Esc>', typo, 'ia<Esc>');
+      expect(r.tip).toEqual({ kind: 'slips', player: 5, clean: 3, fixes: [{ key: '<BS>', count: 1 }] });
+      expect(r.playerRange).toEqual({ from: 2, to: 4 });
+      expect(enPages.coach.tip(r.tip)).toBe('Your way was as good as the recommended one: 3 keys. The other 2 went into slips you fixed yourself: Backspace.');
+      expect(zhTW.coach.tip(r.tip)).toContain('Backspace');
+    });
+
+    it('counts changes taken back with u, over moves, and an Esc with nothing to do', () => {
+      const r = runFrames('xl<Esc>uD', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 1, ['ne two three']], ['normal', 0, 1, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['']]], 'D');
+      expect(r.tip).toMatchObject({ kind: 'slips', clean: 1, fixes: [{ key: '<Esc>', count: 1 }, { key: 'u', count: 1 }] });
+    });
+
+    it('keeps other tips when the way itself was longer', () => {
+      const r = runFrames('xux', [['normal', 0, 0], ['normal', 0, 0, ['ne two three']], ['normal', 0, 0, lines], ['normal', 0, 0, ['ne two three']]], 'D');
+      expect(r.tip.kind).not.toBe('slips');
+    });
   });
 });
 

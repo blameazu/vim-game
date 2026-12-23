@@ -148,15 +148,15 @@ test('a click beside the editor does not close the : line without a key', async 
   await expect(page.locator('.cm-content')).toBeFocused();
 });
 
-test('a command that finds nothing never breaks the result screen: di< outside angle brackets', async ({ page }) => {
+test('a command that finds nothing never breaks the result screen: di< after the last angle brackets', async ({ page }) => {
   const l = LEVELS.find((x) => x.newCommands.some((c) => c.keys === 'i<'))!;
   await unlockLevels(page, upTo(l.id));
   await openLevel(page, l.id);
-  await pressKeys(page, ['$', 'd', 'i', '<', '0']);
+  await pressKeys(page, ['j', '$', 'd', 'i', '<', 'k', '0']);
   await expect(page.locator('.cm-line').first()).toHaveText(l.text[0]!);
   await pressKeys(page, l.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('result-keys')).toContainText(String(l.recommended.keys.length + 5));
+  await expect(page.getByTestId('result-keys')).toContainText(String(l.recommended.keys.length + 7));
 });
 
 test('searching for ] } { - and < finds them, in the real editor', async ({ page }) => {

@@ -44,8 +44,8 @@ const viewOf = (cm: any): EditorView => cm.cm6 as EditorView;
  *   handles `dd` on the last line and leaves an empty line otherwise).
  * - Backspace is repeated by `.` and macros with the rest of the typing.
  * - `:wq` exists and tells the level it ran.
- * - `*` on a symbol run with a dash (`->`) and `/]` search instead of throwing, and `di<` outside
- *   a < > block does nothing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
+ * - `*` on a symbol run with a dash (`->`), `/]`, and `di<` before a < > block search instead of
+ *   throwing: codemirror-vim writes `\-`, `]` and `\<`, which unicode regexes reject.
  *
  * src/core/motions.ts models the same motions for the solver.
  */
@@ -172,8 +172,7 @@ export function patchVim(): void {
   };
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
-    // di< with no < > around the cursor: nothing to find, as in Vim (codemirror-vim goes to the next < after it).
-    const source = query.source === '\\<' || query.source === '\\>' ? '(?!)' : dropNeedlessEscapes(query.source);
+    const source = dropNeedlessEscapes(query.source);
     return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
   };
 

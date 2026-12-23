@@ -209,6 +209,15 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['a b a b'], [0, 4], 'Fa', ['a b a b'], [0, 0]],
     ],
   },
+  {
+    name: 'a bracket object outside brackets goes to the next pair, or does nothing',
+    cases: ['()', '[]', '{}', '<>'].flatMap(([a, b]): [string[], [number, number], string, string[]][] => [
+      [[`x a${a}b${b} c`], [0, 0], `di${a}`, [`x a${a}${b} c`]],
+      [[`x a${a}b${b} c`], [0, 0], `da${b}`, ['x a c']],
+      [['x', `a${a}b${b}`], [0, 0], `di${a}`, ['x', `a${a}${b}`]],
+      [[`a${a}b${b} x`], [0, 5], `di${a}`, [`a${a}b${b} x`]],
+    ]),
+  },
   { name: 'd+ and d- take whole lines', cases: [[['one', 'two', 'three'], [0, 1], 'd+', ['three']], [['one', 'two', 'three'], [2, 1], 'd-', ['one']]] },
   {
     name: 'c and S on selected lines leave one line, with its indent',

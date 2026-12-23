@@ -7,6 +7,7 @@ import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseE
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
+import { isTouchOnly } from './core/device';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
 import { applyReview, reviewQueue, teaches } from './core/review';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
@@ -39,7 +40,7 @@ import { WINDOWS_KEY, emptyWindows } from './core/windowsSave';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
-import { SWAP_KEY } from './core/device';
+import { SWAP_KEY } from './core/whoPlayed';
 import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
 import { NavBar } from './ui/NavBar';
@@ -98,11 +99,6 @@ function endlessRounds(store: KeyValueStore | null): number {
   } catch {
     return 0;
   }
-}
-
-function isTouchOnly(): boolean {
-  if (typeof matchMedia !== 'function') return false;
-  return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 }
 
 export function App() {

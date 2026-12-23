@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditLevel, KeyStroke, Level, PlayRecord } from '../core/types';
 import { CommandGate, exName, splitCommands } from '../core/commands';
+import { isTouchOnly } from '../core/device';
 import { classifyKeyEvent } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { copied, textEquals } from '../core/goals';
@@ -210,15 +211,17 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           if (!e.repeat) showHint();
           return 'block';
         case 'ime':
-          return block(t.ime);
+          return block(isTouchOnly() ? t.imeTouch : t.ime);
         case 'arrow':
           return block(level.allowed.includes('h') ? t.arrows : t.noMoving);
         case 'modified':
           // Leave browser shortcuts alone; just keep them away from Vim.
           return block(t.modified, false);
         case 'other':
+          // The way out of the editor without a mouse: the browser moves the focus.
+          if (c.name === 'Tab') return e.shiftKey ? block(null, false) : block(t.tabKey);
           if (/^F\d+$/.test(c.name)) return block(null, false);
-          return block(t.blockedOther(c.name));
+          return block(c.name === 'Dead' ? t.deadKey : t.blockedOther(c.name));
         case 'ctrl':
         case 'key': {
           // Where no Ctrl command is taught, the browser keeps its shortcuts (Ctrl-R reloads).
@@ -463,7 +466,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           onWq={onWq}
           onFocusChange={setFocused}
           onMouse={() => setHint(t.mouse)}
-          onComposition={() => setHint(t.ime)}
+          onComposition={() => setHint(isTouchOnly() ? t.imeTouch : t.ime)}
           ghost={ghost && ghostOn ? ghostAt(ghost, keys.length) : null}
         />
         {!focused && !complete && (

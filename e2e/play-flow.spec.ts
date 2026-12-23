@@ -117,7 +117,7 @@ test('an input method does not write into the : line', async ({ page, context })
   await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 });
   await cdp.send('Input.insertText', { text: '你' });
   await expect(input).toHaveValue('s/a');
-  await expect(page.getByTestId('hint')).toContainText('another input mode');
+  await expect(page.getByTestId('hint')).toContainText('input method was on');
   await pressKeys(page, ['b']);
   await expect(input).toHaveValue('s/ab');
 });

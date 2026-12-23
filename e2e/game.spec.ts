@@ -44,7 +44,7 @@ test('IME input is detected and not counted', async ({ page }) => {
   await page.locator('.cm-content').evaluate((el) => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true, cancelable: true }));
   });
-  await expect(page.getByTestId('hint')).toContainText('English input');
+  await expect(page.getByTestId('hint')).toContainText('Press that key again');
   await expect(page.getByTestId('key-count')).toHaveText('0');
 });
 

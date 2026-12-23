@@ -6,7 +6,7 @@ import { strings } from '../i18n';
 import { LEVELS } from '../levels';
 import { PLAYS_PER_UPLOAD, bestPlays, doneChanged, finishedLevels, forgetSent, golfPlays, markSent, unsentPlays } from '../core/scores';
 import { addDays, utcDate } from '../core/daily';
-import { SWAP_KEY, forgetParked, hasProgress, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, type LastAccount } from '../core/device';
+import { SWAP_KEY, forgetParked, hasProgress, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, type LastAccount } from '../core/whoPlayed';
 import { emptySave } from '../core/storage';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';

@@ -2,8 +2,9 @@ import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { SANDBOX_TEXTS } from '../src/levels/sandbox';
 
+// In one step: evaluateAll finds the lines first and reads them later, and a line redrawn in between reads as ''.
 const editorText = (page: import('@playwright/test').Page) =>
-  page.locator('.cm-line').evaluateAll((ls) => ls.map((l) => l.textContent ?? ''));
+  page.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent ?? ''));
 
 test('a new player sees only what they can play: no practice panel, no locked rows', async ({ page }) => {
   await page.goto('/');

@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Pos } from '../core/types';
@@ -153,14 +153,15 @@ function cursorAfterStep(before: readonly string[], after: readonly string[], sa
 
 /** Changes made by the engine itself (undo, recorder typing) skip the input guard. */
 let internal = 0;
-function dispatchInternal(view: EditorView, spec: Parameters<EditorView['dispatch']>[0]): void {
+function internally(change: () => void): void {
   internal++;
   try {
-    view.dispatch(spec);
+    change();
   } finally {
     internal--;
   }
 }
+const dispatchInternal = (view: EditorView, spec: Parameters<EditorView['dispatch']>[0]) => internally(() => view.dispatch(spec));
 
 export type EngineMode = 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
 
@@ -182,6 +183,11 @@ export interface Engine {
   beforeNormalKey(key: Key): void;
   /** Give Vim a Ctrl command directly, so the browser never acts on it. */
   pressCtrl(key: Key): void;
+  /** Whether the page is no text field any more (an input method was on). */
+  direct(): boolean;
+  goDirect(): void;
+  /** Type one key. */
+  press(key: Key): void;
   onWq(fn: () => void): void;
   destroy(): void;
 }
@@ -192,10 +198,17 @@ function offsetOf(text: readonly string[], p: Pos): number {
   return o + p.ch;
 }
 
+/**
+ * Once an input method shows itself, the page stops being a text field: browsers then leave the input
+ * method out. For as long as the page is open.
+ */
+let directKeys = false;
+
 export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   patchVim();
   resetVimGlobals(setup.clipboard);
   const startOffset = offsetOf(setup.text, setup.start);
+  const editable = new Compartment();
   const undo = new UndoSteps(
     [
       ...(setup.undoFrom ? [{ doc: setup.undoFrom.join('\n'), cursor: setup.start }] : []),
@@ -206,14 +219,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   let wq = 0;
   let promptKind: ':' | '/' = ':';
   const wqListeners: (() => void)[] = [];
-  // Text changes allowed by key presses in Insert mode that have not reached the text yet.
-  // Firefox (and a busy page) can deliver the text of several fast keys later than the next
-  // tick, or in one change, so this is a budget rather than a one-tick flag.
-  let typedKeys = 0;
-  let lastTypedAt = 0;
-  const TYPED_KEY_WINDOW_MS = 1000;
   let cmRef: any = null;
-  let viewRef: EditorView | null = null;
 
   const view = new EditorView({
     parent,
@@ -230,48 +236,27 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
         // line (o<BS>) made the next letter bring the line back.
         keymap.of([{ key: 'Backspace', run: (v) => !!cmRef?.state?.vim?.insertMode && deleteBefore(v) }]),
         setup.editable ? [] : EditorState.readOnly.of(true),
-        // Text changes that do not come from Vim itself only get in while editing in Insert
-        // mode, once per key press that reached the editor (so it was counted). Paste, drop and
-        // input methods never change the text.
-        Prec.highest(
-          EditorView.domEventHandlers({
-            keydown(e) {
-              // Only keys pressed while already in Insert mode may type (not the i that enters it).
-              if (!e.isComposing && e.key !== 'Process' && e.keyCode !== 229 && !!cmRef?.state?.vim?.insertMode) {
-                const now = performance.now();
-                if (now - lastTypedAt > TYPED_KEY_WINDOW_MS) typedKeys = 0;
-                typedKeys++;
-                lastTypedAt = now;
-              } else if (!cmRef?.state?.vim?.insertMode) {
-                // A key outside Insert mode ends the typing: no budget is carried over.
-                typedKeys = 0;
-              }
-              return false;
-            },
-            paste: () => true,
-            drop: () => true,
-          }),
-        ),
+        editable.of(EditorView.editable.of(!directKeys)),
+        // Only Vim and the game's own typing (feedKey) change the text. What the browser types by itself does not:
+        // paste, drop, input methods, dictation.
+        Prec.highest(EditorView.domEventHandlers({ paste: () => true, drop: () => true })),
         EditorState.transactionFilter.of((tr) => {
+          // Nor does the browser move the cursor. Its own selection can arrive late: a block then shrank to one line.
+          if (tr.isUserEvent('select')) return [];
           // Esc after 3ix writes the other two x outside a Vim operation, but while Vim handles the key.
-          if (!tr.docChanged || internal > 0 || !cmRef || cmRef.curOp || vimHandling()) return tr;
-          const fresh = typedKeys > 0 && performance.now() - lastTypedAt <= TYPED_KEY_WINDOW_MS;
-          const ok = setup.editable && fresh && !!cmRef.state?.vim?.insertMode && !viewRef?.composing;
-          if (ok) typedKeys--;
-          return ok ? tr : [];
+          return !tr.docChanged || internal > 0 || !cmRef || cmRef.curOp || vimHandling() ? tr : [];
         }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) moveJumps(u);
           if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
         }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
+        EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
         setup.extensions ?? [],
       ],
     }),
   });
   const cm = getCM(view) as any;
   cmRef = cm;
-  viewRef = view;
   registerHooks(view, {
     undo: () => undo.undo(view),
     redo: () => undo.redo(view),
@@ -282,6 +267,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   });
 
   const state = () => cm.state.vim;
+  const pressPrompt = { kind: ':' as ':' | '/' };
   // After typing on every line of a Visual block (I or A), Vim goes back to the block's first corner.
   let blockStart: (Pos & { doc: string }) | null = null;
   cm.on('vim-mode-change', (e: { mode: string }) => {
@@ -294,7 +280,15 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   const asking = () => (cm.state.dialog as HTMLElement | null)?.textContent?.startsWith(ASK_LABEL) ?? false;
   const dialogInput = (): HTMLInputElement | null => (cm.state.dialog as HTMLElement | null)?.querySelector('input') ?? null;
 
-  return {
+  /** Browsers only look again at whether this is a text field (and wants the input method) when it gets the focus. */
+  const focusAgain = () => {
+    const at = document.activeElement;
+    if (!(at instanceof HTMLElement) || !view.dom.contains(at)) return;
+    at.blur();
+    at.focus({ preventScroll: true });
+  };
+
+  const engine: Engine = {
     view,
     mode: () => {
       if (dialogInput()) return asking() ? 'confirm' : 'prompt';
@@ -341,9 +335,26 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       undo.beforeNormalKey(view);
     },
     pressCtrl: (key) => handleVimKey(cm, key),
+    direct: () => directKeys,
+    goDirect: () => {
+      directKeys = true;
+      const input = dialogInput();
+      if (input) input.type = 'button';
+      view.dispatch({ effects: editable.reconfigure(EditorView.editable.of(false)) });
+      focusAgain();
+    },
+    press: (key) => {
+      feedKey(engine, key, pressPrompt);
+      const input = directKeys ? dialogInput() : null;
+      if (!input || input.type === 'button') return;
+      // Not a text field any more, but it still shows its value. WebKit gives a read-only field to the input method.
+      input.type = 'button';
+      focusAgain();
+    },
     onWq: (fn) => wqListeners.push(fn),
     destroy: () => view.destroy(),
   };
+  return engine;
 }
 
 /** Hand a key to Vim the way its own key listener does (Visual block needs the multi-selection version). */
@@ -382,7 +393,7 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     }
     if (key === '<BS>') {
       // Vim notes a Backspace from its key event, to repeat it with `.`.
-      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+      internally(() => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })));
       return;
     }
     const text = key === '<CR>' ? '\n' : key === '<Space>' ? ' ' : key;

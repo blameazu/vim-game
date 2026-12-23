@@ -140,6 +140,20 @@
   font-size: var(--font-size);
 }
 
+/* Typed by the game itself (an input method is on): a button as wide as its text, with a caret at the end. */
+.editor-host .cm-vim-panel input[type='button'] {
+  flex: none !important; /* the dialog sets its own on the element */
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-right: 2px solid currentcolor;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: pre;
+}
+
 /* Stage 32: how playing feels. Everything that moves is inside the no-preference block at the end. */
 
 /* The effect layer covers the page and never catches the mouse (src/editor/effects.ts). */

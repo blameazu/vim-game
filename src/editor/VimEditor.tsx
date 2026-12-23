@@ -4,6 +4,7 @@ import { Decoration, EditorView, lineNumbers, ViewPlugin, WidgetType, type Decor
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
 import { samePos, SCREEN_ROWS } from '../core/motions';
+import { isTouchOnly } from '../core/device';
 import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
 import { goalAt } from '../core/goals';
@@ -256,22 +257,32 @@ export function VimEditor(props: VimEditorProps) {
 
     // A key still held from the page before (R on the result screen, F2) is not a key of this try.
     let pressed = false;
-    // The : and / line is a plain input. Only a key that was counted may change it, always at its end
-    // (the way the replay types it): no paste, word delete, input method or moved caret.
-    let promptKey = false;
-    let beforeComposition = '';
+    // Typing a key, the engine sends events of its own.
+    let typing = false;
+    // The : and / line is a plain input. Only the engine writes in it: no paste, word delete or input method.
+    let promptText = '';
     const promptInput = (e: Event) => (e.target instanceof HTMLInputElement && e.target.closest('.cm-vim-panel') ? e.target : null);
+    /** In a small window the cursor may start below the edge, and d or : would seem to do nothing. */
+    const showWhereKeysGo = () => {
+      if (!host.isConnected) return;
+      // The : line sticks to the bottom of the window, so it always shows, but it covers what is there.
+      const covered = host.querySelector('.cm-vim-panel')?.clientHeight ?? 0;
+      const { head } = eng.view.state.selection.main;
+      const at = eng.view.coordsAtPos(head);
+      if (at && (at.top < 0 || at.bottom > window.innerHeight - covered)) eng.view.dispatch({ effects: EditorView.scrollIntoView(head, { yMargin: covered + 5 }) });
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (typing) return;
       if (!e.repeat) pressed = true;
       else if (!pressed) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
-      promptKey = false;
+      const c = classifyKeyEvent(e);
+      if (!eng.direct() && (c.kind === 'ime' ? !isTouchOnly() : 'byCode' in c)) eng.goDirect();
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
       else {
-        const c = classifyKeyEvent(e);
         if (c.kind === 'key' || c.kind === 'ctrl') sfx.key();
         if (c.kind === 'ctrl') {
           // The browser has its own use for this key (reload, bookmark, paste...): only Vim gets it.
@@ -279,10 +290,16 @@ export function VimEditor(props: VimEditorProps) {
           e.stopPropagation();
           eng.pressCtrl(c.key);
         }
-        const input = promptInput(e);
-        if (input) {
-          promptKey = true;
-          input.setSelectionRange(input.value.length, input.value.length);
+        if (c.kind === 'key' || c.kind === 'ctrl') window.setTimeout(showWhereKeysGo);
+        if (c.kind === 'key') {
+          // The game types every key itself, the way a replay does. Left to the browser, text arrives a moment
+          // after its key, and on a slow computer Vim had moved on by then: letters after I or : got lost.
+          e.preventDefault();
+          e.stopPropagation();
+          typing = true;
+          eng.press(c.key);
+          typing = false;
+          promptText = eng.mode() === 'prompt' ? (eng.prompt()?.text ?? '') : '';
         }
       }
     };
@@ -296,17 +313,17 @@ export function VimEditor(props: VimEditorProps) {
       else cb.current.onMouse();
     };
     const onBeforeInput = (e: InputEvent) => {
-      if (promptInput(e) && !e.isComposing && !promptKey) e.preventDefault();
-      promptKey = false;
+      if (promptInput(e) && !e.isComposing) e.preventDefault();
     };
     const onCompositionEnd = (e: Event) => {
       const input = promptInput(e);
-      if (input) input.value = beforeComposition;
+      if (input) input.value = promptText;
     };
     const onComposition = (e: Event) => {
-      beforeComposition = promptInput(e)?.value ?? '';
       e.stopPropagation();
+      if (eng.direct()) return;
       cb.current.onComposition();
+      if (!isTouchOnly()) eng.goDirect();
     };
     // Focus counts if it is anywhere in the editor, including the : and / prompt.
     const onFocus = () => window.setTimeout(() => cb.current.onFocusChange(host.contains(document.activeElement)));

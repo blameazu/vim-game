@@ -19,18 +19,20 @@ export function parseKeys(s: string): Key[] {
 }
 
 export type KeyEventClass =
-  | { kind: 'key'; key: Key }
+  | { kind: 'key'; key: Key; byCode?: true } // byCode: read from the physical key, the event itself holds no usable letter
   | { kind: 'ignore' } // lone modifiers etc.: pass through, not counted
   | { kind: 'ime' }
   | { kind: 'arrow' }
   | { kind: 'restart' }
   | { kind: 'hint' }
-  | { kind: 'ctrl'; key: Key } // a Ctrl command the game teaches (stage 35)
+  | { kind: 'ctrl'; key: Key; byCode?: true } // a Ctrl command the game teaches (stage 35)
   | { kind: 'modified' } // other Ctrl/Alt/Meta combos
   | { kind: 'other'; name: string };
 
 export interface KeyEventLike {
   key: string;
+  /** The physical key ('KeyJ'). */
+  code?: string;
   keyCode?: number;
   isComposing?: boolean;
   ctrlKey?: boolean;
@@ -50,9 +52,36 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform
  */
 export const CTRL_KEYS: readonly Key[] = ['<C-r>', '<C-d>', '<C-u>', '<C-a>', '<C-x>', '<C-v>', '<C-o>', '<C-i>'];
 
+/** What the symbol keys type on a US keyboard, plain and with Shift. */
+const US_SYMBOLS: Record<string, string> = {
+  Backquote: '`~', Digit1: '1!', Digit2: '2@', Digit3: '3#', Digit4: '4$', Digit5: '5%', Digit6: '6^', Digit7: '7&', Digit8: '8*', Digit9: '9(', Digit0: '0)', Minus: '-_', Equal: '=+',
+  BracketLeft: '[{', BracketRight: ']}', Backslash: '\\|', Semicolon: ';:', Quote: `'"`, Comma: ',<', Period: '.>', Slash: '/?',
+};
+
+/** The `key` a US keyboard would give for a physical key, or null for keys that type nothing. */
+function usKey(code: string, shift: boolean): string | null {
+  const letter = /^Key([A-Z])$/.exec(code)?.[1];
+  if (letter) return shift ? letter : letter.toLowerCase();
+  if (US_SYMBOLS[code]) return US_SYMBOLS[code][shift ? 1 : 0]!;
+  if (/^(Enter|Escape|Backspace|Tab)$/.test(code)) return code;
+  return code === 'Space' ? ' ' : null;
+}
+
+/** Letters of other alphabets, Bopomofo tones and full-width or CJK punctuation. Not é, ä or §: those keyboards have Latin letters. */
+const OTHER_SCRIPT = /^(?:(?=[\u0370-\uffff])\p{L}|[\u3000-\u303f\uff01-\uff5e\u02c7\u02ca\u02cb\u02d9])$/u;
+
 /** Classify a keyboard event for the game. Pure: works on plain objects in tests. */
 export function classifyKeyEvent(e: KeyEventLike, mac = IS_MAC): KeyEventClass {
-  if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return { kind: 'ime' };
+  // An input method or a Cyrillic (Greek, Hebrew...) keyboard: go by the physical key, as on a US keyboard.
+  const ime = e.isComposing || e.key === 'Process' || e.keyCode === 229;
+  if ((ime && !MODIFIER_KEYS.has(e.key)) || OTHER_SCRIPT.test(e.key)) {
+    const key = usKey(e.code ?? '', !!e.shiftKey);
+    if (key) {
+      const c = classifyKeyEvent({ key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey }, mac);
+      return c.kind === 'key' || c.kind === 'ctrl' ? { ...c, byCode: true } : c;
+    }
+    if (ime) return { kind: 'ime' };
+  }
   if (MODIFIER_KEYS.has(e.key)) return { kind: 'ignore' };
   if (e.key === 'F2') return { kind: 'restart' };
   if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {

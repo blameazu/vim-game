@@ -15,6 +15,25 @@ describe('classifyKeyEvent', () => {
     expect(classifyKeyEvent({ key: 'Process' }).kind).toBe('ime');
     expect(classifyKeyEvent({ key: 'j', keyCode: 229 }).kind).toBe('ime');
   });
+
+  it('with an input method or another alphabet on, the physical key counts', () => {
+    const key = (e: Partial<Parameters<typeof classifyKeyEvent>[0]>) => classifyKeyEvent({ key: 'Process', keyCode: 229, ...e });
+    expect(key({ code: 'KeyJ' })).toEqual({ kind: 'key', key: 'j', byCode: true });
+    expect(key({ code: 'KeyG', shiftKey: true })).toEqual({ kind: 'key', key: 'G', byCode: true });
+    expect(key({ code: 'Digit4', shiftKey: true })).toEqual({ kind: 'key', key: '$', byCode: true });
+    expect(key({ code: 'Semicolon', shiftKey: true })).toEqual({ kind: 'key', key: ':', byCode: true });
+    expect(key({ code: 'Backslash', shiftKey: true })).toEqual({ kind: 'key', key: '|', byCode: true });
+    expect(key({ code: 'Space' })).toEqual({ kind: 'key', key: '<Space>', byCode: true });
+    expect(key({ code: 'Escape' })).toEqual({ kind: 'key', key: '<Esc>', byCode: true });
+    expect(key({ code: 'KeyR', ctrlKey: true })).toEqual({ kind: 'ctrl', key: '<C-r>', byCode: true });
+    // Safari tells nothing about the key.
+    expect(key({ code: 'Unidentified' }).kind).toBe('ime');
+    expect(key({ key: 'Shift', code: 'ShiftLeft' }).kind).toBe('ignore');
+    for (const [k, code, want] of [['ㄨ', 'KeyJ', 'j'], ['о', 'KeyJ', 'j'], ['ξ', 'KeyJ', 'j'], ['：', 'Semicolon', ':'], ['ˇ', 'Digit3', '3'], ['，', 'Comma', ',']] as const)
+      expect(classifyKeyEvent({ key: k, code, shiftKey: want === ':' }), k).toEqual({ kind: 'key', key: want, byCode: true });
+    // Keyboards with Latin letters keep their own keys.
+    for (const [k, code] of [['ö', 'Semicolon'], ['é', 'Digit2'], ['z', 'KeyY'], ['§', 'Backquote']] as const) expect(classifyKeyEvent({ key: k, code })).toEqual({ kind: 'key', key: k });
+  });
   it('maps Esc and Enter to Vim names', () => {
     expect(classifyKeyEvent({ key: 'Escape' })).toEqual({ kind: 'key', key: '<Esc>' });
     expect(classifyKeyEvent({ key: 'Enter' })).toEqual({ kind: 'key', key: '<CR>' });

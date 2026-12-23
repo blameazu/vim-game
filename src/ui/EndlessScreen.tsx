@@ -5,6 +5,7 @@ import { lineDiff } from '../core/diff';
 import { editAllowed, makeEditRound, type EditSkill } from '../core/endlessEdit';
 import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
+import { isTouchOnly } from '../core/device';
 import { classifyKeyEvent } from '../core/keys';
 import { rng, KATA_TEXTS } from '../levels/kata';
 import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
@@ -524,14 +525,16 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           e.preventDefault();
           return 'block';
         case 'ime':
-          return block(tg.ime);
+          return block(isTouchOnly() ? tg.imeTouch : tg.ime);
         case 'arrow':
           return block(tg.arrows);
         case 'modified':
           return block(tg.modified, false);
         case 'other':
+          // The way out of the editor without a mouse: the browser moves the focus.
+          if (c.name === 'Tab') return e.shiftKey ? block(null, false) : block(tg.tabKey);
           if (/^F\d+$/.test(c.name)) return block(null, false);
-          return block(tg.blockedOther(c.name));
+          return block(c.name === 'Dead' ? tg.deadKey : tg.blockedOther(c.name));
         case 'ctrl':
         case 'key': {
           // Where no Ctrl command is open, the browser keeps its shortcuts (Ctrl-R reloads).
@@ -705,7 +708,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               onWq={() => {}}
               onFocusChange={setFocused}
               onMouse={() => setHint(tg.mouse)}
-              onComposition={() => setHint(tg.ime)}
+              onComposition={() => setHint(isTouchOnly() ? tg.imeTouch : tg.ime)}
             />
             {!focused && (
               <div className="focus-overlay" aria-live="polite">

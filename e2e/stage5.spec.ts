@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS } from '../src/core/achievements';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { test, expect, clickLevel, pressKeys, readSave, settle } from './fixtures';
@@ -69,7 +70,7 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await page.getByTestId('nav-profile').click();
   await expect(page.getByTestId('ach-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('ach-editor')).toHaveAttribute('data-earned', 'false');
-  await expect(page.getByTestId('achievements')).toContainText('3 of 24 earned');
+  await expect(page.getByTestId('achievements')).toContainText(`3 of ${ACHIEVEMENTS.length} earned`);
   // Each achievement has its pixel badge: earned ones in color, the rest as gray silhouettes.
   await expect(page.getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('badge-editor')).toHaveAttribute('data-earned', 'false');

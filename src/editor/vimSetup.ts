@@ -636,11 +636,13 @@ export function patchVim(): void {
       // @a while a is being recorded plays what a held before (nothing, after qaq). codemirror-vim played the keys typed so far.
       const reg = register(macro.latestRegister);
       const { keyBuffer, insertModeChanges, searchQueries } = reg;
-      // Copies: the keys played are written into them, and the next @a must not play those.
-      Object.assign(reg, { keyBuffer: [...recordedBefore.keyBuffer], insertModeChanges: [...recordedBefore.insertModeChanges], searchQueries: [...recordedBefore.searchQueries] });
+      Object.assign(reg, recordedBefore);
+      // This very key is written down before it plays. In the old contents it would be played as a command.
+      reg.pushText = () => {};
       try {
         return handleKey.call(this, cm, key, origin);
       } finally {
+        delete reg.pushText;
         Object.assign(reg, { keyBuffer, insertModeChanges, searchQueries });
         reg.pushText(key);
       }

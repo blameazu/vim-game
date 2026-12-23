@@ -74,7 +74,7 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   // Each achievement has its pixel badge: earned ones in color, the rest as gray silhouettes.
   await expect(page.getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('badge-editor')).toHaveAttribute('data-earned', 'false');
-  await expect(page.getByTestId('achievements').locator('svg.badge')).toHaveCount(24);
+  await expect(page.getByTestId('achievements').locator('svg.badge')).toHaveCount(ACHIEVEMENTS.length);
   // The belt path: white is the current belt, the rest are ahead.
   await expect(page.getByTestId('belt-white')).toHaveAttribute('data-state', 'current');
   await expect(page.getByTestId('belt-white')).toContainText('you are here');

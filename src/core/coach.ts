@@ -513,6 +513,21 @@ function typesInPlace(before: Frame | undefined, after: Frame | undefined, name:
 }
 
 /**
+ * dw takes the space after the word and cw leaves it: they only do the same when the player typed that
+ * space again, or when there was none (the last word of a line).
+ */
+function retypesSpace({ keys, frames }: PathData, from: number, to: number, typing: number): boolean {
+  const before = frames[from];
+  const after = frames[to];
+  if (!before || !after) return false;
+  const { line, ch } = before.cursor;
+  const removed = before.text[line]!.length - (after.text[line] ?? '').length;
+  if (!/\s/.test(before.text[line]![ch + removed - 1] ?? '')) return true;
+  const end = keys.indexOf('<Esc>', typing);
+  return keys[(end < 0 ? keys.length : end) - 1] === '<Space>';
+}
+
+/**
  * Deleting and then starting to type at once: c + motion (or s, cc, C) does both.
  * dw i -> cw, x i -> s, dd O -> cc, D a -> C.
  */
@@ -531,6 +546,7 @@ function deleteThenType(input: CoachInput): Candidate[] {
     let suggestion: Key[] | null = null;
     let name = '';
     if (ops[0] === 'd' && ops.length === 2 && entry === 'i') {
+      if (/^w$/i.test(ops[1]!) && !retypesSpace(player, a.from, a.to, b.to)) continue;
       const at = del.indexOf('d');
       suggestion = [...del.slice(0, at), 'c', ...del.slice(at + 1)];
       name = 'c';

@@ -343,6 +343,70 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['one', 'two'], [1, 2], 'VkU', ['ONE', 'TWO'], [0, 2]],
     ],
   },
+  {
+    name: 'a multi-line delete with nothing before or after it takes whole lines',
+    cases: [
+      [['foo {', '  a', '}', 'end'], [0, 0], 'd%p', ['end', 'foo {', '  a', '}'], [1, 0]],
+      [['if (x) {', '  a', '}', 'end'], [0, 7], 'da{', ['if (x) ', 'end'], [0, 6]],
+      [['{', '  a', '}', 'end'], [1, 2], 'da{p', ['end', '{', '  a', '}'], [1, 0]],
+      [['', 'is', 'a modal'], [0, 0], 'de', ['a modal'], [0, 0]],
+      [['foo', 'a', 'b'], [1, 0], 'd}', ['foo'], [0, 0]],
+      [['  foo', 'a', '', 'end'], [1, 0], 'd}', ['  foo', '', 'end'], [1, 0]],
+    ],
+  },
+  {
+    name: 'e that ends on the first letter of a line takes that letter',
+    cases: [
+      [['foo', 'a b', 'c'], [0, 0], 'd2e', [' b', 'c'], [0, 0]],
+      [['foo', 'a b', 'c'], [0, 0], 'c2ex<Esc>', ['x b', 'c'], [0, 0]],
+      [['foo', 'a b', 'c'], [0, 0], 'g~2e', ['FOO', 'A b', 'c'], [0, 0]],
+      [['foo', 'a b', 'c'], [0, 1], 'dE.', [' b', 'c'], [0, 0]],
+    ],
+  },
+  {
+    name: 'i{ on a block of lines takes the lines between the brackets',
+    cases: [
+      [['  if (x) {', '    a();', '    b();', '  }', 'end'], [1, 4], 'di{p', ['  if (x) {', '  }', '    a();', '    b();', 'end'], [2, 4]],
+      [['  if (x) {', '    a();', '  }'], [1, 4], 'di{.', ['  if (x) {', '  }'], [1, 0]],
+      [['f {', '  a', '}'], [1, 2], 'ci{x<Esc>', ['f {', '  x', '}'], [1, 2]],
+      [['f {', '  a', '}'], [1, 2], 'yi{P', ['f {', '  a', '  a', '}'], [1, 2]],
+      [['f(', '  a', '  b', ')'], [2, 2], '>i(', ['f(', '    a', '    b', ')'], [1, 4]],
+      [['  f {', '  a', '  }'], [1, 2], 'vi{d', ['  f {', '  }'], [1, 0]],
+      [['f { a }'], [0, 4], 'di{', ['f {}'], [0, 3]],
+      [['f {', '  a }'], [1, 2], 'di{', ['f {', '}'], [1, 0]],
+    ],
+  },
+  {
+    name: '{ and } between line starts take whole lines',
+    cases: [
+      [['a', '', 'b'], [0, 0], 'y}P', ['a', 'a', '', 'b'], [0, 0]],
+      [['  a', 'b', '', 'c'], [0, 0], 'y}P', ['  a', 'b', '  a', 'b', '', 'c'], [0, 2]],
+      [['a', 'b', 'c'], [2, 0], 'd{', ['c'], [0, 0]],
+      [['a', 'b', 'c'], [2, 0], 'y{P', ['a', 'b', 'a', 'b', 'c'], [0, 0]],
+      [['a', 'b', 'c'], [1, 0], 'c{x<Esc>', ['x', 'b', 'c'], [0, 0]],
+      [['a', '', 'b', '', 'c'], [0, 0], 'd}.', ['', 'c'], [0, 0]],
+    ],
+  },
+  {
+    name: 'the cursor goes to the start of what was yanked',
+    cases: [
+      [['foo bar'], [0, 5], 'yiwP', ['foo barbar'], [0, 6]],
+      [['foo bar'], [0, 4], 'yb', ['foo bar'], [0, 0]],
+      [['f(a, b)'], [0, 5], 'yi(P', ['f(a, ba, b)'], [0, 5]],
+      [['a', 'b', 'c'], [2, 0], 'yipP', ['a', 'b', 'c', 'a', 'b', 'c'], [0, 0]],
+      [['one', 'two'], [1, 2], 'yk', ['one', 'two'], [0, 2]],
+      [['one', 'two'], [1, 2], 'yy', ['one', 'two'], [1, 2]],
+      [['one', 'two'], [1, 2], 'ygg', ['one', 'two'], [0, 0]],
+      [['one two'], [0, 4], 'yw', ['one two'], [0, 4]],
+    ],
+  },
+  {
+    name: 'P over a selection keeps what was yanked, p swaps it',
+    cases: [
+      [['ab cd ef'], [0, 0], 'yiwwviwPwviwP', ['ab ab ab'], [0, 7]],
+      [['ab cd ef'], [0, 0], 'yiwwviwpwviwp', ['ab ab cd'], [0, 7]],
+    ],
+  },
 ];
 
 for (const { name, cases } of REAL_VIM) {

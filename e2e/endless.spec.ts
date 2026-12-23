@@ -96,6 +96,7 @@ test('a sprint ends after 60 seconds with a score and a personal best', async ({
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('endless-sprint-end')).toBeVisible();
   await page.clock.runFor(1000);
+  await expect(page.getByTestId('endless-again')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('endless-sprint-end')).toBeHidden();
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);

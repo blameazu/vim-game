@@ -4,7 +4,7 @@ import { strings } from '../i18n';
 const t = strings.share;
 
 /** The daily result as plain text, with a copy button. */
-export function ShareBox({ text }: { text: string }) {
+export function ShareBox({ text, note = t.note }: { text: string; note?: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const copy = async () => {
     try {
@@ -30,7 +30,7 @@ export function ShareBox({ text }: { text: string }) {
           {status === 'copied' ? t.copied : status === 'failed' ? t.copyFailed : ''}
         </span>
       </div>
-      <p className="dim small">{t.note}</p>
+      <p className="dim small">{note}</p>
     </section>
   );
 }

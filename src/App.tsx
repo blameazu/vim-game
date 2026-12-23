@@ -80,7 +80,7 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
 function endlessToday(store: KeyValueStore | null, today: string) {
   try {
     const d = parseEndless(store?.getItem(ENDLESS_KEY) ?? null);
-    return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today) };
+    return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null };
   } catch {
     return undefined;
   }
@@ -286,7 +286,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} {...(screen.daily ? { daily: screen.daily } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
@@ -309,7 +309,7 @@ export function App() {
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} /> :
           <>
-            <Home save={save} today={today} now={now} queue={queue} onPlay={play} />
+            <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today)?.dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
             <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
           </>
         }

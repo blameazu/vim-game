@@ -342,3 +342,85 @@ test('stopping after a set goes back home', async ({ page }) => {
   await page.getByTestId('endless-stop').click();
   await expect(page).not.toHaveURL(/\/endless$/);
 });
+
+// Stage 54: the daily set, the same for everyone on a UTC day, and a link to race a friend.
+test('daily set: same rounds as anywhere, a result to share, and a friend link to race', async ({ page }) => {
+  const { dailyRound, DAILY_ROUNDS } = await import('../src/core/endlessDaily');
+  const { LEVELS } = await import('../src/levels');
+  const { STORAGE_KEY } = await import('../src/core/storage');
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+  const best: Record<string, unknown> = {};
+  for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: 1 };
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    [STORAGE_KEY, JSON.stringify({ version: 3, records: [], best, personalBest: {}, review: {} })],
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('daily-set')).toContainText('race your friends');
+  await page.getByTestId('daily-set').click();
+  await expect(page).toHaveURL(/\/endless\/daily\/2026-12-23$/);
+  await expect(page.getByTestId('endless-daily-intro')).toContainText('same 25 rounds');
+  const main = page.getByTestId('endless');
+  const playOne = async (i: number, extra: string[] = []) => {
+    const r = dailyRound('2026-12-23', i);
+    // The same round as the code makes anywhere else: everyone gets these.
+    await expect(main).toHaveAttribute('data-best', r.best.join(' '));
+    const id = await main.getAttribute('data-round');
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, [...extra, ...r.best]);
+    await expect(main).not.toHaveAttribute('data-round', id!);
+  };
+  // F2 starts the set over, from its first round.
+  await playOne(0);
+  await playOne(1);
+  await expect(page.getByTestId('endless-daily')).toContainText('2/25');
+  await page.keyboard.press('F2');
+  await expect(page.getByTestId('endless-daily')).toContainText('0/25');
+  // A move outside the set's ten is stopped and not counted.
+  await page.keyboard.press('f');
+  await expect(page.getByTestId('endless-keys')).toHaveText('0');
+  for (let i = 0; i < DAILY_ROUNDS; i++) await playOne(i, i === 2 ? ['j', 'k'] : []);
+  const end = page.getByTestId('endless-daily-end');
+  await expect(end).toBeVisible();
+  await expect(page.getByTestId('endless-daily-marks')).toHaveText('■■□■■ ■■■■■ ■■■■■ ■■■■■ ■■■■■');
+  const share = (await page.getByTestId('share-text').textContent())!;
+  expect(share).toContain('daily set 2026-12-23');
+  expect(share).toContain('24/25 shortest');
+  const kpm = Number(/(\d+) keys\/min/.exec(share)![1]);
+  expect(kpm).toBeGreaterThan(0);
+  expect(share).toContain(`/endless/daily/2026-12-23?vs=${kpm}`);
+  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
+  expect(saved.dailySets['2026-12-23'].kpm).toBe(kpm);
+  expect(saved.dailySets['2026-12-23'].perfect).toBe(24);
+  // Home shows today's result.
+  await page.goto('/');
+  await expect(page.getByTestId('daily-set')).toContainText(`${kpm} keys/min`);
+
+  // A friend's link: the same set, raced against their speed (here a slow friend).
+  await page.goto('/endless/daily/2026-12-23?vs=1');
+  for (let i = 0; i < 3; i++) await playOne(i);
+  await expect(page.getByTestId('endless-race')).toContainText('ahead of your friend');
+  for (let i = 3; i < DAILY_ROUNDS; i++) await playOne(i);
+  await expect(page.getByTestId('endless-daily-vs')).toContainText('You beat your friend');
+  // Enter plays it again, from the first round.
+  await page.waitForTimeout(900);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('endless-daily')).toContainText('0/25');
+  // Back to endless leaves the set (and its address).
+  await page.getByTestId('endless-mode-endless').click();
+  await expect(page).toHaveURL(/\/endless$/);
+  await expect(page.getByTestId('endless-set')).toBeVisible();
+});
+
+test('a daily set from a date to come opens as today\'s', async ({ page }) => {
+  const { dailyRound } = await import('../src/core/endlessDaily');
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+  await page.goto('/endless/daily/2027-01-05');
+  await expect(page.getByTestId('endless')).toHaveAttribute('data-best', dailyRound('2026-12-23', 0).best.join(' '));
+  await expect(page.getByTestId('endless-daily-intro')).toContainText('2026-12-23');
+});

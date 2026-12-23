@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screenOf } from './routes';
+import { pathOf, screenOf } from './routes';
 
 describe('addresses typed or shared wrong', () => {
   it('a broken % code opens the home screen instead of throwing', () => {
@@ -12,5 +12,15 @@ describe('addresses typed or shared wrong', () => {
     for (const bad of ['tomorrow', '2026-13-40', '2026-02-31']) {
       expect(screenOf('levels/move-hjkl', `?daily=${bad}&tier=beginner`), bad).toEqual({ name: 'play', levelId: 'move-hjkl', attempt: 0 });
     }
+  });
+});
+
+describe('daily set address (stage 54)', () => {
+  it('has an address that opens it again', () => {
+    expect(screenOf('endless/daily/2026-12-23', '?vs=312')).toEqual({ name: 'endless', daily: { date: '2026-12-23', vs: 312 } });
+    expect(screenOf('endless/daily/2026-12-23', '?vs=abc')).toEqual({ name: 'endless', daily: { date: '2026-12-23' } });
+    expect(screenOf('endless/daily/2026-02-31', '')).toEqual({ name: 'select' });
+    expect(pathOf({ name: 'endless', daily: { date: '2026-12-23', vs: 5 } })).toBe('endless/daily/2026-12-23?vs=5');
+    expect(pathOf({ name: 'endless', daily: { date: '2026-12-23' } })).toBe('endless/daily/2026-12-23');
   });
 });

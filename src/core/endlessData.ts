@@ -56,6 +56,15 @@ export interface SessionSummary {
   streak: number;
 }
 
+/** A finished daily set (stage 54). */
+export interface DailySetResult {
+  /** Shortest-path keys per minute: the same rounds for everyone, so it ranks by time. */
+  kpm: number;
+  ms: number;
+  /** Rounds done in the shortest number of keys. */
+  perfect: number;
+}
+
 export interface EndlessData {
   v: 1;
   /** How many ladder commands are open (at least START). */
@@ -82,12 +91,14 @@ export interface EndlessData {
   paceDone: { m?: string; e?: string };
   /** Best set (SET_ROUNDS rounds in a row in endless mode), keys per minute, per track (stage 51). */
   bestSet: { m?: number; e?: number };
+  /** The best result of each daily set played, by UTC date (stage 54). */
+  dailySets: Record<string, DailySetResult>;
 }
 
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {} });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {} });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -114,6 +125,16 @@ function parseLog(x: unknown): EndlessData['log'] {
 
 const dates = (x: unknown): Record<string, string> => (isObject(x) ? Object.fromEntries(Object.entries(x).filter((e): e is [string, string] => typeof e[1] === 'string' && DATE.test(e[1]))) : {});
 
+function parseDailySets(x: unknown): EndlessData['dailySets'] {
+  const out: EndlessData['dailySets'] = {};
+  if (!isObject(x)) return out;
+  for (const date of Object.keys(x).filter((k) => DATE.test(k)).sort().slice(-60)) {
+    const r = x[date];
+    if (isObject(r) && num(r.kpm) > 0 && num(r.ms) > 0) out[date] = { kpm: num(r.kpm), ms: num(r.ms), perfect: num(r.perfect) };
+  }
+  return out;
+}
+
 /** Read stored data; anything unreadable starts fresh (the main save is not touched). */
 export function parseEndless(text: string | null): EndlessData {
   if (!text) return emptyEndless();
@@ -139,6 +160,7 @@ export function parseEndless(text: string | null): EndlessData {
       log: parseLog(raw.log),
       last: dates(raw.last),
       paceDone: dates(raw.paceDone),
+      dailySets: parseDailySets(raw.dailySets),
       bestSet: isObject(raw.bestSet) ? { ...(num(raw.bestSet.m) > 0 && { m: num(raw.bestSet.m) }), ...(num(raw.bestSet.e) > 0 && { e: num(raw.bestSet.e) }) } : {},
     };
   } catch {

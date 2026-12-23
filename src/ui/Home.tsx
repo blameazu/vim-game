@@ -65,6 +65,8 @@ export interface HomeProps {
   /** Today's reviews still to do. */
   queue: readonly ReviewItem[];
   onPlay: (id: string, mode?: PlayMode) => void;
+  /** Today's endless set, the same for everyone (stage 54): the best speed so far, or null. */
+  dailySet?: { kpm: number | null; onPlay: () => void };
 }
 
 /** "5 h 12 min" until the next UTC midnight. */
@@ -177,7 +179,7 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
 }
 
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
-export function Home({ save, today, now, queue, onPlay }: HomeProps) {
+export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
   const reviewed = Math.min(REVIEWS_A_DAY, reviewedToday(save, today));
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
@@ -232,6 +234,14 @@ export function Home({ save, today, now, queue, onPlay }: HomeProps) {
             );
           })}
           <GolfRow save={save} today={today} onPlay={onPlay} suggested={suggest === 'golf'} />
+          {dailySet && (
+            <li>
+              <button type="button" className="row-btn" onClick={dailySet.onPlay} data-testid="daily-set">
+                <span>{t.dailySet}</span>
+                <span className="row-sub">{dailySet.kpm ? t.dailySetDone(dailySet.kpm) : t.dailySetOpen}</span>
+              </button>
+            </li>
+          )}
         </ul>
         <NextUnlock locked={locked} testid="today-next" />
         {counts.week > 0 && (

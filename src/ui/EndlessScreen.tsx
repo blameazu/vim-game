@@ -56,6 +56,9 @@ import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 import { sfx } from './sound';
+import { ShareBox } from './ShareBox';
+import { siteUrl } from './useRouter';
+import { DAILY_MOVES, DAILY_ROUNDS, clock, dailyRound, dailyShareText, recordDaily, type DailySetResult } from '../core/endlessDaily';
 
 const t = strings.endless;
 const tg = strings.game;
@@ -76,6 +79,22 @@ export interface EndlessScreenProps {
   /** What a command does, in the player's language. */
   describe: (command: string) => string;
   onExit: () => void;
+  /** Opened on a daily set (stage 54): its UTC date and, from a friend's link, their speed. */
+  daily?: { date: string; vs?: number };
+  /** The daily set started or ended here: the address follows. */
+  onDaily?: (daily: { date: string; vs?: number } | null) => void;
+}
+
+/** Endless, the 60 s sprint, or the daily set. */
+type Mode = EndlessModeName | 'daily';
+
+interface DailyEnd {
+  date: string;
+  result: DailySetResult;
+  marks: boolean[];
+  before: DailySetResult | null;
+  better: boolean;
+  vs?: number;
 }
 
 interface Playing {
@@ -109,7 +128,7 @@ function load(store: KeyValueStore | null): EndlessData {
   }
 }
 
-export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily }: EndlessScreenProps) {
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   const [data, setDataState] = useState<EndlessData>(() => load(store));
   const dataRef = useRef(data);
@@ -149,7 +168,11 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     return () => window.removeEventListener('storage', onStorage);
   }, [store]);
 
-  const [mode, setMode] = useState<EndlessModeName>('endless');
+  const [mode, setMode] = useState<Mode>(dailyProp ? 'daily' : 'endless');
+  // The daily set being played: its date, a friend's speed, and each finished round (shortest or not).
+  // A set from a date to come is today's (it would only spoil tomorrow).
+  const dailyRef = useRef<{ date: string; vs?: number; marks: boolean[] } | null>(dailyProp ? { ...dailyProp, date: dailyProp.date > today ? today : dailyProp.date, marks: [] } : null);
+  const [dailyEnd, setDailyEnd] = useState<DailyEnd | null>(null);
   const [track, setTrack] = useState<Track>('move');
   const trackRef = useRef(track);
   trackRef.current = track;
@@ -190,6 +213,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     (prev: Playing | null, opts: { skip?: boolean; retry?: string | null } = {}): Playing => {
       const d = dataRef.current;
       const retry = opts.retry ?? null;
+      const daily = dailyRef.current;
+      if (daily) return { round: dailyRound(daily.date, daily.marks.length), onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
       if (trackRef.current === 'edit') return newEditPlaying(prev, d, retry as EditSkill | null);
       const pin = pinnedRef.current;
       const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random, 'move', today);
@@ -234,7 +259,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const beginSet = useCallback((t: Track) => {
     setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t) };
   }, []);
-  const ended = sprintEnd !== null || setEnd !== null;
+  const ended = sprintEnd !== null || setEnd !== null || dailyEnd !== null;
   const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
 
   const level: Level = useMemo(() => {
@@ -250,7 +275,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       text: [...r.text],
       start: r.start,
       scroll: r.text.length > SCREEN_ROWS,
-      allowed: r.target ? editAllowed(openEdits(d), openCommands(d)) : openCommands(d),
+      allowed: r.target ? editAllowed(openEdits(d), openCommands(d)) : dailyRef.current ? [...DAILY_MOVES] : openCommands(d),
       recommended: { keys: r.best, reason: { en: '' } },
       best: { keys: r.best, proven: true },
       hints: [{ en: '' }, { en: '' }] as [{ en: string }, { en: string }],
@@ -290,11 +315,19 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     [newPlaying],
   );
 
-  const switchMode = (m: EndlessModeName, t: Track = track) => {
+  const switchMode = (m: Mode, t: Track = track) => {
+    // The daily set is movement only.
+    if (m === 'daily') t = 'move';
+    else if (mode === 'daily' && t !== track) m = 'endless';
     if (m === mode && t === track) return;
     if (mode === 'endless') endSession('endless');
     else setSession(emptySession());
     setMode(m);
+    if ((m === 'daily') !== (mode === 'daily')) {
+      dailyRef.current = m === 'daily' ? { date: today, marks: [] } : null;
+      onDaily?.(m === 'daily' ? { date: today } : null);
+    }
+    setDailyEnd(null);
     setTrack(t);
     trackRef.current = t;
     if (t !== track) {
@@ -326,7 +359,21 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     endSession('sprint', SPRINT_SECONDS * 1000);
   }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
 
+  /** The daily set from its first round again: the clock starts over. */
+  const restartDaily = useCallback(() => {
+    if (!dailyRef.current) return;
+    dailyRef.current = { ...dailyRef.current, marks: [] };
+    setDailyEnd(null);
+    setSession(emptySession());
+    setFeedback(null);
+    restart(true);
+  }, [restart]);
+
   const again = useCallback(() => {
+    if (dailyRef.current) {
+      restartDaily();
+      return;
+    }
     if (setEnd) {
       // The next set goes on from where the cursor is.
       setSetEnd(null);
@@ -339,11 +386,11 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     setSprintStart(null);
     setFeedback(null);
     restart(true);
-  }, [restart, setEnd, beginSet]);
+  }, [restart, setEnd, beginSet, restartDaily]);
 
   /** A new target. The one left behind ends the streak. */
   const skip = useCallback(() => {
-    if (ended) again();
+    if (ended || dailyRef.current) again();
     else {
       setSession({ ...sessionRef.current, streak: 0 });
       restart(true);
@@ -397,6 +444,19 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     const nextSession = addToSession(sessionRef.current, round, result);
     setSession(nextSession);
     difficultyRef.current = adjustDifficulty(difficultyRef.current, result.used <= round.best.length);
+    // The daily set: the round is marked; after the last one, its result is kept.
+    const daily = dailyRef.current;
+    if (daily) {
+      const marks = [...daily.marks, result.used <= round.best.length];
+      dailyRef.current = { ...daily, marks };
+      if (marks.length >= DAILY_ROUNDS) {
+        const r: DailySetResult = { kpm: kpmOf(nextSession), ms: Math.round(nextSession.ms), perfect: nextSession.perfect };
+        const rec = recordDaily(next, daily.date, r);
+        next = rec.data;
+        setDailyEnd({ date: daily.date, result: r, marks, before: rec.before, better: rec.better, ...(daily.vs ? { vs: daily.vs } : {}) });
+        if ((daily.vs && r.kpm > daily.vs) || (rec.before && rec.better)) sfx.fanfare();
+      }
+    }
     // A set ends in endless mode: a summary, and a new best set is kept.
     if (modeRef.current === 'endless') {
       const set = setStats(setStartRef.current.stats, nextSession);
@@ -412,7 +472,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
     // Not when a move is pinned: the next round asks for that one anyway.
-    const retry = pinnedRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next));
+    const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? openEdits(next) : openCommands(next));
     retryRef.current = retry;
     setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry });
     if (newCmd) setOpened(newCmd);
@@ -524,14 +584,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
             ))}
           </span>
           <span className="segmented" role="group" aria-label={t.modeLabel}>
-            {(['endless', 'sprint'] as const).map((m) => (
+            {(['endless', 'sprint', 'daily'] as const).map((m) => (
               <button key={m} type="button" className="btn" aria-pressed={mode === m} onMouseDown={keepFocus} onClick={() => switchMode(m)} data-testid={`endless-mode-${m}`}>
                 {t.modes[m]}
               </button>
             ))}
           </span>
           <button type="button" className="btn" onMouseDown={keepFocus} onClick={skip} data-testid="endless-skip">
-            {t.skip}
+            {mode === 'daily' ? t.dailyRestart : t.skip}
           </button>
         </span>
       </header>
@@ -585,7 +645,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         </p>
       )}
 
-      {setEnd ? (
+      {dailyEnd ? (
+        <DailyEndPanel end={dailyEnd} onAgain={again} onBack={() => switchMode('endless')} againRef={againButton} />
+      ) : setEnd ? (
         <section className="panel endless-sprint-end" data-testid="endless-set-end">
           <h2 className="panel-title">{t.setDone(setEnd.rounds)}</h2>
           <p className="endless-score">{t.sprintScore(setEnd.kpm)}</p>
@@ -620,6 +682,11 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         </section>
       ) : (
         <>
+          {mode === 'daily' && dailyRef.current && (
+            <p className="dim small" data-testid="endless-daily-intro">
+              <CodeText text={t.dailyIntro(dailyRef.current.date)} />
+            </p>
+          )}
           <p className="endless-focus" data-testid="endless-focus">
             <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
           </p>
@@ -649,7 +716,9 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
               <strong data-testid="endless-keys">{keyCount}</strong>
               <span className="dim"> · {isEdit ? t.suggested(playing.round.best.length) : t.shortest(playing.round.best.length)}</span>
             </span>
-            {mode === 'endless' ? <SetRace set={setStats(setStartRef.current.stats, s)} best={data.bestSet[track === 'edit' ? 'e' : 'm'] ?? 0} /> : <span className="dim">{t.rounds(s.rounds)}</span>}
+            {mode === 'daily' && dailyRef.current ? (
+              <DailyRace done={dailyRef.current.marks.length} set={s} vs={dailyRef.current.vs ?? 0} own={data.dailySets[dailyRef.current.date]?.kpm ?? 0} />
+            ) : mode === 'endless' ? <SetRace set={setStats(setStartRef.current.stats, s)} best={data.bestSet[track === 'edit' ? 'e' : 'm'] ?? 0} /> : <span className="dim">{t.rounds(s.rounds)}</span>}
           </div>
         </>
       )}
@@ -716,6 +785,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
                     aria-pressed={pinned === c}
                     onMouseDown={keepFocus}
                     onClick={() => {
+                      if (dailyRef.current) return;
                       const next = pinned === c ? null : c;
                       setPinned(next);
                       pinnedRef.current = next;
@@ -779,6 +849,48 @@ function SetRace({ set, best }: { set: SessionStats; best: number }) {
       {t.setProgress(set.rounds, SET_ROUNDS)}
       {best > 0 && set.rounds >= 3 && <span data-testid="endless-race"> · {kpm >= best ? t.raceAhead(kpm - best) : t.raceBehind(best - kpm)}</span>}
     </span>
+  );
+}
+
+/** Where the daily set is, and its pace against a friend's speed (from their link) or the player's best on it. */
+function DailyRace({ done, set, vs, own }: { done: number; set: SessionStats; vs: number; own: number }) {
+  const kpm = kpmOf(set);
+  const race = done < 3 ? null : vs > 0 ? (kpm >= vs ? t.vsAhead(kpm - vs) : t.vsBehind(vs - kpm)) : own > 0 ? (kpm >= own ? t.ownAhead(kpm - own) : t.ownBehind(own - kpm)) : null;
+  return (
+    <span className="dim" data-testid="endless-daily">
+      {t.dailyProgress(done, DAILY_ROUNDS)}
+      {race && <span data-testid="endless-race"> · {race}</span>}
+    </span>
+  );
+}
+
+/** The daily set's result: speed, time, each round as ■ or □, against the friend and the player's best, and text to share. */
+function DailyEndPanel({ end, onAgain, onBack, againRef }: { end: DailyEnd; onAgain: () => void; onBack: () => void; againRef: React.RefObject<HTMLButtonElement | null> }) {
+  const { result, marks } = end;
+  const share = dailyShareText({ date: end.date, result, marks, url: siteUrl() });
+  return (
+    <>
+      <section className="panel endless-sprint-end" data-testid="endless-daily-end">
+        <h2 className="panel-title">{t.dailyDone(end.date)}</h2>
+        <p className="endless-score">{t.sprintScore(result.kpm)}</p>
+        <p>{t.dailyLine(clock(result.ms), result.perfect, marks.length)}</p>
+        {end.vs ? <p className={result.kpm > end.vs ? 'endless-best' : undefined} data-testid="endless-daily-vs">{result.kpm > end.vs ? t.dailyWin(end.vs) : t.dailyLose(end.vs, end.vs - result.kpm + 1)}</p> : null}
+        {end.before && (end.better ? <p className="endless-best">{t.dailyBetter(end.before.kpm)}</p> : <p className="dim">{t.dailyBest(end.before.kpm)}</p>)}
+        <p className="endless-marks" aria-label={t.dailyMarks(result.perfect, marks.length)} data-testid="endless-daily-marks">
+          {marks.map((m, i) => `${i > 0 && i % 5 === 0 ? ' ' : ''}${m ? '■' : '□'}`).join('')}
+        </p>
+        <p className="dim small" aria-hidden="true">
+          {t.dailyMarks(result.perfect, marks.length)}
+        </p>
+        <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="endless-again" ref={againRef}>
+          {t.dailyAgain}
+        </button>{' '}
+        <button type="button" className="btn" onClick={onBack} data-testid="endless-daily-back">
+          {t.dailyBack}
+        </button>
+      </section>
+      <ShareBox text={share} note={t.shareNote} />
+    </>
   );
 }
 

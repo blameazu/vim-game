@@ -25,6 +25,9 @@ const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => 
 const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
 import { CheatSheet } from './ui/CheatSheet';
 import { ContinueBar, Home, Tasks } from './ui/Home';
+import { Intro } from './ui/Intro';
+import { ChapterCard, EndlessInvite } from './ui/Milestone';
+import { chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { StatsScreen } from './ui/StatsScreen';
@@ -101,6 +104,15 @@ function endlessToday(store: KeyValueStore | null, today: string) {
     return { today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today) };
   } catch {
     return undefined;
+  }
+}
+
+/** Endless rounds ever finished: once tried, the result screen stops pointing there. */
+function endlessRounds(store: KeyValueStore | null): number {
+  try {
+    return parseEndless(store?.getItem(ENDLESS_KEY) ?? null).totalRounds;
+  } catch {
+    return 0;
   }
 }
 
@@ -208,6 +220,7 @@ export function App() {
     [screen, go],
   );
   const toSelect = home;
+  const toEndless = () => go({ name: 'endless' }, 'push');
   const today = utcDate(new Date(now));
   // A new week brings new quests, even while the game stays open.
   useEffect(() => {
@@ -308,13 +321,14 @@ export function App() {
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
         }
-        side={
+        side={isNewcomer(save) ? <Intro onEndless={toEndless} /> :
           <>
             <Home save={save} today={today} now={now} onPlay={play} />
-            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={() => go({ name: 'endless' }, 'push')} endless={endlessToday(store, today)} />
+            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} endless={endlessToday(store, today)} />
           </>
         }
-        bottom={<Tasks save={save} onPlay={play} />}
+        sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
+        bottom={isNewcomer(save) ? undefined : <Tasks save={save} onPlay={play} />}
       />
     );
   } else if (screen.name === 'play') {
@@ -344,7 +358,9 @@ export function App() {
           // Only against this version of the level: an older one may have needed other keys.
           const old = before.best[level.id];
           const improvedFrom = old && old.levelVersion === level.version && r.totalKeys < old.keys ? old.keys : undefined;
-          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
+          const chapterDone = mode ? null : chapterJustDone(LEVELS, level, before);
+          const invite = !mode && inviteToEndless(LEVELS, level, before, endlessRounds(store));
+          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(chapterDone ? { chapterDone } : {}), ...(invite ? { invite } : {}), ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
         onAbandon={(r) => {
           // Left in the moment between the last key and the result screen: a finish like any other.
@@ -409,8 +425,15 @@ export function App() {
         extra={
           <>
             {/* The daily shortest gives no XP: no growth note. */}
+            {screen.invite && <EndlessInvite onEndless={toEndless} />}
             {mode?.kind !== 'golf' && growthNote}
             {extra}
+          </>
+        }
+        {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} /> } : {})}
+        {...(screen.invite ? { onEndless: toEndless } : {})}
+        footer={
+          <>
             {cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf') && <LevelBoardPanel cloud={cloud} level={level} save={save} size={5} testId="result-board" />}
             {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={answerStats} />}
             <FeedbackForm cloud={cloud} level={level.id} />

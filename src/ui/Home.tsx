@@ -10,6 +10,7 @@ import { Stars } from './Stars';
 import { CodeText } from './CodeText';
 import { WeekQuests } from './WeekQuests';
 import { golfResult } from '../core/golf';
+import { isNewcomer } from '../core/newcomer';
 import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
@@ -74,9 +75,16 @@ export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'on
   const started = LEVELS.some((l) => save.best[l.id]);
   const done = LEVELS.filter((l) => save.best[l.id]).length;
   const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
+  const isNew = isNewcomer(save);
   return (
     <div className="home-lead">
       {monk && <div className="lead-monk">{monk}</div>}
+      {isNew && (
+        <div className="lead-intro">
+          <h1 className="lead-title">{strings.intro.title}</h1>
+          <p className="dim">{strings.intro.lead}</p>
+        </div>
+      )}
       {allDone ? (
         <p className="all-done">{t.allDone}</p>
       ) : (
@@ -86,7 +94,8 @@ export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'on
           </button>
         </div>
       )}
-      <p className="lead-stats" data-testid="lead-stats">
+      {/* Zero of everything says nothing to someone who just arrived. */}
+      {!isNew && <p className="lead-stats" data-testid="lead-stats">
         <span>
           <strong>{done}</strong>
           {t.leadLevels(LEVELS.length)}
@@ -95,7 +104,7 @@ export function ContinueBar({ save, onPlay, monk }: Pick<HomeProps, 'save' | 'on
           <strong>{stars}</strong>
           {t.leadStars(LEVELS.length * 3)}
         </span>
-      </p>
+      </p>}
     </div>
   );
 }

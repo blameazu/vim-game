@@ -1,5 +1,6 @@
 import type { Key, PlayMode, PlayRecord } from '../core/types';
 import type { GrowthChange } from '../core/growth';
+import type { ChapterDone } from '../core/newcomer';
 
 /**
  * Screens and their addresses. Every screen has a path under the site's base
@@ -20,7 +21,7 @@ export type Screen =
   | { name: 'leaderboard'; levelId?: string }
   | { name: 'endless' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[] };
+  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean };
 
 /** Pages that moved in stage 10: their old addresses still open the new place. */
 const MOVED: Record<string, Screen> = {

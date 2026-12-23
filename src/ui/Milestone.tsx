@@ -1,0 +1,53 @@
+import type { ChapterDone } from '../core/newcomer';
+import { strings } from '../i18n';
+import { Emblem } from './Emblem';
+
+const t = strings.milestone;
+
+const Keys = ({ list }: { list: readonly string[] }) => (
+  <>
+    {list.map((c) => (
+      <span key={c}>
+        <kbd>{c}</kbd>{' '}
+      </span>
+    ))}
+  </>
+);
+
+/** On the result screen, the first time a chapter is finished: what the player can do now, and what is next. */
+export function ChapterCard({ done }: { done: ChapterDone }) {
+  const name = (ch: number) => strings.chapters[ch] ?? '';
+  return (
+    <section className="panel milestone" aria-labelledby="milestone-h" data-testid="chapter-done">
+      <h2 id="milestone-h" className="milestone-title">
+        <Emblem chapter={done.chapter} /> {t.title(done.chapter, name(done.chapter))}
+      </h2>
+      {done.chapter === 0 && <p>{t.survived}</p>}
+      {done.commands.length > 0 && (
+        <p>
+          <span className="dim">{t.learned}</span> <Keys list={done.commands} />
+        </p>
+      )}
+      {done.next && (
+        <p>
+          <span className="dim">{t.next}</span> {name(done.next.chapter)} <Keys list={done.next.commands} />
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Once the first moves of endless practice are learned: the way there. */
+export function EndlessInvite({ onEndless }: { onEndless: () => void }) {
+  return (
+    <section className="panel endless-invite" aria-labelledby="invite-h" data-testid="endless-invite">
+      <h2 id="invite-h" className="panel-title">
+        ∞ {strings.endless.entry}
+      </h2>
+      <p>{t.invite}</p>
+      <button type="button" className="btn" onClick={onEndless} data-testid="invite-go">
+        {t.inviteGo}
+      </button>
+    </section>
+  );
+}

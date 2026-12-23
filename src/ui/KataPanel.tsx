@@ -1,6 +1,8 @@
 import type { SaveData } from '../core/storage';
 import type { PlayMode } from '../core/types';
 import { XP } from '../core/growth';
+import { ENDLESS_READY } from '../core/newcomer';
+import { LEVELS } from '../levels';
 import { KATA_SETS, newKataSeed } from '../levels/kata';
 import { strings } from '../i18n';
 import { NextUnlock } from './Home';
@@ -24,7 +26,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, endle
         <button type="button" className="row-btn row-btn-lead" onClick={onEndless} data-testid="endless-open">
           <span>∞ {strings.endless.entry}</span>
           <span className="row-sub" data-testid="endless-entry-sub">
-            {endless && (endless.today > 0 || endless.days > 0) ? strings.endless.entryToday(endless.today, endless.goal, endless.days) : strings.endless.entryHelp}
+            {endless && (endless.today > 0 || endless.days > 0) ? strings.endless.entryToday(endless.today, endless.goal, endless.days) : save.best[ENDLESS_READY] ? strings.endless.entryHelp : strings.endless.entryEarly(LEVELS.findIndex((l) => l.id === ENDLESS_READY) + 1)}
           </span>
         </button>
       </div>

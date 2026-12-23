@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS, levelById } from '../levels';
+import type { MoveLevel } from './types';
+import { emptySave, type SaveData } from './storage';
+import { goalProgress } from './goals';
+import { simulate } from './motions';
+import { naiveKeys } from './naive';
+import { START, LADDER } from './endless';
+import { learnedCommands } from './progress';
+import { ENDLESS_READY, chapterJustDone, inviteToEndless, isNewcomer, stepByStep } from './newcomer';
+
+const saveUpTo = (n: number): SaveData => ({
+  ...emptySave(),
+  best: Object.fromEntries(LEVELS.slice(0, n).map((l) => [l.id, { levelVersion: l.version, stars: 1 as const, keys: 99 }])),
+});
+const index = (id: string) => LEVELS.findIndex((l) => l.id === id);
+
+describe('the race on the first visit', () => {
+  const level = levelById(ENDLESS_READY) as MoveLevel;
+  it('walks to every target, and is the honest cost with h j k l only', () => {
+    const keys = stepByStep(level);
+    const progress = goalProgress(level, simulate(level.text, level.start, keys));
+    expect(progress[progress.length - 1]).toBe(level.goals.length);
+    expect(keys.length).toBe(naiveKeys(level)!.keys);
+  });
+});
+
+describe('chapterJustDone', () => {
+  it('names what a chapter taught and what comes next, only the first time', () => {
+    const last = index('survive-challenge');
+    expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))).toEqual({
+      chapter: 0,
+      commands: ['i', '<Esc>', 'x', 'u', ':wq'],
+      next: { chapter: 1, commands: ['h', 'j', 'k', 'l'] },
+    });
+    expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last + 1))).toBeNull();
+    expect(chapterJustDone(LEVELS, LEVELS[0]!, emptySave())).toBeNull();
+  });
+  it('has no next chapter at the end', () => {
+    const last = LEVELS.length - 1;
+    expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))?.next).toBeUndefined();
+  });
+});
+
+describe('inviteToEndless', () => {
+  const ready = index(ENDLESS_READY);
+  it('waits until every move endless practice starts with is learned', () => {
+    const known = learnedCommands(LEVELS, ready);
+    expect(LADDER.slice(0, START).every((c) => known.has(c))).toBe(true);
+    for (let i = 0; i < ready; i++) expect(inviteToEndless(LEVELS, LEVELS[i]!, saveUpTo(i), 0)).toBe(false);
+  });
+  it('asks at that level and at the end of its chapter, until it was tried', () => {
+    const asked = LEVELS.filter((l, i) => inviteToEndless(LEVELS, l, saveUpTo(i), 0)).map((l) => l.id);
+    expect(asked).toEqual([ENDLESS_READY, 'move-mix']);
+    expect(inviteToEndless(LEVELS, LEVELS[ready]!, saveUpTo(ready), 3)).toBe(false);
+    expect(inviteToEndless(LEVELS, LEVELS[ready]!, saveUpTo(ready + 1), 0)).toBe(false);
+  });
+});
+
+it('a newcomer has finished nothing', () => {
+  expect(isNewcomer(emptySave())).toBe(true);
+  expect(isNewcomer(saveUpTo(1))).toBe(false);
+});

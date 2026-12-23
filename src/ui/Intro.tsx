@@ -1,0 +1,73 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { MoveLevel } from '../core/types';
+import { simulate } from '../core/motions';
+import { goalProgress } from '../core/goals';
+import { ENDLESS_READY, stepByStep } from '../core/newcomer';
+import { LEVELS, levelById } from '../levels';
+import { strings } from '../i18n';
+import { Replay } from './Replay';
+import { CodeText } from './CodeText';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
+
+const t = strings.intro;
+const KEY_MS = 110;
+
+/**
+ * First visit only, in the side column: the same trip walked letter by letter and with w and b.
+ * It runs once (a moving picture that never stops would need a pause button) and can be run again.
+ */
+export function Intro({ onEndless }: { onEndless: () => void }) {
+  const level = levelById(ENDLESS_READY) as MoveLevel;
+  const [slow, fast] = useMemo(
+    () =>
+      [stepByStep(level), level.recommended.keys].map((keys) => {
+        const frames = simulate(level.text, level.start, keys);
+        return { keys, frames, progress: goalProgress(level, frames) };
+      }) as [Run, Run],
+    [level],
+  );
+  const total = slow.keys.length;
+  const reduced = usePrefersReducedMotion();
+  const [step, setStep] = useState(reduced ? total : 0);
+  useEffect(() => {
+    if (step >= total) return;
+    // The first look at the text needs a moment before anything moves.
+    const id = window.setTimeout(() => setStep((s) => s + 1), step === 0 ? 900 : KEY_MS);
+    return () => window.clearTimeout(id);
+  }, [step, total]);
+
+  return (
+    <section className="side-panel intro-race" aria-labelledby="race-h" data-testid="intro">
+      <h2 id="race-h" className="side-title">
+        {t.raceTitle}
+      </h2>
+      <p className="dim small">
+        <CodeText text={t.race(slow.keys.length, fast.keys.length, LEVELS.indexOf(level) + 1)} />
+      </p>
+      {/* The sentence above says the same in words. */}
+      <div aria-hidden="true">
+        <Replay level={level} {...slow} label={t.slow} step={step} testId="race-slow" />
+        <Replay level={level} {...fast} label={t.fast} step={step} testId="race-fast" />
+      </div>
+      {!reduced && (
+        <button type="button" className="btn btn-quiet small" onClick={() => setStep(0)} disabled={step < total} data-testid="race-again">
+          {t.again}
+        </button>
+      )}
+      <p className="small intro-known">
+        <span className="dim">
+          <CodeText text={t.known} />
+        </span>{' '}
+        <button type="button" className="btn btn-quiet small" onClick={onEndless} data-testid="intro-endless">
+          ∞ {strings.endless.entry}
+        </button>
+      </p>
+    </section>
+  );
+}
+
+interface Run {
+  keys: MoveLevel['recommended']['keys'];
+  frames: ReturnType<typeof simulate>;
+  progress: number[];
+}

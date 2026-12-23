@@ -45,6 +45,10 @@ export interface ChapterDone {
   /** Commands the chapter taught, in order. */
   commands: string[];
   next?: { chapter: number; commands: string[] };
+  /** Levels finished, this one included, of all main levels. */
+  levels: { done: number; total: number };
+  /** Real tasks this level opened. */
+  tasks: Level[];
 }
 
 const commandsOf = (levels: readonly Level[], chapter: number): string[] => [
@@ -52,7 +56,7 @@ const commandsOf = (levels: readonly Level[], chapter: number): string[] => [
 ];
 
 /** The chapter that finishing `level` for the first time completed, or null. */
-export function chapterJustDone(levels: readonly Level[], level: Level, before: SaveData): ChapterDone | null {
+export function chapterJustDone(levels: readonly Level[], level: Level, before: SaveData, tasks: readonly Level[] = []): ChapterDone | null {
   if (!levels.includes(level) || before.best[level.id]) return null;
   const { chapter } = level;
   if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
@@ -60,6 +64,8 @@ export function chapterJustDone(levels: readonly Level[], level: Level, before: 
   return {
     chapter,
     commands: commandsOf(levels, chapter),
+    levels: { done: levels.filter((l) => l === level || before.best[l.id]).length, total: levels.length },
+    tasks: tasks.filter((l) => l.unlockAfter === level.id),
     ...(next === undefined ? {} : { next: { chapter: next, commands: commandsOf(levels, next) } }),
   };
 }

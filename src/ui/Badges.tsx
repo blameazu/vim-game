@@ -27,6 +27,12 @@ export const BADGES: Record<string, readonly string[]> = {
   survivor: ['ddddddd', 'dbbbbbd', 'dbbbbbd', 'dbbbbad', 'dbbbbbd', 'dbbbbbd', 'ddddddd'],
   // Mover: arrows four ways.
   mover: ['...a...', '..aaa..', '.a.a.a.', 'aaaaaaa', '.a.a.a.', '..aaa..', '...a...'],
+  // Macros: a tape reel.
+  'no-repeat': ['.ttttt.', 't.....t', 't.r.r.t', 't.....t', 't.www.t', 't.....t', '.ttttt.'],
+  // Search and change: a magnifying glass.
+  'find-change': ['.www...', 'w...w..', 'w.a.w..', 'w...w..', '.www...', '....tt.', '.....tt'],
+  // Ctrl commands: a key cap with a ^.
+  'ctrl-hand': ['ttttttt', 't..a..t', 't.a.a.t', 'ta...at', 't.....t', 'ttttttt', 'ddddddd'],
   // Editor: a pencil.
   editor: ['.....rr', '....wrr', '...www.', '..www..', '.www...', 'tww....', 'tt.....'],
   // A perfect chapter: an open book.

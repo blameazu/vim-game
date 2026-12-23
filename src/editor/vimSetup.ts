@@ -636,7 +636,8 @@ export function patchVim(): void {
       // @a while a is being recorded plays what a held before (nothing, after qaq). codemirror-vim played the keys typed so far.
       const reg = register(macro.latestRegister);
       const { keyBuffer, insertModeChanges, searchQueries } = reg;
-      Object.assign(reg, recordedBefore);
+      // Copies: the keys played are written into them, and the next @a must not play those.
+      Object.assign(reg, { keyBuffer: [...recordedBefore.keyBuffer], insertModeChanges: [...recordedBefore.insertModeChanges], searchQueries: [...recordedBefore.searchQueries] });
       try {
         return handleKey.call(this, cm, key, origin);
       } finally {
@@ -827,12 +828,14 @@ export function patchVim(): void {
     const line = sorted ? (name.includes('<') ? from : 0) : cm.getCursor().line;
     cm.setCursor(line, Math.max(0, (cm.getLine(line) as string).search(/\S/)));
   };
-  // "Found 11 matches" in red covered a line after every :s, and the advice about nopcre is not for players.
+  // "Found 11 matches" in red covered a line after every :s. A missing word is said the way Vim says it:
+  // codemirror-vim shows its regular expression and an option the game does not have.
   const notify = proto.openNotification;
   proto.openNotification = function (this: any, message: HTMLElement, options: unknown) {
-    if (message.textContent?.startsWith('Found ')) return () => {};
-    const advice = / \(set nopcre .*\)$/;
-    if (advice.test(message.textContent ?? '')) message.textContent = message.textContent!.replace(advice, '');
+    const text = message.textContent ?? '';
+    if (text.startsWith('Found ')) return () => {};
+    const missing = /^No match(?:es|) (?:for|found) \/(.*)\/[a-z]*(?: \(set nopcre.*\))?$/.exec(text);
+    if (missing) message.textContent = `E486: Pattern not found: ${missing[1]}`;
     return notify.call(this, message, options);
   };
   const dialog = proto.openDialog;

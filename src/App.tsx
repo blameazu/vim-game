@@ -338,7 +338,7 @@ export function App() {
           // Only against this version of the level: an older one may have needed other keys.
           const old = before.best[level.id];
           const improvedFrom = old && old.levelVersion === level.version && r.totalKeys < old.keys ? old.keys : undefined;
-          const chapterDone = mode ? null : chapterJustDone(LEVELS, level, before);
+          const chapterDone = mode ? null : chapterJustDone(LEVELS, level, before, TASKS);
           const invite = !mode && inviteToEndless(LEVELS, level, before, endlessRounds(store));
           go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(chapterDone ? { chapterDone } : {}), ...(invite ? { invite } : {}), ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
@@ -388,6 +388,7 @@ export function App() {
         reviewsLeft={queue.length}
         onStats={answerStats}
         onEndless={toEndless}
+        onTask={(id) => play(id, { kind: 'task' })}
         onRetry={() => play(level.id, mode)}
         onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}

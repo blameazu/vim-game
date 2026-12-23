@@ -200,7 +200,7 @@ const SUB_BASIC = [...LINE, ...BASIC_EDIT, ':s'];
 const s1 = ['# server', 'host = "localhost"; port = 3000; debug = true; workers = 4'];
 const s2 = ['let area = w * h; let half = w / 2; log(w, h, w * h);'];
 const s3 = ['function sum(arr) {', '  let tot = 0;', '  for (const n of arr) tot = tot + n;', '  return tot;', '}'];
-const s4 = ['const usr = getUsr(id);', 'if (!usr) return null;', 'console.log(usr.name);', 'return usr;'];
+const s4 = ['const usr = load(id);', 'if (!usr) return null;', 'console.log(usr.name, usr.age);', 'return usr;'];
 
 export const CH11: EditLevel[] = [
   {
@@ -261,21 +261,22 @@ export const CH11: EditLevel[] = [
   {
     kind: 'edit',
     id: 'sub-challenge',
-    version: 1,
+    version: 2,
     chapter: 11,
     title: L('Rename and tidy'),
-    intro: [L('Challenge: rename usr to user everywhere (getUsr too) and return nothing on line 2.')],
+    intro: [L('Challenge: rename usr to user everywhere, and return nothing on line 2.')],
     newCommands: [],
     text: s4,
     start: { line: 0, ch: 0 },
-    target: ['const user = getUser(id);', 'if (!user) return;', 'console.log(user.name);', 'return user;'],
+    target: ['const user = load(id);', 'if (!user) return;', 'console.log(user.name, user.age);', 'return user;'],
     allowed: [...SHORT, ':s', ':%s'],
     recommended: {
-      keys: keys('j$F<Space>dt;:%s/sr/ser/g<CR>'),
-      reason: L('"sr" is in both usr and Usr, so one :%s fixes every name. dt; removes " null" and keeps the ;.'),
+      keys: keys('j$F<Space>dt;:%s/usr/user/g<CR>'),
+      reason: L('One :%s renames all five, with g for the line that has two. dt; removes " null" and keeps the ;.'),
+      whyLonger: L('us appears only in usr here, so :%s/us/use/g is shorter. The whole name is easier to read and check.'),
     },
-    best: known('j$F<Space>dt;:%s/sr/ser/g<CR>'),
-    hints: [L('Look for letters that usr and Usr share.'), L('`:%s/sr/ser/g` renames them all.')],
+    best: known('j$F<Space>dt;:%s/us/use/g<CR>'),
+    hints: [L('One command for the names, one small edit on line 2.'), L('`:%s/usr/user/g` renames them all. On line 2, `dt;` from the space before null.')],
   },
 ];
 
@@ -432,11 +433,11 @@ export const CH13: EditLevel[] = [
     target: ['const colors = ["red", "teal"];', 'const sizes = ["s"];', 'const sizes = ["s"];'],
     allowed: [...VIS_BASE, 'iw'],
     recommended: {
-      keys: keys('f";;vjbbbhdjVyp'),
-      reason: L('The part to remove crosses a line break, so select it with v and adjust the end. V then copies the whole sizes line.'),
+      keys: keys('f,vjF,hdjVyp'),
+      reason: L('The part to remove crosses a line break: v at the first comma, j to the next line, F, back to its comma and h off it. V then copies the whole sizes line.'),
     },
-    best: known('f";;vjbbbhdjVyp'),
-    hints: [L('Select from the quote before green to the space before "teal".'), L('`f";;` then `vjbbbhd`. Then `jVyp`.')],
+    best: known('f,vjF,hdjVyp'),
+    hints: [L('Select from the comma after "red" to the end of "blue".'), L('`f,` then `vjF,hd`. Then `jVyp`.')],
   },
 ];
 

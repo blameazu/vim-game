@@ -84,6 +84,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   // Chapters and tasks.
   { id: 'survivor', group: 'chapters', check: (c) => allDone(c, chapterLevels(c, 0)) },
   { id: 'mover', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 4)) },
+  // Along the long middle of the path, where nothing else is new.
+  { id: 'no-repeat', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 12)) },
+  { id: 'find-change', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 18)) },
+  { id: 'ctrl-hand', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 24)) },
   { id: 'editor', group: 'chapters', check: (c) => allDone(c, c.main) },
   { id: 'perfect-chapter', group: 'chapters', check: (c) => chapters(c).some((ch) => allThree(c, chapterLevels(c, ch))) },
   { id: 'all-three-stars', group: 'chapters', check: (c) => allThree(c, c.main) },

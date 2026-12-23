@@ -193,6 +193,8 @@ export function VimEditor(props: VimEditorProps) {
     const { level } = props;
     const extensions: Extension[] = [ghostField, trailField, trailPlugin];
     if (level.scroll) extensions.push(lineNumbers());
+    // The bar under the editor stays on screen, over the text: keep the cursor's line above it.
+    else extensions.push(EditorView.scrollMargins.of(() => ({ bottom: host.closest('.game')?.querySelector<HTMLElement>('.dock')?.offsetHeight ?? 0 })));
     let field: StateField<number> | null = null;
     if (level.kind === 'move') {
       field = goalField(level.goals);
@@ -250,6 +252,7 @@ export function VimEditor(props: VimEditorProps) {
     getCM(eng.view)?.on('vim-mode-change', () => cb.current.onState(eng.lines(), eng.mode()));
     eng.onWq(() => cb.current.onWq(eng.lines()));
     cb.current.onState(eng.lines(), 'normal');
+    if (level.start.line > 0) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head) });
 
     // A key still held from the page before (R on the result screen, F2) is not a key of this try.
     let pressed = false;

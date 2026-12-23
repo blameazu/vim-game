@@ -1,5 +1,5 @@
 import type { ChapterDone } from '../core/newcomer';
-import { strings } from '../i18n';
+import { loc, strings } from '../i18n';
 import { Emblem } from './Emblem';
 
 const t = strings.milestone;
@@ -15,7 +15,7 @@ const Keys = ({ list }: { list: readonly string[] }) => (
 );
 
 /** On the result screen, the first time a chapter is finished: what the player can do now, and what is next. */
-export function ChapterCard({ done }: { done: ChapterDone }) {
+export function ChapterCard({ done, onTask }: { done: ChapterDone; onTask: (id: string) => void }) {
   const name = (ch: number) => strings.chapters[ch] ?? '';
   return (
     <section className="panel milestone" aria-labelledby="milestone-h" data-testid="chapter-done">
@@ -28,6 +28,19 @@ export function ChapterCard({ done }: { done: ChapterDone }) {
           <span className="dim">{t.learned}</span> <Keys list={done.commands} />
         </p>
       )}
+      {done.tasks.length > 0 && (
+        <p data-testid="new-tasks">
+          <span className="dim">{t.newTasks}</span>{' '}
+          {done.tasks.map((l) => (
+            <button key={l.id} type="button" className="btn" onClick={() => onTask(l.id)} data-testid={`new-${l.id}`}>
+              {loc(l.title)}
+            </button>
+          ))}
+        </p>
+      )}
+      <p className="dim" data-testid="way-done">
+        {t.way(done.levels.done, done.levels.total)}
+      </p>
       {done.next && (
         <p>
           <span className="dim">{t.next}</span> {name(done.next.chapter)} <Keys list={done.next.commands} />

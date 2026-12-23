@@ -25,10 +25,11 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
   reviewsLeft: number;
   onStats: (on: boolean) => void;
   onEndless: () => void;
+  onTask: (id: string) => void;
 }
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, hasBoard, reviewsLeft, onStats, onEndless, ...result }: ResultPageProps) {
+export function ResultPage({ screen, save, settings, look, cloud, hasBoard, reviewsLeft, onStats, onEndless, onTask, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
   let extra: React.ReactNode = null;
@@ -63,7 +64,7 @@ export function ResultPage({ screen, save, settings, look, cloud, hasBoard, revi
           {extra}
         </>
       }
-      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} /> } : {})}
+      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} onTask={onTask} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>

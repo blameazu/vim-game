@@ -1,8 +1,9 @@
 import type { EditLevel } from '../core/types';
 import { ALL, OBJECTS, OPS, L, keys, known } from './helpers';
-import { CH11 } from './ch9-12-more';
+import { CH11, CH12 } from './ch9-12-more';
 import { CH15 } from './ch15-16-new';
 import { CH18, CH20 } from './ch17-20-more';
+import { CH24 } from './ch24-ctrl';
 
 /** Real tasks: everyday edits, unlocked as the needed chapters are done. */
 
@@ -29,9 +30,12 @@ const SETS = {
   'obj-challenge': { chapter: 7, allowed: OBJECTS },
   'dot-challenge': { chapter: 8, allowed: ALL },
   'sub-challenge': challenge(CH11),
+  'macro-challenge': challenge(CH12),
   'indent-case-challenge': challenge(CH15),
   'search-challenge': challenge(CH18),
   'ex-challenge': challenge(CH20),
+  // Counting up needs a macro too, which only one level of the chapter opens.
+  'ctrl-challenge': { chapter: 24, allowed: [...new Set([...challenge(CH24).allowed, ...CH24.find((l) => l.id === 'ctrl-number-list')!.allowed])] },
 };
 
 const task = (t: Task): EditLevel => ({
@@ -143,6 +147,14 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Five lines, one DEBUG each, all in different places.', 'One `:%s` command does all five.'],
   }),
   task({
+    id: 'task-html-list', title: 'Make a web list', after: 'macro-challenge',
+    story: 'Someone sent a plain list. The web page needs <li> before every name and </li> after it.',
+    text: ['Apples', 'Pears', 'Plums', 'Figs', 'Grapes', 'Limes'],
+    target: ['<li>Apples</li>', '<li>Pears</li>', '<li>Plums</li>', '<li>Figs</li>', '<li>Grapes</li>', '<li>Limes</li>'],
+    rec: 'qaI<li><Esc>A</li><Esc>jq5@a', reason: 'Record one line with the j to the next one, and 5@a does the rest.',
+    hints: ['The same two edits on six lines: record them once.', '`qa`, `I`, `A`, `j`, `q`. Then `5@a`.'],
+  }),
+  task({
     id: 'task-indent-body', title: 'Indent a function', after: 'indent-case-challenge',
     story: 'The body of this function lost its indent. Indent its three lines, but not the call below.',
     text: ['def greet(name):', 'msg = "hi " + name', 'print(msg)', 'return msg', '', 'greet("Ann")'],
@@ -165,5 +177,13 @@ export const TASKS: readonly EditLevel[] = [
     target: ['axios', 'codemirror', 'lodash', 'react', 'vite', 'zod'],
     rec: ':sort<CR>', reason: ':sort orders every line of the file at once.',
     hints: ['Six names, a to z.', 'One Ex command does it.'],
+  }),
+  task({
+    id: 'task-servers', title: 'More servers', after: 'ctrl-challenge',
+    story: 'The shop needs four web servers instead of one. Each gets the next name and the next port.',
+    text: ['web1: 8081'],
+    target: ['web1: 8081', 'web2: 8082', 'web3: 8083', 'web4: 8084'],
+    rec: 'qaYp<C-a>$<C-a>q2@a', reason: 'Copy the line and raise both numbers once, in a macro. Every replay starts from the newest line.',
+    hints: ['Copy the line, then raise each number by 1.', '`qa`, `Yp`, `<C-a>$<C-a>`, `q`. Then `2@a`.'],
   }),
 ];

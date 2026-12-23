@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, levelById } from '../levels';
+import { LEVELS, levelById, TASKS } from '../levels';
 import type { MoveLevel } from './types';
 import { emptySave, type SaveData } from './storage';
 import { goalProgress } from './goals';
@@ -34,12 +34,21 @@ describe('chapterJustDone', () => {
   it('names what a chapter taught and what comes next, only the first time', () => {
     const last = index('survive-challenge');
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))).toEqual({
+      levels: { done: last + 1, total: LEVELS.length },
+      tasks: [],
       chapter: 0,
       commands: ['i', '<Esc>', 'x', 'u', ':wq'],
       next: { chapter: 1, commands: ['h', 'j', 'k', 'l'] },
     });
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last + 1))).toBeNull();
     expect(chapterJustDone(LEVELS, LEVELS[0]!, emptySave())).toBeNull();
+  });
+  it('names the real tasks it opens, once', () => {
+    const last = index('macro-challenge');
+    expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last), TASKS)?.tasks.map((l) => l.id)).toEqual(['task-html-list']);
+    // Every task is announced by the chapter that opens it.
+    const announced = LEVELS.flatMap((l, i) => chapterJustDone(LEVELS, l, saveUpTo(i), TASKS)?.tasks ?? []);
+    expect(announced.map((l) => l.id).sort()).toEqual(TASKS.map((l) => l.id).sort());
   });
   it('has no next chapter at the end', () => {
     const last = LEVELS.length - 1;

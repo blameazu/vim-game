@@ -7,7 +7,7 @@ const qx1 = ['retrun value;', 'if (x => 0) {'];
 const qd1 = ['1. Open the file', '3. Save the file', '2. Edit the file'];
 const qy1 = ['const user = get("user");'];
 const qc1 = ['def load(path):', '    raise NotImplementedError("later")'];
-const qch = ['fucntion add(a, b) {', '  retrun a + b;', '}'];
+const qch = ['def area(w, h):', '    return totla', '    total = w * h', '', 'print(area(2, 5))'];
 
 export const CH17: EditLevel[] = [
   {
@@ -98,21 +98,21 @@ export const CH17: EditLevel[] = [
   {
     kind: 'edit',
     id: 'quick-challenge',
-    version: 1,
+    version: 2,
     chapter: 17,
-    title: L('Typo hunt'),
-    intro: [L('Challenge: fix the two typos.')],
+    title: L('Three quick fixes'),
+    intro: [L('Challenge: two lines are in the wrong order, one word has a typo, and the last line is needed twice, the second time with 4.')],
     newCommands: [],
     text: qch,
     start: { line: 0, ch: 0 },
-    target: ['function add(a, b) {', '  return a + b;', '}'],
-    allowed: [...FIND, 'i', 'a', 'x', 'u', 'r', 'c', 'd', 'p', 'P', 'iw', 'cc', 'S', 'dd', 'yy'],
+    target: ['def area(w, h):', '    total = w * h', '    return total', '', 'print(area(2, 5))', 'print(area(4, 5))'],
+    allowed: [...FIND, 'gg', 'G', 'i', 'a', 'x', 'u', 'r', 'c', 'd', 'p', 'P', 'iw', 'cc', 'S', 'dd', 'yy'],
     recommended: {
-      keys: keys('fcxpjfrxp'),
-      reason: L('Both typos are swapped letters. Jump to the first letter of each pair and swap it with xp.'),
+      keys: keys('jddpflxpGyypf2r4'),
+      reason: L('ddp swaps the lines, xp swaps the letters, and yyp saves typing the last line again. Each fix is three keys or fewer.'),
     },
-    best: known('fcxpjfrxp'),
-    hints: [L('Both are two letters in the wrong order.'), L('`fc` and `xp`. Then `j`, `fr` and `xp`.')],
+    best: known('jddpflxpGyypf2r4'),
+    hints: [L('Swap two lines, swap two letters, copy a line.'), L('`jddp`, then `flxp`. Then `Gyyp`, `f2` and `r4`.')],
   },
 ];
 
@@ -120,7 +120,7 @@ export const CH17: EditLevel[] = [
 
 const sb1 = ['const config = {', "  host: '10.0.0.3',", '  port: 8080,', '  retries: 3,', '  timeout: 30,', '  debug: false,', '  verbose: false,', '};'];
 const sg1 = ['let item = get();', 'use(item);', 'save(item, items);'];
-const sch = ['let count = 0;', '// count every item', 'for (const x of xs) count++;', 'log(count);'];
+const sch = ['let hits = 0;', '// two hits per page', 'for (const p of pages) hits++;', 'log(hits);'];
 
 export const CH18: EditLevel[] = [
   {
@@ -170,21 +170,21 @@ export const CH18: EditLevel[] = [
   {
     kind: 'edit',
     id: 'search-challenge',
-    version: 1,
+    version: 2,
     chapter: 18,
     title: L('Rename, but not in the comment'),
-    intro: [L('Challenge: rename the variable count to total. The comment stays as it is.')],
+    intro: [L('Challenge: rename the variable hits to score. The comment stays as it is.')],
     newCommands: [],
     text: sch,
-    start: at(sch, 0, 'count'),
-    target: ['let total = 0;', '// count every item', 'for (const x of xs) total++;', 'log(total);'],
+    start: at(sch, 0, 'hits'),
+    target: ['let score = 0;', '// two hits per page', 'for (const p of pages) score++;', 'log(score);'],
     allowed: [...FIND, 'gg', 'G', '/', 'n', 'N', '?', '*', '#', 'i', 'a', 'x', 'u', 'c', 'd', 'iw', 'gn', '.'],
     recommended: {
-      keys: keys('*ncgntotal<Esc>..'),
+      keys: keys('*ncgnscore<Esc>..'),
       reason: L('n skips the match you want to keep. After that, cgn and . change the others, and . even wraps around to the first line.'),
     },
-    best: known('*ncgntotal<Esc>..'),
-    hints: [L('Search for count, skip the comment, then change and repeat.'), L('`*` and `n`. Then `cgntotal`, Esc and `..`.')],
+    best: known('*ncgnscore<Esc>..'),
+    hints: [L('Search for hits, skip the comment, then change and repeat.'), L('`*` and `n`. Then `cgnscore`, Esc and `..`.')],
   },
 ];
 

@@ -170,6 +170,8 @@ export interface Engine {
   /** True when Vim has no command in progress. */
   idle(): boolean;
   prompt(): { kind: ':' | '/'; text: string } | null;
+  /** The register a macro is being recorded into, or null. */
+  recording(): string | null;
   cursor(): Pos;
   lines(): string[];
   /** The clipboard, in levels that use it. */
@@ -313,6 +315,10 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       const l = label.trim();
       promptKind = l.startsWith('/') || l.startsWith('?') ? '/' : l.startsWith(':') ? ':' : promptKind;
       return { kind: promptKind, text: input.value };
+    },
+    recording: () => {
+      const macro = (Vim as any).getVimGlobalState_().macroModeState;
+      return macro.isRecording ? macro.latestRegister : null;
     },
     cursor: () => {
       // The match that `:s` asks about is selected; the cursor stands on its first letter. Any other

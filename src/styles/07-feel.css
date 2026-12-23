@@ -241,3 +241,39 @@
     transform: scaleX(var(--from));
   }
 }
+
+/* Longer texts: the target stands beside the editor, line next to line, so both are seen at once. */
+@media (min-width: 920px) {
+  .work-beside {
+    --line-height-editor: 1.7;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .work-beside > * {
+    margin-top: 0;
+  }
+  .work-beside .editor-host,
+  .work-beside .cm-editor {
+    height: 100%;
+  }
+  .work-beside .target-text {
+    line-height: var(--line-height-editor);
+  }
+}
+
+.work-tall {
+  --line-height-editor: 1.6;
+}
+/* The bar and the hint under the editor never leave the screen. */
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.dock > .hint {
+  margin-bottom: 0;
+  padding-bottom: var(--space-2);
+}

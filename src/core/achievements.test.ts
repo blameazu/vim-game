@@ -63,6 +63,19 @@ describe('achievements', () => {
     expect(newAchievements(s, later)).toEqual([]);
   });
 
+  it('never leaves a stretch of the path with nothing to earn', () => {
+    let s = emptySave();
+    let last = 0;
+    let longest = 0;
+    LEVELS.forEach((l, i) => {
+      const before = s;
+      s = sync(addRecord(s, play(l.id, { stars: 2, totalKeys: l.recommended.keys.length + 1 })));
+      if (newAchievements(before, s).length > 0) last = i;
+      longest = Math.max(longest, i - last);
+    });
+    expect(longest).toBeLessThanOrEqual(30);
+  });
+
   it('returns the same save when nothing is new', () => {
     const s = sync(addRecord(emptySave(), play(LEVELS[0]!.id)));
     expect(syncAchievements({ save: s, main: LEVELS, tasks: TASKS, levelById })).toBe(s);

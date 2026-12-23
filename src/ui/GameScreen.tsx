@@ -63,6 +63,17 @@ function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode
   return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
 }
 
+/** `:` commands that are typed to change text: :s, :%s, :g and :v. */
+const CHANGES_LINES = /^[%'<>,\d.$]*(s|g!?|v)\//;
+
+/** From this many lines on, the target text stands beside the editor instead of above it, if both fit. */
+const BESIDE_LINES = 5;
+const BESIDE_CHARS = 30;
+/** From this many lines on, they stand closer together, so the mission is still on screen. */
+const TALL_LINES = 14;
+const fitsBeside = (l: Level): boolean =>
+  l.kind === 'edit' && !l.practice && Math.max(l.text.length, l.target.length) >= BESIDE_LINES && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
+
 export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
@@ -255,8 +266,13 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             }
           }
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
+          const recording = engine.recording();
+          // @a while a is being recorded plays nothing new: the q that ends the recording was forgotten.
+          if (recording && waitingBefore === '@' && m === 'normal' && (c.key === recording || c.key === '@')) setHint(t.stillRecording(recording));
+          const replacing = c.key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) ? engine.lines() : null;
           window.setTimeout(() => {
             setMode(engine.mode());
+            if (replacing && engine.mode() === 'normal' && textEquals(engine.lines(), replacing)) setHint(t.nothingChanged);
             const now = engine.clipboard();
             if (now === clipboardRef.current) return;
             // Copying changes no text, so nothing else reports it.
@@ -397,6 +413,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         )}
       </section>
 
+      <div className={fitsBeside(level) ? 'work work-beside' : level.text.length >= TALL_LINES && !level.scroll ? 'work work-tall' : 'work'}>
       {level.kind === 'edit' && !practice && (
         <section className="panel target" aria-labelledby="target-h" data-testid="target">
           <h2 id="target-h" className="panel-title">
@@ -454,7 +471,10 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           </div>
         )}
       </div>
+      </div>
 
+      {/* Stays in view under a long text: the mode, the keys used and what just went wrong. */}
+      <div className="dock">
       <div className="status-row">
       {monk && (
         // The monk follows the Vim mode: palms together in Normal, brush up in Insert, a cheer on the finish.
@@ -516,6 +536,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           ' '
         )}
       </p>
+      </div>
 
       <section className="panel" aria-labelledby="log-h">
         <h2 id="log-h" className="panel-title">

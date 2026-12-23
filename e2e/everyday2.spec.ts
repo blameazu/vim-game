@@ -73,5 +73,5 @@ test('a replacement that worked shows no red message', async ({ page }) => {
   await expect(page.locator('.cm-content')).toContainText('tee');
   await expect(page.locator('.cm-vim-message')).toHaveCount(0);
   await pressKeys(page, parseKeys('Vj:s/zzz/a/<CR>'));
-  await expect(page.locator('.cm-vim-message')).toHaveText(/^No match[^(]*$/);
+  await expect(page.locator('.cm-vim-message')).toHaveText('E486: Pattern not found: zzz');
 });

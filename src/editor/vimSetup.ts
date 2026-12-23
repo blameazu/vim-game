@@ -16,6 +16,30 @@ export const vimHandling = (): boolean => handling > 0;
 /** Marks the move to the start of the word that `*` and `#` make before they search. The cursor never stops there. */
 export const searchHop = Annotation.define<boolean>();
 
+/** Keys codemirror-vim does wrong on a Visual block, as keys it does right. X takes only the block; D and C go on to the line ends. */
+const BLOCK_KEYS: Record<string, readonly string[]> = { D: ['$', 'd'], C: ['$', 'c'], X: ['d'], Y: ['y'] };
+
+/**
+ * Commands that fail in Vim when they change nothing. A failed command ends the macro that is playing,
+ * and its repeats: 9@a stops at the last line (`:help @`).
+ */
+const CAN_FAIL = /^\d*([hjklwbeWBE;,%+-]|[fFtT].+|g[eE]|J|<C-[ax]>|[dcy]\d*([fFtT].+|[jk]))$/;
+const MAX_MACRO_DEPTH = 200;
+/** Spaces that > and < shift by. */
+const SHIFT_WIDTH = 2;
+
+/** Whether i" or a" finds a string on the line: around the cursor, or after it. */
+function hasQuotes(line: string, ch: number, quote: string): boolean {
+  const at: number[] = [];
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\') i++;
+    else if (line[i] === quote) at.push(i);
+  }
+  const on = at.indexOf(ch);
+  if (on >= 0) return on % 2 === 1 || on + 1 < at.length;
+  return at.length > 1 && at.at(-1)! > ch;
+}
+
 /** Per-editor hooks that the global Vim patches call back into. */
 export interface EditorHooks {
   undo: () => void;
@@ -147,9 +171,31 @@ export function patchVim(): void {
     let finalHead: { line: number; ch: number };
     if (!vim.visualBlock) {
       let anchor = ranges[0].anchor;
-      const head = ranges[0].head;
+      let head = ranges[0].head;
       const last = cm.lastLine();
-      const reachesEnd = head.line > last || (head.line === last && head.ch >= cm.getLine(last).length);
+      if (vim.visualMode && !args.linewise) {
+        // A selection that goes past the last letter (v$, or v on an empty line) takes the line break too.
+        const { anchor: a, head: h } = vim.sel;
+        const end = a.line > h.line || (a.line === h.line && a.ch > h.ch) ? a : h;
+        if (end.line < last && end.ch >= cm.getLine(end.line).length) head = new Pos(end.line + 1, 0);
+      } else if (!args.linewise && head.ch === 0 && head.line > anchor.line) {
+        // An exclusive motion that ends in column 0 stops at the end of the line before, so db there keeps the
+        // line break. From the start of a line it takes whole lines (`:help exclusive`).
+        const from: string = cm.getLine(anchor.line);
+        if (/^\s*$/.test(from.slice(0, anchor.ch))) {
+          args = { ...args, linewise: true };
+          anchor = new Pos(anchor.line, 0);
+        } else head = new Pos(head.line - 1, cm.getLine(head.line - 1).length);
+      }
+      // Column 0 of an empty last line is the end of the line before it.
+      const line0: string = cm.getLine(anchor.line);
+      if (!vim.visualMode && !args.linewise && vim.lastEditInputState?.motion === 'moveByParagraph' && head.line > anchor.line && head.line < last && head.ch === cm.getLine(head.line).length && line0.slice(0, anchor.ch).trim() === '') {
+        // d} from the start of a line takes whole lines too.
+        args = { ...args, linewise: true };
+        anchor = new Pos(anchor.line, 0);
+        head = new Pos(head.line + 1, 0);
+      }
+      const reachesEnd = head.line > last || (head.line === last && head.ch > 0 && head.ch >= cm.getLine(last).length);
       let tookNewline = false;
       if (args.linewise && reachesEnd && anchor.ch === 0 && anchor.line > cm.firstLine()) {
         // Take the newline before the first deleted line, so no empty line is left behind.
@@ -179,6 +225,76 @@ export function patchVim(): void {
     return new Pos(line, Math.max(0, Math.min(finalHead.ch, len - 1)));
   });
 
+  // > and < leave empty lines alone, and on a Visual block they shift by one step at its left edge.
+  V.defineOperator('indent', (cm: any, args: any, ranges: any[]) => {
+    const vim = cm.state.vim;
+    const step = ' '.repeat((vim.visualMode ? args.repeat || 1 : 1) * SHIFT_WIDTH);
+    const block: boolean = vim.visualBlock;
+    const first: number = Math.min(ranges[0].anchor.line, ranges[0].head.line);
+    const to = ranges.at(-1);
+    const last = Math.max(to.anchor.line, to.head.line) - (args.linewise && !block ? 1 : 0);
+    const column = block ? Math.min(ranges[0].anchor.ch, ranges[0].head.ch, vim.sel.anchor.ch, vim.sel.head.ch) : 0;
+    for (let i = first; i <= last; i++) {
+      const line: string = cm.getLine(i);
+      if (line.length <= column) continue;
+      if (args.indentRight) cm.replaceRange(step, new Pos(i, column));
+      else {
+        const spaces = Math.min(step.length, /^ */.exec(line.slice(column))![0].length);
+        if (spaces > 0) cm.replaceRange('', new Pos(i, column), new Pos(i, column + spaces));
+      }
+    }
+    return new Pos(first, block ? column : Math.max(0, (cm.getLine(first) as string).search(/\S/)));
+  });
+
+  // P leaves the cursor on the last pasted letter; codemirror-vim put it one further.
+  V.defineAction('paste', function (this: any, cm: any, args: any, vim: any) {
+    const register = V.getRegisterController().getRegister(args.registerName);
+    const text: string = register.toString();
+    const visual: boolean = vim.visualMode;
+    this.continuePaste(cm, args, vim, text, register);
+    if (visual || args.after || !text || register.linewise || register.blockwise || text.includes('\n')) return;
+    const at = cm.getCursor();
+    cm.setCursor(new Pos(at.line, at.ch - 1));
+  });
+
+  // Joining: no space next to an empty line or before a ), nothing on the last line, and one selected line
+  // joins the next (do_join in Vim's ops.c). gJ keeps the spaces.
+  V.defineAction('joinLines', (cm: any, args: any, vim: any) => {
+    const visual: boolean = vim.visualMode;
+    const lines = visual ? [vim.sel.anchor.line, vim.sel.head.line].sort((a, b) => a - b) : [cm.getCursor().line];
+    const first: number = lines[0]!;
+    const wanted = visual ? Math.max(1, lines[1]! - first) : Math.max(1, args.repeat - 1);
+    const count = Math.min(wanted, cm.lastLine() - first);
+    if (visual) V.exitVisualMode(cm, false);
+    if (count < 1) {
+      if (visual) cm.setCursor(vim.sel.head);
+      return;
+    }
+    let text: string = cm.getLine(first);
+    let at = text.length;
+    for (let i = first + 1; i <= first + count; i++) {
+      const next: string = args.keepSpaces ? cm.getLine(i) : cm.getLine(i).trimStart();
+      at = text.length;
+      text += (!args.keepSpaces && text !== '' && next !== '' && !/^\)/.test(next) && !/\s$/.test(text) ? ' ' : '') + next;
+    }
+    const start = cm.getLine(first).length;
+    cm.replaceRange(text.slice(start), new Pos(first, start), new Pos(first + count, cm.getLine(first + count).length));
+    cm.setCursor(new Pos(first, Math.max(0, Math.min(at, text.length - 1))));
+  });
+
+  // o and O take the indent of the line the cursor is on (Vim's 'autoindent'). codemirror-vim gave O the indent
+  // of the line above.
+  V.defineAction('newLineAndEnterInsertMode', function (this: any, cm: any, args: any, vim: any) {
+    vim.insertMode = true;
+    const { line } = cm.getCursor();
+    const text: string = cm.getLine(line);
+    const indent = /^\s*/.exec(text)![0];
+    if (args.after) cm.replaceRange('\n' + indent, new Pos(line, text.length));
+    else cm.replaceRange(indent + '\n', new Pos(line, 0));
+    cm.setCursor(new Pos(args.after ? line + 1 : line, indent.length));
+    this.enterInsertMode(cm, { repeat: args.repeat }, vim);
+  });
+
   const commands = (CodeMirror as any).commands;
   commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
   commands.redo = (cm: any) => hooks.get(viewOf(cm))?.redo();
@@ -198,6 +314,8 @@ export function patchVim(): void {
   // * and # first put the cursor on the start of the word, as a move of its own. Mark it, so that
   // a target there does not count as reached.
   const handleKey = V.handleKey;
+  // What the register held before the recording that is running began.
+  let recordedBefore: { keyBuffer: string[]; insertModeChanges: unknown[]; searchQueries: string[] } | null = null;
   // Which way `n` went before a / or ? prompt opened (the prompt changes it at once).
   let wasReversed = false;
   // The `:` command a macro is typing while it plays: its text so far, and what runs it.
@@ -215,6 +333,24 @@ export function patchVim(): void {
       // @@ before any macro: codemirror-vim would run the last deleted or copied text as keys.
       return handleKey.call(this, cm, '<Esc>', origin);
     }
+    const waiting = (cm.state.vim?.inputState?.keyBuffer ?? []).at(-1);
+    const register = (name: string) => V.getRegisterController().getRegister(name);
+    if (waiting === 'q' && !macro.isRecording && /^[a-z]$/.test(key)) {
+      const { keyBuffer, insertModeChanges, searchQueries } = register(key);
+      recordedBefore = { keyBuffer: [...keyBuffer], insertModeChanges: [...insertModeChanges], searchQueries: [...searchQueries] };
+    }
+    if (waiting === '@' && macro.isRecording && origin !== 'macro' && recordedBefore && (key === macro.latestRegister || key === '@')) {
+      // @a while a is being recorded plays what a held before (nothing, after qaq). codemirror-vim played the keys typed so far.
+      const reg = register(macro.latestRegister);
+      const { keyBuffer, insertModeChanges, searchQueries } = reg;
+      Object.assign(reg, recordedBefore);
+      try {
+        return handleKey.call(this, cm, key, origin);
+      } finally {
+        Object.assign(reg, { keyBuffer, insertModeChanges, searchQueries });
+        reg.pushText(key);
+      }
+    }
     if (key === 'q' && macro.isRecording && (cm.state.vim?.inputState?.keyBuffer ?? []).length > 0) {
       // fq, rq...: this q is the letter to find, not the end of the recording.
       registerText(macro, 'q');
@@ -226,6 +362,57 @@ export function patchVim(): void {
       }
     }
     const state = cm.state.vim;
+    if (/^["'`]$/.test(key) && state?.inputState.operator && /^[ia]$/.test(state.inputState.keyBuffer.join('')) && !hasQuotes(cm.getLine(cm.getCursor().line), cm.getCursor().ch, key)) {
+      // ci" on a line without a string does nothing. codemirror-vim started typing.
+      return handleKey.call(this, cm, '<Esc>', origin);
+    }
+    const onEmptyLine = () => cm.getLine(cm.getCursor().line) === '';
+    if ((key === 'w' || key === 'W') && state?.inputState.operator && !state.visualMode && onEmptyLine()) {
+      // An empty line is a word of its own: cw and ciw type on it, diw does nothing. codemirror-vim took the next line's first word.
+      const change = state.inputState.operator === 'change';
+      const inner = state.inputState.keyBuffer.at(-1) === 'i';
+      if (inner || (change && state.inputState.keyBuffer.length === 0)) {
+        const handled = handleKey.call(this, cm, '<Esc>', origin);
+        return change ? handleKey.call(this, cm, 'i', origin) : handled;
+      }
+    }
+    if (state?.visualBlock && state.visualMode && state.inputState.keyBuffer.length === 0 && (key in BLOCK_KEYS || /^[Ics]$/.test(key))) {
+      const { anchor, head } = state.sel;
+      const left = Math.min(anchor.ch, head.ch);
+      const first = Math.min(anchor.line, head.line);
+      // I types on lines that end right before the block; c needs something to change.
+      const reaches = Array.from({ length: Math.abs(anchor.line - head.line) + 1 }, (_, i) => cm.getLine(first + i).length >= left + (key === 'I' ? 0 : 1));
+      const keys = BLOCK_KEYS[key] ?? [key];
+      let handled = false;
+      // $ moves the end of the selection: start from its left side.
+      if (keys[0] === '$' && head.ch < anchor.ch) handleKey.call(this, cm, 'O', origin);
+      for (const k of keys) handled = handleKey.call(this, cm, k, origin);
+      // Typing on a block leaves out the lines that do not reach it.
+      const { ranges } = viewOf(cm).state.selection;
+      const kept = ranges.filter((_, i) => reaches[i]);
+      if (state.insertMode && ranges.length === reaches.length && kept.length > 0 && kept.length < ranges.length) viewOf(cm).dispatch({ selection: EditorSelection.create([...kept], 0) });
+      return handled;
+    }
+    if (state?.visualLine && state.visualMode && /^[uU~]$/.test(key) && state.inputState.keyBuffer.length === 0) {
+      // Changing the case of whole lines ends at the start of the first one.
+      const { anchor, head } = state.sel;
+      const at = head.line < anchor.line ? new Pos(head.line, head.ch) : new Pos(anchor.line, 0);
+      const handled = handleKey.call(this, cm, key, origin);
+      cm.setCursor(at);
+      return handled;
+    }
+    const replace = /^(\d*)r$/.exec((state?.inputState.keyBuffer ?? []).join(''));
+    if (replace && !state.visualMode && key !== '<Esc>') {
+      // 5rx with fewer than five letters left does nothing.
+      const at = cm.getCursor();
+      if (Number(replace[1] || 1) > cm.getLine(at.line).length - at.ch) return handleKey.call(this, cm, '<Esc>', origin);
+    }
+    if (key === '.' && state?.lastEditActionCommand && !state.visualMode && !state.insertMode) {
+      // 3<C-a> then 2. adds 2. codemirror-vim repeated the first count for everything but operators.
+      const count = /^\d+$/.exec(state.inputState.keyBuffer.join('')) ?? /^\d+$/.exec(state.inputState.prefixRepeat.join(''));
+      const last = state.lastEditInputState;
+      if (count && last) last.getRepeat = () => Number(count[0]);
+    }
     if (state?.visualMode && state.inputState.keyBuffer.length === 0 && (key === 'S' || key === 'C' || (state.visualLine && (key === 'c' || key === 's')))) {
       // Changing whole selected lines leaves one empty line to type on. codemirror-vim does that for R
       // only: Vc glued the next line on, and VS broke off half way. The indent stays, as it does for cc.
@@ -253,19 +440,55 @@ export function patchVim(): void {
       delete cm.setCursor;
     }
   };
+  // The keys of the command a macro is playing now, and whether one of its commands failed.
+  let macroCommand = '';
+  let macroFailed = false;
   V.handleKey = function (this: any, cm: any, key: string, origin: string) {
+    if (origin !== 'macro') {
+      macroCommand = '';
+      macroFailed = false;
+    } else if (macroFailed) return true;
     handling++;
+    // A macro that keeps calling itself ends here, before the browser runs out of stack.
+    if (handling > MAX_MACRO_DEPTH) macroFailed = true;
+    const before = origin === 'macro' ? { doc: viewOf(cm).state.doc, at: cm.getCursor(), visual: !!cm.state.vim?.visualMode } : null;
+    const global = V.getVimGlobalState_().macroModeState;
+    const edit = { input: cm.state.vim?.lastEditInputState, action: cm.state.vim?.lastEditActionCommand, typed: { ...global.lastInsertModeChanges } };
     try {
+      // v, qa and ma do not move: j and k still go back to the column they came from.
+      const keepsColumn = /^([vV]|<C-v>|q.?|[m@].)$/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join('') + key);
+      const start = cm.state.vim && keepsColumn ? { motion: cm.state.vim.lastMotion, at: cm.getCursor(), doc: viewOf(cm).state.doc, visual: cm.state.vim.visualMode } : null;
       const wasVisual = !!cm.state.vim?.visualMode && cm.state.vim.inputState.keyBuffer.length === 0;
       const handled = patchedKey.call(this, cm, key, origin);
       // p with an empty register gives up in codemirror-vim, but forgets to leave Visual mode.
       if (wasVisual && (key === 'p' || key === 'P') && cm.state.vim?.visualMode) V.exitVisualMode(cm);
       // The Normal-mode cursor stands on a letter. After D then p, or v$ then Esc, it was left past the last one.
       const vim = cm.state.vim;
+      if (vim && vim.lastEditInputState !== edit.input && vim.lastEditInputState?.operator === 'yank') {
+        // A yank is not a change: . repeats the change before it.
+        vim.lastEditInputState = edit.input;
+        vim.lastEditActionCommand = edit.action;
+        Object.assign(global.lastInsertModeChanges, edit.typed);
+      }
+      if (vim && start && !start.visual && start.motion && !vim.lastMotion && !vim.insertMode) {
+        const at = vim.visualMode ? vim.sel.anchor : cm.getCursor();
+        if (at.line === start.at.line && at.ch === start.at.ch && viewOf(cm).state.doc.eq(start.doc)) vim.lastMotion = start.motion;
+      }
       if (vim && !vim.insertMode && !vim.visualMode && !vim.inputState.operator) {
         const at = cm.getCursor();
         const last = Math.max(0, cm.getLine(at.line).length - 1);
         if (at.ch > last) cm.setCursor(at.line, last);
+      }
+      if (before && !macroFailed) {
+        macroCommand += key;
+        const input = vim?.inputState;
+        const waits = !!input && (input.operator || input.keyBuffer.length > 0 || input.prefixRepeat.length > 0 || input.motionRepeat.length > 0);
+        if (!waits) {
+          const at = cm.getCursor();
+          const same = at.line === before.at.line && at.ch === before.at.ch && viewOf(cm).state.doc.eq(before.doc) && before.visual === !!vim?.visualMode;
+          macroFailed = same && CAN_FAIL.test(macroCommand);
+          macroCommand = '';
+        }
       }
       return handled;
     } finally {

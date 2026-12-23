@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MoveLevel } from '../core/types';
-import { simulate } from '../core/motions';
+import type { Frame } from '../core/motions';
 import { goalProgress } from '../core/goals';
-import { ENDLESS_READY, stepByStep } from '../core/newcomer';
+import { ENDLESS_READY, raceFrames, stepByStep } from '../core/newcomer';
 import { LEVELS, levelById } from '../levels';
 import { strings } from '../i18n';
 import { Replay } from './Replay';
@@ -18,12 +18,12 @@ const KEY_MS = 110;
  */
 export function Intro({ onEndless }: { onEndless: () => void }) {
   const level = levelById(ENDLESS_READY) as MoveLevel;
-  const [slow, fast] = useMemo(
-    () =>
-      [stepByStep(level), level.recommended.keys].map((keys) => {
-        const frames = simulate(level.text, level.start, keys);
-        return { keys, frames, progress: goalProgress(level, frames) };
-      }) as [Run, Run],
+  const [slow, fast] = useMemo<[Run, Run]>(
+    () => {
+      const { slow, fast } = raceFrames(level);
+      const run = (keys: Run['keys'], frames: Frame[]): Run => ({ keys, frames, progress: goalProgress(level, frames) });
+      return [run(stepByStep(level), slow), run(level.recommended.keys, fast)];
+    },
     [level],
   );
   const total = slow.keys.length;
@@ -68,6 +68,6 @@ export function Intro({ onEndless }: { onEndless: () => void }) {
 
 interface Run {
   keys: MoveLevel['recommended']['keys'];
-  frames: ReturnType<typeof simulate>;
+  frames: Frame[];
   progress: number[];
 }

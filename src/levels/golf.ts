@@ -1,5 +1,5 @@
 import type { MoveLevel } from '../core/types';
-import { solveShortest } from '../core/solver';
+import type { solveShortest } from '../core/solver';
 import { pickForDay } from '../core/daily';
 import { KATA_SETS, pickTargets } from './kata';
 import { GOLF_POOL } from './golfPool';
@@ -28,12 +28,13 @@ export const golfId = (date: string) => `golf-${date}`;
 /** The pool seed for a UTC date. */
 export const golfSeedFor = (date: string): number => pickForDay(GOLF_SEEDS, ORDER_SEED, date);
 
-/** The puzzle for a pool seed. `solve` runs the solver instead of using the stored path (slow; for the pool script). */
-export function makeGolf(date: string, seed: number, opts: { solve?: boolean } = {}): MoveLevel {
+/** The puzzle for a pool seed. `solve` finds the path instead of using the stored one (slow; for the pool script). */
+export function makeGolf(date: string, seed: number, opts: { solve?: typeof solveShortest } = {}): MoveLevel {
   const { text, start, goals } = pickTargets(SEED_BASE + seed, GOLF_TARGETS);
   const allowed = [...GOLF_ALLOWED];
   const stored = opts.solve ? undefined : GOLF_POOL[seed];
-  const best = stored !== undefined ? { keys: stored.split(' '), proven: true } : solveShortest(text, start, goals, allowed)!;
+  const best = stored !== undefined ? { keys: stored.split(' '), proven: true } : opts.solve?.(text, start, goals, allowed);
+  if (!best) throw new Error(`No stored path for seed ${seed}.`);
   const n = best.keys.length;
   return {
     kind: 'move',

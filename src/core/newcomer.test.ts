@@ -7,7 +7,7 @@ import { simulate } from './motions';
 import { naiveKeys } from './naive';
 import { START, LADDER } from './endless';
 import { learnedCommands } from './progress';
-import { ENDLESS_READY, chapterJustDone, inviteToEndless, isNewcomer, stepByStep } from './newcomer';
+import { ENDLESS_READY, chapterJustDone, inviteToEndless, isNewcomer, raceFrames, stepByStep } from './newcomer';
 
 const saveUpTo = (n: number): SaveData => ({
   ...emptySave(),
@@ -22,6 +22,11 @@ describe('the race on the first visit', () => {
     const progress = goalProgress(level, simulate(level.text, level.start, keys));
     expect(progress[progress.length - 1]).toBe(level.goals.length);
     expect(keys.length).toBe(naiveKeys(level)!.keys);
+  });
+  it('shows the walks the real motions take', () => {
+    const { slow, fast } = raceFrames(level);
+    expect(slow).toEqual(simulate(level.text, level.start, stepByStep(level)));
+    expect(fast).toEqual(simulate(level.text, level.start, level.recommended.keys));
   });
 });
 

@@ -1,12 +1,13 @@
 // Builds src/levels/golfPool.ts: proven shortest paths for the daily shortest puzzles.
 // About 3 seconds a puzzle. Usage: npx vite-node scripts/golf-pool.ts [size]
+import { solveShortest } from '../src/core/solver';
 import { writeFileSync } from 'node:fs';
 import { makeGolf } from '../src/levels/golf';
 
 const size = Number(process.argv[2] ?? 90);
 const out: Record<number, string> = {};
 for (let seed = 1; seed <= size; seed++) {
-  const level = makeGolf('2000-01-01', seed, { solve: true });
+  const level = makeGolf('2000-01-01', seed, { solve: solveShortest });
   if (!level.best.proven) throw new Error(`seed ${seed} not proven`);
   out[seed] = level.best.keys.join(' ');
   process.stdout.write(seed % 10 === 0 ? `${seed}\n` : '.');

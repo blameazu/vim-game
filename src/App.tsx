@@ -3,12 +3,10 @@ import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
-import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endless';
-import { ghostFor } from './core/ghost';
+import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endlessData';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { cheatSheet, coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
-import { addDays, dailyResult, shareText, utcDate } from './core/daily';
-import { golfResult, golfShareText } from './core/golf';
+import { coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
 import { applyReview } from './core/review';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
@@ -19,37 +17,28 @@ import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { extraOpen } from './ui/Home';
 import { loc, strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
-// The editor (CodeMirror) is only needed once a level starts: load it then.
-const GameScreen = lazyScreen(() => import('./ui/GameScreen').then((m) => m.GameScreen));
+// Only the home screen loads at once. The other pages load when they open (the editor only with a level).
+const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
 const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => m.EndlessScreen));
-const ResultScreen = lazyScreen(() => import('./ui/ResultScreen').then((m) => m.ResultScreen));
-import { CheatSheet } from './ui/CheatSheet';
+const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
+const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
+const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
 import { ContinueBar, Home, Tasks } from './ui/Home';
 import { Intro } from './ui/Intro';
-import { ChapterCard, EndlessInvite } from './ui/Milestone';
 import { chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
-import { StatsScreen } from './ui/StatsScreen';
-import { Dojo, GrowthNote } from './ui/Dojo';
-import { SettingsPanel } from './ui/SettingsPanel';
-import { StatsAsk } from './ui/StatsAsk';
 import { useAnonStats } from './ui/useAnonStats';
 import { clearStats } from './core/anonStats';
 import { emptySave } from './core/storage';
-import { ShareBox } from './ui/ShareBox';
 import { lazyScreen } from './ui/lazyScreen';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
-import { AccountPanel } from './ui/AccountPanel';
-import { FeedbackForm } from './ui/FeedbackForm';
-import { useRouter, siteUrl } from './ui/useRouter';
-import { NavBar, ProfileScreen } from './ui/Profile';
-import { LeaderboardScreen } from './ui/LeaderboardScreen';
-import { LevelBoardPanel } from './ui/LevelBoardPanel';
+import { useRouter } from './ui/useRouter';
+import { NavBar } from './ui/NavBar';
 import { Monk } from './ui/Monk';
 import { SoundButton } from './ui/SoundButton';
-import { initSound, sfx } from './ui/sound';
+import { initSound } from './ui/sound';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
@@ -268,46 +257,32 @@ export function App() {
     if (statLevel) stat({ level: statLevel.id, version: statLevel.version, kind: 'start' });
   }, [statLevel, statAttempt, stat]);
   if (screen.name === 'profile') {
-    const tab = screen.tab;
     body = (
-      <ProfileScreen tab={tab} go={go}>
-        {tab === 'growth' && <Dojo save={save} today={today} look={look} terminal={settings.terminal} onLook={(l) => updateSettings({ look: l })} onBack={toSelect} />}
-        {tab === 'records' && (
-          <>
-            <StatsScreen save={save} today={today} />
-            <CheatSheet entries={cheatSheet(LEVELS, save)} open />
-          </>
-        )}
-        {tab === 'settings' && (
-          <SettingsPanel
-            account={cloud.enabled ? <AccountPanel cloud={cloud} /> : undefined}
-            feedback={cloud.enabled ? <FeedbackForm cloud={cloud} /> : undefined}
-            textSize={settings.textSize}
-            onTextSize={setTextSize}
-            language={settings.language}
-            onLanguage={setLanguage}
-            sound={settings.sound}
-            onSound={(sound) => {
-              updateSettings({ sound });
-              if (sound !== 'off') window.setTimeout(() => sfx.hit(0), 50);
-            }}
-            terminal={settings.terminal}
-            onTerminal={(terminal) => updateSettings({ terminal })}
-            {...(cloud.enabled ? { stats: settings.stats, onStats: answerStats } : {})}
-            onReset={() => {
-              // The time tells every other device and tab to drop what was played before it.
-              try {
-                store?.setItem(ENDLESS_KEY, JSON.stringify(emptyEndless()));
-              } catch {
-                // Blocked storage holds nothing to delete.
-              }
-              const saved = grow({ ...emptySave(), reset: { at: new Date().toISOString(), by: cloud.account?.username ?? '' } }, today);
-              commit(saved);
-              cloud.sync();
-            }}
-          />
-        )}
-      </ProfileScreen>
+      <ProfilePage
+        tab={screen.tab}
+        go={go}
+        save={save}
+        today={today}
+        look={look}
+        settings={settings}
+        cloud={cloud}
+        onSettings={updateSettings}
+        onTextSize={setTextSize}
+        onLanguage={setLanguage}
+        onStats={answerStats}
+        onReset={() => {
+          // The time tells every other device and tab to drop what was played before it.
+          try {
+            store?.setItem(ENDLESS_KEY, JSON.stringify(emptyEndless()));
+          } catch {
+            // Blocked storage holds nothing to delete.
+          }
+          const saved = grow({ ...emptySave(), reset: { at: new Date().toISOString(), by: cloud.account?.username ?? '' } }, today);
+          commit(saved);
+          cloud.sync();
+        }}
+        onBack={toSelect}
+      />
     );
   } else if (screen.name === 'endless') {
     body = <EndlessScreen store={store} today={today} describe={describeCommand} onExit={toSelect} />;
@@ -350,7 +325,7 @@ export function App() {
     };
     const hasBoard = cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf');
     body = (
-      <GameScreen
+      <PlayPage
         key={`${level.id}:${screen.attempt}`}
         level={level}
         levelLabel={practiceIndex === null ? modeLabel(level, mode, today) : ''}
@@ -378,14 +353,10 @@ export function App() {
         }}
         onRestart={() => play(level.id, mode)}
         onExit={toSelect}
-        sidePanel={
-          <>
-            {hasBoard && <LevelBoardPanel cloud={cloud} level={level} save={save} size={3} testId="level-board" />}
-            <CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />
-          </>
-        }
+        cloud={cloud}
+        save={save}
+        hasBoard={hasBoard}
         {...(settings.terminal ? {} : { monk: { gi: look.gi, belt: rankInfo.belt, label: strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt) } })}
-        ghost={ghostFor(save, level)}
         ghostOn={settings.ghost}
         onGhost={(ghost) => updateSettings({ ghost })}
       />
@@ -398,52 +369,21 @@ export function App() {
     // After a real task, offer the next open task.
     const taskIndex = TASKS.findIndex((l) => l.id === level.id);
     const nextTask = mode?.kind === 'task' ? TASKS.slice(taskIndex + 1).find((l) => extraOpen(l, save)) : undefined;
-    const growthNote = <GrowthNote change={screen.growth} earned={screen.earned} quests={screen.quests} save={save} look={look} terminal={settings.terminal} />;
-    let extra: React.ReactNode = null;
-    if (mode?.kind === 'daily') {
-      const best = dailyResult(save, mode.date, mode.tier) ?? screen.record;
-      const url = siteUrl();
-      extra = <ShareBox text={shareText({ date: mode.date, tier: mode.tier, record: best, level, url })} />;
-    } else if (mode?.kind === 'golf') {
-      const { best, tries } = golfResult(save, mode.date);
-      const keys = best?.totalKeys ?? screen.record.totalKeys;
-      extra = <ShareBox text={golfShareText({ date: mode.date, keys, shortest: level.best.keys.length, tries: Math.max(1, tries), url: siteUrl() })} />;
-    } else if (mode?.kind === 'review') {
-      const good = screen.record.stars === 3 && screen.record.hintsUsed === 0;
-      extra = (
-        <p className="dim" data-testid="review-note">
-          {good ? strings.result.practiceDone : strings.result.practiceAgain}
-        </p>
-      );
-    }
     body = (
-      <ResultScreen
+      <ResultPage
+        screen={screen}
         level={level}
-        record={screen.record}
+        save={save}
+        settings={settings}
+        look={look}
+        cloud={cloud}
+        hasBoard={cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf')}
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
-        known={screen.known}
-        {...(screen.improvedFrom === undefined ? {} : { improvedFrom: screen.improvedFrom })}
-        rankUp={mode?.kind !== 'golf' && screen.growth.rankAfter > screen.growth.rankBefore}
         hasNext={mode ? true : !!next}
         {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : mode ? { nextLabel: strings.result.home } : {})}
-        extra={
-          <>
-            {/* The daily shortest gives no XP: no growth note. */}
-            {screen.invite && <EndlessInvite onEndless={toEndless} />}
-            {mode?.kind !== 'golf' && growthNote}
-            {extra}
-          </>
-        }
-        {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} /> } : {})}
-        {...(screen.invite ? { onEndless: toEndless } : {})}
-        footer={
-          <>
-            {cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf') && <LevelBoardPanel cloud={cloud} level={level} save={save} size={5} testId="result-board" />}
-            {cloud.enabled && settings.stats === null && <StatsAsk onAnswer={answerStats} />}
-            <FeedbackForm cloud={cloud} level={level.id} />
-          </>
-        }
+        onStats={answerStats}
+        onEndless={toEndless}
         onRetry={() => play(level.id, mode)}
         onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}

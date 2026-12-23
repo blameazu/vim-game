@@ -1,6 +1,7 @@
 // Builds src/levels/kataPool.ts: proven shortest paths for a pool of kata seeds.
 // The solver is too slow to run in the browser for every round (seconds for f/t and counts).
 // Usage: npx vite-node scripts/kata-pool.ts
+import { solveShortest } from '../src/core/solver';
 import { writeFileSync } from 'node:fs';
 import { KATA_SETS, makeKata } from '../src/levels/kata';
 
@@ -9,7 +10,7 @@ const out: Record<string, Record<number, string>> = {};
 for (const s of KATA_SETS) {
   out[s.id] = {};
   for (let seed = 1; seed <= SIZE[s.id]!; seed++) {
-    const k = makeKata(s.id, seed, { solve: true });
+    const k = makeKata(s.id, seed, { solve: solveShortest });
     if (!k.level.best.proven) throw new Error(`${s.id} ${seed} not proven`);
     out[s.id]![seed] = k.level.best.keys.join(' ');
     process.stdout.write('.');

@@ -1,5 +1,5 @@
 import type { Localized, MoveLevel, Pos } from '../core/types';
-import { solveShortest } from '../core/solver';
+import type { solveShortest } from '../core/solver';
 import { splitCommands } from '../core/commands';
 import { FIND, JUMP, LINE } from './helpers';
 import { KATA_POOL } from './kataPool';
@@ -74,7 +74,7 @@ export const kataSeeds = (set: KataSetId): number[] => Object.keys(KATA_POOL[set
 
 /**
  * The kata for a set and seed: the same seed always gives the same kata.
- * Pool seeds use the stored proven path; `solve` runs the solver instead (slow).
+ * Pool seeds use the stored proven path; `solve` finds the path instead (slow; for the pool script).
  */
 /** A text, a start and `count` targets for a seed: the same seed always gives the same ones. */
 export function pickTargets(seed: number, count: number): { text: readonly string[]; start: Pos; goals: Pos[] } {
@@ -96,12 +96,13 @@ export function pickTargets(seed: number, count: number): { text: readonly strin
   return { text, start, goals };
 }
 
-export function makeKata(set: KataSetId, seed: number, opts: { solve?: boolean } = {}): Kata {
+export function makeKata(set: KataSetId, seed: number, opts: { solve?: typeof solveShortest } = {}): Kata {
   const def = KATA_SETS.find((s) => s.id === set)!;
   const { text, start, goals } = pickTargets(seed, KATA_TARGETS);
   const allowed = [...def.allowed];
   const stored = opts.solve ? undefined : KATA_POOL[set]?.[seed];
-  const best = stored !== undefined ? { keys: stored.split(' '), proven: true } : solveShortest(text, start, goals, allowed)!;
+  const best = stored !== undefined ? { keys: stored.split(' '), proven: true } : opts.solve?.(text, start, goals, allowed);
+  if (!best) throw new Error(`No stored path for seed ${seed}.`);
   const first = splitCommands(best.keys)[0];
   const firstKeys = first ? best.keys.slice(first.from, first.to).join('') : '';
   const level: MoveLevel = {
@@ -159,7 +160,10 @@ export function kataFromId(id: string): Kata | null {
   if (hit) return hit;
   const m = /^kata-(lines|finds|jumps)-(\d+)$/.exec(id);
   if (!m) return null;
-  const kata = makeKata(m[1] as KataSetId, Number(m[2]));
+  const [set, seed] = [m[1] as KataSetId, Number(m[2])];
+  // Only seeds with a stored path: solving one would need the solver, which the home screen does not load.
+  if (KATA_POOL[set]?.[seed] === undefined) return null;
+  const kata = makeKata(set, seed);
   cache.set(id, kata);
   return kata;
 }

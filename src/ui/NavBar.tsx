@@ -1,14 +1,14 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { strings } from '../i18n';
-import { PROFILE_TABS, pathOf, type ProfileTab, type Screen } from './routes';
+import { pathOf, type Screen } from './routes';
 
 const BASE = import.meta.env.BASE_URL ?? '/';
 const t = strings.nav;
 
-type Go = (s: Screen) => void;
+export type Go = (s: Screen) => void;
 
 /** A real link (middle click opens a new tab); a plain click changes the page without reloading. */
-function PageLink({ to, go, current, testId, className, children }: { to: Screen; go: Go; current: boolean; testId: string; className: string; children: ReactNode }) {
+export function PageLink({ to, go, current, testId, className, children }: { to: Screen; go: Go; current: boolean; testId: string; className: string; children: ReactNode }) {
   const onClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -41,22 +41,5 @@ export function NavBar({ current, go, account }: { current: Screen['name']; go: 
         {account ?? t.profile}
       </PageLink>
     </nav>
-  );
-}
-
-/** The player's page: growth (the old dojo), records (stats) and settings (account too). */
-export function ProfileScreen({ tab, go, children }: { tab: ProfileTab; go: Go; children: ReactNode }) {
-  return (
-    <main className="profile" data-testid="profile">
-      <h1 className="visually-hidden">{strings.profile.heading}</h1>
-      <nav className="tabs" aria-label={strings.profile.heading}>
-        {PROFILE_TABS.map((x) => (
-          <PageLink key={x} to={{ name: 'profile', tab: x }} go={go} current={x === tab} testId={`profile-tab-${x}`} className="tab">
-            {strings.profile.tabs[x]}
-          </PageLink>
-        ))}
-      </nav>
-      {children}
-    </main>
   );
 }

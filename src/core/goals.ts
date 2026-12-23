@@ -1,5 +1,6 @@
 import type { Level, Pos } from './types';
-import { samePos, type Frame } from './motions';
+import type { Frame } from './motions';
+import { samePos } from './pos';
 
 export function textEquals(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((l, i) => l === b[i]);

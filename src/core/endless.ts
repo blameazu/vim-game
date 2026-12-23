@@ -1,7 +1,9 @@
 import type { Key, Pos } from './types';
 import { solveShortest } from './solver';
 import { missedCommands, splitCommands } from './commands';
-import { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessEdit';
+import { EDIT_LADDER, LADDER, MAX_SESSIONS, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+
+export * from './endlessData';
 
 /**
  * Endless practice: short movement rounds, one target at a time, chosen for
@@ -11,115 +13,27 @@ import { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessEdit';
  * mastered, the next one on the ladder opens.
  */
 
-/** Commands in the order they open. The first `START` are open from the beginning. */
-export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>'] as const;
-// Half screens come last (stage 36): appended, so saved progress keeps the moves it had open.
 /** Moves whose rounds need a text longer than the window. */
 export const LONG_MOVES: ReadonlySet<string> = new Set(['<C-d>', '<C-u>']);
-// Left out: `;` `,` and `%` are almost never on a shortest path to one target, so rounds cannot ask for them.
-export const START = 6;
 
 /** A round counts as mastered speed when it took at most this long per key of the shortest path. */
 export const TARGET_MS_PER_KEY = 900;
 /** Edit rounds: reading the target takes longer. */
 export const TARGET_MS_PER_KEY_EDIT = 1100;
 
-/** Movement rounds or edit rounds: each has its own ladder. */
-export type Track = 'move' | 'edit';
 export const ladderOf = (track: Track): readonly string[] => (track === 'move' ? LADDER : EDIT_LADDER);
 const isEditSkill = (c: string) => (EDIT_LADDER as readonly string[]).includes(c);
 const msTarget = (c: string) => (isEditSkill(c) ? TARGET_MS_PER_KEY_EDIT : TARGET_MS_PER_KEY);
 /** Efficiency (shortest / used keys) that counts as mastered. */
 export const TARGET_EFFICIENCY = 0.9;
-/** Recent rounds kept per command. */
-export const SAMPLES = 12;
 /** Rounds a command needs before it can count as mastered. */
 export const MIN_SAMPLES = 5;
-/** Rounds a day for the daily goal. */
-export const DAILY_GOAL = 30;
 /** Length of a sprint, in seconds. */
 export const SPRINT_SECONDS = 60;
 /** Rounds on one text before it changes. */
 export const ROUNDS_PER_TEXT = 6;
 /** Longest shortest path for a round: rounds stay short. */
 const MAX_PATH = 8;
-
-export interface Sample {
-  /** Shortest keys / used keys, at most 1. */
-  e: number;
-  /** Milliseconds per key of the shortest path. */
-  t: number;
-}
-
-export type EndlessModeName = 'endless' | 'sprint';
-
-export interface SessionSummary {
-  /** UTC date. */
-  date: string;
-  mode: EndlessModeName;
-  /** Missing in sessions from before stage 30: movement. */
-  track?: Track;
-  rounds: number;
-  /** Shortest-path keys per minute of finished rounds: the "WPM" of this mode. */
-  kpm: number;
-  /** Shortest keys / used keys over the session, 0 to 1. */
-  accuracy: number;
-  streak: number;
-}
-
-export interface EndlessData {
-  v: 1;
-  /** How many ladder commands are open (at least START). */
-  open: number;
-  /** How many edit moves are open (at least EDIT_START). */
-  editOpen: number;
-  skills: Record<string, Sample[]>;
-  /** Rounds asked to practice a command whose shortest path did not use it (some commands rarely are the shortest way). */
-  misses: Record<string, number>;
-  /** Finished rounds per UTC date. */
-  days: Record<string, number>;
-  totalRounds: number;
-  bestStreak: number;
-  /** Best sprint score (kpm), movement and edit. */
-  bestSprint: number;
-  bestEditSprint: number;
-  /** Most recent last, at most 30. */
-  sessions: SessionSummary[];
-}
-
-export const STORAGE_KEY = 'vim-path-coach/endless';
-const MAX_SESSIONS = 30;
-
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [] });
-
-const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-
-/** Read stored data; anything unreadable starts fresh (the main save is not touched). */
-export function parseEndless(text: string | null): EndlessData {
-  if (!text) return emptyEndless();
-  try {
-    const raw = JSON.parse(text) as Partial<EndlessData>;
-    if (!raw || raw.v !== 1) return emptyEndless();
-    const skills: Record<string, Sample[]> = {};
-    for (const [k, list] of Object.entries(raw.skills ?? {}))
-      if (Array.isArray(list)) skills[k] = list.filter((s) => s && typeof s.e === 'number' && typeof s.t === 'number').slice(-SAMPLES);
-    return {
-      v: 1,
-      open: Math.min(LADDER.length, Math.max(START, num(raw.open, START))),
-      editOpen: Math.min(EDIT_LADDER.length, Math.max(EDIT_START, num(raw.editOpen, EDIT_START))),
-      skills,
-      misses: raw.misses && typeof raw.misses === 'object' ? { ...raw.misses } : {},
-      days: raw.days && typeof raw.days === 'object' ? { ...raw.days } : {},
-      totalRounds: num(raw.totalRounds),
-      bestStreak: num(raw.bestStreak),
-      bestSprint: num(raw.bestSprint),
-      bestEditSprint: num(raw.bestEditSprint),
-      sessions: Array.isArray(raw.sessions) ? raw.sessions.slice(-MAX_SESSIONS) : [],
-    };
-  } catch {
-    return emptyEndless();
-  }
-}
 
 export const openCommands = (d: EndlessData): string[] => LADDER.slice(0, d.open);
 export const openEdits = (d: EndlessData): EditSkill[] => EDIT_LADDER.slice(0, d.editOpen);
@@ -318,18 +232,6 @@ export function addSession(d: EndlessData, s: SessionSummary): EndlessData {
   };
 }
 
-const prevDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-
-/** Days in a row, up to today, that reached the daily goal (today counts once reached; an unfinished today does not break it). */
-export function dayStreak(d: EndlessData, today: string): number {
-  let n = 0;
-  let day = (d.days[today] ?? 0) >= DAILY_GOAL ? today : prevDay(today);
-  while ((d.days[day] ?? 0) >= DAILY_GOAL) {
-    n++;
-    day = prevDay(day);
-  }
-  return n;
-}
 
 /** Running numbers for a session. */
 export interface SessionStats {

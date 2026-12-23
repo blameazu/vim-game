@@ -1,5 +1,8 @@
 import type { Key, Pos } from './types';
 import { solveToFinish } from './solver';
+import type { EditSkill } from './endlessData';
+
+export { EDIT_LADDER, EDIT_START, type EditSkill } from './endlessData';
 
 /**
  * Edit rounds for endless practice (stage 30): a clean text is spoiled in a way
@@ -8,11 +11,6 @@ import { solveToFinish } from './solver';
  * solver, with the open motions) to a place where the edit works, plus the edit
  * itself, choosing the cheapest place and the cheapest open edit.
  */
-
-/** Edit moves in the order they open. The first `EDIT_START` are open from the beginning. */
-export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>'] as const;
-export type EditSkill = (typeof EDIT_LADDER)[number];
-export const EDIT_START = 3;
 
 /** Names in the allowed list (as the command gate knows them) that each edit move needs. */
 export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {

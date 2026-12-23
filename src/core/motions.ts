@@ -1,3 +1,4 @@
+import { samePos } from './pos';
 import type { Key, Pos } from './types';
 import { NO_JUMPS, pushJump, walkJumps, type JumpList } from './jumps';
 import { searchPattern } from './vimPattern';
@@ -658,9 +659,7 @@ export function parseMotion(keys: readonly Key[]): ParseResult {
   return m ? { status: 'motion', cmd: withCount({ motion: m }) } : { status: 'other' };
 }
 
-export function samePos(a: Pos, b: Pos): boolean {
-  return a.line === b.line && a.ch === b.ch;
-}
+export { samePos };
 
 /** One step of a replay or simulation: the state after a key. */
 export interface Frame {

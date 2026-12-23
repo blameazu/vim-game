@@ -1,4 +1,5 @@
 import type { Key, Level, MoveLevel, Pos } from './types';
+import type { Frame } from './motions';
 import type { SaveData } from './storage';
 
 /** What a player sees in the first minutes: the race on the first visit, and what a finished chapter gave them. */
@@ -17,6 +18,26 @@ export function stepByStep(level: MoveLevel): Key[] {
     at = g;
   }
   return keys;
+}
+
+/**
+ * Where the recommended path of that level puts the cursor, key by key. Written down, so that the first
+ * visit does not load every motion to show two short walks; a test compares both with the real ones.
+ */
+const FAST_STOPS: readonly (readonly [number, number])[] = [[0, 0], [0, 6], [0, 8], [0, 11], [1, 11], [1, 16], [1, 21], [1, 16], [1, 11]];
+
+/** The two walks of the race, as frames: letter by letter, and the recommended path. */
+export function raceFrames(level: MoveLevel): { slow: Frame[]; fast: Frame[] } {
+  const frame = (line: number, ch: number): Frame => ({ text: level.text, cursor: { line, ch }, mode: 'normal' });
+  let { line, ch } = level.start;
+  const slow = [frame(line, ch)];
+  for (const key of stepByStep(level)) {
+    if (key === 'j') line++;
+    else if (key === 'k') line--;
+    else ch += key === 'l' ? 1 : -1;
+    slow.push(frame(line, ch));
+  }
+  return { slow, fast: FAST_STOPS.map(([l, c]) => frame(l, c)) };
 }
 
 export interface ChapterDone {

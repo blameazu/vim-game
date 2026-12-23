@@ -124,7 +124,7 @@ test('the home screen loads within its size budget and without the editor', asyn
   const js = scripts.reduce((n, s) => n + s.size, 0);
   const css = styles.reduce((n, s) => n + s, 0);
   console.log(`home: ${scripts.length} scripts, ${js} bytes of JS, ${css} bytes of CSS`);
-  expect(scripts.map((s) => s.url).filter((u) => /editor|GameScreen|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
+  expect(scripts.map((s) => s.url).filter((u) => /editor|engine|solver|(Play|Result|Profile)Page|(Endless|Leaderboard)Screen|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
   expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });

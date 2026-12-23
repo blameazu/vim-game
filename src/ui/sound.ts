@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { streakNote } from '../core/feel';
+import { streakNote } from '../core/note';
 import type { SoundPref } from '../core/settings';
 
 /**

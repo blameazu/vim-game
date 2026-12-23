@@ -281,7 +281,9 @@ describe('coach habits from stage 21', () => {
       return coach({ level: l, learned: new Set(['c', 's', 'd', 'x', 'C']), player: { keys, frames }, better: { keys: ['.'], frames: frames.slice(0, 2) }, bestLength: 1, bestProven: true, topic: new Set() }).tip;
     };
     const habit = { habit: 'deleteThenType' };
-    expect(tipFor('dwiX<Esc>', [['a bc d'], 0, 2], [['a d'], 0, 2])).toMatchObject(habit);
+    expect(tipFor('dwiX<Space><Esc>', [['a bc d'], 0, 2], [['a d'], 0, 2])).toMatchObject(habit);
+    // dw takes the space after the word too: cw would leave it.
+    expect(tipFor('dwiX<Esc>', [['a bc d'], 0, 2], [['a d'], 0, 2])).not.toMatchObject(habit);
     // dw and x at the line end leave the cursor one letter back: i types before that letter.
     expect(tipFor('dwiX<Esc>', [['a bcd'], 0, 2], [['a '], 0, 1])).not.toMatchObject(habit);
     expect(tipFor('xiX<Esc>', [['abc'], 0, 2], [['ab'], 0, 1])).not.toMatchObject(habit);

@@ -125,8 +125,26 @@ export function patchVim(): void {
     return new Pos(line, vim.lastHPos);
   });
 
-  V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any) {
-    return paragraphMotion(cm, head, motionArgs, Pos);
+  // Whether an operator takes whole lines depends on where the motion went. Set every time, because . runs the
+  // same arguments again.
+  const takeLines = (lines: boolean, motionArgs: any, input: any) => {
+    motionArgs.linewise = lines;
+    if (input?.operatorArgs) input.operatorArgs.linewise = lines;
+  };
+  V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any, vim: any, input: any) {
+    const to: any = paragraphMotion(cm, head, motionArgs, Pos);
+    motionArgs.toJumplist = true;
+    if (vim.visualMode || !input?.operator) return to;
+    // Between two starts of lines { and } take the lines, without the last one (`:help exclusive-linewise`).
+    const [start, end] = to.line < head.line ? [to, head] : [head, to];
+    const lines = end.line > start.line && end.ch === 0 && (cm.getLine(start.line) as string).slice(0, start.ch).trim() === '';
+    const toEnd = to.line === cm.lastLine() && to.ch > 0;
+    takeLines(lines && !toEnd, motionArgs, input);
+    if (!lines || toEnd) return to;
+    const last = new Pos(end.line - 1, 0);
+    if (to.line > head.line) return last;
+    motionArgs.toJumplist = false; // The jump list cannot take a range.
+    return [last, to];
   });
 
   // gg and G. With a count past the end (99G) codemirror-vim lands in column 0 of the last line;
@@ -165,6 +183,53 @@ export function patchVim(): void {
   V.mapCommand('-', 'motion', 'moveByLines', { forward: false, toFirstChar: true, linewise: true });
   V.mapCommand('_', 'motion', 'moveByLines', { forward: true, toFirstChar: true, repeatOffset: -1, linewise: true });
 
+  // e does not say that it goes forward, or an operator would treat it like w: d2e that ended on the first
+  // letter of a line (the word "a") stopped at the line before.
+  V.defineMotion('moveToWordEnd', function (this: any, cm: any, head: any, motionArgs: any, vim: any) {
+    return this.moveByWords(cm, head, { ...motionArgs, forward: true, wordEnd: true }, vim);
+  });
+  V.mapCommand('e', 'motion', 'moveToWordEnd', { inclusive: true });
+  V.mapCommand('E', 'motion', 'moveToWordEnd', { inclusive: true, bigWord: true });
+
+  // di{ on a block of lines takes the lines between the brackets and leaves the closing one where it is.
+  // codemirror-vim pulled an indented } up behind the {.
+  V.defineMotion('textObject', function (this: any, cm: any, head: any, motionArgs: any, vim: any, input: any) {
+    const range = this.textObjectManipulation(cm, head, motionArgs, vim);
+    if (!Array.isArray(range) || !/^[(){}[\]<>bB]$/.test(motionArgs.selectedCharacter)) return range;
+    if (vim.visualMode) {
+      // vi{ selects those lines up to their line break. The } is one after the end of the selection.
+      const [from, to] = range;
+      const close = to.ch >= cm.getLine(to.line).length ? new Pos(to.line + 1, 0) : new Pos(to.line, to.ch + 1);
+      const inLines = !!motionArgs.textObjectInner && close.line > from.line + 1 && close.line <= cm.lastLine()
+        && from.ch >= cm.getLine(from.line).length && (cm.getLine(close.line) as string).slice(0, close.ch).trim() === '';
+      return inLines ? [new Pos(from.line + 1, 0), new Pos(close.line - 1, cm.getLine(close.line - 1).length)] : range;
+    }
+    const [start, end] = range;
+    const lines = !!motionArgs.textObjectInner && end.line > start.line + 1
+      && start.ch >= cm.getLine(start.line).length && (cm.getLine(end.line) as string).slice(0, end.ch).trim() === '';
+    takeLines(lines, motionArgs, input);
+    if (lines) return [new Pos(start.line + 1, 0), new Pos(end.line - 1, 0)];
+    if (!motionArgs.textObjectInner || end.line === start.line || start.ch < cm.getLine(start.line).length) return range;
+    // The line break after the { stays also when the } has text before it, or nothing at all.
+    const next = new Pos(start.line + 1, 0);
+    return [next, end.line === next.line && (cm.getLine(end.line) as string).slice(0, end.ch).trim() === '' ? next : end];
+  });
+  V.mapCommand('a<character>', 'motion', 'textObject', {});
+  V.mapCommand('i<character>', 'motion', 'textObject', { textObjectInner: true });
+
+  // The cursor goes to the start of what was yanked (yiw, yb, ya(, yip). codemirror-vim left it where it was,
+  // so P after it pasted into the middle of the word.
+  V.defineOperator('yank', (cm: any, args: any, ranges: any[], oldAnchor: any, newHead: any) => {
+    const vim = cm.state.vim;
+    V.getRegisterController().pushText(args.registerName, 'yank', cm.getSelection(), args.linewise, vim.visualBlock);
+    const before = (a: any, b: any) => a.line < b.line || (a.line === b.line && a.ch < b.ch);
+    const start = before(ranges[0].head, ranges[0].anchor) ? ranges[0].head : ranges[0].anchor;
+    if (vim.visualMode) return [vim.sel.anchor, vim.sel.head].reduce((a, b) => (before(b, a) ? b : a), start);
+    if (!args.linewise) return start;
+    if (start.line === oldAnchor.line) return oldAnchor;
+    return newHead?.line === start.line ? newHead : new Pos(start.line, 0);
+  });
+
   V.defineOperator('delete', (cm: any, args: any, ranges: any[]) => {
     const vim = cm.state.vim;
     let text: string;
@@ -189,8 +254,8 @@ export function patchVim(): void {
       }
       // Column 0 of an empty last line is the end of the line before it.
       const line0: string = cm.getLine(anchor.line);
-      if (!vim.visualMode && !args.linewise && vim.lastEditInputState?.motion === 'moveByParagraph' && head.line > anchor.line && head.line < last && head.ch === cm.getLine(head.line).length && line0.slice(0, anchor.ch).trim() === '') {
-        // d} from the start of a line takes whole lines too.
+      if (!vim.visualMode && !args.linewise && head.line > anchor.line && (cm.getLine(head.line) as string).slice(head.ch).trim() === '' && line0.slice(0, anchor.ch).trim() === '') {
+        // Nothing before the start and nothing after the end (d}, d% on a block): whole lines (`:help d-special`).
         args = { ...args, linewise: true };
         anchor = new Pos(anchor.line, 0);
         head = new Pos(head.line + 1, 0);
@@ -251,7 +316,10 @@ export function patchVim(): void {
     const register = V.getRegisterController().getRegister(args.registerName);
     const text: string = register.toString();
     const visual: boolean = vim.visualMode;
+    const { linewise, blockwise } = register;
     this.continuePaste(cm, args, vim, text, register);
+    // P over a selection keeps what was yanked, so it can be pasted again; p swaps the two.
+    if (visual && !args.after && !args.registerName && text) register.setText(text, linewise, blockwise);
     if (visual || args.after || !text || register.linewise || register.blockwise || text.includes('\n')) return;
     const at = cm.getCursor();
     cm.setCursor(new Pos(at.line, at.ch - 1));
@@ -592,7 +660,7 @@ function paragraphMotion(cm: any, head: any, motionArgs: any, Pos: new (l: numbe
     i += dir;
   }
   if (dir > 0 && i > max) return new Pos(max, cm.getLine(max).length);
-  return new Pos(i, 0);
+  return new Pos(Math.max(i, cm.firstLine()), 0);
 }
 
 /** Backspace in Insert mode: one letter, or the line break at the start of a line. */

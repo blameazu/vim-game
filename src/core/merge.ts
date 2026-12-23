@@ -1,13 +1,16 @@
 import type { PlayRecord } from './types';
-import { MAX_RECORDS, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData } from './storage';
+import { MAX_RECORDS, addRecord, emptySave, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData } from './storage';
 import { MASTERY_STEPS } from './growth';
 
 /**
  * Merge two saves of the same player (this device and the cloud). Progress
  * only goes up, so the merge keeps the better of everything: it is the same
  * whichever save comes first, and merging again changes nothing.
+ * A reset is the exception: what was played before the last one stays gone, on every device.
  */
-export function mergeSaves(a: SaveData, b: SaveData): SaveData {
+export function mergeSaves(x: SaveData, y: SaveData): SaveData {
+  const reset = (x.reset?.at ?? '') > (y.reset?.at ?? '') ? x.reset : y.reset;
+  const [a, b] = [sinceReset(x, reset?.at), sinceReset(y, reset?.at)];
   return {
     version: a.version,
     records: mergeRecords(a.records, b.records),
@@ -15,7 +18,25 @@ export function mergeSaves(a: SaveData, b: SaveData): SaveData {
     personalBest: mergeMap(a.personalBest, b.personalBest, betterPersonal),
     review: mergeMap(a.review, b.review, betterCard),
     growth: mergeGrowth(a.growth, b.growth),
+    ...(reset ? { reset } : {}),
   };
+}
+
+/** The save without its reset, unless that reset was made in this account. */
+export function withoutReset(s: SaveData, except?: string): SaveData {
+  if (!s.reset || s.reset.by === except) return s;
+  const { reset: _reset, ...rest } = s;
+  return rest;
+}
+
+/**
+ * A save that does not know about the reset yet (another device or tab): only its plays from after the
+ * reset count. The rest is built from those again (growth when the merged save is applied).
+ */
+function sinceReset(s: SaveData, resetAt: string | undefined): SaveData {
+  if (!resetAt || s.reset?.at === resetAt) return s;
+  const fresh = s.records.filter((r) => r.startedAt >= resetAt).reduce(addRecord, emptySave());
+  return { ...fresh, review: Object.fromEntries(Object.entries(s.review).filter(([, c]) => c.last >= resetAt)) };
 }
 
 const recordKey = (r: PlayRecord) => `${r.startedAt}|${r.levelId}`;

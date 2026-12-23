@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeSaves } from './merge';
-import { MAX_RECORDS, addRecord, emptySave, type SaveData } from './storage';
+import { MAX_RECORDS, addRecord, emptySave, migrate, type SaveData } from './storage';
 import { syncGrowth, xpOf } from './growth';
 import { LEVELS, TASKS, levelById } from '../levels';
 import type { PlayRecord } from './types';
@@ -57,6 +57,18 @@ describe('mergeSaves', () => {
     expect(norm(mergeSaves(b, a))).toEqual(norm(m));
     expect(norm(mergeSaves(m, a))).toEqual(norm(m));
     expect(norm(mergeSaves(m, m))).toEqual(norm(m));
+  });
+
+  it('drops what was played before a reset, in either order', () => {
+    const reset: SaveData = { ...emptySave(), reset: { at: '2026-12-02T12:00:00.000Z', by: '' } };
+    const r = mergeSaves(reset, m);
+    expect(norm(mergeSaves(m, reset))).toEqual(norm(r));
+    expect(norm(mergeSaves(r, m))).toEqual(norm(r));
+    expect(r.records.map((x) => x.startedAt)).toEqual(['2026-12-03T10:00:00.000Z', '2026-12-03T11:00:00.000Z']);
+    expect(Object.keys(r.best).sort()).toEqual([LEVELS[1]!.id, LEVELS[2]!.id].sort());
+    expect(Object.keys(r.review).sort()).toEqual(['f', 'w']);
+    expect(r.growth.quests).toEqual([]);
+    expect(migrate(JSON.parse(JSON.stringify(r)))).toEqual(r);
   });
 
   it('never lowers XP', () => {

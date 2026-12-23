@@ -62,25 +62,6 @@ export class ApiError extends Error {
   }
 }
 
-/** A reset that has not reached the server yet: the account whose cloud copy must be replaced, not merged. */
-const RESET_KEY = 'vim-path-coach/reset-pending';
-
-export function resetPending(store: KeyValueStore | null): string | null {
-  try {
-    return store?.getItem(RESET_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
-export function setResetPending(store: KeyValueStore | null, username: string | null): void {
-  try {
-    store?.setItem(RESET_KEY, username ?? '');
-  } catch {
-    // The reset still goes up now, if the server can be reached.
-  }
-}
-
 export type Fetch = typeof fetch;
 
 export class Api {
@@ -154,20 +135,6 @@ export class Api {
       try {
         await this.request('PUT', '/save', { token, body: merged, ifMatch: Number(got.version) || 0 });
         return merged;
-      } catch (e) {
-        if (!(e instanceof ApiError && e.code === 'conflict')) throw e;
-      }
-    }
-    throw new ApiError(409, 'conflict');
-  }
-
-  /** Make the cloud copy this save, with no merge: after "reset progress" or an import. */
-  async replace(token: string, save: SaveData): Promise<void> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const got = await this.request('GET', '/save', { token });
-      try {
-        await this.request('PUT', '/save', { token, body: save, ifMatch: Number(got.version) || 0 });
-        return;
       } catch (e) {
         if (!(e instanceof ApiError && e.code === 'conflict')) throw e;
       }

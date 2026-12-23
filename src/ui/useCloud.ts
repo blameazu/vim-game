@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { API_URL, Api, ApiError, loadAccount, resetPending, saveAccount, sameSave, setResetPending, type Account } from '../core/cloud';
-import { mergeSaves } from '../core/merge';
+import { API_URL, Api, ApiError, loadAccount, saveAccount, sameSave, type Account } from '../core/cloud';
+import { mergeSaves, withoutReset } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
@@ -31,8 +31,6 @@ export interface Cloud {
   changePassword(password: string, newPassword: string): Promise<void>;
   deleteAccount(password: string): Promise<void>;
   sync(): void;
-  /** After a reset: the cloud copy becomes the save of this device, with no merge. */
-  replace(): void;
 }
 
 /**
@@ -55,8 +53,6 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   const last = useRef({ at: 0, failed: false });
   /** No leaderboard uploads before this time (ms). */
   const scoresFrom = useRef(0);
-  /** Goes up with every reset: a sync that started before one must not bring the old progress back. */
-  const resets = useRef(0);
 
   const setAccount = useCallback(
     (a: Account | null) => {
@@ -101,18 +97,15 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         const a: Account | null = accountRef.current;
         if (!a) break;
         token = a.token;
-        const reset = resets.current;
-        if (resetPending(store) === a.username) {
-          await api.replace(a.token, saveRef.current);
-          if (resets.current === reset) setResetPending(store, null);
-        }
-        const merged = await api.sync(a.token, saveRef.current);
-        if (resets.current !== reset || accountRef.current?.token !== a.token) {
+        // Progress reset while signed out, or in another account, must not empty this one.
+        const mine = () => withoutReset(saveRef.current, a.username);
+        const merged = await api.sync(a.token, mine());
+        if (accountRef.current?.token !== a.token) {
           again.current = true;
           continue;
         }
         // The player may have finished a level while the request ran: keep that too.
-        const next = mergeSaves(saveRef.current, merged);
+        const next = mergeSaves(mine(), merged);
         if (!sameSave(next, saveRef.current)) applyRef.current(next);
         if (!sameSave(next, merged)) again.current = true;
       }
@@ -234,19 +227,10 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         throw e;
       }
       forgetSent(store, a.username);
-      if (resetPending(store) === a.username) setResetPending(store, null);
       setAccount(null);
       setStatus('idle');
       setNotice(strings.account.deleted);
     },
     sync: () => void sync(),
-    replace() {
-      const a = accountRef.current;
-      if (!a) return;
-      resets.current++;
-      // Remembered until it worked, so a reset made offline is not undone by the next sync.
-      setResetPending(store, a.username);
-      void sync();
-    },
   };
 }

@@ -69,6 +69,15 @@ export interface SaveData {
   personalBest: Record<string, PersonalBest>;
   review: Record<string, ReviewCard>;
   growth: Growth;
+  /** The last time the player reset their progress: merging drops anything older (see merge.ts). */
+  reset?: Reset;
+}
+
+export interface Reset {
+  /** ISO time. */
+  at: string;
+  /** The account signed in at that moment ('' for none): a reset never reaches into another account. */
+  by: string;
 }
 
 export function emptySave(): SaveData {
@@ -108,7 +117,14 @@ function readRecord(x: unknown): PlayRecord | null {
   };
 }
 
+/** As written by `toISOString`, so that times compare as text. */
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function readReset(x: unknown): { reset?: Reset } {
+  const r = obj(x);
+  return r && typeof r.at === 'string' && ISO.test(r.at) && typeof r.by === 'string' ? { reset: { at: r.at, by: r.by } } : {};
+}
 
 function readMode(x: unknown): PlayMode | null {
   const m = obj(x);
@@ -206,6 +222,7 @@ export function migrate(raw: unknown): SaveData {
         personalBest: readPersonal(data.personalBest),
         review: readReview(data.review),
         growth: data.version === 4 ? readGrowth(data.growth) : emptyGrowth(),
+        ...readReset(data.reset),
       };
     default:
       return emptySave();

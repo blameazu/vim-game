@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
-import { mergeSaves } from './core/merge';
+import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
 import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, parseEndless } from './core/endless';
 import { ghostFor } from './core/ghost';
@@ -172,9 +172,8 @@ export function App() {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       const theirs = loadSave(store);
-      // A save with nothing played is a reset, which counts here too.
-      const reset = theirs.records.length === 0 && Object.keys(theirs.best).length === 0;
-      const next = reset ? theirs : mergeSaves(saveRef.current, theirs);
+      // The other tab wrote after it saw this tab's reset, if there was one: only its own word counts.
+      const next = mergeSaves(withoutReset(saveRef.current), theirs);
       if (sameSave(next, saveRef.current)) return;
       saveRef.current = next;
       setSave(next);
@@ -283,10 +282,10 @@ export function App() {
             onTerminal={(terminal) => updateSettings({ terminal })}
             {...(cloud.enabled ? { stats: settings.stats, onStats: answerStats } : {})}
             onReset={() => {
-              const saved = grow(emptySave(), today);
+              // The time tells every other device and tab to drop what was played before it.
+              const saved = grow({ ...emptySave(), reset: { at: new Date().toISOString(), by: cloud.account?.username ?? '' } }, today);
               commit(saved);
-              // A reset replaces the cloud copy too; a merge would bring the old progress back.
-              cloud.replace();
+              cloud.sync();
             }}
           />
         )}

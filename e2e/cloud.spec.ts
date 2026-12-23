@@ -355,3 +355,32 @@ test('extras that are not open yet do not open by address', async ({ page }) => 
     await expect(page).toHaveURL(/\/$/);
   }
 });
+
+test('a reset reaches the other device, but one made signed out does not empty the account', async ({ page, browser }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'fay', 'long password');
+  await page.getByTestId('recovery-done').click();
+  await finishFirstLevel(page);
+  const cloudBest = async () => Object.keys(JSON.parse((await store.getSave(1))?.data ?? '{}').best ?? {});
+  await expect.poll(cloudBest).toEqual([LEVELS[0]!.id]);
+
+  // A second device resets what it has before signing in: the account's progress comes down.
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await serve(page2, store);
+  await page2.goto('/profile/settings');
+  await resetProgress(page2);
+  await account(page2, 'in', 'fay', 'long password');
+  await expect.poll(async () => Object.keys((await readSave(page2)).best)).toEqual([LEVELS[0]!.id]);
+  expect(await cloudBest()).toEqual([LEVELS[0]!.id]);
+
+  // Signed in, a reset there empties the account, and the first device follows instead of bringing it back.
+  await resetProgress(page2);
+  await expect.poll(cloudBest).toEqual([]);
+  await page.goto('/profile/settings');
+  await expect.poll(async () => (await readSave(page)).best).toEqual({});
+  expect(await cloudBest()).toEqual([]);
+  await other.close();
+});

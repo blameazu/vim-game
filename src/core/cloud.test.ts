@@ -52,12 +52,18 @@ describe('cloud sync', () => {
     expect(merged.best[LEVELS[1]!.id]).toBeDefined();
   });
 
-  it('replaces the cloud copy after a reset', async () => {
+  it('a reset on one device holds on every device, and later plays there are kept', async () => {
     const { api } = devices();
     const { token } = await api.signup('ada', 'correct horse');
-    await api.sync(token, finished(emptySave(), 0, '2026-12-01T10:00:00.000Z'));
-    await api.replace(token, emptySave());
-    expect(Object.keys((await api.sync(token, emptySave())).best)).toEqual([]);
+    const old = finished(emptySave(), 0, '2026-12-01T10:00:00.000Z');
+    await api.sync(token, old);
+    const reset = await api.sync(token, { ...emptySave(), reset: { at: '2026-12-02T10:00:00.000Z', by: 'ada' } });
+    expect(reset.best).toEqual({});
+    // The other device still has the old level, and played another one after the reset.
+    const other = await api.sync(token, finished(old, 1, '2026-12-03T10:00:00.000Z'));
+    expect(Object.keys(other.best)).toEqual([LEVELS[1]!.id]);
+    expect(other.records).toHaveLength(1);
+    expect(sameSave(await api.sync(token, reset), other)).toBe(true);
   });
 
   it('reports server errors and an unreachable server', async () => {

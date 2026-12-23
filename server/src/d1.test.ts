@@ -15,8 +15,13 @@ function setup() {
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec(readFileSync('server/schema.sql', 'utf8'));
   let queries = 0;
+  let written = 0;
   const prepare = (sql: string, values: any[] = []): any => {
-    const run = () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } });
+    const run = () => {
+      const changes = Number(db.prepare(sql).run(...values).changes);
+      written += changes;
+      return { meta: { changes } };
+    };
     return {
       bind: (...v: any[]) => prepare(sql, v),
       first: async () => (queries++, db.prepare(sql).get(...values) ?? null),
@@ -37,7 +42,7 @@ function setup() {
     );
     return { status: res.status, body: (await res.json()) as any, queries };
   };
-  return { call, store, tick: (ms: number) => (now += ms) };
+  return { call, store, writes: () => written, tick: (ms: number) => (now += ms) };
 }
 
 describe.skipIf(!sqlite)('the database queries', () => {
@@ -73,6 +78,39 @@ describe.skipIf(!sqlite)('the database queries', () => {
     await store.putScores(1, [{ ...before, keys: before.keys - 1, at: 7 }]);
     expect((await store.scores(1)).find((s) => s.level === before.level)).toMatchObject({ keys: before.keys - 1, at: 7 });
     expect((await call('GET', `/leaderboard/${before.level}`, undefined, token)).body.me).toMatchObject({ rank: 1 });
+  });
+
+  it('counts password tries, locks, opens again, and cleans up', async () => {
+    const { call, store, tick } = setup();
+    const { token } = (await call('POST', '/signup', { username: 'ada', password: 'correct horse' })).body;
+    const login = (password: string, ip: string) => call('POST', '/login', { username: 'ada', password }, undefined, { 'CF-Connecting-IP': ip });
+    for (let i = 0; i < LIMITS.loginFails; i++) expect((await login('wrong', '6.6.6.6')).body.error).toBe('badLogin');
+    expect((await login('correct horse', '6.6.6.6')).body.error).toBe('locked');
+    expect((await login('correct horse', '1.1.1.1')).status).toBe(200);
+    // The right password started the count over.
+    for (let i = 0; i < LIMITS.loginFailsAll; i++) expect((await login('wrong', `10.0.0.${i}`)).body.error).toBe('badLogin');
+    expect((await login('correct horse', '1.1.1.1')).body.error).toBe('locked');
+    expect((await call('POST', '/password', { password: 'correct horse', newPassword: 'new password' }, token)).status).toBe(200);
+    tick(LIMITS.lockMs + 1);
+    expect((await login('new password', '1.1.1.1')).status).toBe(200);
+    const now = tick(181 * 86_400_000);
+    await store.cleanUp(now, now);
+    expect((await call('GET', '/save', undefined, token)).status).toBe(401);
+    expect(await store.hit('signup|local', now, 0, 1)).toBe(true);
+  });
+
+  it('writes the session at most once a day, however often the game asks', async () => {
+    const { call, writes, tick } = setup();
+    const { token } = (await call('POST', '/signup', { username: 'ada', password: 'correct horse' })).body;
+    const before = writes();
+    for (let i = 0; i < 60; i++) {
+      tick(60_000);
+      await call('GET', '/save', undefined, token);
+    }
+    expect(writes()).toBe(before);
+    tick(86_400_000);
+    await call('GET', '/save', undefined, token);
+    expect(writes()).toBe(before + 1);
   });
 
   it('ranks whoever got to a level first', async () => {

@@ -1,5 +1,6 @@
 # Tests every push and pull request; deploys the server (Cloudflare) and then the site
 # (GitHub Pages) from main or master.
+# Actions are pinned to a commit: a tag can be moved to other code later.
 # Enable Pages with "Source: GitHub Actions" in the repository settings first.
 name: Test and deploy
 
@@ -21,10 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -40,15 +43,17 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-results-${{ matrix.shard }}
@@ -63,10 +68,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # Exactly the packages in server/package-lock.json, without their install scripts, and before the token
+      # is there: only the deploy command itself gets to see it.
+      - run: npm ci --ignore-scripts
+        working-directory: server
       - working-directory: server
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -76,23 +87,23 @@ jobs:
             echo "::warning::Server not deployed: CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set."
             exit 0
           fi
-          npx --yes wrangler@4.177.0 deploy
+          npx --no-install wrangler deploy
 
-  deploy:
+  # Built apart from the deploy job, so the packages used here never hold the right to publish.
+  site:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    needs: [check, e2e, server]
+    needs: check
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
           cache: npm
       - run: npm ci
       # Project pages live at /<repository name>/.
@@ -100,12 +111,27 @@ jobs:
         env:
           # The account and feedback server (docs/backend-setup.md). Unset: the game has no account area.
           VITE_API_URL: ${{ vars.API_URL }}
-      - uses: actions/upload-pages-artifact@v3
+      # One name per attempt: a rerun with the same name finds two artifacts and fails.
+      - id: name
+        run: echo "artifact=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
-          # One name per attempt: a rerun with the same name finds two artifacts and fails.
-          name: github-pages-${{ github.run_attempt }}
+          name: ${{ steps.name.outputs.artifact }}
           path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    needs: [check, e2e, server, site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          artifact_name: ${{ needs.site.outputs.artifact }}

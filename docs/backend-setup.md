@@ -82,7 +82,7 @@ $h = @{ Authorization = "Bearer <你的 ADMIN_TOKEN>" }
 
 設定一次後，每次 push 到 `master`，測試全部通過就會先部署伺服器、再更新網站。沒設定時這一步會略過，網站照常更新。
 
-1. 在 <https://dash.cloudflare.com/profile/api-tokens> 按 Create Token，選「Edit Cloudflare Workers」範本，Account Resources 只選自己的帳號。
+1. 在 <https://dash.cloudflare.com/profile/api-tokens> 按 Create Token。伺服器已經部署過一次時，權限只要給 `vim-game-api` 這一個 Worker 的 **Editor**（[說明](https://developers.cloudflare.com/workers/authorization/workers/)），不需要資料庫、網域或其他 Worker 的權限。找不到單一 Worker 的選項時，再用「Edit Cloudflare Workers」範本，Account Resources 只選自己的帳號。
 2. GitHub repo → Settings → Secrets and variables → Actions → **Secrets** → New repository secret，新增兩個：
    - `CLOUDFLARE_API_TOKEN`：上一步的 token。
    - `CLOUDFLARE_ACCOUNT_ID`：帳號 ID，在 Cloudflare 的 Workers 頁面可以看到。
@@ -97,12 +97,16 @@ token 只放在 GitHub 的 Secrets，不要放進 repo 或聊天。token 過期�
 
 階段 9 加了排行榜的 `scores` 和 `progress` 兩張表，所以這次更新要先跑 `d1 execute` 再 `wrangler deploy`。
 
+## 看錯誤
+
+玩家遇到「伺服器錯誤」時，在 `server/` 執行 `npx wrangler tail`，會即時印出哪個功能出錯和錯誤訊息。裡面沒有密碼、token、IP 或使用者名稱。
+
 ## 存了哪些資料
 
 - 帳號：使用者名稱、密碼的雜湊、復原碼的雜湊、登入工作階段的雜湊。沒有 email。
 - 進度：和遊戲「匯出進度」的檔案相同的 JSON。
 - 回饋：內容、類型、時間、關卡、語言、瀏覽器；登入時會連到帳號。
 - 排行榜：每關最佳成績（鍵數、是否驗證、時間）和破關進度，連同使用者名稱公開顯示。
-- 防濫用：IP 和時間，只保留一天。
+- 防濫用：IP（IPv6 只記前半段）和時間，每天清一次，最多保留約一天。
 
 玩家刪除帳號時，帳號、進度、排行榜成績和工作階段都會刪除。回饋不會刪除，但不再連到任何帳號。

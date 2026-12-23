@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handle, LIMITS, type Config } from './app';
+import { addressKey, BurstLimit } from './limits';
 import { MemoryStore, type Store } from './store';
 import { verifySecret, hashSecret, normalizeCode } from './crypto';
 import { LEVELS } from '../../src/levels';
@@ -7,9 +8,9 @@ import { golfForDate } from '../../src/levels/golf';
 
 const ORIGIN = 'https://blameazu.github.io';
 
-function setup(store = new MemoryStore() as Store & MemoryStore) {
+function setup(store = new MemoryStore() as Store & MemoryStore, extra: Partial<Config> = {}) {
   let now = Date.UTC(2026, 11, 8);
-  const config: Config = { origins: [ORIGIN], iterations: 1000, adminToken: 'admin-secret', now: () => now };
+  const config: Config = { origins: [ORIGIN], iterations: 1000, adminToken: 'admin-secret', now: () => now, ...extra };
   const call = async (method: string, path: string, opts: { body?: unknown; token?: string; ifMatch?: string | number; ip?: string; origin?: string | null; raw?: string } = {}) => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'CF-Connecting-IP': opts.ip ?? '1.2.3.4' };
     if (opts.origin !== null) headers.Origin = opts.origin ?? ORIGIN;
@@ -66,7 +67,7 @@ describe('accounts', () => {
   it('locks a username for a while after many wrong passwords', async () => {
     const { call, signup, tick } = setup();
     await signup();
-    for (let i = 0; i < LIMITS.loginFails; i++) {
+    for (let i = 0; i < LIMITS.loginFailsAll; i++) {
       expect((await call('POST', '/login', { body: { username: 'ada', password: 'wrong' }, ip: `10.0.0.${i}` })).body.error).toBe('badLogin');
     }
     const locked = await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' }, ip: '10.0.1.1' });
@@ -388,4 +389,153 @@ describe('progress board', () => {
 it('a broken address is a bad request, not a server error', async () => {
   const { call } = setup();
   expect((await call('GET', '/leaderboard/%E4%A')).status).toBe(400);
+});
+
+describe('guessing passwords', () => {
+  const login = (password: string, ip: string) => ({ body: { username: 'ada', password }, ip });
+
+  it('one address runs out of tries without locking the player out', async () => {
+    const { call, signup, tick } = setup();
+    await signup();
+    for (let i = 0; i < LIMITS.loginFails; i++) expect((await call('POST', '/login', login('wrong', '6.6.6.6'))).body.error).toBe('badLogin');
+    // Not even the right password works from there now.
+    expect((await call('POST', '/login', login('correct horse', '6.6.6.6'))).body.error).toBe('locked');
+    expect((await call('POST', '/login', login('correct horse', '1.1.1.1'))).status).toBe(200);
+    tick(LIMITS.failWindowMs + 1);
+    expect((await call('POST', '/login', login('correct horse', '6.6.6.6'))).status).toBe(200);
+  });
+
+  it('counts tries that arrive at the same moment', async () => {
+    const { call, signup } = setup();
+    await signup();
+    const answers = await Promise.all(Array.from({ length: LIMITS.loginFailsAll * 2 }, (_, i) => call('POST', '/login', login('wrong', `10.0.0.${i}`))));
+    expect(answers.filter((a) => a.body.error === 'badLogin').length).toBeLessThanOrEqual(LIMITS.loginFailsAll);
+    expect((await call('POST', '/login', login('correct horse', '1.1.1.1'))).body.error).toBe('locked');
+  });
+
+  it('a signed-in player can change the password while strangers have locked the login', async () => {
+    const { call, signup } = setup();
+    const { token } = await signup();
+    for (let i = 0; i < LIMITS.loginFailsAll; i++) await call('POST', '/login', login('wrong', `10.0.0.${i}`));
+    expect((await call('POST', '/login', login('correct horse', '1.1.1.1'))).body.error).toBe('locked');
+    expect((await call('POST', '/password', { token, body: { password: 'correct horse', newPassword: 'new password' } })).status).toBe(200);
+  });
+
+  it('limits guesses with a session, for the password and for deleting the account', async () => {
+    const { call, signup, store } = setup();
+    const { token } = await signup();
+    for (let i = 0; i < LIMITS.loginFails; i++) {
+      const r = i % 2 ? await call('DELETE', '/account', { token, body: { password: 'wrong' } }) : await call('POST', '/password', { token, body: { password: 'wrong', newPassword: 'new password' } });
+      expect(r.body.error).toBe('badLogin');
+    }
+    expect((await call('DELETE', '/account', { token, body: { password: 'correct horse' } })).body.error).toBe('locked');
+    expect(await store.userByName('ada')).not.toBeNull();
+  });
+});
+
+describe('request limits', () => {
+  it('counts an IPv6 network as one visitor', async () => {
+    expect(addressKey('1.2.3.4')).toBe('1.2.3.4');
+    expect(addressKey('::ffff:1.2.3.4')).toBe('1.2.3.4');
+    expect(addressKey('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(addressKey('2001:0db8:0001:0002:ffff:1:2:3')).toBe('2001:db8:1:2::/64');
+    expect(addressKey('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(addressKey('2001:db8:1:3::1')).not.toBe(addressKey('2001:db8:1:2::1'));
+    const { call, signup } = setup();
+    for (let i = 0; i < LIMITS.signupsPerHour; i++) expect((await signup(`user${i}`, 'correct horse', `2001:db8:1:2::${i + 1}`)).token).toBeTruthy();
+    expect((await call('POST', '/signup', { body: { username: 'one_more', password: 'long enough' }, ip: '2001:db8:1:2:9:9:9:9' })).body.error).toBe('rateLimited');
+  });
+
+  it('brakes a flood before it reaches the database, and lets go after a minute', async () => {
+    const { call, signup, tick } = setup(undefined, { burst: new BurstLimit() });
+    const { token } = await signup();
+    for (let i = 0; i < LIMITS.savesPerMinute; i++) expect((await call('PUT', '/save', { token, ifMatch: i, body: { i }, ip: `10.0.0.${i}` })).status).toBe(200);
+    expect((await call('PUT', '/save', { token, ifMatch: LIMITS.savesPerMinute, body: {} })).body.error).toBe('rateLimited');
+    for (let i = 0; i < LIMITS.requestsPerMinute; i++) expect((await call('GET', '/', { ip: '8.8.8.8' })).status).toBe(200);
+    const refused = await call('GET', '/leaderboard', { ip: '8.8.8.8' });
+    expect(refused.status).toBe(429);
+    // The game can read the answer.
+    expect(refused.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+    expect((await call('GET', '/leaderboard', { ip: '8.8.4.4' })).status).toBe(200);
+    tick(60_000);
+    expect((await call('GET', '/leaderboard', { ip: '8.8.8.8' })).status).toBe(200);
+    expect((await call('PUT', '/save', { token, ifMatch: LIMITS.savesPerMinute, body: {} })).status).toBe(200);
+  });
+
+  it('measures a save in bytes and stops reading a body that is too large', async () => {
+    const { call, signup, store } = setup();
+    const { token } = await signup();
+    // Under the limit in characters, over it in bytes: the database would refuse it.
+    expect((await call('PUT', '/save', { token, ifMatch: 0, raw: JSON.stringify({ x: '字'.repeat(LIMITS.saveBytes / 2) }) })).status).toBe(413);
+    expect((await call('PUT', '/save', { token, ifMatch: 0, body: { x: '字' } })).status).toBe(200);
+    expect((await call('GET', '/save', { token })).body.save).toEqual({ x: '字' });
+    // No length header and no end.
+    let sent = 0;
+    const endless = new ReadableStream({ pull: (c) => (sent++, c.enqueue(new Uint8Array(10_000).fill(32))) });
+    const res = await handle(new Request('https://api.example/login', { method: 'POST', body: endless, duplex: 'half' } as RequestInit), store, { origins: [], iterations: 1000 });
+    expect(res.status).toBe(413);
+    expect(sent).toBeLessThan(10);
+  });
+
+  it('daily clean-up forgets old addresses and ended sessions only', async () => {
+    const { call, signup, store, tick } = setup();
+    const { token } = await signup();
+    expect(store.hitCount()).toBeGreaterThan(0);
+    const now = tick(181 * 86_400_000);
+    await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } });
+    await store.cleanUp(now - 60 * 60_000, now);
+    expect(store.sessionCount(1)).toBe(1);
+    expect((await call('GET', '/save', { token })).status).toBe(401);
+    tick(60 * 60_000 + 1);
+    await store.cleanUp(now + 1, now);
+    expect(store.hitCount()).toBe(0);
+  });
+});
+
+describe('one player and another', () => {
+  it('a session only reaches its own save, scores and account', async () => {
+    const { call, signup, store } = setup();
+    const a = await signup('ada');
+    const b = await signup('bob', 'battery staple', '5.6.7.8');
+    await call('PUT', '/save', { token: a.token, ifMatch: 0, body: { owner: 'ada' } });
+    // Naming someone else in the request changes nothing.
+    const other = { username: 'ada', userId: 1, user_id: 1 };
+    expect((await call('GET', '/save?user=1&username=ada', { token: b.token })).body).toEqual({ version: 0, save: null });
+    expect((await call('PUT', '/save', { token: b.token, ifMatch: 1, body: { ...other } })).status).toBe(409);
+    expect((await call('PUT', '/save', { token: b.token, ifMatch: 0, body: { ...other } })).status).toBe(200);
+    expect((await call('GET', '/save', { token: a.token })).body.save).toEqual({ owner: 'ada' });
+    await call('POST', '/scores', { token: b.token, body: { ...other, scores: [], done: [LEVELS[0]!.id] } });
+    expect((await call('GET', '/leaderboard')).body.rows.map((r: any) => r.username)).toEqual(['bob']);
+    expect((await call('POST', '/password', { token: b.token, body: { ...other, password: 'battery staple', newPassword: 'new password' } })).status).toBe(200);
+    expect((await call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } })).status).toBe(200);
+    expect((await call('DELETE', '/account', { token: b.token, body: { ...other, password: 'new password' } })).status).toBe(200);
+    expect(await store.userByName('ada')).not.toBeNull();
+    // Every private route needs a session.
+    for (const [m, p] of [['GET', '/save'], ['PUT', '/save'], ['POST', '/scores'], ['POST', '/logout'], ['DELETE', '/account'], ['GET', '/feedback'], ['GET', '/stats']] as const) {
+      for (const token of [undefined, b.token, 'undefined', '1']) expect((await call(m, p, { ...(token ? { token } : {}), ...(m === 'GET' ? {} : { body: { password: 'x' } }) })).status, `${m} ${p}`).toBe(401);
+    }
+  });
+
+  it('answers never hold password hashes, addresses or the text of an error', async () => {
+    const { call, signup, store } = setup();
+    const { token } = await signup();
+    await call('POST', '/scores', { token, body: { scores: [], done: [LEVELS[0]!.id] } });
+    const answers = await Promise.all([call('GET', '/save', { token }), call('GET', '/leaderboard', { token }), call('GET', `/leaderboard/${LEVELS[0]!.id}`, { token }), call('POST', '/login', { body: { username: 'ada', password: 'correct horse' } })]);
+    for (const a of answers) expect(JSON.stringify(a.body)).not.toMatch(/pbkdf2|1\.2\.3\.4|recovery/);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    store.getSave = () => Promise.reject(new Error('D1_ERROR: no such table'));
+    const broken = await call('GET', '/save', { token });
+    expect([broken.status, broken.body]).toEqual([500, { error: 'server' }]);
+    expect(logged.mock.calls).toEqual([['request failed', 'GET /save', 'Error: D1_ERROR: no such table']]);
+    logged.mockRestore();
+  });
+});
+
+it('an editing play with impossibly few keys is not ranked', async () => {
+  const { call, signup } = setup();
+  const { token } = await signup();
+  const level = LEVELS.find((l) => l.kind === 'edit' && l.best.keys.length >= 10 && l.allowed.includes('x'))!;
+  const send = async (keys: readonly string[]) => (await call('POST', '/scores', { token, body: { scores: [{ level: level.id, version: level.version, keys }] } })).body;
+  expect((await send(['x'])).rejected).toEqual([level.id]);
+  expect((await send(level.best.keys)).unverified).toEqual([level.id]);
 });

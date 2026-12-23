@@ -3,6 +3,7 @@ import { LEVELS } from '../../src/levels';
 import { checkScore } from '../../src/core/verify';
 import { golfDate, golfForDate } from '../../src/levels/golf';
 import type { Level } from '../../src/core/types';
+import { addressKey, type BurstLimit } from './limits';
 import { hashSecret, newRecoveryCode, newToken, normalizeCode, sha256, verifySecret } from './crypto';
 
 /**
@@ -17,16 +18,21 @@ export interface Config {
   iterations: number;
   /** Secret for reading feedback (GET /feedback). Unset: nobody can read it through the API. */
   adminToken?: string;
+  /** Counts requests in memory, before any database query. Unset: no such limit. */
+  burst?: BurstLimit;
   now?: () => number;
 }
 
 export const LIMITS = {
-  /** D1 rows hold about 2 MB. */
+  /** D1 rows hold 2 MB. */
   saveBytes: 1_900_000,
-  bodyBytes: 2_000_000,
+  /** Requests without a save or scores. */
+  bodyBytes: 20_000,
   sessionDays: 180,
-  /** Wrong passwords for one username before it is locked for a while. */
+  /** Wrong passwords for one username from one address, so a stranger alone cannot lock a player out. */
   loginFails: 10,
+  /** Wrong passwords for one username from everywhere, before it is locked for a while. */
+  loginFailsAll: 30,
   failWindowMs: 15 * 60_000,
   lockMs: 15 * 60_000,
   /** Per IP: sign-ups per hour, and logins or resets per 15 minutes. */
@@ -44,6 +50,9 @@ export const LIMITS = {
   /** Anonymous stats: uploads per IP per hour, events per upload. */
   statsPerHour: 30,
   statsPerRequest: 100,
+  /** Per minute, counted in memory (see BurstLimit): requests per address, and saves per player. */
+  requestsPerMinute: 300,
+  savesPerMinute: 30,
 } as const;
 
 /** Only the main path is ranked: everyone plays the same levels in the same order. */
@@ -84,16 +93,17 @@ export async function handle(req: Request, store: Store, config: Config): Promis
         }
       : { Vary: 'Origin' };
   const json = (status: number, body: Json, headers: Record<string, string> = {}) =>
-    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors, ...headers } });
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors, ...headers } });
 
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   // Browsers on other sites may not use the API.
   if (origin && !config.origins.includes(origin)) return json(403, { error: 'origin' });
 
+  const route = `${req.method} ${new URL(req.url).pathname.replace(/\/+$/, '') || '/'}`;
   try {
     const now = (config.now ?? Date.now)();
-    const route = `${req.method} ${new URL(req.url).pathname.replace(/\/+$/, '') || '/'}`;
-    const ip = req.headers.get('CF-Connecting-IP') ?? 'local';
+    const ip = addressKey(req.headers.get('CF-Connecting-IP') ?? 'local');
+    if (config.burst && !config.burst.take(`all|${ip}`, now, LIMITS.requestsPerMinute)) fail(429, 'rateLimited');
     const api = new Api(store, config, now, ip);
     switch (route) {
       case 'GET /':
@@ -139,21 +149,35 @@ export async function handle(req: Request, store: Store, config: Config): Promis
     if (e instanceof HttpError) return json(e.status, { error: e.code, ...e.extra });
     // A broken % code in the address.
     if (e instanceof URIError) return json(400, { error: 'badRequest' });
+    // For `wrangler tail`. Only the route and the error: no body, token, address or name.
+    console.error('request failed', route.slice(0, 100), e instanceof Error ? `${e.name}: ${e.message}` : 'unknown');
     return json(500, { error: 'server' });
   }
 }
 
+/** The body as text, up to `max` bytes. Stops reading there: the length header can be missing or wrong. */
 async function readText(req: Request, max: number): Promise<string> {
-  const length = Number(req.headers.get('Content-Length') ?? 0);
-  if (length > max) fail(413, 'tooLarge');
-  const text = await req.text();
-  if (text.length > max) fail(413, 'tooLarge');
-  return text;
+  if (Number(req.headers.get('Content-Length') ?? 0) > max) fail(413, 'tooLarge');
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > max) {
+      await reader.cancel().catch(() => undefined);
+      fail(413, 'tooLarge');
+    }
+    text += decoder.decode(value, { stream: true });
+  }
 }
 
 async function body(req: Request): Promise<Json> {
   try {
-    const v = JSON.parse(await readText(req, 10_000));
+    const v = JSON.parse(await readText(req, LIMITS.bodyBytes));
     return v && typeof v === 'object' && !Array.isArray(v) ? v : fail(400, 'badRequest');
   } catch (e) {
     if (e instanceof HttpError) throw e;
@@ -219,20 +243,35 @@ class Api {
     return { token: await this.newSession(id!), username, recovery };
   }
 
-  /** Check a username and password, counting wrong passwords toward a short lock. */
+  /**
+   * Check a username and password. Every try is counted before the password is looked at, so many tries
+   * at the same moment cannot all pass as the first one; the right password clears the counts.
+   */
   private async checkLogin(username: string, password: string) {
     const user = await this.store.userByName(username.trim().toLowerCase());
     if (!user) return fail(401, 'badLogin');
     if (user.lockedUntil > this.now) fail(429, 'locked', { retryAfter: Math.ceil((user.lockedUntil - this.now) / 1000) });
+    const from = this.now - LIMITS.failWindowMs;
+    const key = `pass|${user.id}|${this.ip}`;
+    if (!(await this.store.hit(key, this.now, from, LIMITS.loginFails))) fail(429, 'locked', { retryAfter: LIMITS.failWindowMs / 1000 });
+    const tries = await this.store.countTry(user.id, this.now, from);
+    if (tries > LIMITS.loginFailsAll) fail(429, 'locked', { retryAfter: LIMITS.lockMs / 1000 });
     if (await verifySecret(password, user.pass)) {
-      if (user.fails) await this.store.setFails(user.id, 0, 0, 0);
+      await this.store.clearTries(user.id, key);
       return user;
     }
-    const fresh = this.now - user.failFrom > LIMITS.failWindowMs;
-    const fails = fresh ? 1 : user.fails + 1;
-    const locked = fails >= LIMITS.loginFails;
-    await this.store.setFails(user.id, locked ? 0 : fails, fresh ? this.now : user.failFrom, locked ? this.now + LIMITS.lockMs : 0);
+    if (tries >= LIMITS.loginFailsAll) await this.store.lock(user.id, this.now + LIMITS.lockMs);
     return fail(401, 'badLogin');
+  }
+
+  /** The password again, from a player who is signed in. Strangers guessing at the login cannot block this. */
+  private async confirmPassword(userId: number, password: string) {
+    const user = (await this.store.userById(userId)) ?? fail(401, 'unauthorized');
+    const key = `confirm|${userId}`;
+    if (!(await this.store.hit(key, this.now, this.now - LIMITS.failWindowMs, LIMITS.loginFails))) fail(429, 'locked', { retryAfter: LIMITS.failWindowMs / 1000 });
+    if (!(await verifySecret(password, user.pass))) fail(401, 'badLogin');
+    await this.store.clearHits(key);
+    return user;
   }
 
   async login(b: Json) {
@@ -260,13 +299,12 @@ class Api {
       if (!user || !(await verifySecret(normalizeCode(b.recovery), user.recovery))) return fail(401, 'badRecovery');
       const recovery = newRecoveryCode();
       await this.store.setSecrets(user.id, await hashSecret(newPassword, this.config.iterations), await hashSecret(normalizeCode(recovery), this.config.iterations));
-      await this.store.setFails(user.id, 0, 0, 0);
+      await this.store.lock(user.id, 0);
       await this.store.deleteSessionsExcept(user.id, null);
       return { token: await this.newSession(user.id), username: user.username, recovery };
     }
     const { userId, session } = await this.auth(req);
-    const user = (await this.store.userById(userId)) ?? fail(401, 'unauthorized');
-    await this.checkLogin(user.username, str(b, 'password'));
+    const user = await this.confirmPassword(userId, str(b, 'password'));
     await this.store.setSecrets(userId, await hashSecret(newPassword, this.config.iterations), user.recovery);
     await this.store.deleteSessionsExcept(userId, session);
     return {};
@@ -274,8 +312,7 @@ class Api {
 
   async deleteAccount(req: Request, b: Json) {
     const { userId } = await this.auth(req);
-    const user = (await this.store.userById(userId)) ?? fail(401, 'unauthorized');
-    await this.checkLogin(user.username, str(b, 'password'));
+    await this.confirmPassword(userId, str(b, 'password'));
     await this.store.deleteUser(userId);
   }
 
@@ -394,7 +431,9 @@ class Api {
       }
       const check = checkScore(main.level, keys);
       // The daily shortest is a movement puzzle: only a replayed finish counts.
-      if (check === 'rejected' || (golf && check !== 'verified')) {
+      // An editing play cannot be replayed here, but no real one takes under half the keys of the best one known.
+      const tooShort = check === 'unverified' && keys.length * 2 < main.level.best.keys.length;
+      if (check === 'rejected' || tooShort || (golf && check !== 'verified')) {
         result.rejected.push(id);
         continue;
       }
@@ -447,14 +486,15 @@ class Api {
 
   async getSave(req: Request) {
     const { userId, session } = await this.auth(req);
-    // Using the game keeps the session alive.
-    await this.store.extendSession(session, this.now + LIMITS.sessionDays * DAY);
+    // Using the game keeps the session alive. At most one write a day: the game asks every minute.
+    await this.store.extendSession(session, this.now + LIMITS.sessionDays * DAY, DAY);
     const s = await this.store.getSave(userId);
     return s ? { version: s.version, save: JSON.parse(s.data) as unknown } : { version: 0, save: null };
   }
 
   async putSave(req: Request) {
     const { userId } = await this.auth(req);
+    if (this.config.burst && !this.config.burst.take(`save|${userId}`, this.now, LIMITS.savesPerMinute)) fail(429, 'rateLimited');
     const m = /^"?(\d+)"?$/.exec(req.headers.get('If-Match') ?? '');
     if (!m) fail(428, 'versionRequired');
     const text = await readText(req, LIMITS.saveBytes);

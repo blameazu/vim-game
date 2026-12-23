@@ -72,13 +72,22 @@ export interface Store {
   userByName(username: string): Promise<User | null>;
   userById(id: number): Promise<User | null>;
   setSecrets(id: number, pass: string, recovery: string): Promise<void>;
-  setFails(id: number, fails: number, failFrom: number, lockedUntil: number): Promise<void>;
+  /**
+   * Count a password try and return how many there were since `from` (or since the last right password).
+   * One step in the database, so tries at the same moment each get their own number.
+   */
+  countTry(id: number, now: number, from: number): Promise<number>;
+  /** The right password: forget the tries, also those counted by `hit` under `key`. */
+  clearTries(id: number, key: string): Promise<void>;
+  /** Refuse passwords until this time (0: open again), and start counting anew. */
+  lock(id: number, until: number): Promise<void>;
   deleteUser(id: number): Promise<void>;
 
   createSession(token: string, userId: number, expires: number): Promise<void>;
   /** The user of a session that has not expired. */
   sessionUser(token: string, now: number): Promise<number | null>;
-  extendSession(token: string, expires: number): Promise<void>;
+  /** Only writes when it adds at least `step` ms: the database allows a limited number of writes a day. */
+  extendSession(token: string, expires: number, step: number): Promise<void>;
   deleteSession(token: string): Promise<void>;
   /** Log out every other device. */
   deleteSessionsExcept(userId: number, keep: string | null): Promise<void>;
@@ -96,6 +105,9 @@ export interface Store {
    * counted, so a client that keeps trying gets through once the older ones are out of the window.
    */
   hit(key: string, now: number, from: number, max: number): Promise<boolean>;
+  clearHits(key: string): Promise<void>;
+  /** Forget hits before `hitsBefore` (they hold IP addresses) and sessions that ended. Runs once a day. */
+  cleanUp(hitsBefore: number, now: number): Promise<void>;
 
   /** A player's best plays, one per level. */
   scores(userId: number): Promise<Score[]>;
@@ -141,9 +153,21 @@ export class MemoryStore implements Store {
     const u = this.users.get(id);
     if (u) this.users.set(id, { ...u, pass, recovery });
   }
-  async setFails(id: number, fails: number, failFrom: number, lockedUntil: number) {
+  async countTry(id: number, now: number, from: number) {
     const u = this.users.get(id);
-    if (u) this.users.set(id, { ...u, fails, failFrom, lockedUntil });
+    if (!u) return 0;
+    const fresh = u.failFrom < from;
+    const next = { ...u, fails: fresh ? 1 : u.fails + 1, failFrom: fresh ? now : u.failFrom };
+    this.users.set(id, next);
+    return next.fails;
+  }
+  async clearTries(id: number, key: string) {
+    await this.lock(id, 0);
+    await this.clearHits(key);
+  }
+  async lock(id: number, until: number) {
+    const u = this.users.get(id);
+    if (u) this.users.set(id, { ...u, fails: 0, failFrom: 0, lockedUntil: until });
   }
   async deleteUser(id: number) {
     this.users.delete(id);
@@ -161,9 +185,9 @@ export class MemoryStore implements Store {
     const s = this.sessions.get(token);
     return s && s.expires > now ? s.userId : null;
   }
-  async extendSession(token: string, expires: number) {
+  async extendSession(token: string, expires: number, step: number) {
     const s = this.sessions.get(token);
-    if (s) s.expires = expires;
+    if (s && s.expires <= expires - step) s.expires = expires;
   }
   async deleteSession(token: string) {
     this.sessions.delete(token);
@@ -211,6 +235,13 @@ export class MemoryStore implements Store {
     this.hits.push({ key, at: now });
     return true;
   }
+  async clearHits(key: string) {
+    this.hits = this.hits.filter((h) => h.key !== key);
+  }
+  async cleanUp(hitsBefore: number, now: number) {
+    this.hits = this.hits.filter((h) => h.at >= hitsBefore);
+    for (const [t, s] of this.sessions) if (s.expires <= now) this.sessions.delete(t);
+  }
   async scores(userId: number) {
     return [...(this.scoreRows.get(userId)?.values() ?? [])];
   }
@@ -245,6 +276,10 @@ export class MemoryStore implements Store {
       .sort(([, a], [, b]) => b.done - a.done || b.furthest - a.furthest || a.updated - b.updated)
       .slice(0, limit)
       .map(([id, p]) => ({ username: this.users.get(id)!.username, done: p.done, furthest: p.furthest }));
+  }
+  /** For tests: how many rate-limit entries are kept. */
+  hitCount() {
+    return this.hits.length;
   }
   /** For tests: how many sessions a user has. */
   sessionCount(userId: number) {
@@ -315,8 +350,24 @@ export class D1Store implements Store {
   async setSecrets(id: number, pass: string, recovery: string) {
     await this.db.prepare('UPDATE users SET pass = ?, recovery = ? WHERE id = ?').bind(pass, recovery, id).run();
   }
-  async setFails(id: number, fails: number, failFrom: number, lockedUntil: number) {
-    await this.db.prepare('UPDATE users SET fails = ?, fail_from = ?, locked_until = ? WHERE id = ?').bind(fails, failFrom, lockedUntil, id).run();
+  async countTry(id: number, now: number, from: number) {
+    const r = await this.db
+      .prepare(
+        'UPDATE users SET fails = CASE WHEN fail_from < ? THEN 1 ELSE fails + 1 END, fail_from = CASE WHEN fail_from < ? THEN ? ELSE fail_from END ' +
+          'WHERE id = ? RETURNING fails',
+      )
+      .bind(from, from, now, id)
+      .first<{ fails: number }>();
+    return r?.fails ?? 0;
+  }
+  private setLock(id: number, until: number) {
+    return this.db.prepare('UPDATE users SET fails = 0, fail_from = 0, locked_until = ? WHERE id = ?').bind(until, id);
+  }
+  async clearTries(id: number, key: string) {
+    await this.db.batch([this.setLock(id, 0), this.db.prepare('DELETE FROM hits WHERE key = ?').bind(key)]);
+  }
+  async lock(id: number, until: number) {
+    await this.setLock(id, until).run();
   }
   async deleteUser(id: number) {
     // D1 does not enforce ON DELETE CASCADE unless foreign keys are on, so delete each table.
@@ -336,8 +387,8 @@ export class D1Store implements Store {
     const r = await this.db.prepare('SELECT user_id FROM sessions WHERE token = ? AND expires > ?').bind(token, now).first<{ user_id: number }>();
     return r?.user_id ?? null;
   }
-  async extendSession(token: string, expires: number) {
-    await this.db.prepare('UPDATE sessions SET expires = ? WHERE token = ?').bind(expires, token).run();
+  async extendSession(token: string, expires: number, step: number) {
+    await this.db.prepare('UPDATE sessions SET expires = ? WHERE token = ? AND expires <= ?').bind(expires, token, expires - step).run();
   }
   async deleteSession(token: string) {
     await this.db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
@@ -449,13 +500,17 @@ export class D1Store implements Store {
     return r.results;
   }
   async hit(key: string, now: number, from: number, max: number) {
-    // Now and then, forget old hits of every key.
-    if (Math.random() < 0.01) await this.db.prepare('DELETE FROM hits WHERE at < ?').bind(now - 86_400_000).run();
     // One statement, so two requests at once cannot both take the last place.
     const r = await this.db
       .prepare('INSERT INTO hits (key, at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM hits WHERE key = ? AND at >= ?) < ?')
       .bind(key, now, key, from, max)
       .run();
     return r.meta.changes === 1;
+  }
+  async clearHits(key: string) {
+    await this.db.prepare('DELETE FROM hits WHERE key = ?').bind(key).run();
+  }
+  async cleanUp(hitsBefore: number, now: number) {
+    await this.db.batch([this.db.prepare('DELETE FROM hits WHERE at < ?').bind(hitsBefore), this.db.prepare('DELETE FROM sessions WHERE expires <= ?').bind(now)]);
   }
 }

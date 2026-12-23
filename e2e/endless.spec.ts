@@ -1,5 +1,5 @@
 import { test, expect, pressKeys, unlockLevels } from './fixtures';
-import { LADDER, STORAGE_KEY as ENDLESS_KEY, emptyEndless } from '../src/core/endless';
+import { LADDER, SET_ROUNDS, STORAGE_KEY as ENDLESS_KEY, emptyEndless } from '../src/core/endless';
 import { parseKeys } from '../src/core/keys';
 import { EDIT_LADDER, EDIT_START } from '../src/core/endlessEdit';
 
@@ -21,6 +21,11 @@ async function seedEndless(page: import('@playwright/test').Page, open: number) 
 /** Type the round's shortest path and wait for the next round. */
 async function playRound(page: import('@playwright/test').Page): Promise<string[]> {
   const main = page.getByTestId('endless');
+  // A set ended: go on to the next one.
+  if (await page.getByTestId('endless-set-end').isVisible()) {
+    await expect(page.getByTestId('endless-again')).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
   const id = await main.getAttribute('data-round');
   const best = parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, ''));
   await expect(page.locator('.cm-content')).toBeFocused();
@@ -202,6 +207,7 @@ test('Ctrl edits: <C-a>/<C-x> fix numbers and <C-v> fixes a column, in the real 
 test('a round that misses a move asks for it next round', async ({ page }) => {
   const { solveShortest } = await import('../src/core/solver');
   const { KATA_TEXTS } = await import('../src/levels/kata');
+  const { MORE_TEXTS } = await import('../src/levels/endlessTexts');
   await unlockLevels(page, 1);
   await page.goto('/endless');
   const main = page.getByTestId('endless');
@@ -217,7 +223,7 @@ test('a round that misses a move asks for it next round', async ({ page }) => {
     const text = (await page.locator('.cm-line').allTextContents()).map((l) => l.replace(/\u200b/g, ''));
     const [sl, sc] = (await main.getAttribute('data-start'))!.split(',').map(Number);
     const [gl, gc] = (await main.getAttribute('data-goal'))!.split(',').map(Number);
-    expect(KATA_TEXTS.some((t) => t.join('\n') === text.join('\n'))).toBe(true);
+    expect([...KATA_TEXTS, ...MORE_TEXTS].some((t) => t.join('\n') === text.join('\n'))).toBe(true);
     const slow = solveShortest(text, { line: sl!, ch: sc! }, [{ line: gl!, ch: gc! }], ['h', 'j', 'k', 'l'])!.keys;
     if (slow.length <= best.length) {
       await playRound(page);
@@ -303,4 +309,36 @@ test('a daily pace goal from the last days: beating it is celebrated once, and t
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
   expect(saved.log[day(0)].m.r).toBe(11);
   expect(saved.paceDone.m).toBe(day(0));
+});
+
+test('a set of rounds ends with a summary, races the best set, and goes on with Enter or stops', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless-set')).toContainText(`0/${SET_ROUNDS}`);
+  for (let i = 0; i < SET_ROUNDS; i++) await playRound(page);
+  const end = page.getByTestId('endless-set-end');
+  await expect(end).toBeVisible();
+  await expect(end).toContainText(String(SET_ROUNDS));
+  // Typing on does not skip it; after a short pause Enter starts the next set.
+  await page.keyboard.press('j');
+  await expect(end).toBeVisible();
+  await expect(page.getByTestId('endless-again')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(end).toHaveCount(0);
+  await expect(page.getByTestId('endless-set')).toContainText(`0/${SET_ROUNDS}`);
+  const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
+  expect(saved.bestSet.m).toBeGreaterThan(0);
+  for (let i = 0; i < 3; i++) await playRound(page);
+  await expect(page.getByTestId('endless-race')).toContainText(/▲|▼/);
+  // A sprint does not count sets.
+  await page.getByTestId('endless-mode-sprint').click();
+  await expect(page.getByTestId('endless-set')).toHaveCount(0);
+});
+
+test('stopping after a set goes back home', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  for (let i = 0; i < SET_ROUNDS; i++) await playRound(page);
+  await page.getByTestId('endless-stop').click();
+  await expect(page).not.toHaveURL(/\/endless$/);
 });

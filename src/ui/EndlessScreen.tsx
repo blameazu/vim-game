@@ -7,7 +7,7 @@ import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
 import { classifyKeyEvent } from '../core/keys';
 import { rng, KATA_TEXTS } from '../levels/kata';
-import { LONG_TEXTS } from '../levels/endlessTexts';
+import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
 import { SCREEN_ROWS } from '../core/motions';
 import type { Key } from '../core/types';
 import {
@@ -29,6 +29,14 @@ import {
   openCommands,
   parseEndless,
   pickFocus,
+  LENGTH_BANDS,
+  SET_ROUNDS,
+  adjustDifficulty,
+  finishSet,
+  masteryOf,
+  setStats,
+  startDifficulty,
+  type SetSummary,
   celebratePace,
   paceToday,
   recentDays,
@@ -56,6 +64,9 @@ const tg = strings.game;
 const MAX_ROUND_MS = 20_000;
 /** After a sprint, keys do nothing for this long. */
 const SCORE_PAUSE_MS = 800;
+
+/** Short texts: the kata texts and more (stage 51), so a long session rarely sees one again. */
+const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
 
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
@@ -148,6 +159,8 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   pinnedRef.current = pinned;
   // A move the last round missed: the next round asks for it once.
   const retryRef = useRef<string | null>(null);
+  // How long the rounds are: up after perfect rounds, down after a longer one (stage 51).
+  const difficultyRef = useRef(startDifficulty());
   const [session, setSessionState] = useState<SessionStats>(emptySession);
   const sessionRef = useRef(session);
   const setSession = (s: SessionStats) => {
@@ -162,7 +175,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const first = pin && openEdits(d).includes(pin) ? pin : retry && openEdits(d).includes(retry) ? retry : (pickFocus(d, random, 'edit', today) as EditSkill);
       const order = [first, ...openEdits(d).filter((e) => e !== first)];
       for (const focus of order) {
-        const r = makeEditRound(KATA_TEXTS, focus, openEdits(d), openCommands(d), random);
+        const r = makeEditRound(TEXTS, focus, openEdits(d), openCommands(d), random);
         if (!r) continue;
         const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
         return { round, onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
@@ -182,14 +195,15 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       const focus = pin && openCommands(d).includes(pin) ? pin : retry && openCommands(d).includes(retry) ? retry : pickFocus(d, random, 'move', today);
       // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
       const long = needsLongText(focus, openCommands(d)) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
-      const texts = long ? LONG_TEXTS : KATA_TEXTS;
+      const texts = long ? LONG_TEXTS : TEXTS;
       const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
       let textIndex = prev && !changeText ? prev.textIndex : Math.floor(random() * texts.length);
       if (changeText && prev && prev.long === long && textIndex === prev.textIndex) textIndex = (textIndex + 1) % texts.length;
       const text = texts[textIndex]!;
       // The cursor stays where the last round ended, unless the text changed or the round was skipped.
       const start = prev && !changeText && !opts.skip ? prev.round.goal : (text.flatMap((l, line) => (l.trim() ? [{ line, ch: l.search(/\S/) }] : []))[0] ?? { line: 0, ch: 0 });
-      const round = makeRound(text, start, openCommands(d), focus, random) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
+      const band = LENGTH_BANDS[difficultyRef.current.level];
+      const round = makeRound(text, start, openCommands(d), focus, random, 5, band) ?? makeRound(text, { line: 0, ch: 0 }, openCommands(d), focus, random)!;
       return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
     [random, today, newEditPlaying],
@@ -214,6 +228,13 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   const [sprintStart, setSprintStart] = useState<number | null>(null);
   const [now, setNow] = useState(() => performance.now());
   const [sprintEnd, setSprintEnd] = useState<{ kpm: number; rounds: number; acc: number; streak: number; best: boolean } | null>(null);
+  // Sets in endless mode: where the set began, and its summary once it ends.
+  const setStartRef = useRef<{ stats: SessionStats; mastery: Record<string, number> }>({ stats: emptySession(), mastery: masteryOf(dataRef.current, 'move') });
+  const [setEnd, setSetEnd] = useState<SetSummary | null>(null);
+  const beginSet = useCallback((t: Track) => {
+    setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t) };
+  }, []);
+  const ended = sprintEnd !== null || setEnd !== null;
   const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
 
   const level: Level = useMemo(() => {
@@ -282,7 +303,10 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     }
     setSprintStart(null);
     setSprintEnd(null);
+    setSetEnd(null);
     setFeedback(null);
+    difficultyRef.current = startDifficulty();
+    beginSet(t);
     restart(true);
   };
 
@@ -303,29 +327,37 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
   }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
 
   const again = useCallback(() => {
+    if (setEnd) {
+      // The next set goes on from where the cursor is.
+      setSetEnd(null);
+      beginSet(trackRef.current);
+      // The round waiting behind the summary starts its clock now.
+      setPlaying((p) => ({ ...p, shownAt: performance.now() }));
+      return;
+    }
     setSprintEnd(null);
     setSprintStart(null);
     setFeedback(null);
     restart(true);
-  }, [restart]);
+  }, [restart, setEnd, beginSet]);
 
   /** A new target. The one left behind ends the streak. */
   const skip = useCallback(() => {
-    if (sprintEnd) again();
+    if (ended) again();
     else {
       setSession({ ...sessionRef.current, streak: 0 });
       restart(true);
     }
-  }, [restart, again, sprintEnd]);
+  }, [restart, again, ended]);
 
   // The sprint ends while the player is typing: those keys must not close the score at once.
   const [ready, setReady] = useState(false);
   useEffect(() => {
     setReady(false);
-    if (!sprintEnd) return;
+    if (!ended) return;
     const id = window.setTimeout(() => setReady(true), SCORE_PAUSE_MS);
     return () => window.clearTimeout(id);
-  }, [sprintEnd]);
+  }, [ended]);
   const againButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (ready) againButton.current?.focus();
@@ -337,14 +369,14 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
       if (e.key === 'F2') {
         e.preventDefault();
         if (!e.repeat) skip();
-      } else if (e.key === 'Enter' && sprintEnd) {
+      } else if (e.key === 'Enter' && ended) {
         e.preventDefault();
         if (ready && !e.repeat) again();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [skip, again, sprintEnd, ready]);
+  }, [skip, again, ended, ready]);
 
   /** Ends the round; returns the streak label that floats up from a target (×3), if any. */
   const finishRound = useCallback((): string | undefined => {
@@ -357,14 +389,25 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     const newCmd = added.opened;
     // Today's pace goal: celebrated the first time it is beaten today.
     const paced = celebratePace(added.data, today, round.target ? 'edit' : 'move');
-    const next = paced.data;
-    setData(next);
+    let next = paced.data;
     if (paced.first) {
       sfx.fanfare();
       setPaceBeat(paceToday(next, today, round.target ? 'edit' : 'move').goal);
     }
     const nextSession = addToSession(sessionRef.current, round, result);
     setSession(nextSession);
+    difficultyRef.current = adjustDifficulty(difficultyRef.current, result.used <= round.best.length);
+    // A set ends in endless mode: a summary, and a new best set is kept.
+    if (modeRef.current === 'endless') {
+      const set = setStats(setStartRef.current.stats, nextSession);
+      if (set.rounds >= SET_ROUNDS) {
+        const done = finishSet(next, round.target ? 'edit' : 'move', set, setStartRef.current.mastery);
+        next = done.data;
+        setSetEnd(done.summary);
+        if (done.summary.record && done.summary.best > 0) sfx.fanfare();
+      }
+    }
+    setData(next);
     // The note rises with the perfect streak.
     sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
@@ -429,7 +472,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         case 'key': {
           // Where no Ctrl command is open, the browser keeps its shortcuts (Ctrl-R reloads).
           if (c.kind === 'ctrl' && !usesCtrl) return block(tg.modified, false);
-          if (doneRef.current || sprintEnd) return block(null);
+          if (doneRef.current || ended) return block(null);
           const m = engine.mode();
           const r = gate.feed(c.key, m, engine.idle(), m === 'prompt' ? (engine.prompt() ?? undefined) : undefined);
           if (!r.ok) {
@@ -451,7 +494,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         }
       }
     },
-    [gate, level, usesCtrl, mode, sprintStart, sprintEnd, skip],
+    [gate, level, usesCtrl, mode, sprintStart, ended, skip],
   );
 
   const s = session;
@@ -542,7 +585,30 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         </p>
       )}
 
-      {sprintEnd ? (
+      {setEnd ? (
+        <section className="panel endless-sprint-end" data-testid="endless-set-end">
+          <h2 className="panel-title">{t.setDone(setEnd.rounds)}</h2>
+          <p className="endless-score">{t.sprintScore(setEnd.kpm)}</p>
+          <p>{t.setLine(setEnd.accuracy, setEnd.perfect, setEnd.rounds)}</p>
+          {setEnd.record ? <p className="endless-best">★ {setEnd.best > 0 ? t.setRecord(setEnd.best) : t.setFirst}</p> : <p className="dim">{t.setBest(setEnd.best)}</p>}
+          {setEnd.improved && (
+            <p data-testid="endless-set-improved">
+              ↑ <CodeText text={t.setImproved(label(setEnd.improved.command), Math.round(setEnd.improved.from * 100), Math.round(setEnd.improved.to * 100))} />
+            </p>
+          )}
+          {setEnd.weakest && (
+            <p className="dim">
+              <CodeText text={t.setNext(label(setEnd.weakest))} />
+            </p>
+          )}
+          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
+            {t.setAgain}
+          </button>{' '}
+          <button type="button" className="btn" onClick={onExit} data-testid="endless-stop">
+            {t.setStop}
+          </button>
+        </section>
+      ) : sprintEnd ? (
         <section className="panel endless-sprint-end" data-testid="endless-sprint-end">
           <h2 className="panel-title">{t.sprintDone}</h2>
           <p className="endless-score">{t.sprintScore(sprintEnd.kpm)}</p>
@@ -583,7 +649,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
               <strong data-testid="endless-keys">{keyCount}</strong>
               <span className="dim"> · {isEdit ? t.suggested(playing.round.best.length) : t.shortest(playing.round.best.length)}</span>
             </span>
-            <span className="dim">{t.rounds(s.rounds)}</span>
+            {mode === 'endless' ? <SetRace set={setStats(setStartRef.current.stats, s)} best={data.bestSet[track === 'edit' ? 'e' : 'm'] ?? 0} /> : <span className="dim">{t.rounds(s.rounds)}</span>}
           </div>
         </>
       )}
@@ -702,6 +768,17 @@ function History({ data }: { data: EndlessData }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Where the set is, and how its pace compares with the best set (ahead or behind, in words and a sign). */
+function SetRace({ set, best }: { set: SessionStats; best: number }) {
+  const kpm = kpmOf(set);
+  return (
+    <span className="dim" data-testid="endless-set">
+      {t.setProgress(set.rounds, SET_ROUNDS)}
+      {best > 0 && set.rounds >= 3 && <span data-testid="endless-race"> · {kpm >= best ? t.raceAhead(kpm - best) : t.raceBehind(best - kpm)}</span>}
+    </span>
   );
 }
 

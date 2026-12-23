@@ -21,6 +21,11 @@ import {
   openCommands,
   parseEndless,
   focusWeight,
+  LENGTH_BANDS,
+  adjustDifficulty,
+  finishSet,
+  setStats,
+  startDifficulty,
   celebratePace,
   paceGoal,
   paceToday,
@@ -35,7 +40,7 @@ import {
 } from './endless';
 import { solveShortest } from './solver';
 import { KATA_TEXTS, rng } from '../levels/kata';
-import { LONG_TEXTS } from '../levels/endlessTexts';
+import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
 import { SCREEN_ROWS } from './motions';
 
 const round = (uses: string[], best = ['w', 'w'], focus = uses[0]!): Round => ({ text: ['a b c'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 4 }, best, uses, focus });
@@ -267,5 +272,62 @@ describe('endless practice', () => {
       return n;
     };
     expect(count('2026-12-23')).toBeGreaterThan(2 * count('2026-12-02'));
+  });
+
+  it('more texts: short, no tabs, and rounds with every open move', () => {
+    for (const text of MORE_TEXTS) {
+      expect(text.length).toBeGreaterThanOrEqual(4);
+      expect(text.length).toBeLessThanOrEqual(SCREEN_ROWS);
+      for (const line of text) {
+        expect(line).not.toMatch(/\t/);
+        expect(line.length).toBeLessThanOrEqual(44);
+      }
+    }
+    const r = rng(8);
+    for (const text of MORE_TEXTS) {
+      const rd = makeRound(text, { line: 0, ch: 0 }, LADDER.slice(0, 18), 'w', r)!;
+      expect(solveShortest(text, rd.start, [rd.goal], LADDER.slice(0, 18))!.length).toBe(rd.best.length);
+    }
+  });
+
+  it('difficulty: three perfect rounds step up, a longer one steps down, and rounds follow the band', () => {
+    let d = startDifficulty();
+    for (let i = 0; i < 3; i++) d = adjustDifficulty(d, true);
+    expect(d.level).toBe(2);
+    for (let i = 0; i < 9; i++) d = adjustDifficulty(d, true);
+    expect(d.level).toBe(LENGTH_BANDS.length - 1);
+    d = adjustDifficulty(d, false);
+    expect(d).toEqual({ level: LENGTH_BANDS.length - 2, up: 0 });
+    const r = rng(12);
+    const average = (open: number, band: readonly [number, number]) => {
+      let sum = 0;
+      for (let i = 0; i < 20; i++) sum += makeRound(KATA_TEXTS[i % KATA_TEXTS.length]!, { line: 0, ch: 0 }, LADDER.slice(0, open), 'w', r, 5, band)!.best.length;
+      return sum / 20;
+    };
+    // Few moves open: the bands are met. Many open: the top band still gives the longest paths there are.
+    expect(average(6, LENGTH_BANDS[0]!)).toBeLessThanOrEqual(3.2);
+    expect(average(6, LENGTH_BANDS.at(-1)!)).toBeGreaterThanOrEqual(5);
+    expect(average(18, LENGTH_BANDS.at(-1)!)).toBeGreaterThan(average(18, LENGTH_BANDS[0]!) + 0.5);
+  });
+
+  it('a set: its own numbers, the best set kept, and the move that improved most', () => {
+    let d: EndlessData = emptyEndless();
+    const before = { w: 0.2, b: 0.5 };
+    let s = emptySession();
+    s = addToSession(s, round(['w']), { used: 2, ms: 6000 });
+    const start = s;
+    for (let i = 0; i < 4; i++) s = addToSession(s, round(['w']), { used: i === 0 ? 4 : 2, ms: 3000 });
+    const set = setStats(start, s);
+    expect(set).toMatchObject({ rounds: 4, bestKeys: 8, usedKeys: 10, ms: 12_000, perfect: 3 });
+    for (let i = 0; i < 6; i++) d = addRound(d, round(['w']), { used: 2, ms: 1000 }, 'd').data;
+    const first = finishSet(d, 'move', set, before);
+    expect(first.summary).toMatchObject({ kpm: 40, accuracy: 80, perfect: 3, best: 0, record: true });
+    expect(first.summary.improved?.command).toBe('w');
+    expect(first.data.bestSet.m).toBe(40);
+    const second = finishSet(first.data, 'move', { ...set, ms: 24_000 }, before);
+    expect(second.summary).toMatchObject({ kpm: 20, best: 40, record: false });
+    expect(second.data.bestSet.m).toBe(40);
+    expect(parseEndless(JSON.stringify(first.data)).bestSet).toEqual({ m: 40 });
+    expect(parseEndless(JSON.stringify({ ...first.data, bestSet: { m: 'x', e: -1 } })).bestSet).toEqual({});
   });
 });

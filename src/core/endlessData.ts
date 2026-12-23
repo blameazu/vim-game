@@ -80,12 +80,14 @@ export interface EndlessData {
   last: Record<string, string>;
   /** The date the daily pace goal was last beaten, per track, so it is celebrated once a day. */
   paceDone: { m?: string; e?: string };
+  /** Best set (SET_ROUNDS rounds in a row in endless mode), keys per minute, per track (stage 51). */
+  bestSet: { m?: number; e?: number };
 }
 
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {} });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {} });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -137,6 +139,7 @@ export function parseEndless(text: string | null): EndlessData {
       log: parseLog(raw.log),
       last: dates(raw.last),
       paceDone: dates(raw.paceDone),
+      bestSet: isObject(raw.bestSet) ? { ...(num(raw.bestSet.m) > 0 && { m: num(raw.bestSet.m) }), ...(num(raw.bestSet.e) > 0 && { e: num(raw.bestSet.e) }) } : {},
     };
   } catch {
     return emptyEndless();

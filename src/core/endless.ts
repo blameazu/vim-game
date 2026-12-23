@@ -156,7 +156,29 @@ export function retryFocus(round: Round, keys: readonly Key[], open: readonly st
   return missedCommands(keys, round.best, 3).find((c) => open.includes(c)) ?? null;
 }
 
-export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 5): Round | null {
+/**
+ * Difficulty within a session (stage 51): how long the shortest path should be.
+ * Three perfect rounds in a row step up; a round that is not the shortest steps down.
+ */
+export const LENGTH_BANDS: readonly (readonly [number, number])[] = [
+  [2, 3],
+  [3, 5],
+  [4, 6],
+  [5, 8],
+];
+export interface Difficulty {
+  level: number;
+  /** Perfect rounds in a row at this level. */
+  up: number;
+}
+export const startDifficulty = (): Difficulty => ({ level: 1, up: 0 });
+export function adjustDifficulty(d: Difficulty, perfect: boolean): Difficulty {
+  if (!perfect) return { level: Math.max(0, d.level - 1), up: 0 };
+  if (d.up + 1 >= 3) return { level: Math.min(LENGTH_BANDS.length - 1, d.level + 1), up: 0 };
+  return { level: d.level, up: d.up + 1 };
+}
+
+export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 5, band?: readonly [number, number]): Round | null {
   const every = spots(text);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
   const worth = new Set(every.map((p) => `${p.line},${p.ch}`));
@@ -189,6 +211,18 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
     const longer = found.filter((r) => r.best.length >= 2);
     let hits = longer.filter((r) => r.uses.includes(focus));
     if (hits.length === 0) hits = tiedRounds(text, from, allowed, focus, costs, random).filter((r) => worth.has(`${r.goal.line},${r.goal.ch}`));
+    // The difficulty band: most rounds have a shortest path of about that length.
+    // With many moves open, short texts may have no path that long: then the longest there are.
+    const longest = Math.max(0, ...hits.map((r) => r.best.length));
+    const lo = band ? Math.min(band[0], longest) : 0;
+    const inBand = band ? hits.filter((r) => r.best.length >= lo && r.best.length <= band[1]) : [];
+    if (inBand.length > 0 && random() < 0.85) {
+      const sameLine = inBand.filter((r) => r.goal.line === from.line);
+      if (LINE_WISE.has(focus) && sameLine.length > 0 && random() < 0.6) return pick(sameLine);
+      const farLines = inBand.filter((r) => [5, 6, 7, 11, 12, 13].includes(Math.abs(r.goal.line - from.line)));
+      if (LONG_MOVES.has(focus) && farLines.length > 0 && random() < 0.85) return pick(farLines);
+      return pick(inBand);
+    }
     if (hits.length > 0) {
       // Line moves mostly stay on the start line; half screens go about half a screen (or a whole one) away.
       const sameLine = hits.filter((r) => r.goal.line === from.line);
@@ -381,9 +415,11 @@ export interface SessionStats {
   ms: number;
   streak: number;
   maxStreak: number;
+  /** Rounds done in the shortest keys. */
+  perfect: number;
 }
 
-export const emptySession = (): SessionStats => ({ rounds: 0, bestKeys: 0, usedKeys: 0, ms: 0, streak: 0, maxStreak: 0 });
+export const emptySession = (): SessionStats => ({ rounds: 0, bestKeys: 0, usedKeys: 0, ms: 0, streak: 0, maxStreak: 0, perfect: 0 });
 
 export function addToSession(s: SessionStats, round: Round, r: RoundResult): SessionStats {
   const perfect = r.used <= round.best.length;
@@ -395,6 +431,7 @@ export function addToSession(s: SessionStats, round: Round, r: RoundResult): Ses
     ms: s.ms + r.ms,
     streak,
     maxStreak: Math.max(s.maxStreak, streak),
+    perfect: s.perfect + (perfect ? 1 : 0),
   };
 }
 
@@ -404,4 +441,65 @@ export const accuracyOf = (s: SessionStats) => (s.usedKeys > 0 ? s.bestKeys / s.
 
 export function summarize(s: SessionStats, mode: EndlessModeName, date: string, ms = s.ms, track: Track = 'move'): SessionSummary {
   return { date, mode, track, rounds: s.rounds, kpm: kpmOf(s, ms), accuracy: Math.round(accuracyOf(s) * 100) / 100, streak: s.maxStreak };
+}
+
+/** A set: this many rounds in endless mode, then a short summary (a natural place to stop, or to go again). */
+export const SET_ROUNDS = 25;
+
+/** What a set ends with. */
+export interface SetSummary {
+  rounds: number;
+  kpm: number;
+  accuracy: number;
+  perfect: number;
+  /** The best set before this one (0 if none). */
+  best: number;
+  record: boolean;
+  /** The open move whose mastery rose most in the set, if any rose. */
+  improved: { command: string; from: number; to: number } | null;
+  /** The weakest open move now: what the next set works on. */
+  weakest: string | null;
+}
+
+/** Mastery of each open move of a track, 0 to 1. */
+export function masteryOf(d: EndlessData, track: Track): Record<string, number> {
+  return Object.fromEntries(openOf(d, track).map((c) => [c, mastery(d.skills[c], msTarget(c))]));
+}
+
+/** The rounds of a set: the session now minus the session when the set began. */
+export function setStats(start: SessionStats, now: SessionStats): SessionStats {
+  return {
+    rounds: now.rounds - start.rounds,
+    bestKeys: now.bestKeys - start.bestKeys,
+    usedKeys: now.usedKeys - start.usedKeys,
+    ms: now.ms - start.ms,
+    streak: now.streak,
+    maxStreak: now.maxStreak,
+    perfect: now.perfect - start.perfect,
+  };
+}
+
+/** The set's summary, and the data with the best set updated. */
+export function finishSet(d: EndlessData, track: Track, set: SessionStats, before: Record<string, number>): { data: EndlessData; summary: SetSummary } {
+  const t = track === 'edit' ? 'e' : 'm';
+  const kpm = kpmOf(set);
+  const best = d.bestSet[t] ?? 0;
+  const now = masteryOf(d, track);
+  let improved: SetSummary['improved'] = null;
+  for (const [c, to] of Object.entries(now)) {
+    const from = before[c] ?? 0;
+    if (to - from >= 0.05 && (!improved || to - from > improved.to - improved.from)) improved = { command: c, from, to };
+  }
+  const weakest = Object.entries(now).sort((a, b) => a[1] - b[1])[0];
+  const summary: SetSummary = {
+    rounds: set.rounds,
+    kpm,
+    accuracy: Math.round(accuracyOf(set) * 100),
+    perfect: set.perfect,
+    best,
+    record: kpm > best,
+    improved,
+    weakest: weakest && weakest[1] < 1 ? weakest[0] : null,
+  };
+  return { data: kpm > best ? { ...d, bestSet: { ...d.bestSet, [t]: kpm } } : d, summary };
 }

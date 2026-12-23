@@ -72,3 +72,41 @@ export const LONG_TEXTS: readonly (readonly string[])[] = [
     '    main()',
   ],
 ];
+
+/**
+ * More short texts for endless practice (stage 51), on top of the kata texts:
+ * with only 16 the same text came back every few minutes. Real-looking code in
+ * several languages, config, shell and plain prose, each a screen or less.
+ */
+export const MORE_TEXTS: readonly (readonly string[])[] = [
+  ['const items = await fetch(url);', 'if (!items.ok) {', '  throw new Error("failed");', '}', 'return items.json();'],
+  ['export function clamp(x, lo, hi) {', '  if (x < lo) return lo;', '  if (x > hi) return hi;', '  return x;', '}'],
+  ['import os', 'import sys', '', 'path = sys.argv[1]', 'if not os.path.exists(path):', '    print("missing", path)'],
+  ['while queue:', '    node = queue.pop(0)', '    seen.add(node)', '    for nxt in graph[node]:', '        queue.append(nxt)'],
+  ['fn main() {', '    let mut count = 0;', '    for word in text.split(" ") {', '        count += word.len();', '    }', '}'],
+  ['func add(a int, b int) int {', '    return a + b', '}', '', 'fmt.Println(add(2, 40))'],
+  ['#include <stdio.h>', '', 'int main(void) {', '    printf("hello\\n");', '    return 0;', '}'],
+  ['for (int i = 0; i < n; i++) {', '    sum += a[i];', '    if (sum > limit) break;', '}'],
+  ['<button class="primary" id="save">', '  Save changes', '</button>', '<p class="hint">Saved at 9:41</p>'],
+  ['.card {', '  padding: 12px 16px;', '  border-radius: 8px;', '  background: #1e1e2e;', '}'],
+  ['{', '  "name": "vim-game",', '  "version": "1.4.2",', '  "private": true', '}'],
+  ['server:', '  port: 8080', '  host: 0.0.0.0', 'database:', '  url: postgres://db/app', '  pool: 10'],
+  ['FROM node:22-slim', 'WORKDIR /app', 'COPY package.json .', 'RUN npm install', 'CMD ["npm", "start"]'],
+  ['cd ~/projects/site', 'npm run build', 'ls -la dist', 'scp -r dist/ me@host:/var/www'],
+  ['grep -rn "TODO" src/', 'find . -name "*.log" -delete', 'tail -f server.log', 'echo "done"'],
+  ['UPDATE users', 'SET active = false', 'WHERE last_login < 2024', 'AND role = "guest";'],
+  ['class Stack:', '    def __init__(self):', '        self.items = []', '    def push(self, x):', '        self.items.append(x)'],
+  ['type User = {', '  id: number;', '  name: string;', '  email?: string;', '};'],
+  ['if err != nil {', '    log.Fatal(err)', '}', 'defer file.Close()'],
+  ['## Install', '', 'Run `npm install` once.', 'Then run `npm start` and open', 'http://localhost:3000 in a browser.'],
+  ['Dear Sam,', '', 'Thanks for the notes on the draft.', 'I fixed the two typos and the date.', 'See you on Friday,', 'Ana'],
+  ['Pack for the trip:', '- two shirts', '- socks and a hat', '- the blue charger', '- snacks for the train'],
+  ['The meeting moved to room 4B.', 'It starts at 10:30, not 10.', 'Bring the slides and a laptop.', 'Lunch is after the demo.'],
+  ['To make tea, boil the water first.', 'Put one bag in a cup.', 'Pour, wait three minutes,', 'then take the bag out.'],
+  ['ERROR 2026-12-20 10:04:11 db timeout', 'WARN  2026-12-20 10:04:12 retry 1/3', 'INFO  2026-12-20 10:04:15 connected', 'INFO  2026-12-20 10:04:15 ready'],
+  ['const [count, setCount] = useState(0);', 'useEffect(() => {', '  document.title = `${count} clicks`;', '}, [count]);'],
+  ['def area(w, h):', '    return w * h', '', 'print(area(3, 4))', 'print(area(10, 2))'],
+  ['let names = ["ana", "bo", "cy"];', 'for name in names {', '    println!("hi {}", name);', '}'],
+  ['git checkout -b fix-login', 'git add src/login.ts', 'git commit -m "check the token"', 'git push -u origin fix-login'],
+  ['x = 10', 'y = x * 2 + 1', 'z = (x + y) / 3', 'print(x, y, z)'],
+];

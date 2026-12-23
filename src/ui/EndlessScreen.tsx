@@ -61,6 +61,7 @@ import { ShareBox } from './ShareBox';
 import { ReportProblem } from './ReportProblem';
 import { siteUrl } from './useRouter';
 import { DAILY_MOVES, DAILY_ROUNDS, clock, dailyRound, dailyShareText, recordDaily, type DailySetResult } from '../core/endlessDaily';
+import { PRACTICE_ROUNDS, measure, setAdvice, timingOf, type PaceKind, type RoundTiming, type SetAdvice } from '../core/endlessPace';
 import '../styles/06-endless.css';
 
 const t = strings.endless;
@@ -130,6 +131,15 @@ interface Feedback {
   bestLength: number;
   /** The move the next round asks for because this one missed it. */
   retry: string | null;
+  /** A practice round after the set's advice (stage 70): its number, the set's, and rounds left. */
+  practice?: { kind: PaceKind; now: number; before: number; left: number };
+}
+
+/** Practice after the set's advice: what it is about, the set's number, rounds left. */
+interface Practice {
+  kind: PaceKind;
+  before: number;
+  left: number;
 }
 
 const label = (c: string) => (c === 'count' ? '1-9' : c);
@@ -210,6 +220,9 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const retryRef = useRef<string | null>(null);
   // The move the current round asks for again, so a second miss does not ask a third time.
   const retriedRef = useRef<string | null>(null);
+  // Rounds that practice the set's speed advice (stage 70).
+  const practiceRef = useRef<Practice | null>(null);
+  const [practicing, setPracticing] = useState<PaceKind | null>(null);
   // How long the rounds are: up after perfect rounds, down after a longer one (stage 51).
   const difficultyRef = useRef(startDifficulty());
   const [session, setSessionState] = useState<SessionStats>(emptySession);
@@ -248,7 +261,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       if (trackRef.current === 'edit') return newEditPlaying(prev, d, retry as EditSkill | null);
       const pin = pinnedRef.current;
       const moves = movesOf(d);
-      const focus = pin && moves.includes(pin) ? pin : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drillRef.current?.moves);
+      const practice = practiceRef.current;
+      // Practicing the keys themselves: a move the player knows best, so only speed matters.
+      const known = practice?.kind === 'keys' ? Object.entries(masteryOf(d, 'move')).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
+      const focus = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drillRef.current?.moves);
       // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
       const long = needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
       const texts = long ? LONG_TEXTS : TEXTS;
@@ -258,7 +274,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       const text = texts[textIndex]!;
       // The cursor stays where the last round ended, unless the text changed or the round was skipped.
       const start = prev && !changeText && !opts.skip ? prev.round.goal : (text.flatMap((l, line) => (l.trim() ? [{ line, ch: l.search(/\S/) }] : []))[0] ?? { line: 0, ch: 0 });
-      const band = LENGTH_BANDS[difficultyRef.current.level];
+      // Practicing the first look: short rounds; the stops in a path: long ones.
+      const band = LENGTH_BANDS[practice?.kind === 'think' ? 0 : practice?.kind === 'pause' ? LENGTH_BANDS.length - 1 : difficultyRef.current.level];
       const round = makeRound(text, start, moves, focus, random, 5, band) ?? makeRound(text, { line: 0, ch: 0 }, moves, focus, random)!;
       return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
     },
@@ -268,6 +285,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const [playing, setPlaying] = useState<Playing>(() => newPlaying(null));
   // The keys of this round, for what it missed.
   const roundKeysRef = useRef<Key[]>([]);
+  // When each of those keys was pressed, ms after the round appeared; and the set's rounds so far (stage 70).
+  // Only in memory: never stored or sent.
+  const roundTimesRef = useRef<number[]>([]);
+  const setTimingsRef = useRef<RoundTiming[]>([]);
   // The last finished round and its keys, for a problem report (stage 65).
   const [lastRound, setLastRound] = useState<{ round: Round; keys: Key[] } | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -288,9 +309,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const [sprintEnd, setSprintEnd] = useState<{ kpm: number; rounds: number; acc: number; streak: number; best: boolean } | null>(null);
   // Sets in endless mode: where the set began, and its summary once it ends.
   const setStartRef = useRef<{ stats: SessionStats; mastery: Record<string, number> }>({ stats: emptySession(), mastery: masteryOf(dataRef.current, 'move') });
-  const [setEnd, setSetEnd] = useState<SetSummary | null>(null);
+  const [setEnd, setSetEnd] = useState<(SetSummary & { advice: SetAdvice }) | null>(null);
   const beginSet = useCallback((t: Track) => {
     setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t) };
+    setTimingsRef.current = [];
   }, []);
   const ended = sprintEnd !== null || setEnd !== null || dailyEnd !== null;
   const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
@@ -337,6 +359,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     (skip = true) => {
       keysRef.current = 0;
       roundKeysRef.current = [];
+      roundTimesRef.current = [];
       setKeyCount(0);
       doneRef.current = false;
       setHint(null);
@@ -371,6 +394,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     setSprintEnd(null);
     setSetEnd(null);
     setFeedback(null);
+    practiceRef.current = null;
+    setPracticing(null);
     difficultyRef.current = startDifficulty();
     beginSet(t);
     restart(true);
@@ -421,6 +446,16 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     restart(true);
   }, [restart, setEnd, beginSet, restartDaily]);
 
+  /** After a set's speed advice: a couple of rounds that train it, each saying how it went. */
+  const startPractice = (kind: PaceKind, before: number) => {
+    setSetEnd(null);
+    beginSet(trackRef.current);
+    practiceRef.current = { kind, before, left: PRACTICE_ROUNDS };
+    setPracticing(kind);
+    setFeedback(null);
+    restart(true);
+  };
+
   /** A new target. The one left behind ends the streak. */
   const skip = useCallback(() => {
     if (ended || dailyRef.current) again();
@@ -466,6 +501,17 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const round = playing.round;
     const keys = roundKeysRef.current;
     const result = { used: keysRef.current, keys, ms: Math.min(MAX_ROUND_MS, performance.now() - playing.shownAt) };
+    const timing = timingOf(roundTimesRef.current);
+    if (timing && modeRef.current === 'endless') setTimingsRef.current.push(timing);
+    let practiced: Feedback['practice'];
+    const practice = practiceRef.current;
+    if (practice) {
+      const now = timing ? measure(practice.kind, timing) : null;
+      const left = practice.left - 1;
+      practiceRef.current = left > 0 ? { ...practice, left } : null;
+      if (left <= 0) setPracticing(null);
+      if (now !== null) practiced = { kind: practice.kind, now: Math.round(now), before: practice.before, left };
+    }
     setLastRound({ round, keys: [...keys] });
     const added = addRound(latest(), round, result, today);
     const newCmd = added.opened;
@@ -496,9 +542,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     if (modeRef.current === 'endless') {
       const set = setStats(setStartRef.current.stats, nextSession);
       if (set.rounds >= SET_ROUNDS) {
-        const done = finishSet(next, round.target ? 'edit' : 'move', set, setStartRef.current.mastery);
+        const t = round.target ? 'edit' : 'move';
+        const done = finishSet(next, t, set, setStartRef.current.mastery);
         next = done.data;
-        setSetEnd(done.summary);
+        setSetEnd({ ...done.summary, advice: setAdvice(done.summary.accuracy, done.summary.weakest, setTimingsRef.current, t) });
         if (done.summary.record && done.summary.best > 0) sfx.fanfare();
       }
     }
@@ -510,7 +557,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? editsOf(next) : movesOf(next), retriedRef.current);
     retriedRef.current = retry;
     retryRef.current = retry;
-    setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry });
+    setFeedback({ edit: !!round.target, used: result.used, best: round.best.join(''), bestLength: round.best.length, retry, ...(practiced ? { practice: practiced } : {}) });
     if (newCmd) setOpened(newCmd);
     restart(false);
     return nextSession.streak > 1 ? `×${nextSession.streak}` : undefined;
@@ -586,6 +633,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           }
           keysRef.current += 1;
           roundKeysRef.current.push(c.key);
+          roundTimesRef.current.push(performance.now() - playingRef.current.shownAt);
           setKeyCount(keysRef.current);
           setHint(null);
           return 'pass';
@@ -696,11 +744,18 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               ↑ <CodeText text={t.setImproved(label(setEnd.improved.command), Math.round(setEnd.improved.from * 100), Math.round(setEnd.improved.to * 100))} />
             </p>
           )}
-          {setEnd.weakest && (
+          {setEnd.advice?.kind === 'weakest' ? (
             <p className="dim">
-              <CodeText text={t.setNext(label(setEnd.weakest))} />
+              <CodeText text={t.setNext(label(setEnd.advice.command))} />
             </p>
-          )}
+          ) : setEnd.advice ? (
+            <p data-testid="endless-set-tip" data-kind={setEnd.advice.kind}>
+              ⏱ {t.paceTip[setEnd.advice.kind](setEnd.advice.ms)}{' '}
+              <button type="button" className="btn btn-quiet small" onClick={() => setEnd.advice && setEnd.advice.kind !== 'weakest' && startPractice(setEnd.advice.kind, setEnd.advice.ms)} data-testid="endless-practice">
+                {t.practiceStart(PRACTICE_ROUNDS)}
+              </button>
+            </p>
+          ) : null}
           <div className="actions">
             <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
               {t.setAgain}
@@ -724,6 +779,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         </section>
       ) : (
         <>
+          {practicing && (
+            <p className="dim small" data-testid="endless-practicing">
+              ⏱ {t.practiceIntro[practicing]}
+            </p>
+          )}
           {drill && mode !== 'daily' && (
             <p className="dim small" data-testid="endless-drill">
               <CodeText text={t.drillIntro(drill.chapter, strings.chapters[drill.chapter] ?? '', [...drill.moves, ...drill.edits].map(label).join(' '))} />{' '}
@@ -805,6 +865,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           )
         ) : (
           ' '
+        )}
+        {!hint && feedback?.practice && !ended && (
+          <span data-testid="endless-practice-result">
+            {' '}⏱ {t.practiceResult[feedback.practice.kind](feedback.practice.now, feedback.practice.before)} {feedback.practice.left > 0 ? t.practiceLeft(feedback.practice.left) : t.practiceDone}
+          </span>
         )}
       </p>
 

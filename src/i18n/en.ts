@@ -1,5 +1,8 @@
 import type { Key } from '../core/types';
 
+/** Milliseconds as seconds with one decimal. */
+const sec = (ms: number) => (ms / 1000).toFixed(1);
+
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const keysText = (n: number) => plural(n, 'key', 'keys');
 export const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
@@ -374,6 +377,24 @@ export const en = {
     setImproved: (cmd: string, from: number, to: number) => `\`${cmd}\` improved most: ${from}% → ${to}%.`,
     setNext: (cmd: string) => `Your weakest move now: \`${cmd}\`. Rounds ask for it more often.`,
     setAgain: 'Next set (Enter)',
+    paceTip: {
+      think: (ms: number) => `Most of your time goes before the first key: about ${sec(ms)} s a round. Find the target, name the move, then press it.`,
+      pause: (ms: number) => `You stop in the middle of a path, about ${sec(ms)} s each time. Plan the whole path before the first key, then type it without stopping.`,
+      keys: (ms: number) => `The keys themselves are slow: about ${ms} ms each. Keep your fingers on the middle row and type a move you know in one go.`,
+    },
+    practiceStart: (n: number) => `Practice it: ${n} rounds`,
+    practiceIntro: {
+      think: 'Practice: short rounds. See where to go, then press the first key quickly.',
+      pause: 'Practice: long rounds. Plan the whole path first, then type it without stopping.',
+      keys: 'Practice: the move you know best. Type it steadily and quickly.',
+    },
+    practiceResult: {
+      think: (now: number, before: number) => `First key after ${sec(now)} s (in the set: ${sec(before)} s).`,
+      pause: (now: number, before: number) => `Longest stop ${sec(now)} s (in the set: ${sec(before)} s).`,
+      keys: (now: number, before: number) => `${now} ms per key (in the set: ${before} ms).`,
+    },
+    practiceLeft: (n: number) => `${n} more.`,
+    practiceDone: 'Practice done: back to normal rounds.',
     setStop: 'Stop here',
     setProgress: (n: number, total: number) => `set ${n}/${total}`,
     raceAhead: (by: number) => `▲ ${by} keys/min ahead of your best set`,

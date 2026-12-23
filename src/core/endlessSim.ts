@@ -29,6 +29,8 @@ import {
   type Round,
 } from './endless';
 import { rng, KATA_TEXTS } from '../levels/kata';
+import { SET_ROUNDS } from './endless';
+import { setAdvice, timingOf, type PaceKind, type RoundTiming } from './endlessPace';
 import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
 
 const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
@@ -48,6 +50,9 @@ export interface Profile {
   /** Rounds a day, or minutes a day (rounds stop when the time is up). */
   rounds?: number;
   minutes?: number;
+  /** Chance of stopping between two keys, and for how long (ms) (stage 70). */
+  pause?: number;
+  pauseMs?: number;
 }
 
 export const PROFILES: readonly Profile[] = [
@@ -55,6 +60,9 @@ export const PROFILES: readonly Profile[] = [
   { name: 'fast typist', think: 700, key: 160, keyBest: 110, find: 0.65, learn: 0.06, rounds: 50 },
   { name: 'never uses e', think: 1000, key: 250, keyBest: 160, find: 0.6, learn: 0.05, avoids: 'e', rounds: 30 },
   { name: 'five minutes a day', think: 2500, key: 300, keyBest: 180, find: 0.55, learn: 0.05, minutes: 5 },
+  // Stage 70: two more ways to be slow, for the advice at the end of a set.
+  { name: 'stops mid-path', think: 900, key: 200, keyBest: 150, find: 0.6, learn: 0.05, rounds: 30, pause: 0.35, pauseMs: 1800 },
+  { name: 'slow fingers', think: 800, key: 650, keyBest: 480, find: 0.6, learn: 0.05, rounds: 30 },
 ];
 
 export interface DayReport {
@@ -78,13 +86,17 @@ export interface SimReport {
   mastery: Record<string, number>;
   /** Day (from 1) each move opened. */
   openedOn: Record<string, number>;
+  /** The advice at the end of each set of SET_ROUNDS rounds (stage 70): 'weakest', a pace kind, or null. */
+  advice: ('weakest' | PaceKind | null)[];
   data: EndlessData;
 }
+
+const skillMastery = (d: EndlessData, track: Track) => Object.fromEntries((track === 'edit' ? openEdits(d) : openCommands(d)).map((c) => [c, skillView(d, c).mastery]));
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** How the simulated player plays one round: the keys (as far as they matter) and the time. */
-function play(p: Profile, round: Round, practiced: Record<string, number>, random: () => number): { used: number; keys?: Key[]; ms: number } {
+function play(p: Profile, round: Round, practiced: Record<string, number>, random: () => number, timeRandom: () => number): { used: number; keys?: Key[]; ms: number; times: number[] } {
   const best = round.best;
   let keys: Key[] | undefined;
   let used = best.length;
@@ -100,8 +112,16 @@ function play(p: Profile, round: Round, practiced: Record<string, number>, rando
   }
   const n = Object.values(practiced).reduce((a, b) => a + b, 0);
   const perKey = Math.max(p.keyBest, p.key - n * 0.4);
-  const ms = (p.think + used * perKey) * (0.8 + random() * 0.4);
-  return { used, ...(keys ? { keys } : {}), ms };
+  const jitter = 0.8 + random() * 0.4;
+  // When each key is pressed: its own random numbers, so the rounds above stay as they were.
+  const times: number[] = [];
+  let at = p.think * jitter * (0.7 + timeRandom() * 0.6);
+  for (let i = 0; i < used; i++) {
+    if (i > 0) at += perKey * jitter * (0.6 + timeRandom() * 0.8) + (p.pause && timeRandom() < p.pause ? (p.pauseMs ?? 0) : 0);
+    times.push(Math.round(at));
+  }
+  const ms = p.pause ? at : (p.think + used * perKey) * jitter;
+  return { used, ...(keys ? { keys } : {}), ms, times };
 }
 
 let lastAllowed: readonly string[] = [];
@@ -110,7 +130,24 @@ const openWithout = (_round: Round, avoid: string) => lastAllowed.filter((c) => 
 /** Plays `days` days of movement rounds (or edit rounds, stage 65) the way the game picks them. */
 export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01', track: Track = 'move'): SimReport {
   const random = rng(seed);
+  const timeRandom = rng(seed * 31 + 7);
   let d = emptyEndless();
+  const advice: SimReport['advice'] = [];
+  let set = { timings: [] as RoundTiming[], best: 0, used: 0 };
+  const endOfRound = (round: Round, r: { used: number; times: number[] }) => {
+    const t = timingOf(r.times);
+    if (t) set.timings.push(t);
+    set.best += round.best.length;
+    set.used += r.used;
+  };
+  const endOfSet = (rounds: number) => {
+    if (rounds % SET_ROUNDS !== 0) return;
+    const accuracy = Math.round((set.best / Math.max(1, set.used)) * 100);
+    const weak = Object.entries(skillMastery(d, track)).sort((a, b) => a[1] - b[1])[0];
+    const a = setAdvice(accuracy, weak && weak[1] < 1 ? weak[0] : null, set.timings, track);
+    advice.push(a ? a.kind : null);
+    set = { timings: [], best: 0, used: 0 };
+  };
   const asked: Record<string, number> = {};
   const practiced: Record<string, number> = {};
   const openedOn: Record<string, number> = {};
@@ -126,6 +163,8 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
     let swings = 0;
     let levels = 0;
     let rounds = 0;
+    // A set is one sitting: a new day starts a new one.
+    set = { timings: [], best: 0, used: 0 };
     for (;;) {
       if (p.rounds !== undefined && rounds >= p.rounds) break;
       if (p.minutes !== undefined && elapsed >= p.minutes * 60_000) break;
@@ -141,7 +180,7 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
           }
         }
         asked[round!.focus] = (asked[round!.focus] ?? 0) + 1;
-        const r = play({ ...p, avoids: undefined }, round!, practiced, random);
+        const r = play({ ...p, avoids: undefined }, round!, practiced, random, timeRandom);
         practiced[round!.focus] = (practiced[round!.focus] ?? 0) + 1;
         const added = addRound(d, round!, r, date);
         d = celebratePace(added.data, date, 'edit').data;
@@ -151,6 +190,8 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
         retried = retry;
         elapsed += r.ms;
         rounds++;
+        endOfRound(round!, r);
+        endOfSet(rounds);
         continue;
       }
       const open = openCommands(d);
@@ -164,7 +205,7 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
       const from: Pos = prev && !change ? prev.round.goal : { line: 0, ch: 0 };
       const round: Round = makeRound(text, from, open, focus, random, 5, LENGTH_BANDS[diff.level]) ?? makeRound(text, { line: 0, ch: 0 }, open, focus, random)!;
       asked[focus] = (asked[focus] ?? 0) + 1;
-      const r = play(p, round, practiced, random);
+      const r = play(p, round, practiced, random, timeRandom);
       for (const c of round.uses) practiced[c] = (practiced[c] ?? 0) + 1;
       const added = addRound(d, round, r, date);
       d = celebratePace(added.data, date, 'move').data;
@@ -180,6 +221,8 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
       retry = missed;
       elapsed += r.ms;
       rounds++;
+      endOfRound(round, r);
+      endOfSet(rounds);
       prev = { round, onText: change ? 0 : prev!.onText + 1, long, textIndex };
     }
     const today = paceToday(d, date, track);
@@ -187,5 +230,5 @@ export function simulate(p: Profile, days: number, seed = 1, start = '2026-12-01
   }
   const masteryOf: Record<string, number> = {};
   for (const c of track === 'edit' ? openEdits(d) : openCommands(d)) masteryOf[c] = skillView(d, c).mastery;
-  return { profile: p.name, days: out, asked, mastery: masteryOf, openedOn, data: d };
+  return { profile: p.name, days: out, asked, mastery: masteryOf, openedOn, advice, data: d };
 }

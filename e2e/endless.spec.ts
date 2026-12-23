@@ -18,8 +18,8 @@ async function seedEndless(page: import('@playwright/test').Page, open: number) 
   );
 }
 
-/** Type the round's shortest path and wait for the next round. */
-async function playRound(page: import('@playwright/test').Page): Promise<string[]> {
+/** Type the round's shortest path and wait for the next round (after `wait` ms of looking first). */
+async function playRound(page: import('@playwright/test').Page, wait = 0): Promise<string[]> {
   const main = page.getByTestId('endless');
   // A set ended: go on to the next one.
   if (await page.getByTestId('endless-set-end').isVisible()) {
@@ -29,6 +29,7 @@ async function playRound(page: import('@playwright/test').Page): Promise<string[
   const id = await main.getAttribute('data-round');
   const best = parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, ''));
   await expect(page.locator('.cm-content')).toBeFocused();
+  if (wait) await page.waitForTimeout(wait);
   await pressKeys(page, best);
   try {
     await expect(main).not.toHaveAttribute('data-round', id!);
@@ -324,6 +325,8 @@ test('a set of rounds ends with a summary, races the best set, and goes on with 
   const end = page.getByTestId('endless-set-end');
   await expect(end).toBeVisible();
   await expect(end).toContainText(String(SET_ROUNDS));
+  // Quick, accurate rounds: no speed advice (stage 70).
+  await expect(page.getByTestId('endless-set-tip')).toHaveCount(0);
   // Typing on does not skip it; after a short pause Enter starts the next set.
   await page.keyboard.press('j');
   await expect(end).toBeVisible();
@@ -501,4 +504,25 @@ test('a finished chapter can be drilled in one step: its commands only, open her
   // A chapter with nothing to drill (macros) shows no button.
   await page.goto('/chapters');
   await expect(page.getByTestId('route-drill-12')).toHaveCount(0);
+});
+
+// Stage 70: where the time goes. A player who looks long before the first key is told so, and can practice it.
+test('a set played slowly before the first key ends with advice on that, and two rounds that practice it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  for (let i = 0; i < SET_ROUNDS; i++) await playRound(page, 1700);
+  const tip = page.getByTestId('endless-set-tip');
+  await expect(tip).toHaveAttribute('data-kind', 'think');
+  await expect(tip).toContainText(/before the first key/);
+  // The timing stays in memory: nothing about it is saved.
+  const saved = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k) ?? '').join(''));
+  expect(saved).not.toMatch(/think|pauses|times/);
+  await page.getByTestId('endless-practice').click();
+  await expect(page.getByTestId('endless-practicing')).toContainText('short rounds');
+  await playRound(page);
+  await expect(page.getByTestId('endless-practice-result')).toContainText(/First key after \d\.\d s \(in the set: \d\.\d s\)\. 1 more\./);
+  await playRound(page);
+  await expect(page.getByTestId('endless-practice-result')).toContainText('Practice done');
+  await expect(page.getByTestId('endless-practicing')).toHaveCount(0);
 });

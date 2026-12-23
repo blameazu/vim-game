@@ -17,5 +17,8 @@ for (const p of PROFILES.filter((x) => !only || x.name.includes(only))) {
   const total = r.days.reduce((a, d) => a + d.rounds, 0);
   console.log(`goal beaten on ${withGoal.filter((d) => d.beaten).length} of ${withGoal.length} days · length changes per 25 rounds: ${((r.days.reduce((a, d) => a + d.swings, 0) * 25) / total).toFixed(1)} · open: ${track === 'edit' ? r.data.editOpen : r.data.open}`);
   console.log('opened on day:', Object.entries(r.openedOn).map(([c, n]) => `${c}:${n}`).join(' '));
+  const advice: Record<string, number> = {};
+  for (const a of r.advice) advice[a ?? 'none'] = (advice[a ?? 'none'] ?? 0) + 1;
+  console.log('advice at the end of each set (stage 70):', Object.entries(advice).map(([k, n]) => `${k} ${n}`).join(', '));
   console.log('asked / mastery:', Object.entries(r.mastery).map(([c, m]) => `${c} ${r.asked[c] ?? 0}/${Math.round(m * 100)}%`).join('  '));
 }

@@ -2,6 +2,9 @@ import type { Key } from '../core/types';
 import type { Strings } from './en';
 import type { PageStrings } from './en-pages';
 
+/** Milliseconds as seconds with one decimal. */
+const sec = (ms: number) => (ms / 1000).toFixed(1);
+
 const keysText = (n: number) => `${n} 鍵`;
 const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
 /** A command as a player types it: the list of commands calls a number before one `count`. */
@@ -423,6 +426,24 @@ export const zhTW: Strings & PageStrings = {
     setImproved: (cmd: string, from: number, to: number) => `進步最多：\`${cmd}\` ${from}% → ${to}%。`,
     setNext: (cmd: string) => `你現在最弱的招式：\`${cmd}\`，之後會比較常考它。`,
     setAgain: '下一組（Enter）',
+    paceTip: {
+      think: (ms: number) => `大部分時間花在按第一鍵之前：每回合約 ${sec(ms)} 秒。先找到目標、想好用哪個招式，再按下去。`,
+      pause: (ms: number) => `你常在路徑中間停下來，每次約 ${sec(ms)} 秒。按第一鍵前先想好整條路，再一口氣打完。`,
+      keys: (ms: number) => `按鍵本身偏慢：每鍵約 ${ms} 毫秒。手指放在中間那排，熟的招式一次打完。`,
+    },
+    practiceStart: (n: number) => `練一下：${n} 回合`,
+    practiceIntro: {
+      think: '練習：短回合。看清楚要去哪，第一鍵快一點按。',
+      pause: '練習：長回合。先想好整條路，再一口氣打完。',
+      keys: '練習：你最熟的招式。穩穩地打，打快一點。',
+    },
+    practiceResult: {
+      think: (now: number, before: number) => `第一鍵 ${sec(now)} 秒（這組：${sec(before)} 秒）。`,
+      pause: (now: number, before: number) => `最長停頓 ${sec(now)} 秒（這組：${sec(before)} 秒）。`,
+      keys: (now: number, before: number) => `每鍵 ${now} 毫秒（這組：${before} 毫秒）。`,
+    },
+    practiceLeft: (n: number) => `還有 ${n} 回合。`,
+    practiceDone: '練完了，回到一般回合。',
     setStop: '先到這裡',
     setProgress: (n: number, total: number) => `本組 ${n}/${total}`,
     raceAhead: (by: number) => `▲ 比最快的一組快 ${by} 鍵/分`,

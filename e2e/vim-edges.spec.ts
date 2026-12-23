@@ -229,6 +229,120 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['one', 'two', 'three'], [0, 1], 'vlcx<Esc>', ['ox', 'two', 'three'], [0, 1]],
     ],
   },
+  {
+    name: 'J puts no space next to an empty line or before a )',
+    cases: [
+      [['', '  one'], [0, 0], 'J', ['one'], [0, 0]],
+      [['one', '', 'two'], [0, 0], 'JJ', ['one two'], [0, 3]],
+      [['f(a', '  )'], [0, 0], 'J', ['f(a)'], [0, 3]],
+      [['one', 'two'], [1, 0], 'Jx', ['one', 'wo'], [1, 0]],
+      [['a', 'b', 'c', 'd'], [0, 0], 'VjJ', ['a b', 'c', 'd'], [0, 1]],
+      [['a', 'b', 'c'], [0, 0], 'VJ', ['a b', 'c'], [0, 1]],
+    ],
+  },
+  {
+    name: 'O takes the indent of the line below, P ends on the last pasted letter',
+    cases: [
+      [['  one', 'two'], [1, 0], 'Oxx<Esc>', ['  one', 'xx', 'two'], [1, 1]],
+      [['one', '    two'], [1, 5], 'Oxx<Esc>', ['one', '    xx', '    two'], [1, 5]],
+      [['one two'], [0, 4], 'yiwP', ['one twotwo'], [0, 6]],
+      [['abc'], [0, 2], 'xP', ['acb'], [0, 1]],
+    ],
+  },
+  {
+    name: 'dd, >>, cw and diw on and before empty lines',
+    cases: [
+      [['one', 'two', ''], [1, 0], 'ddp', ['one', '', 'two'], [2, 0]],
+      [['', 'two'], [0, 0], '>>', ['', 'two'], [0, 0]],
+      [['', 'two'], [0, 0], 'cwx<Esc>', ['x', 'two'], [0, 0]],
+      [['', 'two'], [0, 0], 'ciwx<Esc>', ['x', 'two'], [0, 0]],
+      [['one', '', '  two'], [0, 0], 'Vjj>', ['  one', '', '    two'], [0, 2]],
+      [['', 'two'], [0, 0], 'vd', ['two'], [0, 0]],
+      [['one', 'two'], [0, 1], 'v$d', ['otwo'], [0, 1]],
+    ],
+  },
+  {
+    name: 'exclusive motions that end in column 0',
+    cases: [
+      [['one two', 'three'], [1, 0], 'db', ['one ', 'three'], [0, 3]],
+      [['  one', 'two', '', 'x'], [0, 2], 'd}', ['', 'x'], [0, 0]],
+      [['', 'one', 'two'], [2, 0], 'd{', ['two'], [0, 0]],
+    ],
+  },
+  {
+    name: 'a quote object needs a string on the line',
+    cases: [
+      [['no string'], [0, 1], 'ci"', ['no string'], [0, 1]],
+      [['a "b" c'], [0, 0], 'di"', ['a "" c'], [0, 3]],
+      [['a "b" c'], [0, 6], 'di"', ['a "b" c'], [0, 6]],
+      [['a "" c'], [0, 3], 'ci"x<Esc>', ['a "x" c'], [0, 3]],
+    ],
+  },
+  {
+    name: '5rx needs five letters',
+    cases: [
+      [['abc'], [0, 1], '5rz', ['abc'], [0, 1]],
+      [['abc'], [0, 1], '2rz', ['azz'], [0, 2]],
+    ],
+  },
+  {
+    name: 'a yank is not repeated by . and a count replaces the first one',
+    cases: [
+      [['a', 'b', 'c', 'd'], [0, 0], 'ddyyj.', ['b', 'd'], [1, 0]],
+      [['n 1'], [0, 0], '3<C-a>2.', ['n 6'], [0, 2]],
+      [['abcdefgh'], [0, 0], '3x2.', ['fgh'], [0, 0]],
+    ],
+  },
+  {
+    name: 'u after Ctrl-a comes back to where it was pressed',
+    cases: [
+      [['port 8080'], [0, 7], '<C-a>u', ['port 8080'], [0, 7]],
+      [['port 8080'], [0, 0], '<C-a>u', ['port 8080'], [0, 0]],
+    ],
+  },
+  {
+    name: 'a macro stops at the first command that fails',
+    cases: [
+      [['1', '1', '1'], [0, 0], 'qa<C-a>jq9@a', ['2', '2', '2'], [2, 0]],
+      [['a', 'b', 'c', 'd'], [0, 0], 'qaA;<Esc>jq9@a', ['a;', 'b;', 'c;', 'd;'], [3, 1]],
+      [['a x', 'b', 'c x'], [0, 0], 'qafxr-j0q5@a', ['a -', 'b', 'c x'], [1, 0]],
+      [['a', 'b', 'c', 'd'], [0, 0], 'qaqqaA;<Esc>j@aq@a', ['a;', 'b;', 'c;', 'd;'], [3, 1]],
+    ],
+  },
+  {
+    name: 'D, C, X and J on a Visual block',
+    cases: [
+      [['abcd', 'efgh'], [0, 1], '<C-v>jD', ['a', 'e'], [0, 0]],
+      [['abcd', 'efgh'], [0, 2], '<C-v>jhD', ['a', 'e'], [0, 0]],
+      [['abcd', 'efgh'], [0, 1], '<C-v>jC!<Esc>', ['a!', 'e!'], [0, 1]],
+      [['abcd', 'efgh'], [0, 1], '<C-v>jX', ['acd', 'egh'], [0, 1]],
+      [['a', 'b', 'c'], [0, 0], '<C-v>jJ', ['a b', 'c'], [0, 1]],
+      [['abcd', 'efgh'], [0, 1], '<C-v>j>', ['a  bcd', 'e  fgh'], [0, 1]],
+    ],
+  },
+  {
+    name: 'typing on a Visual block leaves out lines that are too short',
+    cases: [
+      [['abcd', 'e', 'ijkl'], [0, 2], '<C-v>jjI-<Esc>', ['ab-cd', 'e', 'ij-kl'], [0, 2]],
+      [['abcd', 'e', 'ijkl'], [0, 2], '<C-v>jjc-<Esc>', ['ab-d', 'e', 'ij-l'], [0, 2]],
+      [['abcd', 'ef', 'ijkl'], [0, 2], '<C-v>jjI-<Esc>', ['ab-cd', 'ef-', 'ij-kl'], [0, 2]],
+      [['abcd', 'efgh'], [0, 2], '<C-v>jI<Esc>', ['abcd', 'efgh'], [0, 1]],
+    ],
+  },
+  {
+    name: 'v keeps the column that j goes back to, yy does not',
+    cases: [
+      [['abcd', 'e', 'ijkl'], [0, 3], 'jvjd', ['abcd', ''], [1, 0]],
+      [['abcd', 'e', 'ijkl'], [0, 3], 'jyyjx', ['abcd', 'e', 'jkl'], [2, 0]],
+    ],
+  },
+  {
+    name: 'changing the case of selected lines ends at their start',
+    cases: [
+      [['one', 'two'], [1, 2], 'VU', ['one', 'TWO'], [1, 0]],
+      [['one', 'two'], [1, 2], 'VkU', ['ONE', 'TWO'], [0, 2]],
+    ],
+  },
 ];
 
 for (const { name, cases } of REAL_VIM) {

@@ -86,9 +86,16 @@ test('a sprint ends after 60 seconds with a score and a personal best', async ({
   await page.goto('/endless');
   await page.getByTestId('endless-mode-sprint').click();
   for (let i = 0; i < 3; i++) await playRound(page);
-  await page.clock.runFor(61_000);
+  // Stop the clock, then go on in small steps to the moment the time runs out.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  for (let i = 0; i < 125 && !(await page.getByTestId('endless-sprint-end').isVisible()); i++) await page.clock.runFor(500);
   await expect(page.getByTestId('endless-sprint-end')).toBeVisible();
   await expect(page.getByTestId('endless-sprint-end')).toContainText('3');
+  // Keys still being typed when the time runs out do not close the score.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('endless-sprint-end')).toBeVisible();
+  await page.clock.runFor(1000);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('endless-sprint-end')).toBeHidden();
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
@@ -225,4 +232,38 @@ test('a round that misses a move asks for it next round', async ({ page }) => {
     return;
   }
   throw new Error('no round used w or b');
+});
+
+test('skipping by the button or F2 ends the streak, and holding F2 skips once', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  const round = async () => Number(await page.getByTestId('endless').getAttribute('data-round'));
+  await playRound(page);
+  await expect(page.getByTestId('endless-streak')).toHaveText('1');
+  await page.getByTestId('endless-skip').click();
+  await expect(page.getByTestId('endless-streak')).toHaveText('0');
+  // The first round, the played one and the skipped one came before.
+  await expect.poll(round).toBe(3);
+  await page.keyboard.down('F2');
+  await page.keyboard.down('F2');
+  await page.keyboard.down('F2');
+  await page.keyboard.up('F2');
+  await expect.poll(round).toBe(4);
+});
+
+test('two tabs add up their rounds, and resetting progress deletes them', async ({ page, context }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  const other = await context.newPage();
+  await other.goto('/endless');
+  await playRound(page);
+  await playRound(other);
+  await playRound(page);
+  const total = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.totalRounds ?? null, ENDLESS_KEY);
+  expect(await total()).toBe(3);
+  await other.close();
+  await page.goto('/profile/settings');
+  await page.getByTestId('reset').click();
+  await page.getByTestId('confirm-yes').click();
+  expect(await total()).toBe(0);
 });

@@ -62,7 +62,8 @@ function audio(): AudioContext | null {
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    // Safari has a state of its own ('interrupted') after a call or a locked screen.
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
     return ctx;
   } catch {
     return null;

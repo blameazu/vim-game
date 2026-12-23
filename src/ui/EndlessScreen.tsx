@@ -50,6 +50,8 @@ const tg = strings.game;
 
 /** A round longer than this (the player walked away) counts as this long. */
 const MAX_ROUND_MS = 20_000;
+/** After a sprint, keys do nothing for this long. */
+const SCORE_PAUSE_MS = 800;
 
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
@@ -109,6 +111,17 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     },
     [store],
   );
+
+  // Another tab saved rounds: go on from there. Every change here is saved at once, so nothing is lost.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY) return;
+      dataRef.current = load(store);
+      setDataState(dataRef.current);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [store]);
 
   const [mode, setMode] = useState<EndlessModeName>('endless');
   const [track, setTrack] = useState<Track>('move');
@@ -279,24 +292,42 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
     restart(true);
   }, [restart]);
 
-  // F2: a new target. Enter after a sprint: go again.
+  /** A new target. The one left behind ends the streak. */
+  const skip = useCallback(() => {
+    if (sprintEnd) again();
+    else {
+      setSession({ ...sessionRef.current, streak: 0 });
+      restart(true);
+    }
+  }, [restart, again, sprintEnd]);
+
+  // The sprint ends while the player is typing: those keys must not close the score at once.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    if (!sprintEnd) return;
+    const id = window.setTimeout(() => setReady(true), SCORE_PAUSE_MS);
+    return () => window.clearTimeout(id);
+  }, [sprintEnd]);
+  const againButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (ready) againButton.current?.focus();
+  }, [ready]);
+
+  // F2: a new target. Enter after a sprint: go again. Holding the key does it once.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();
-        if (sprintEnd) again();
-        else {
-          setSession({ ...sessionRef.current, streak: 0 });
-          restart(true);
-        }
+        if (!e.repeat) skip();
       } else if (e.key === 'Enter' && sprintEnd) {
         e.preventDefault();
-        again();
+        if (ready && !e.repeat) again();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [restart, again, sprintEnd]);
+  }, [skip, again, sprintEnd, ready]);
 
   /** Ends the round; returns the streak label that floats up from a target (×3), if any. */
   const finishRound = useCallback((): string | undefined => {
@@ -353,8 +384,11 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         case 'ignore':
           return 'pass';
         case 'restart':
-        case 'hint':
-          // F2 is handled by the window listener; there are no hints here.
+          // A key blocked here does not reach the window listener.
+          e.preventDefault();
+          if (!e.repeat) skip();
+          return 'block';
+        case 'hint': // there are no hints here
           e.preventDefault();
           return 'block';
         case 'ime':
@@ -392,7 +426,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
         }
       }
     },
-    [gate, level, usesCtrl, mode, sprintStart, sprintEnd],
+    [gate, level, usesCtrl, mode, sprintStart, sprintEnd, skip],
   );
 
   const s = session;
@@ -427,7 +461,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
               </button>
             ))}
           </span>
-          <button type="button" className="btn" onMouseDown={keepFocus} onClick={() => restart(true)} data-testid="endless-skip">
+          <button type="button" className="btn" onMouseDown={keepFocus} onClick={skip} data-testid="endless-skip">
             {t.skip}
           </button>
         </span>
@@ -478,7 +512,7 @@ export function EndlessScreen({ store, today, describe, onExit }: EndlessScreenP
           <p className="endless-score">{t.sprintScore(sprintEnd.kpm)}</p>
           <p>{t.sprintLine(sprintEnd.rounds, sprintEnd.acc, sprintEnd.streak)}</p>
           {sprintEnd.best && <p className="endless-best">★ {t.newBest}</p>}
-          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" autoFocus>
+          <button type="button" className="btn btn-primary" onClick={again} data-testid="endless-again" ref={againButton}>
             {t.again}
           </button>
         </section>

@@ -3,7 +3,7 @@ import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
-import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, parseEndless } from './core/endless';
+import { DAILY_GOAL, STORAGE_KEY as ENDLESS_KEY, dayStreak, emptyEndless, parseEndless } from './core/endless';
 import { ghostFor } from './core/ghost';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { cheatSheet, coachCommands, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
@@ -296,6 +296,11 @@ export function App() {
             {...(cloud.enabled ? { stats: settings.stats, onStats: answerStats } : {})}
             onReset={() => {
               // The time tells every other device and tab to drop what was played before it.
+              try {
+                store?.setItem(ENDLESS_KEY, JSON.stringify(emptyEndless()));
+              } catch {
+                // Blocked storage holds nothing to delete.
+              }
               const saved = grow({ ...emptySave(), reset: { at: new Date().toISOString(), by: cloud.account?.username ?? '' } }, today);
               commit(saved);
               cloud.sync();

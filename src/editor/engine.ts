@@ -108,6 +108,10 @@ function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean): Pos
   if (at.line > pressedAt.line || (at.line === pressedAt.line && at.ch >= pressedAt.ch)) return typing && removed === 0 ? at : pressedAt;
   // Opening a line above, or deleting lines up to the end of the text, only touches the line before.
   if (removed < 0 || (removed > 0 && at.ch === line.length && to === doc.length)) return pressedAt;
+  // Ctrl-a and Ctrl-x change a number the cursor is in or before, and come back to where they were pressed.
+  const inserted: string[] = [];
+  u.changes.iterChanges((_a, _b, _c, _d, text) => inserted.push(text.toString()));
+  if (to > from && /^-?\d/.test(doc.sliceString(from, to)) && /^-?[\da-fx]+$/i.test(inserted.join(''))) return pressedAt;
   if (at.ch > 0) return at;
   const indent = Math.max(0, line.text.search(/\S/));
   if (at.line < pressedAt.line) return { line: at.line, ch: pressedAt.ch };
@@ -269,10 +273,11 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
 
   const state = () => cm.state.vim;
   // After typing on every line of a Visual block (I or A), Vim goes back to the block's first corner.
-  let blockStart: Pos | null = null;
+  let blockStart: (Pos & { doc: string }) | null = null;
   cm.on('vim-mode-change', (e: { mode: string }) => {
     if (e.mode !== 'normal' || !blockStart) return;
-    cm.setCursor(blockStart.line, blockStart.ch);
+    // With nothing typed, Esc steps back as always.
+    cm.setCursor(blockStart.line, view.state.doc.toString() === blockStart.doc ? Math.max(0, blockStart.ch - 1) : blockStart.ch);
     blockStart = null;
   });
   /** `:s` with the c flag is asking about a match. */
@@ -302,9 +307,12 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       return { kind: promptKind, text: input.value };
     },
     cursor: () => {
-      // The match it asks about is selected; the cursor stands on its first letter.
-      const c = cm.getCursor(asking() ? 'start' : undefined);
-      return { line: c.line, ch: c.ch };
+      // The match that `:s` asks about is selected; the cursor stands on its first letter. Any other
+      // selection ends after its last letter, and the cursor stands on that letter.
+      const v = state();
+      const c = asking() ? cm.getCursor('start') : v?.visualMode ? v.sel.head : cm.getCursor();
+      // $ on a block goes to the end of every line.
+      return { line: c.line, ch: Math.min(c.ch, view.state.doc.line(c.line + 1).length) };
     },
     lines: () => view.state.doc.toString().split('\n'),
     wqCount: () => wq,
@@ -313,7 +321,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       blockStart = null;
       if (v?.visualBlock && v.visualMode && (key === 'I' || key === 'A')) {
         const { anchor, head } = v.sel;
-        blockStart = { line: Math.min(anchor.line, head.line), ch: Math.min(anchor.ch, head.ch) };
+        blockStart = { line: Math.min(anchor.line, head.line), ch: Math.min(anchor.ch, head.ch, view.state.doc.line(head.line + 1).length), doc: view.state.doc.toString() };
       }
       undo.beforeNormalKey(view);
     },

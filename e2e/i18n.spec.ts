@@ -46,7 +46,7 @@ test.describe('a Chinese browser', () => {
   test('gets Traditional Chinese on Auto', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
-    await expect(page.getByTestId('today')).toContainText('今天');
+    await expect(page.getByTestId('intro')).toContainText('同一段路');
     const axe = await (await settle(page), new AxeBuilder({ page })).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
   });

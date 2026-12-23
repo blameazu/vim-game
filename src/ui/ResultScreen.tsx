@@ -34,14 +34,20 @@ export interface ResultScreenProps {
   hasNext: boolean;
   /** Text for the next button, when it does not go to the next level. */
   nextLabel?: string;
-  /** Extra panels after the coach (share box, review note). */
+  /** Between the score and the coach: a chapter just finished. */
+  milestone?: ReactNode;
+  /** Right under the buttons: XP, share box, review note. */
   extra?: ReactNode;
+  /** After the replays, for whoever scrolls: the board, questions and feedback. */
+  footer?: ReactNode;
+  /** Offered with E: endless practice, when its first moves were just learned. */
+  onEndless?: () => void;
   onRetry: () => void;
   onNext: () => void;
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, topic, known, improvedFrom, rankUp, hasNext, nextLabel, extra, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, topic, known, improvedFrom, rankUp, hasNext, nextLabel, milestone, extra, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(
@@ -116,6 +122,9 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       } else if (e.key === 'l' || e.key === 'L') {
         e.preventDefault();
         onLevels();
+      } else if ((e.key === 'e' || e.key === 'E') && onEndless) {
+        e.preventDefault();
+        onEndless();
       } else if (e.key === ' ' && !onButton) {
         e.preventDefault();
         togglePlay();
@@ -173,6 +182,8 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       {record.hintsUsed > 0 && <p className="dim">{t.hintUsed}</p>}
       {nextStar && <p className="dim">{nextStar}</p>}
 
+      {milestone}
+
       <section className="panel coach" aria-labelledby="coach-h">
         <h2 id="coach-h" className="panel-title">
           {t.coach}
@@ -189,6 +200,26 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           </p>
         )}
       </section>
+
+      {/* The way on comes before everything that can wait, so it is on the first screen. */}
+      <div className="actions">
+        {hasNext ? (
+          <button type="button" className="btn btn-primary" onClick={onNext} data-testid="next">
+            {nextLabel ?? t.next}
+          </button>
+        ) : (
+          <span className="all-done">{t.allDone}</span>
+        )}
+        <button type="button" className="btn" onClick={onRetry} data-testid="retry">
+          {t.retry}
+        </button>
+        <button type="button" className="btn" onClick={togglePlay} data-testid="replay-toggle">
+          {playing ? t.pause : t.replay}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onLevels}>
+          {t.levels}
+        </button>
+      </div>
 
       {extra}
 
@@ -216,24 +247,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       </div>
       {report.playerRange && <p className="dim small">{t.replayHint}</p>}
 
-      <div className="actions">
-        <button type="button" className="btn" onClick={togglePlay}>
-          {playing ? t.pause : t.replay}
-        </button>
-        <button type="button" className="btn" onClick={onRetry} data-testid="retry">
-          {t.retry}
-        </button>
-        {hasNext ? (
-          <button type="button" className="btn btn-primary" onClick={onNext} data-testid="next">
-            {nextLabel ?? t.next}
-          </button>
-        ) : (
-          <span className="all-done">{t.allDone}</span>
-        )}
-        <button type="button" className="btn btn-quiet" onClick={onLevels}>
-          {t.levels}
-        </button>
-      </div>
+      {footer}
     </main>
   );
 }

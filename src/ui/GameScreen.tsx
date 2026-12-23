@@ -54,8 +54,10 @@ export const stuckAfter = (recommended: number) => Math.max(recommended * 3, rec
 const INSERT_KEYS = ['i', 'a', 'A', 'I', 'o', 'O'];
 
 /** Edit levels: how many lines are right, then what is left to do once all are. */
-function editStatus(level: EditLevel, lines: readonly string[]): string {
+function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode): string {
   if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : t.nowEsc;
+  // "0 of 1 line right" tells a beginner nothing.
+  if (level.target.length === 1 && lines.length === 1) return mode === 'insert' ? t.typing : t.notYet;
   return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
 }
 
@@ -192,7 +194,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
         case 'ime':
           return block(t.ime);
         case 'arrow':
-          return block(t.arrows);
+          return block(level.allowed.includes('h') ? t.arrows : t.noMoving);
         case 'modified':
           // Leave browser shortcuts alone; just keep them away from Vim.
           return block(t.modified, false);
@@ -216,6 +218,10 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             const insert = INSERT_KEYS.find((k) => level.allowed.includes(k));
             if (level.kind === 'edit' && m === 'normal' && engine.idle() && insert && /^[A-Za-z0-9]$/.test(c.key) && (r.reason === 'notAllowed' || r.reason === 'unknown'))
               return block(t.typeInNormal(c.key, insert));
+            if (c.key === '<BS>' && m === 'normal' && level.kind === 'edit' && engine.idle()) {
+              if (level.allowed.includes('x')) return block(t.backspaceX);
+              if (insert) return block(t.backspaceInsert(insert));
+            }
             if (r.reason === 'notAllowed') return block(t.blocked(r.command, allowedText));
             if (r.reason === 'exNotAllowed') return block(t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':'))));
             if (r.reason === 'insertKey') return block(t.insertKey);
@@ -232,7 +238,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
             const fresh = level.newCommands.find((nc) => !usedNew.current.has(nc.keys) && parts.has(nc.keys === '1-9' ? 'count' : nc.keys));
             if (fresh) {
               usedNew.current.add(fresh.keys);
-              setFirstUse(t.firstUse(fresh.keys, loc(fresh.description)));
+              setFirstUse(t.firstUse(fresh.keys, loc(fresh.description)) + (INSERT_KEYS.includes(fresh.keys) ? `${strings.stop}${t.thenEsc}` : ''));
             }
           }
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
@@ -434,7 +440,7 @@ export function GameScreen({ level, levelLabel, onComplete, onAbandon, onRestart
           )}
         </span>
         <span data-testid="goal-progress">
-          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines)}
+          {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines, mode)}
         </span>
         {streak > 1 && (
           <span className="streak" title={t.streak(streak)} data-testid="streak">

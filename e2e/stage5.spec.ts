@@ -35,16 +35,19 @@ async function playLevel(page: Page, index: number) {
 test('a new player sees this week’s quests; finishing levels earns achievements and finishes a quest', async ({ page }) => {
   await at(page, TODAY);
   await page.goto('/');
-  await expect(page.getByTestId('quests')).toBeVisible();
-  await expect(page.getByTestId('quest-levels')).toContainText('0/5');
-  await expect(page.getByTestId('quest-stars')).toContainText('0/3');
-  await expect(page.getByTestId('quest-under')).toContainText('0/2');
+  // The first visit is about what the game is: quests wait for the first finished level.
+  await expect(page.getByTestId('intro')).toBeVisible();
+  await expect(page.getByTestId('quests')).toHaveCount(0);
 
   await playLevel(page, 0);
   await expect(page.getByTestId('achievement-new')).toHaveCount(2);
   await expect(page.getByTestId('achievement-new').first()).toContainText('First steps');
   await expect(page.getByTestId('achievement-new').first().getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await page.getByRole('button', { name: /Levels/ }).click();
+  await expect(page.getByTestId('quests')).toBeVisible();
+  await expect(page.getByTestId('quest-levels')).toContainText('1/5');
+  await expect(page.getByTestId('quest-stars')).toContainText('1/3');
+  await expect(page.getByTestId('quest-under')).toContainText('1/2');
 
   await playLevel(page, 1);
   // Second level under par: the "under" quest (2 levels) is done.

@@ -1,0 +1,55 @@
+import type { Key, Level, MoveLevel, Pos } from './types';
+import type { SaveData } from './storage';
+
+/** What a player sees in the first minutes: the race on the first visit, and what a finished chapter gave them. */
+
+/** No level finished yet: the home screen says what the game is. */
+export const isNewcomer = (save: SaveData): boolean => Object.keys(save.best).length === 0;
+
+/** The walk a beginner takes: to each target line by line, then letter by letter. */
+export function stepByStep(level: MoveLevel): Key[] {
+  const keys: Key[] = [];
+  let at: Pos = level.start;
+  for (const g of level.goals) {
+    const down = g.line - at.line;
+    const right = g.ch - at.ch;
+    keys.push(...Array<Key>(Math.abs(down)).fill(down > 0 ? 'j' : 'k'), ...Array<Key>(Math.abs(right)).fill(right > 0 ? 'l' : 'h'));
+    at = g;
+  }
+  return keys;
+}
+
+export interface ChapterDone {
+  chapter: number;
+  /** Commands the chapter taught, in order. */
+  commands: string[];
+  next?: { chapter: number; commands: string[] };
+}
+
+const commandsOf = (levels: readonly Level[], chapter: number): string[] => [
+  ...new Set(levels.filter((l) => l.chapter === chapter).flatMap((l) => l.newCommands.map((c) => c.keys))),
+];
+
+/** The chapter that finishing `level` for the first time completed, or null. */
+export function chapterJustDone(levels: readonly Level[], level: Level, before: SaveData): ChapterDone | null {
+  if (!levels.includes(level) || before.best[level.id]) return null;
+  const { chapter } = level;
+  if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
+  const next = levels[levels.findIndex((l) => l.chapter === chapter) + levels.filter((l) => l.chapter === chapter).length]?.chapter;
+  return {
+    chapter,
+    commands: commandsOf(levels, chapter),
+    ...(next === undefined ? {} : { next: { chapter: next, commands: commandsOf(levels, next) } }),
+  };
+}
+
+/** The level that teaches the last of the moves endless practice starts with. */
+export const ENDLESS_READY = 'move-w-b';
+
+/** Point to endless practice when its first moves are learned, and once more at the end of that chapter, until it has been tried. */
+export function inviteToEndless(levels: readonly Level[], level: Level, before: SaveData, roundsPlayed: number): boolean {
+  if (roundsPlayed > 0 || before.best[level.id]) return false;
+  const ready = levels.find((l) => l.id === ENDLESS_READY);
+  if (!ready) return false;
+  return level.id === ENDLESS_READY || (level.chapter === ready.chapter && !!before.best[ENDLESS_READY] && chapterJustDone(levels, level, before) !== null);
+}

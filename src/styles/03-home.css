@@ -304,3 +304,51 @@ summary.chapter-head:focus-visible .panel-title {
   letter-spacing: 0.05em;
   user-select: all;
 }
+
+/* First visit: what the game is, and the race between two ways to walk the same text. */
+.lead-intro {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.lead-title {
+  font-size: var(--fs-title);
+  line-height: var(--lh-tight);
+  margin: 0 0 var(--space-1);
+}
+.lead-intro p {
+  margin: 0;
+}
+.intro-race .replay {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.intro-race .replay-text {
+  margin: var(--space-1) 0;
+  font-size: var(--fs-small);
+  line-height: 1.9;
+}
+.intro-race .key-chips {
+  gap: 2px;
+}
+.intro-race .chip {
+  font-size: var(--fs-small);
+  padding: 0 4px;
+}
+[data-testid='later-chapters'] .chapter-title {
+  white-space: nowrap;
+}
+.later-emblems {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0.6;
+}
+/* Result: a chapter just finished. */
+.milestone {
+  border-color: var(--warn);
+}
+.milestone-title {
+  font-size: var(--fs-lead);
+  margin: 0 0 var(--space-2);
+}

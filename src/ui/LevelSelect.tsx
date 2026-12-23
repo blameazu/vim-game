@@ -16,11 +16,12 @@ export interface LevelSelectProps {
   lead?: ReactNode;
   /** The side column: today (daily puzzles, review, quests) and practice. */
   side?: ReactNode;
+  sideLabel?: string;
   /** After the chapters: real tasks. */
   bottom?: ReactNode;
 }
 
-export function LevelSelect({ levels, save, onPlay, lead, side, bottom }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, bottom }: LevelSelectProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
   const allDone = levels.every((l) => save.best[l.id]);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
@@ -108,6 +109,15 @@ export function LevelSelect({ levels, save, onPlay, lead, side, bottom }: LevelS
   const groupLevels = levels.filter((l) => grouped.includes(l.chapter));
   const groupStars = groupLevels.reduce((n, l) => n + bestStars(l, save), 0);
 
+  // Chapters past the next one fold too, while nothing in them can be played.
+  const later: number[] = [];
+  for (const ch of [...chapters].reverse()) {
+    if (levels.some((l, i) => l.chapter === ch && isUnlocked(levels, i, save))) break;
+    later.unshift(ch);
+  }
+  later.shift();
+  const folded = later.length >= 2 ? later : [];
+
   return (
     <main className="select home" data-testid="level-select">
       {lead}
@@ -122,13 +132,27 @@ export function LevelSelect({ levels, save, onPlay, lead, side, bottom }: LevelS
           {grouped.map(renderChapter)}
         </details>
       )}
-      {chapters.filter((ch) => !grouped.includes(ch)).map(renderChapter)}
+      {chapters.filter((ch) => !grouped.includes(ch) && !folded.includes(ch)).map(renderChapter)}
+      {folded.length > 0 && (
+        <details className="done-group" data-testid="later-chapters">
+          <summary className="chapter-head">
+            <h2 className="chapter-title">{t.laterChapters(folded.length)}</h2>
+            <span className="chapter-meta later-emblems" aria-hidden="true">
+              {/* The first ones, on one line: a taste of what is ahead. */}
+              {folded.slice(0, 12).map((ch) => (
+                <Emblem key={ch} chapter={ch} />
+              ))}
+            </span>
+          </summary>
+          {folded.map(renderChapter)}
+        </details>
+      )}
 
       {bottom}
 
         </div>
         {side && (
-          <aside className="home-side" aria-label={t.sideLabel}>
+          <aside className="home-side" aria-label={sideLabel ?? t.sideLabel}>
             {side}
           </aside>
         )}

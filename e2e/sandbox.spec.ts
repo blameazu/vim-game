@@ -14,9 +14,15 @@ test('a new player sees only what they can play: no practice panel, no locked ro
   await expect(page.getByTestId('golf')).toHaveCount(0);
   await expect(page.getByTestId('earlier')).toHaveCount(0);
   await expect(page.getByTestId('next-daily')).toHaveCount(0);
-  // One line says what the next chapter opens.
-  await expect(page.getByTestId('today-next')).toHaveText('Finish "Words and lines" to open: beginner daily puzzle');
+  await expect(page.getByTestId('today')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/home-new-player.png', fullPage: true });
+  // After the first level, one line says what the next chapter opens.
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[0]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.getByRole('button', { name: /Levels/ }).click();
+  await expect(page.getByTestId('today-next')).toHaveText('Finish "Words and lines" to open: beginner daily puzzle');
 });
 
 test('free practice: learned commands only, no goal, no hints, nothing saved', async ({ page }) => {

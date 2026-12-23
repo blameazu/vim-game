@@ -52,6 +52,7 @@ export const en = {
   select: {
     doneChapters: (from: number, to: number) => `Chapters ${from}–${to} done`,
     locked: 'Locked',
+    laterChapters: (n: number) => `${plural(n, 'more chapter', 'more chapters')}`,
     lockedHint: 'Finish the previous level first.',
     challenge: 'challenge',
     practice: 'practice',
@@ -91,6 +92,26 @@ export const en = {
     no: 'No thanks',
   },
 
+  /** The first visit: what this is, shown and not only said. */
+  intro: {
+    title: 'Learn Vim by playing.',
+    lead: 'Short levels, one new command at a time. After each one, the coach shows which keys you wasted.',
+    raceTitle: 'Same trip, fewer keys',
+    race: (slow: number, fast: number, level: number) => `Three targets. One letter at a time takes ${slow} keys. With ${k('w')} and ${k('b')} it takes ${fast}. You learn this in level ${level}.`,
+    slow: 'One letter at a time',
+    fast: 'Jumping by words',
+    again: 'Watch again',
+    known: `Already know ${k('h')} ${k('j')} ${k('k')} ${k('l')}?`,
+    sideLabel: 'What you will learn',
+  },
+  milestone: {
+    title: (ch: number, name: string) => `Chapter ${ch} done: ${name}`,
+    survived: 'You can now open a file in Vim, change it, save it and get out.',
+    learned: 'You can use:',
+    next: 'Next:',
+    invite: 'You now know every move it starts with. One target after another, no stops: see how fast you get.',
+    inviteGo: 'Try it (E)',
+  },
   home: {
     today: 'Today',
     todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
@@ -276,6 +297,7 @@ export const en = {
   endless: {
     title: 'Endless practice',
     entry: 'Endless practice',
+    entryEarly: (level: number) => `Uses h j k l w b: you know them all after level ${level}.`,
     entryHelp: 'One target after another. Practice your weakest move, open the next.',
     back: 'Levels',
     modes: { endless: 'Endless', sprint: '60 s sprint' } as Record<string, string>,
@@ -493,6 +515,12 @@ export const en = {
     typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
     arrows: 'Arrow keys are off here. Use h j k l instead.',
+    noMoving: 'Arrow keys are off here. This level needs no moving: if the cursor went astray, F2 starts over.',
+    backspaceX: `In Normal mode, Backspace deletes nothing. ${k('x')} deletes the letter under the cursor.`,
+    backspaceInsert: (insert: string) => `Backspace deletes only in Insert mode. Press ${k(insert)} first.`,
+    thenEsc: 'Type, then press Esc.',
+    notYet: 'Not the same yet',
+    typing: 'Typing. Esc when done',
     laterGoal: (goal: number, current: number) => `This is target ${goal}. Targets count in order: go to target ${current} first.`,
     modified: 'That Ctrl, Alt or ⌘ shortcut is not used here. Chapter 24 teaches the Ctrl commands of Vim.',
     onLine: (n: number) => `line ${n}`,

@@ -21,12 +21,12 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
   let before: GateMode = 'normal';
   let opener: string[] = [];
   let recording = false;
+  /** The Visual mode used last, which gv goes back to. */
+  let lastVisual: GateMode | null = null;
   /** Ctrl-r was pressed in Insert mode. */
   let pasting = false;
   /** Something was searched for, so gn can select it. */
   let searched = false;
-  /** Something was selected before, so gv can select it again. */
-  let selected = false;
   /** Insert mode came from a command that may have found nothing (ci" with no quotes). Vim is in Normal mode then. */
   let doubt = false;
   for (const k of keys) {
@@ -67,8 +67,8 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
     before = mode;
     if (last === '*' || last === '#') searched = true;
     // gn with nothing searched for yet does nothing, nor does gv with nothing selected yet.
-    if ((last !== 'gn' || searched) && (last !== 'gv' || selected)) mode = modeAfter(mode, p.parts);
-    if (isVisual(mode)) selected = true;
+    if ((last !== 'gn' || searched) && (last !== 'gv' || lastVisual)) mode = modeAfter(mode, p.parts, lastVisual ?? 'visual');
+    if (isVisual(mode)) lastVisual = mode;
     doubt = p.parts.includes('c');
     if (last === ':' || last === '/' || last === '?') {
       promptKind = last === ':' ? ':' : '/';

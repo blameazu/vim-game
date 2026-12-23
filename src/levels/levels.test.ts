@@ -27,10 +27,10 @@ describe('level data', () => {
     }
   });
 
-  it('has 30 daily puzzles (15 beginner, 15 advanced) and 14 real tasks, all with unique ids', () => {
+  it('has 30 daily puzzles (15 beginner, 15 advanced) and 27 real tasks, all with unique ids', () => {
     expect(DAILY_BEGINNER).toHaveLength(15);
     expect(DAILY_ADVANCED).toHaveLength(15);
-    expect(TASKS).toHaveLength(16);
+    expect(TASKS).toHaveLength(27);
     expect(new Set(ALL_LEVELS.map((l) => l.id)).size).toBe(ALL_LEVELS.length);
   });
 

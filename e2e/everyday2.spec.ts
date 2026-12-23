@@ -75,3 +75,29 @@ test('a replacement that worked shows no red message', async ({ page }) => {
   await pressKeys(page, parseKeys('Vj:s/zzz/a/<CR>'));
   await expect(page.locator('.cm-vim-message')).toHaveText('E486: Pattern not found: zzz');
 });
+
+test(':g and :v end like Vim, and & stands for what was found', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const log = ['ok a', 'BAD b', '  ok c', '  BAD d', 'ok e'];
+  const cases: [number, string, string[], [number, number]][] = [
+    [4, ':g/BAD/d<CR>', ['ok a', '  ok c', 'ok e'], [2, 0]],
+    [0, ':v/BAD/d<CR>', ['BAD b', '  BAD d'], [1, 2]],
+    [0, ':g!/BAD/d<CR>', ['BAD b', '  BAD d'], [1, 2]],
+    [0, ':g/BAD/s/BAD/<&>/<CR>', ['ok a', '<BAD> b', '  ok c', '  <BAD> d', 'ok e'], [3, 2]],
+    [0, ':%s/ok/$&\\&/<CR>', ['$ok& a', 'BAD b', '  $ok& c', '  BAD d', '$ok& e'], [4, 0]],
+  ];
+  for (const [line, keys, end, at] of cases) {
+    const last = await page.evaluate(([s, k]) => (window as any).record(s, k).at(-1), [{ text: log, start: { line, ch: 0 }, editable: true }, parseKeys(keys)] as const);
+    expect.soft(last.text, keys).toEqual(end);
+    expect.soft([last.cursor.line, last.cursor.ch], keys).toEqual(at);
+  }
+});
+
+test('the question of :s///c shows the new text as it was typed', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/levels/task-https?task=1');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, parseKeys(':%s/tp/&s/c<CR>'));
+  await expect(page.locator('.cm-vim-panel')).toContainText('replace with &s');
+});

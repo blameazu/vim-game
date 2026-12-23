@@ -330,8 +330,11 @@ export function afterConfirm(key: Key): GateMode | null {
   return ['a', 'q', 'l', '<Esc>'].includes(key) ? 'normal' : null;
 }
 
-/** The mode after a complete command (from parseNormal) in a mode. A prompt ends as modeAfterPrompt says, Insert on <Esc>. */
-export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
+/**
+ * The mode after a complete command (from parseNormal) in a mode. A prompt ends as modeAfterPrompt says, Insert on <Esc>.
+ * `lastVisual` is the Visual mode used last, which gv goes back to.
+ */
+export function modeAfter(mode: GateMode, parts: readonly string[], lastVisual: GateMode = 'visual'): GateMode {
   const last = parts.at(-1)!;
   if (isVisual(mode)) {
     if (last === '<Esc>') return 'normal';
@@ -347,7 +350,8 @@ export function modeAfter(mode: GateMode, parts: readonly string[]): GateMode {
   }
   if (last === '<Esc>') return 'normal';
   if (last === ':' || last === '/' || last === '?') return 'prompt';
-  if (last === 'v' || last === 'gv') return 'visual';
+  if (last === 'gv') return lastVisual;
+  if (last === 'v') return 'visual';
   // gn on its own selects the next match.
   if (last === 'gn' && parts.length === 1) return 'visual';
   if (last === 'V') return 'visual line';
@@ -369,6 +373,7 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
   let promptText = '';
   let before: GateMode = 'normal';
   let recording = false;
+  let lastVisual: GateMode = 'visual';
   keys.forEach((k, i) => {
     if (mode === 'insert') {
       if (keys[i - 1] === PASTE && start === i - 1) {
@@ -406,7 +411,8 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
     pending = [];
     if (r.status === 'invalid') return;
     before = mode;
-    mode = modeAfter(mode, r.parts);
+    mode = modeAfter(mode, r.parts, lastVisual);
+    if (isVisual(mode)) lastVisual = mode;
     if (r.parts[0] === '<Esc>') return;
     out.push({ parts: r.parts, from: start, to: i + 1 });
     const last = r.parts.at(-1)!;

@@ -1,11 +1,11 @@
 // Checks the game against a real Vim (needs `vim` on the PATH; Linux or WSL).
-// Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels gives the same text or reaches its targets
+// Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels and real tasks gives the same text or reaches its targets
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LEVELS } from '../src/levels';
+import { LEVELS, TASKS } from '../src/levels';
 import { copied } from '../src/core/goals';
 import { applyKeys, initialCursor } from '../src/core/motions';
 import type { Key, Pos } from '../src/core/types';
@@ -81,7 +81,7 @@ const clipboardAsC = (keys: string): string => keys.replaceAll('"+', '"c').repla
 
 function compareLevels(chapter?: number): number {
   // Levels that start with an undo history are left out: Vim has no history to undo.
-  const paths = LEVELS.filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
+  const paths = [...LEVELS, ...TASKS].filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
     [l.recommended.keys, l.best.keys].map((keys) => ({ level: l, keys })),
   );
   const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));

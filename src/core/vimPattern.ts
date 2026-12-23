@@ -35,6 +35,10 @@ const replacement = (text: string): string =>
     return /^\\[1-9]$/.test(m) ? '$' + m[1]! : m;
   });
 
+/** Back to what the player typed, for the question of the c flag. */
+export const typedReplacement = (text: string): string =>
+  text.replace(/\$([\d&$])/g, (_, x: string) => (/\d/.test(x) ? '\\' + x : x));
+
 /** The same for the pattern inside `:s/a/b/`, `:%s/a/b/`, `:'<,'>s/a/b/`, `:g/a/cmd` and `:v/a/cmd`. */
 export function jsExCommand(text: string): string {
   const m = /^(\s*(?:(?:%|'<,'>)?s(?:ubstitute)?|g(?:lobal)?!?|v(?:global)?)\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);

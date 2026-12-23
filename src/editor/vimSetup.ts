@@ -7,7 +7,7 @@ import { exName } from '../core/commands';
 import { SHIFT_WIDTH, straighten } from '../core/indent';
 import { quoteObject } from '../core/quotes';
 import { tagAround, tagOffset, type TagPair } from '../core/tags';
-import { jsExCommand, jsPattern } from '../core/vimPattern';
+import { jsExCommand, jsPattern, typedReplacement } from '../core/vimPattern';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -823,8 +823,19 @@ export function patchVim(): void {
       cm.setCursor(to);
     });
   };
-  /** Vim ends :s, :sort and :d on the first letter of a line: the last one changed, or the first one sorted. */
-  const settle = (cm: any, name: string, from: number) => {
+  /** Vim ends :s, :sort, :d and :g on the first letter of a line: the last one changed, or the first one sorted. */
+  const settle = (cm: any, name: string, from: number, text: string, before: string) => {
+    if (name === ':g' || name === ':v') {
+      const [, not, pattern, command] = /^\s*\w+(!?)\/((?:\\.|[^\\/])*)\/(d|s)\b/.exec(text) ?? [];
+      if (!command) return;
+      // On the last line it was run on, or the one after when that is deleted. codemirror-vim stayed where it was typed.
+      const query = new RegExp(jsPattern(pattern!), /[A-Z]/.test(pattern!) ? '' : 'i');
+      const inverted = name === ':v' || not === '!';
+      const lines = before.split('\n').flatMap((l, i) => (query.test(l) !== inverted ? [i] : []));
+      const line = Math.min(lines.at(-1)! - (command === 'd' ? lines.length - 1 : 0), cm.lastLine());
+      cm.setCursor(line, Math.max(0, (cm.getLine(line) as string).search(/\S/)));
+      return;
+    }
     const sorted = name.endsWith('sort');
     if (!sorted && !/(^:%?|>)(s|d)$/.test(name)) return;
     const line = sorted ? (name.includes('<') ? from : 0) : cm.getCursor().line;
@@ -868,15 +879,7 @@ export function patchVim(): void {
         // The command ends Visual mode once more, and gv then forgot what was selected.
         vim.lastSelection = lastSelection;
         const name = exName(text);
-        // :g/a/d and :g/a/s/b/c/ end on the last line they changed.
-        const each = /^\s*[gv].*?\/(d\s*$|s\/)/.exec(text)?.[1]?.[0];
-        if (each && this.getValue() !== before) {
-          const [was, now] = [before.split('\n'), this.getValue().split('\n')];
-          let same = 0;
-          while (same < was.length && same < now.length && was.at(-1 - same) === now.at(-1 - same)) same++;
-          this.setCursor(Math.min(now.length - same - (each === 's' ? 1 : 0), now.length - 1), 0);
-        }
-        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, each ? ':' + each : name, line);
+        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, name, line, text, before);
       };
       if (macro.isPlaying) {
         macroEx = { text: '', run };
@@ -903,6 +906,9 @@ export function patchVim(): void {
       return openDialog.call(this, template, run, { ...options, onKeyDown });
     }
     if (label.startsWith(ASK_LABEL)) {
+      // Show the new text as it was typed, not as codemirror-vim writes it.
+      const shown = template.querySelector('strong');
+      if (shown) shown.textContent = typedReplacement(shown.textContent ?? '');
       // The answer changes the text, so it counts as a key that Vim handles.
       const onKeyDown = (e: KeyboardEvent, value: string, close: unknown) => {
         handling++;
@@ -912,7 +918,7 @@ export function patchVim(): void {
           // Without the g flag only the first match of a line counts. codemirror-vim went on to the next one after n.
           while (e.key === 'n' && !eachMatch && asking(this) && this.getCursor().line === line) options.onKeyDown(e, value, close);
           // After the last replacement the cursor goes to the start of its line. After n, q or Esc it stays on the match.
-          if (!asking(this) && e.key === 'a') settle(this, ':s', line);
+          if (!asking(this) && e.key === 'a') settle(this, ':s', line, '', '');
           if (!asking(this) && (e.key === 'y' || e.key === 'l')) this.setCursor(this.getCursor().line, 0);
           return true;
         } finally {

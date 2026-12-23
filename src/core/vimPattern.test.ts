@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyMotion, initialCursor } from './motions';
-import { jsExCommand, jsPattern, searchPattern } from './vimPattern';
+import { jsExCommand, jsPattern, searchPattern, typedReplacement } from './vimPattern';
 
 describe('Vim patterns', () => {
   const find = (pattern: string, text: string) => new RegExp(jsPattern(pattern)).exec(text)?.[0] ?? null;
@@ -39,6 +39,7 @@ describe('Vim patterns', () => {
     expect(jsExCommand('s/o/&&/g')).toBe('s/o/$\\&$\\&/g');
     expect(jsExCommand('%s/\\(a\\)/<\\1>/')).toBe('%s/(a)/<$1>/');
     expect(jsExCommand('s/a/\\&$1/')).toBe('s/a/\\&$$1/');
+    expect(typedReplacement('$&s $1 $$1')).toBe('&s \\1 $1');
   });
 
   it('ends a search at a slash of its own', () => {

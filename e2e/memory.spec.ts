@@ -1,6 +1,7 @@
 import { test, expect, pressKeys } from './fixtures';
 import { LEVELS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
+import { FRESH } from '../src/levels/fresh';
 
 // Stage 77: commands come back without being named.
 const TODAY = '2026-12-20';
@@ -66,4 +67,26 @@ test('a level done with the full hint comes back the next day', async ({ page })
   await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
   await page.goto('/');
   await expect(page.getByTestId('review-,')).toContainText('You used the full hint');
+});
+
+test('after two good reviews the command is asked for in a text the player has not seen', async ({ page }) => {
+  await open(page, finished(LEVELS.length, '2026-12-19', { gv: { box: 2, due: TODAY, last: '2026-12-13T10:00:00.000Z' } }));
+  const row = page.getByTestId('review-gv');
+  await expect(row).toContainText('From memory');
+  await row.click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('game')).toHaveAttribute('data-level', 'select-again~2');
+  await expect(page.locator('.mission')).toContainText('In the three prices');
+  await expect(page.locator('.mission')).not.toContainText('gv');
+  // Reloading keeps the text, and starting over does not lose it.
+  await page.reload();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, ['V', 'j']);
+  await page.keyboard.press('F2');
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await pressKeys(page, FRESH.find((l) => l.id === 'select-again~2')!.recommended.keys);
+  await expect(page.getByTestId('review-note')).toContainText('It was about gv');
+  const save = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(save.review.gv).toMatchObject({ box: 3, due: '2027-01-03' });
+  expect(save.best['select-again~2']).toBeUndefined();
 });

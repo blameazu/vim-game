@@ -4,6 +4,7 @@ import { missedCommands, splitCommands } from './commands';
 import { COMEBACK_DAYS } from './comeback';
 import { addDays, dayNumber, utcDate } from './daily';
 import { drillOf } from './endlessData';
+import { freshId, hasFresh } from './fresh';
 
 /** Days to wait after a good practice, per Leitner box. */
 export const INTERVALS = [1, 3, 7, 14, 30] as const;
@@ -179,8 +180,14 @@ export function reviewQueue(
     const other = options.find((l) => l.id !== avoid);
     return (first && other && teaches(first, command) && !teaches(other, command) ? first : (other ?? first))?.id;
   };
-  // After two good reviews the player knows the teaching level by heart: use the command somewhere else.
-  const pickMixed = (command: string) => practiceLevels(levels, command).find((l) => l.newCommands.length === 0 && l.recommended.keys.length <= MIXED_KEYS)?.id ?? pick(command);
+  // After two good reviews the player knows the teaching level by heart: use the command somewhere else,
+  // on a short level that mixes commands, or else on a second text made for reviews.
+  const pickMixed = (command: string) => {
+    const options = practiceLevels(levels, command);
+    const mixed = options.find((l) => l.newCommands.length === 0 && l.recommended.keys.length <= MIXED_KEYS);
+    const second = options.find((l) => teaches(l, command) && hasFresh(l.id));
+    return mixed?.id ?? (second ? freshId(second.id) : pick(command));
+  };
   const weak = weaknesses(save, levelById);
   for (const w of weak.values()) {
     const card = save.review[w.command];
@@ -228,12 +235,17 @@ export function reviewQueue(
   return once.slice(0, max).map(({ rank: _rank, ...i }) => i);
 }
 
+/** Two names of one command: knowing either is knowing both. */
+const TWINS: Readonly<Record<string, string>> = { S: 'cc', cc: 'S' };
+
 export type ReviewOutcome = 'good' | 'otherWay' | 'again';
 
 /** How a review went: three stars without a hint and with the command, without the command, or anything else. */
 export function reviewOutcome(record: PlayRecord): ReviewOutcome {
   if (record.mode?.kind !== 'review' || record.stars !== 3 || record.hintsUsed > 0) return 'again';
-  return usedCommands(record).has(record.mode.command) ? 'good' : 'otherWay';
+  const { command } = record.mode;
+  const used = usedCommands(record);
+  return used.has(command) || used.has(TWINS[command] ?? '') ? 'good' : 'otherWay';
 }
 
 /**

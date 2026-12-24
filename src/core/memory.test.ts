@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_LEVELS, LEVELS, levelById } from '../levels';
+import { FRESH } from '../levels/fresh';
+import { freshId, freshOf, hasFresh } from './fresh';
 import { splitCommands } from './commands';
 import { addDays } from './daily';
 import { fromMemory } from './fromMemory';
@@ -27,7 +29,7 @@ function record(level: Level, day: string, opts: { keys?: readonly string[]; hin
   };
 }
 
-const level = (id: string) => levelById(id)!;
+const level = (id: string) => (levelById(id) ?? FRESH.find((l) => l.id === id))!;
 /** Every level up to and including one, played perfectly on a day. */
 function playedTo(id: string, day: string): SaveData {
   let save = emptySave();
@@ -162,6 +164,51 @@ describe('reviews from memory', () => {
   it('keep their mark in the save', () => {
     const save = addRecord(emptySave(), record(level('repeat-find'), '2026-12-05', { mode: { kind: 'review', command: ';', blind: true } }));
     expect(migrate(JSON.parse(JSON.stringify(save))).records[0]!.mode).toEqual({ kind: 'review', command: ';', blind: true });
+  });
+});
+
+describe('second texts for reviews', () => {
+  const card = (command: string, box: number): SaveData => ({ ...playedTo('select-challenge', '2026-12-01'), review: { [command]: { box, due: '2026-12-02', last: at('2026-12-01') } } });
+  const item = (command: string, box: number) => reviewQueue(card(command, box), LEVELS, levelById, '2026-12-02', null, 99).find((i) => i.command === command)!;
+
+  it('are the ones that are listed', () => {
+    const ids = LEVELS.filter((l) => hasFresh(l.id)).map((l) => freshId(l.id));
+    expect(FRESH.map((l) => l.id).sort()).toEqual(ids.sort());
+    expect(FRESH.map((l) => freshOf(l.id))).not.toContain(null);
+    expect(freshOf('open-o')).toBeNull();
+  });
+
+  it('take over from the teaching level after two good reviews', () => {
+    expect(item('dd', 1).levelId).not.toMatch(/~/);
+    expect(item('gv', 1)).toMatchObject({ levelId: 'select-again', blind: true });
+    expect(item('gv', 2)).toMatchObject({ levelId: 'select-again~2', blind: true });
+  });
+
+  it('move the card on when the command was used, also under its other name, and keep no best result', () => {
+    for (const [command, id] of [['gv', 'select-again~2'], ['cc', 'quick-cc~2'], ['S', 'quick-cc~2']] as const) {
+      const r = record(level(id), '2026-12-02', { mode: { kind: 'review', command, blind: true } });
+      const save = applyReview(addRecord(card(command, 2), r), r, new Date(at('2026-12-02')), levelById);
+      expect(save.review[command]!.box).toBe(3);
+      expect(save.best[id]).toBeUndefined();
+    }
+  });
+
+  /** Reviews that still show the teaching level: each has a reason. */
+  const SAME_TEXT = [
+    '@@', // @a does the same, and the last challenge asks for it
+    'ge', // endless practice has rounds for these three
+    '<C-d>',
+    '<C-u>',
+  ];
+  it('leave no command that is only ever asked for in the text that taught it', () => {
+    const list: string[] = [];
+    for (const l of LEVELS)
+      for (const raw of l.newCommands.flatMap((x) => x.keys.split(' '))) {
+        const c = raw === '1-9' ? 'count' : raw;
+        const i = LEVELS.some((m) => splitCommands(m.recommended.keys).some((u) => u.parts.includes(c))) ? item(c, 2) : undefined;
+        if (i && level(i.levelId).newCommands.length > 0 && !list.includes(c)) list.push(c);
+      }
+    expect(list).toEqual(SAME_TEXT);
   });
 });
 

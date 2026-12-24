@@ -10,6 +10,7 @@ import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, le
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
+import { freshOf } from './core/fresh';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
@@ -274,8 +275,24 @@ export function App() {
     return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back, undefined, endless.went) };
   }, [listsReviews, save, today, store]);
 
+  // The second texts for reviews load when one is played. Without them the review uses the level that teaches the command.
+  const secondId = (screen.name === 'play' || screen.name === 'result') && screen.mode?.kind === 'review' && freshOf(screen.levelId) ? screen.levelId : null;
+  const [second, setSecond] = useState<Level>();
+  const loadingSecond = secondId !== null && second?.id !== secondId;
+  useEffect(() => {
+    if (!loadingSecond) return;
+    let here = true;
+    import('./levels/fresh').then(
+      (m) => here && setSecond(m.FRESH.find((l) => l.id === secondId)),
+      () => here && go({ name: 'play', levelId: freshOf(secondId)!, attempt: 0, ...('mode' in screen && screen.mode ? { mode: screen.mode } : {}) }, 'replace'),
+    );
+    return () => {
+      here = false;
+    };
+  }, [loadingSecond, secondId]);
+
   let body: React.ReactNode = null;
-  const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId)) : undefined;
+  const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId) ?? (secondId ? second : undefined)) : undefined;
   // An address for a level that does not exist, or one that is still locked, goes home.
   const mainIndex = found ? LEVELS.indexOf(found) : -1;
   // The daily shortest opens after chapter 4, for today (and yesterday, for a play across midnight).
@@ -285,6 +302,7 @@ export function App() {
   const extraClosed = !!found && mainIndex < 0 && !practiceLevel && !extraOpen(found, save);
   const inFuture = (screen.name === 'play' || screen.name === 'result') && screen.mode?.kind === 'daily' && screen.mode.date > utcDate(new Date());
   const badAddress =
+    !loadingSecond &&
     (screen.name === 'play' || screen.name === 'result') &&
     (!found ||
       extraClosed ||
@@ -294,7 +312,7 @@ export function App() {
   useEffect(() => {
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
   }, [badAddress, noBoard, go]);
-  const level = badAddress ? undefined : found;
+  const level = badAddress || loadingSecond ? undefined : found;
   // Reviews from memory do not say which command they are about.
   const memoryOf = screen.name === 'play' && screen.mode?.kind === 'review' && screen.mode.blind ? screen.mode.command : null;
   const title = pageTitle(screen, level && memoryOf && level.newCommands.length > 0 ? { ...level, title: { en: strings.review.memoryLevel } } : level);
@@ -367,6 +385,8 @@ export function App() {
     body = <RealVimPage save={save} onBack={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
     body = <LeaderboardScreen cloud={cloud} go={go} levels={LEVELS} levelId={screen.levelId} save={save} onGolf={() => play(golfForDate(today).id, { kind: 'golf', date: today })} />;
+  } else if (loadingSecond) {
+    body = null;
   } else if (!level) {
     body = (
       <LevelSelect

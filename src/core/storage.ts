@@ -1,3 +1,4 @@
+import { freshOf } from './fresh';
 import type { DailyTier, Key, PlayMode, PlayRecord } from './types';
 
 export const SAVE_VERSION = 4;
@@ -325,8 +326,8 @@ export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const kept = record.completed || record.keys.length <= MAX_UNFINISHED_KEYS ? record : { ...record, keys: record.keys.slice(0, MAX_UNFINISHED_KEYS) };
   const records = keepRecords([...data.records, kept]);
   const best = { ...data.best };
-  // Kata rounds and daily shortest puzzles are one-offs, so they keep no best result.
-  if (record.completed && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
+  // Kata rounds, daily shortest puzzles and second texts for reviews keep no best result: they are not levels of the path.
+  if (record.completed && !freshOf(record.levelId) && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
     const prev = best[record.levelId];
     const now: BestResult = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
     best[record.levelId] = prev ? betterBest(prev, now) : now;

@@ -110,7 +110,11 @@ function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean): Pos
   // A moves to the line end to type. Otherwise a change after the cursor (p, J, dj) leaves it in place.
   if (at.line > pressedAt.line || (at.line === pressedAt.line && at.ch >= pressedAt.ch)) return typing && removed === 0 ? at : pressedAt;
   // Opening a line above, or deleting lines up to the end of the text, only touches the line before.
-  if (removed < 0 || (removed > 0 && at.ch === line.length && to === doc.length)) return pressedAt;
+  if (removed < 0) return pressedAt;
+  if (removed > 0 && at.ch === line.length && to === doc.length) {
+    // dd and dG on the last line start at its first letter, as dd does anywhere.
+    return removed === 1 && pressedAt.line === doc.lines - 1 ? { line: pressedAt.line, ch: Math.max(0, doc.line(doc.lines).text.search(/\S/)) } : pressedAt;
+  }
   // Ctrl-a and Ctrl-x change a number the cursor is in or before, and come back to where they were pressed.
   const inserted: string[] = [];
   u.changes.iterChanges((_a, _b, _c, _d, text) => inserted.push(text.toString()));

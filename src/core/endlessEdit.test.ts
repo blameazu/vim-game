@@ -101,4 +101,24 @@ describe('edit rounds', () => {
         expect(rd.edit.length, `${focus}: ${rd.edit.join(' ')}`).toBeLessThanOrEqual(0.75 * places * (one + 1));
       }
   });
+
+  it('rounds ask first for the moves the main path has taught, a new player\'s in the ladder\'s order (stage 90)', () => {
+    const d = emptyEndless();
+    // Nothing played yet: h first, not the last opened.
+    expect(pickFocus(d, () => 0.5, 'move')).toBe(LADDER[0]);
+    // Early on the path, w and b are open but not taught: never asked for.
+    const early = new Set(['h', 'j', 'k', 'l']);
+    let played = d;
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const c = pickFocus(played, Math.random, 'move', 'd', undefined, early);
+      seen.add(c);
+      played = addRound(played, { text: ['a'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 0 }, best: [c], uses: [c], focus: c }, { used: 1, ms: 500 }, 'd', early).data;
+    }
+    expect([...seen].sort()).toEqual(['h', 'j', 'k', 'l']);
+    // Nothing taught at all: every open move.
+    expect(pickFocus(d, () => 0.99, 'move', 'd', undefined, new Set())).toBe(LADDER[0]);
+    // Edit rounds: x is taught, dd and r are not.
+    expect(pickFocus(emptyEndless(), () => 0.5, 'edit', 'd', undefined, new Set(['x']))).toBe('x');
+  });
 });

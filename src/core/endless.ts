@@ -3,7 +3,7 @@ import { FINDS, MOTIONS } from './solver';
 import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
 import { DAILY_GOAL, EDIT_LADDER, editLearned, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
-import { hasBigCount } from './endlessEdit';
+import { EDIT_ALLOWED, hasBigCount } from './endlessEdit';
 import { reach, spots } from './endlessReach';
 
 export * from './endlessData';
@@ -96,6 +96,11 @@ export function skillView(d: EndlessData, command: string): SkillView {
   };
 }
 
+/** Whether the main path has taught what a move or an edit round needs (stage 90). */
+export function taught(c: string, track: Track, learned: ReadonlySet<string>): boolean {
+  return track === 'move' ? learned.has(c) : (EDIT_ALLOWED[c as EditSkill] ?? []).every((k) => learned.has(k));
+}
+
 /** The command to practice next: the weakest open one, with a little variety. */
 /** Rounds without the command before it stops holding back the next one. */
 export const MAX_MISSES = 12;
@@ -130,23 +135,27 @@ export const staleBoost = (last: string | undefined, today: string | undefined) 
   return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
 };
 
-export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[]): string {
+export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[], learned?: ReadonlySet<string>): string {
   // A chapter drill (stage 65) picks among that chapter's moves, open in endless practice or not.
-  const all = among && among.length > 0 ? [...among] : openOf(d, track);
+  // Otherwise the open ones the main path has taught come first (stage 90): a player early on the path
+  // is not asked for w before the level that teaches it. With none taught yet, all of them.
+  const open = openOf(d, track);
+  const known = learned ? open.filter((c) => taught(c, track, learned)) : open;
+  const all = among && among.length > 0 ? [...among] : known.length > 0 ? known : open;
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
-  const open = hard.length > 0 ? hard : all;
-  // A move with no rounds yet (just opened) comes first.
-  const fresh = open.filter((c) => !d.skills[c]?.length);
-  if (fresh.length > 0) return fresh.at(-1)!;
-  const raw = open.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
+  const pool = hard.length > 0 ? hard : all;
+  // A move with no rounds yet (just opened) comes first; a new player's first moves in the ladder's order (stage 90).
+  const fresh = pool.filter((c) => !d.skills[c]?.length);
+  if (fresh.length > 0) return fresh[0]!;
+  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
   const sum = raw.reduce((a, w) => a + w, 0);
   const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);
-  for (let i = 0; i < open.length; i++) {
+  for (let i = 0; i < pool.length; i++) {
     x -= weights[i]!;
-    if (x < 0) return open[i]!;
+    if (x < 0) return pool[i]!;
   }
-  return open.at(-1)!;
+  return pool.at(-1)!;
 }
 
 export interface Round {

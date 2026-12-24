@@ -135,7 +135,7 @@ function goalField(goals: readonly Pos[]) {
 /** A target on an empty line has no character to mark, so it is drawn as a one-column box. */
 class EmptyGoalWidget extends WidgetType {
   constructor(
-    readonly n: number,
+    readonly n: string,
     readonly status: string,
   ) {
     super();
@@ -146,8 +146,8 @@ class EmptyGoalWidget extends WidgetType {
   toDOM() {
     const el = document.createElement('span');
     el.className = `cm-goal cm-goal-${this.status} cm-goal-empty`;
-    el.dataset.goal = String(this.n);
-    el.setAttribute('aria-label', `target ${this.n} ${this.status} (empty line)`);
+    el.dataset.goal = this.n;
+    el.setAttribute('aria-label', `target ${this.n ? `${this.n} ` : ''}${this.status} (empty line)`);
     el.textContent = ' ';
     return el;
   }
@@ -161,10 +161,12 @@ function goalDecorations(goals: readonly Pos[], field: StateField<number>): Exte
       const line = state.doc.line(g.line + 1);
       const from = line.from + g.ch;
       const status = i < done ? 'done' : i === done ? 'current' : 'later';
-      if (g.ch >= line.length) return Decoration.widget({ widget: new EmptyGoalWidget(i + 1, status), side: 1 }).range(from);
+      // The number only tells several targets apart; a lone target is just ▼ (stage 90).
+      const n = goals.length > 1 ? String(i + 1) : '';
+      if (g.ch >= line.length) return Decoration.widget({ widget: new EmptyGoalWidget(n, status), side: 1 }).range(from);
       return Decoration.mark({
         class: `cm-goal cm-goal-${status}`,
-        attributes: { 'data-goal': String(i + 1), 'aria-label': `target ${i + 1} ${status}` },
+        attributes: { 'data-goal': n, 'aria-label': `target ${n ? `${n} ` : ''}${status}` },
       }).range(from, from + 1);
     });
     ranges.sort((a, b) => a.from - b.from);

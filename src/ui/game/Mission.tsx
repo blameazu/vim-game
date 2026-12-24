@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Level } from '../../core/types';
-import { loc, strings } from '../../i18n';
+import { loc } from '../../i18n';
+import { pageStrings } from '../../i18n/pages';
 import { CodeText } from '../CodeText';
 
-const t = strings.game;
+const t = pageStrings.game;
 
 export interface MissionProps {
   level: Level;

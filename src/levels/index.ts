@@ -15,6 +15,7 @@ import { CH28 } from './ch28-replace';
 import { CH29 } from './ch29-indent';
 import { CH30 } from './ch30-clipboard';
 import { CH31 } from './ch31-again';
+import { STOPS } from './stops';
 import { DAILY_POOL } from './daily';
 import { TASKS as BASE_TASKS } from './tasks';
 
@@ -43,8 +44,11 @@ export const TASKS = BASE_TASKS.map(withVisual) as typeof BASE_TASKS;
 
 const [hjkl, wb, e, zeroDollar, mix] = STAGE1_LEVELS as [Level, Level, Level, Level, Level];
 
+/** Put each stop after the level it names. */
+const withStops = (levels: readonly Level[]): Level[] => levels.flatMap((l) => (STOPS[l.id] ? [l, STOPS[l.id]!] : [l]));
+
 /** Every level in play order. */
-export const LEVELS: readonly Level[] = challengeOnly([
+export const LEVELS: readonly Level[] = challengeOnly(withStops([
   ...CH0,
   hjkl,
   ...CH1,
@@ -83,7 +87,7 @@ export const LEVELS: readonly Level[] = challengeOnly([
   ...CH29,
   ...CH30,
   ...CH31,
-]);
+]));
 
 /** Every playable level: the main path, the daily pool and the real tasks. */
 export const ALL_LEVELS: readonly Level[] = [...LEVELS, ...DAILY_POOL, ...TASKS];

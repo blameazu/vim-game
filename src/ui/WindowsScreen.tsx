@@ -9,6 +9,7 @@ import {
 } from '../core/windows';
 import { WINDOWS_KEY, addWindowPlay, parseWindows, type WindowSave } from '../core/windowsSave';
 import { loc, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { WINDOW_FILES, WINDOW_LEVELS } from '../levels/windows';
 import { CodeText } from './CodeText';
 import { KeyChips } from './KeyChips';
@@ -185,7 +186,7 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
       const kind = classifyKeyEvent(e).kind;
       if (kind === 'ignore' || e.key === 'Tab') return;
       if (kind === 'ime') {
-        setPlay((playRef.current = { ...p, note: strings.game.ime }));
+        setPlay((playRef.current = { ...p, note: pageStrings.game.ime }));
         return;
       }
       const finished = p.goal === level.goals.length;
@@ -310,7 +311,7 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
       ) : done ? (
         <Result level={level} play={play} stars={stars} last={index + 1 === WINDOW_LEVELS.length} onNext={() => (index + 1 < WINDOW_LEVELS.length ? start(index + 1) : close())} onAgain={() => start(index)} onList={close} />
       ) : (
-        <section className="panel" aria-label={strings.game.mission}>
+        <section className="panel" aria-label={pageStrings.game.mission}>
           {level.intro.map((line) => (
             <p key={line.en}>
               <CodeText text={loc(line)} />
@@ -338,14 +339,14 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
 
       <div className="status-bar" role="status">
         <span data-testid="win-waiting">{play.waiting ? '<C-w>…' : '-- NORMAL --'}</span>
-        <span>{done ? strings.game.done : strings.game.goalProgress(play.goal, level.goals.length)}</span>
+        <span>{done ? pageStrings.game.done : pageStrings.game.goalProgress(play.goal, level.goals.length)}</span>
         <span>
-          {strings.game.keys}
+          {pageStrings.game.keys}
           {strings.colon}
           <strong data-testid="win-keys">{play.keys.length}</strong>
           <span className="dim">
             {' '}
-            · {stars >= 2 ? strings.game.starsNow(stars, keysForStars(stars as 2 | 3, rec)) : strings.game.oneStar}
+            · {stars >= 2 ? pageStrings.game.starsNow(stars, keysForStars(stars as 2 | 3, rec)) : pageStrings.game.oneStar}
           </span>
         </span>
       </div>
@@ -354,7 +355,7 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
       </p>
       {!done && (
         <p className="dim allowed">
-          {strings.game.allowed}
+          {pageStrings.game.allowed}
           {strings.colon}
           {level.allowed.map((c) => (
             <kbd key={c}>{`<C-w>${c}`}</kbd>

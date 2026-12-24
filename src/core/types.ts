@@ -64,6 +64,8 @@ interface LevelBase {
   unlockAfter?: string;
   /** A long file, shown in a window of SCREEN_ROWS lines with line numbers. */
   scroll?: boolean;
+  /** A short stop between editing levels: only moving, with commands taught long before. Can be left out. */
+  stop?: boolean;
 }
 
 /** Move the cursor onto targets, in order. */
@@ -96,7 +98,7 @@ export type Level = MoveLevel | EditLevel;
  * What the pages around a level need to know of it: progress, names and commands. The home screen loads only
  * this much of each level (src/levels/outline.ts); the texts and hints come with the level itself. A Level is one too.
  */
-export type LevelInfo = Pick<LevelBase, 'id' | 'version' | 'chapter' | 'title' | 'newCommands' | 'allowed' | 'unlockAfter'> & {
+export type LevelInfo = Pick<LevelBase, 'id' | 'version' | 'chapter' | 'title' | 'newCommands' | 'allowed' | 'unlockAfter' | 'stop'> & {
   kind: Level['kind'];
   recommended: Pick<LevelBase['recommended'], 'keys'>;
 };

@@ -85,10 +85,14 @@ describe('storage', () => {
     expect(d.best.a?.keys).toBe(11);
     expect(d.records).toHaveLength(4);
   });
-  it('replaces best results from older level versions', () => {
+  it('starts the key count again when a level changes, but keeps the stars', () => {
     let d = addRecord(emptySave(), rec({ stars: 3, totalKeys: 5 }));
     d = addRecord(d, rec({ levelVersion: 2, stars: 1, totalKeys: 30 }));
-    expect(d.best.a).toEqual({ levelVersion: 2, stars: 1, keys: 30 });
+    expect(d.best.a).toEqual({ levelVersion: 2, stars: 3, keys: 30 });
+    d = addRecord(d, rec({ levelVersion: 2, stars: 2, totalKeys: 12 }));
+    expect(d.best.a).toEqual({ levelVersion: 2, stars: 3, keys: 12 });
+    // An old tab that still has the first version changes nothing.
+    expect(addRecord(d, rec({ levelVersion: 1, stars: 2, totalKeys: 4 })).best.a).toEqual(d.best.a);
   });
   it('caps the number of records', () => {
     let d = emptySave();

@@ -2,10 +2,9 @@ import { textEquals } from '../../core/goals';
 import { notFound, startersOf, type Needs } from '../../core/keyAdvice';
 import type { Key, Level, Pos } from '../../core/types';
 import type { Engine, EngineMode } from '../../editor/engine';
-import { strings } from '../../i18n';
 import { pageStrings } from '../../i18n/pages';
 
-const t = strings.game;
+const t = pageStrings.game;
 const ta = pageStrings.advice;
 
 /** Keys that Vim took and that did nothing, or not what the player meant: what to say about them. */

@@ -18,21 +18,35 @@ export function isPast(levels: readonly LevelInfo[], levelId: string, save: Save
 /** A level is open if it is the first one, was finished before, the previous one was finished, or the player starts there or later. */
 export function isUnlocked(levels: readonly LevelInfo[], index: number, save: SaveData): boolean {
   if (index <= startIndex(levels, save)) return true;
-  const self = levels[index];
-  const prev = levels[index - 1];
-  return (!!self && !!save.best[self.id]) || (!!prev && !!save.best[prev.id]);
+  const done = (i: number) => !!levels[i] && !!save.best[levels[i].id];
+  // A stop never closes the level after it: that one may have been open before the stop was added.
+  return done(index) || done(index - 1) || (!!levels[index - 1]?.stop && done(index - 2));
 }
 
-/** Best stars for a level, ignoring results from older level versions. */
+/** Best stars for a level. Stars from an older version of it count too: a change of ours takes nothing away. */
 export function bestStars(level: LevelInfo, save: SaveData): number {
-  const b = save.best[level.id];
-  return b && b.levelVersion === level.version ? b.stars : 0;
+  return save.best[level.id]?.stars ?? 0;
 }
 
-/** The next level on the path: from where the player started, and then what they left out. */
+/** Levels added or moved behind a player come one or two at a time; a longer gap is a part of the path they left out. */
+const SHORT_GAP = 2;
+
+/**
+ * The next level on the path: from where the player started, then levels that were added
+ * behind them later, and then what they left out.
+ */
 export function firstUnfinished(levels: readonly LevelInfo[], save: SaveData): number {
   const start = startIndex(levels, save);
-  const ahead = levels.findIndex((l, i) => i >= start && !save.best[l.id]);
+  const open = (i: number) => i < levels.length && !save.best[levels[i]!.id];
+  let place = start;
+  while (place < levels.length) {
+    let end = place;
+    while (open(end)) end++;
+    const passedBy = place > start && end < levels.length && end - place <= SHORT_GAP;
+    if (end > place && !passedBy) break;
+    place = end + 1;
+  }
+  const ahead = place < levels.length ? place : levels.findIndex((l, i) => i >= start && !save.best[l.id]);
   const i = ahead === -1 ? levels.findIndex((l) => !save.best[l.id]) : ahead;
   return i === -1 ? levels.length - 1 : i;
 }

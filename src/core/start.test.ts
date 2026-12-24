@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
-import { cheatSheet, firstUnfinished, isPast, isUnlocked, learnedSoFar } from './progress';
+import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked, learnedSoFar } from './progress';
 import { findCommand } from './findCommand';
 import { isNewcomer } from './newcomer';
 import { mergeSaves } from './merge';
@@ -57,6 +57,44 @@ describe('starting further on', () => {
     const reset = { ...emptySave(), reset: { at: '2026-12-20T12:00:00.000Z', by: '' } };
     expect(mergeSaves(save, reset).start).toBeUndefined();
     expect(mergeSaves(reset, later).start).toEqual(later.start);
+  });
+});
+
+describe('levels added or changed behind a player', () => {
+  const stops = LEVELS.filter((l) => l.stop);
+  /** Everything up to `id` finished, as it was before the stops were added. */
+  const before = (id: string, start?: number): SaveData => {
+    const old = LEVELS.slice(0, at(id) + 1).filter((l) => !l.stop && (start === undefined || l.chapter >= start));
+    return { ...emptySave(), best: Object.fromEntries(old.map((l) => [l.id, { levelVersion: 1, stars: 3, keys: 9 }])), ...(start === undefined ? {} : { start: { chapter: start, at: '2026-12-20T00:00:00.000Z' } }) };
+  };
+
+  it('never pulls a player back, wherever they were, and never closes the level they had open', () => {
+    for (const start of [undefined, 26]) {
+      const old = LEVELS.filter((l) => !l.stop && l.chapter >= (start ?? 0));
+      old.slice(0, -1).forEach((l, i) => {
+        const save = before(l.id, start);
+        const next = firstUnfinished(LEVELS, save);
+        expect(next, l.id).toBe(at(l.id) + 1);
+        expect(isUnlocked(LEVELS, at(old[i + 1]!.id), save), old[i + 1]!.id).toBe(true);
+      });
+    }
+  });
+
+  it('offers what was passed by once everything ahead is finished, and it is open all the time', () => {
+    const all = before(LEVELS.at(-1)!.id);
+    expect(LEVELS[firstUnfinished(LEVELS, all)]).toBe(stops[0]);
+    for (const s of stops) expect(isUnlocked(LEVELS, at(s.id), all)).toBe(true);
+  });
+
+  it('a long part left out is still the next one', () => {
+    const save = before('stop-log');
+    for (const l of LEVELS.slice(40, 43)) delete save.best[l.id];
+    expect(firstUnfinished(LEVELS, save)).toBe(40);
+  });
+
+  it('stars from an older version still count', () => {
+    const level = LEVELS.find((l) => l.version > 1)!;
+    expect(bestStars(level, { ...emptySave(), best: { [level.id]: { levelVersion: 1, stars: 3, keys: 9 } } })).toBe(3);
   });
 });
 

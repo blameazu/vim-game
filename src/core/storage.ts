@@ -310,6 +310,16 @@ export function keepRecords(records: readonly PlayRecord[]): PlayRecord[] {
   return records.filter((r) => kept.has(r));
 }
 
+/**
+ * Two results of one level as one. Stars once earned stay, also when the level is changed later;
+ * the key count is the lowest one on the newest version, as keys of different versions can't be compared.
+ */
+export function betterBest(x: BestResult, y: BestResult): BestResult {
+  const stars = x.stars > y.stars ? x.stars : y.stars;
+  const base = x.levelVersion !== y.levelVersion ? (x.levelVersion > y.levelVersion ? x : y) : x.keys <= y.keys ? x : y;
+  return base.stars === stars ? base : { ...base, stars };
+}
+
 /** Add a play record and update the best result. Pure: returns a new object. */
 export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const kept = record.completed || record.keys.length <= MAX_UNFINISHED_KEYS ? record : { ...record, keys: record.keys.slice(0, MAX_UNFINISHED_KEYS) };
@@ -318,12 +328,8 @@ export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   // Kata rounds and daily shortest puzzles are one-offs, so they keep no best result.
   if (record.completed && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
     const prev = best[record.levelId];
-    const better =
-      !prev ||
-      prev.levelVersion !== record.levelVersion ||
-      record.stars > prev.stars ||
-      (record.stars === prev.stars && record.totalKeys < prev.keys);
-    if (better) best[record.levelId] = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
+    const now: BestResult = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
+    best[record.levelId] = prev ? betterBest(prev, now) : now;
   }
   return { ...data, records, best };
 }

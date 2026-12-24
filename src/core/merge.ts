@@ -1,5 +1,5 @@
 import type { PlayRecord } from './types';
-import { addRecord, emptySave, keepRecords, type BestResult, type Growth, type PersonalBest, type ReviewCard, type SaveData, type Start } from './storage';
+import { addRecord, betterBest, emptySave, keepRecords, type Growth, type PersonalBest, type ReviewCard, type SaveData, type Start } from './storage';
 import { MASTERY_STEPS } from './growth';
 
 /**
@@ -69,14 +69,6 @@ function mergeMap<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, 
   const out: Record<string, T> = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = k in out ? better(out[k]!, v) : v;
   return out;
-}
-
-/** A newer level version wins; then more stars; then fewer keys. */
-function betterBest(x: BestResult, y: BestResult): BestResult {
-  if (x.levelVersion !== y.levelVersion) return x.levelVersion > y.levelVersion ? x : y;
-  if (x.stars !== y.stars) return x.stars > y.stars ? x : y;
-  if (x.keys !== y.keys) return x.keys < y.keys ? x : y;
-  return x;
 }
 
 function betterPersonal(x: PersonalBest, y: PersonalBest): PersonalBest {

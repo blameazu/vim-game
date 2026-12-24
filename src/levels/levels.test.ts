@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_LEVELS, DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from './index';
 import { STAGE1_LEVELS } from './stage1';
+import { STOPS } from './stops';
 import { checkLevel } from './checkLevel';
 
 describe('level data', () => {
@@ -24,6 +25,20 @@ describe('level data', () => {
     for (const ch of new Set(LEVELS.map((l) => l.chapter))) {
       const list = LEVELS.filter((l) => l.chapter === ch);
       if (ch > 0) expect(list.at(-1)!.newCommands, `chapter ${ch} challenge`).toEqual([]);
+    }
+  });
+
+  it('has stops with only commands from earlier chapters, and few editing levels in a row from chapter 25 on', () => {
+    const stops = LEVELS.filter((l) => l.stop);
+    expect(stops.map((l) => l.id).sort()).toEqual(Object.values(STOPS).map((l) => l.id).sort());
+    for (const s of stops) {
+      const earlier = new Set(LEVELS.filter((l) => l.chapter < s.chapter).flatMap((l) => l.allowed));
+      expect(s.allowed.filter((c) => !earlier.has(c)), s.id).toEqual([]);
+    }
+    let run = 0;
+    for (const l of LEVELS.filter((x) => x.chapter >= 25)) {
+      run = l.kind === 'edit' ? run + 1 : 0;
+      expect(run, l.id).toBeLessThanOrEqual(5);
     }
   });
 

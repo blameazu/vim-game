@@ -1,9 +1,10 @@
 import type { Key, Level } from '../../core/types';
 import { strings } from '../../i18n';
+import { pageStrings } from '../../i18n/pages';
 import { KeyChips } from '../KeyChips';
 import { commandText } from '../commandText';
 
-const t = strings.game;
+const t = pageStrings.game;
 
 /** The keys of this try, and the commands the level allows. */
 export function KeyLog({ level, keys }: { level: Level; keys: Key[] }) {

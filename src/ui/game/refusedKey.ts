@@ -1,10 +1,9 @@
 import { exName } from '../../core/commands';
 import { INSERT_KEYS, adviseLeaving, adviseRefused, type AdviceContext, type RefusedKey } from '../../core/keyAdvice';
 import type { Level } from '../../core/types';
-import { strings } from '../../i18n';
 import { pageStrings } from '../../i18n/pages';
 
-const t = strings.game;
+const t = pageStrings.game;
 const ta = pageStrings.advice;
 
 /** Why a level does not take this key, and what to press instead. `idle`: Vim was not waiting for the rest of a command. */

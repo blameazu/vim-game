@@ -50,7 +50,7 @@ import { strangeKey, unseenKey } from './strangeKey';
 import { useTyping } from './useTyping';
 import '../styles/06-endless.css';
 
-const tg = strings.game;
+const tg = pageStrings.game;
 const ta = pageStrings.advice;
 
 /** A round longer than this (the player walked away) counts as this long. */
@@ -567,7 +567,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           </div>
           <div className="status-bar" role="status">
             <span>
-              {strings.game.keys}
+              {tg.keys}
               {strings.colon}
               <strong data-testid="endless-keys">{keyCount}</strong>
               <span className="dim"> · {isEdit ? t.suggested(playing.round.best.length) : t.shortest(playing.round.best.length)}</span>

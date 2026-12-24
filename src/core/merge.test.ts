@@ -83,6 +83,9 @@ describe('mergeSaves', () => {
     const now = { ...emptySave(), best: { [id]: { levelVersion: 2, stars: 1, keys: 50 } } };
     expect(mergeSaves(old, now).best[id]!.levelVersion).toBe(2);
     expect(mergeSaves(now, old).best[id]!.levelVersion).toBe(2);
+    // The stars earned on the old version stay; the key count is the new version's.
+    expect(mergeSaves(old, now).best[id]).toEqual({ levelVersion: 2, stars: 3, keys: 50 });
+    expect(mergeSaves(now, old).best[id]).toEqual({ levelVersion: 2, stars: 3, keys: 50 });
   });
 
   it('keeps the newest records, and the best finish of a level', () => {

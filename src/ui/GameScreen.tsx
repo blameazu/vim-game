@@ -28,7 +28,7 @@ import { followRun } from './stillTyping';
 import { strangeKey, unseenKey } from './strangeKey';
 import { useIdle } from './useIdle';
 
-const t = strings.game;
+const t = pageStrings.game;
 const ta = pageStrings.advice;
 
 export interface GameScreenProps {

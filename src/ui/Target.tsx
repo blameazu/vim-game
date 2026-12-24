@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { lineChanges, pairLines } from '../core/diff';
-import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 
-const t = strings.game;
+const t = pageStrings.game;
 
 /** The text to make, line by line, with what the player's text still lacks marked (not only by color). */
 export function Target({ target, lines, note, id }: { target: readonly string[]; lines: readonly string[]; note?: ReactNode; id: string }) {

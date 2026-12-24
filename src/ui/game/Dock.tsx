@@ -5,10 +5,11 @@ import type { Belt } from '../../core/growth';
 import type { EditLevel, Level } from '../../core/types';
 import type { EngineMode } from '../../editor/engine';
 import { strings } from '../../i18n';
+import { pageStrings } from '../../i18n/pages';
 import { CodeText } from '../CodeText';
 import { Monk } from '../Monk';
 
-const t = strings.game;
+const t = pageStrings.game;
 
 /** Edit levels: how many lines are right, then what is left to do once all are. */
 function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode): string {

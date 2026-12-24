@@ -1,10 +1,9 @@
 import { isTouchOnly, needsKeyboard } from '../core/device';
 import { adviseForeign, movesCaret, type AdviceContext } from '../core/keyAdvice';
 import { IS_MAC, type classifyKeyEvent } from '../core/keys';
-import { strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 
-const t = strings.game;
+const t = pageStrings.game;
 
 /** A key kept away from Vim: what to say about it (null: nothing), and whether the browser may still have it. */
 export interface Block {

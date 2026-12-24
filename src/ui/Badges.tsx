@@ -33,6 +33,8 @@ export const BADGES: Record<string, readonly string[]> = {
   'find-change': ['.www...', 'w...w..', 'w.a.w..', 'w...w..', '.www...', '....tt.', '.....tt'],
   // Ctrl commands: a key cap with a ^.
   'ctrl-hand': ['ttttttt', 't..a..t', 't.a.a.t', 'ta...at', 't.....t', 'ttttttt', 'ddddddd'],
+  // Three stops, only looking: an eye.
+  'only-looking': ['.......', '..ttt..', '.t...t.', 't..a..t', '.t...t.', '..ttt..', '.......'],
   // Editor: a pencil.
   editor: ['.....rr', '....wrr', '...www.', '..www..', '.www...', 'tww....', 'tt.....'],
   // A perfect chapter: an open book.

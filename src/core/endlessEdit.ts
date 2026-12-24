@@ -549,7 +549,7 @@ export function makeEditRound(
   motions: readonly string[],
   random: () => number,
 ): EditRound | null {
-  const allowed = editAllowed(openEdits, motions);
+  const allowed = routeAllowed(openEdits, motions);
   // Few texts suit some moves (ci" needs quotes), and looking is cheap: only the searches are counted closely.
   // With 12 looks in all, a pinned ci" round turned into another move one time in five.
   let searches = 0;
@@ -580,6 +580,17 @@ export function makeEditRound(
     return { text: task.text, target: task.target, start, at: sol.at, best: [...sol.keys, ...edit], skill: focus, edit };
   }
   return null;
+}
+
+/** Searches that come with an edit such as cgn. */
+const EDIT_SEARCHES: ReadonlySet<string> = new Set(['/', 'n', '*']);
+
+/**
+ * What the suggested way to the edit may use: a search that only an edit brought along is part of that edit,
+ * not an open move. Trying them all on the way made a round take a second instead of 25 ms.
+ */
+export function routeAllowed(openEdits: readonly EditSkill[], motions: readonly string[]): string[] {
+  return editAllowed(openEdits, motions).filter((c) => !EDIT_SEARCHES.has(c) || motions.includes(c));
 }
 
 /** Commands an edit round allows: the open motions, the open edits, `i` and `a` to type anywhere, and `u` to take a mistake back. */

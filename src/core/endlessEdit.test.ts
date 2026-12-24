@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound } from './endlessEdit';
+import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound, routeAllowed } from './endlessEdit';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
 import { gateAccepts } from './verify';
@@ -25,7 +25,7 @@ describe('edit rounds', () => {
       const motion = rd.best.length - rd.edit.length;
       expect(splitCommands(rd.best.slice(motion)).length, rd.best.join(' ')).toBeGreaterThan(0);
       // A change in several places may start right where the cursor is (stage 87).
-      if (motion > 0) expect(solveShortest(rd.text, rd.start, [rd.at], editAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(' ')} at ${JSON.stringify(rd.at)}`).toBe(motion);
+      if (motion > 0) expect(solveShortest(rd.text, rd.start, [rd.at], routeAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(' ')} at ${JSON.stringify(rd.at)}`).toBe(motion);
     }
     // A player can pin any of these: none may turn into another move.
     expect(made, focus).toBe(15);
@@ -42,6 +42,13 @@ describe('edit rounds', () => {
   it('the edit allows only what the open moves need, plus i, a and u', () => {
     expect(editAllowed(['x', 'dd', 'r'], ['h', 'j'])).toEqual(['h', 'j', 'x', 'dd', 'r', 'i', 'a', 'u']);
     for (const s of EDIT_LADDER) expect(EDIT_ALLOWED[s].length).toBeGreaterThan(0);
+  });
+
+  it('the way to the edit uses open moves only, not the searches an edit brought along: trying those took a second a round', () => {
+    const only = LADDER.filter((m) => !['/', 'n', '*'].includes(m));
+    for (const s of ['/', 'n', '*']) expect(editAllowed(EDIT_LADDER, only)).toContain(s);
+    for (const s of ['/', 'n', '*']) expect(routeAllowed(EDIT_LADDER, only)).not.toContain(s);
+    expect(routeAllowed(EDIT_LADDER, [...only, '*'])).toContain('*');
   });
 
   it('solveToFinish picks the cheapest place to finish', () => {

@@ -52,6 +52,14 @@ export const saveLast = (store: Store, last: LastAccount | null) => write(store,
 export const loadOwner = (store: Store) => read(store, OWNER_KEY);
 export const saveOwner = (store: Store, username: string | null) => write(store, OWNER_KEY, username);
 
+/**
+ * Progress from before this player used an account here, not in their account yet. A reset of that account on another
+ * device was never about it, so it must survive the first sync, which may come much later when the connection is bad.
+ */
+const joiningKey = (username: string) => `vim-path-coach/joining/${username}`;
+export const isJoining = (store: Store, username: string) => read(store, joiningKey(username)) !== null;
+export const setJoining = (store: Store, username: string, on: boolean) => write(store, joiningKey(username), on ? '1' : null);
+
 export const hasProgress = (s: SaveData) => s.records.length > 0 || Object.keys(s.best).length > 0;
 
 export function loadParked(store: Store, username: string): SaveData | null {

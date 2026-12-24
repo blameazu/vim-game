@@ -31,6 +31,11 @@ export function withoutReset(s: SaveData, except?: string): SaveData {
   return rest;
 }
 
+/** The save as one that already knows this reset: nothing in it is from before, whatever the times say. */
+export function knowingReset(s: SaveData, reset: SaveData['reset']): SaveData {
+  return reset && (s.reset?.at ?? '') < reset.at ? { ...s, reset } : s;
+}
+
 /**
  * A save that does not know about the reset yet (another device or tab): only its plays from after the
  * reset count. The rest is built from those again (growth when the merged save is applied).

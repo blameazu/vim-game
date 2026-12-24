@@ -270,15 +270,15 @@ export function loadSave(store: KeyValueStore | null): SaveData {
  */
 export function writeSave(store: KeyValueStore | null, data: SaveData): boolean {
   if (!store) return false;
-  for (const keep of [data.records.length, 100, 0]) {
+  for (let keep = data.records.length; ; keep = Math.floor(keep / 2)) {
     try {
       store.setItem(STORAGE_KEY, JSON.stringify(keep < data.records.length ? { ...data, records: data.records.slice(data.records.length - keep) } : data));
       return true;
     } catch {
       // Try again with less.
+      if (keep === 0) return false;
     }
   }
-  return false;
 }
 
 /**

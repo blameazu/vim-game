@@ -123,7 +123,7 @@ describe('storage', () => {
     };
     const some = small(JSON.stringify(d).length - 1);
     expect(writeSave(some, d)).toBe(true);
-    expect(loadSave(some).records).toEqual(d.records.slice(-100));
+    expect(loadSave(some).records).toEqual(d.records.slice(-Math.floor(d.records.length / 2)));
     const least = small(JSON.stringify({ ...d, records: [] }).length);
     expect(writeSave(least, d)).toBe(true);
     expect(loadSave(least)).toEqual({ ...d, records: [] });

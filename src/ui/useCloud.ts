@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCOUNT_KEY, API_URL, Api, ApiError, loadAccount, saveAccount, sameSave, type Account } from '../core/cloud';
-import { mergeSaves, withoutReset } from '../core/merge';
+import { knowingReset, mergeSaves, withoutReset } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
 import { PLAYS_PER_UPLOAD, bestPlays, doneChanged, finishedLevels, forgetSent, golfPlays, markSent, unsentPlays } from '../core/scores';
 import { addDays, utcDate } from '../core/daily';
-import { SWAP_KEY, forgetParked, hasProgress, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, type LastAccount } from '../core/whoPlayed';
+import { SWAP_KEY, forgetParked, hasProgress, isJoining, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, setJoining, type LastAccount } from '../core/whoPlayed';
 import { emptySave } from '../core/storage';
 import { loadEndless } from '../core/endlessSync';
 
@@ -165,7 +165,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         // Practice this player left here while someone else was signed in.
         takenBack = merge.current?.unparkEndless(store, a.username) ?? false;
         const endless = merge.current?.endlessSync(store);
-        const merged = await api.sync(a.token, mine(), endless);
+        const joining = isJoining(store, a.username);
+        const merged = await api.sync(a.token, mine(), endless, joining);
         if (accountRef.current?.token !== a.token) {
           again.current = true;
           continue;
@@ -174,7 +175,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         if (swapped.current) break;
         endless?.done();
         // The player may have finished a level while the request ran: keep that too.
-        const next = mergeSaves(mine(), merged);
+        const next = mergeSaves(joining ? knowingReset(mine(), merged.reset) : mine(), merged);
         if (!sameSave(next, saveRef.current)) {
           news = true;
           applyRef.current(next);
@@ -186,6 +187,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       if (a && a.token === token) {
         // Safe in the account now.
         saveOwner(store, a.username);
+        setJoining(store, a.username, false);
         forgetParked(store, a.username);
         if (takenBack) merge.current?.forgetParkedEndless(store, a.username);
         if (doneBefore.current !== null) {
@@ -277,6 +279,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     (a: Account) => {
       setWaiting(null);
       doneBefore.current = finishedLevels(saveRef.current, LEVELS).length;
+      if (loadOwner(store) !== a.username && (hasProgress(saveRef.current) || loadEndless(store).all.totalRounds > 0)) setJoining(store, a.username, true);
       // Progress this player left here while someone else was signed in.
       const parked = loadParked(store, a.username);
       // A reset made by the other player since then is not about it.

@@ -1,6 +1,6 @@
 import type { StatEvent } from './anonStats';
 import { migrate, type KeyValueStore, type SaveData } from './storage';
-import { mergeSaves } from './merge';
+import { knowingReset, mergeSaves } from './merge';
 import type { ScorePlay } from './scores';
 import type { EndlessSync } from './endlessMerge';
 
@@ -158,15 +158,16 @@ export class Api {
    * Merge this device's save with the cloud copy and upload the result.
    * Another device writing in between makes the upload fail with a conflict:
    * then download, merge and try again. Endless practice (stage 71) travels next to the save.
+   * `joining`: this progress is new to the account, so the account's last reset does not apply to it.
    */
-  async sync(token: string, local: SaveData, endless?: EndlessSync): Promise<SaveData> {
+  async sync(token: string, local: SaveData, endless?: EndlessSync, joining = false): Promise<SaveData> {
     let known = this.seen?.token === token ? this.seen : null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const got = known ? { version: known.version, save: JSON.parse(known.save) } : await this.download(token);
       const remote = got.save ? migrate(got.save) : null;
-      const merged = remote ? mergeSaves(local, remote) : local;
+      const merged = remote ? mergeSaves(joining ? knowingReset(local, remote.reset) : local, remote) : local;
       const before: unknown = got.save?.endless;
-      const practice = endless ? endless.upload(before, merged.reset?.at) : before;
+      const practice = endless ? endless.upload(before, merged.reset?.at, joining) : before;
       if (remote && sameSave(merged, remote) && canonical(practice) === canonical(before)) {
         // Nothing to send. Compared with an earlier copy, ask whether another device sent something since.
         if (!known || (await this.unchanged(token, known.tag))) return merged;

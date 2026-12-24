@@ -3,6 +3,7 @@ import { test, expect, pressKeys, readSave } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { MemoryStore } from '../server/src/store';
 import { ACCOUNT_KEY } from '../src/core/cloud';
+import { STORAGE_KEY } from '../src/core/storage';
 import { OWNER_KEY } from '../src/core/whoPlayed';
 import { account, serve } from './server';
 
@@ -138,4 +139,104 @@ test('a page brought back by the Back button starts from the newest progress', a
   await pressKeys(page, LEVELS[3]!.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   expect(await doneOf(page)).toEqual(ids(0, 1, 2, 3));
+});
+
+test('progress played without an account survives an earlier reset of the account it joins', async ({ page, context, browser }) => {
+  const store = new MemoryStore();
+  await serve(context, store);
+  await finish(page, 0);
+  // Meanwhile, on another computer, the player starts their account over.
+  const other = await browser.newContext();
+  await serve(other, store);
+  const there = await other.newPage();
+  await there.goto(SETTINGS);
+  await account(there, 'up', 'ada', 'correct horse');
+  await there.getByTestId('recovery-done').click();
+  await synced(there);
+  await there.getByTestId('reset').click();
+  await there.getByTestId('confirm-yes').click();
+  await expect.poll(async () => JSON.parse((await store.getSave((await store.userByName('ada'))!.id))?.data ?? '{}').reset?.by).toBe('ada');
+  await page.goto(SETTINGS);
+  await account(page, 'in', 'ada', 'correct horse');
+  await synced(page);
+  expect(await doneOf(page)).toEqual(ids(0));
+  await there.reload();
+  await expect.poll(() => doneOf(there)).toEqual(ids(0));
+  await other.close();
+});
+
+test('a reset empties the other tabs too when the clock is slow', async ({ page, context }) => {
+  await finish(page, 0);
+  // The clock of this computer was ahead when the level was played, and has been put right.
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)!);
+    for (const r of s.records) r.startedAt = new Date(Date.now() + 3_600_000).toISOString();
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORAGE_KEY);
+  await page.goto(SETTINGS);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.locator('main').first()).toBeVisible();
+  await page.getByTestId('reset').click();
+  await page.getByTestId('confirm-yes').click();
+  await other.waitForTimeout(500);
+  await finish(other, 0);
+  expect((await readSave(other)).records).toHaveLength(1);
+  await page.reload();
+  expect((await readSave(page)).records).toHaveLength(1);
+});
+
+test('a level finished while the browser was full is stored once there is room', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    let i = 0;
+    for (let size = 1 << 20; size >= 1; size >>= 1)
+      for (;;)
+        try {
+          localStorage.setItem(`other-page-${i}`, 'x'.repeat(size));
+          i++;
+        } catch {
+          localStorage.removeItem(`other-page-${i}`);
+          break;
+        }
+  });
+  await finish(page, 0);
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('other-page-')) localStorage.removeItem(k);
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.reload();
+  expect(await doneOf(page)).toEqual(ids(0));
+});
+
+test('a second reset counts even when the first one came from a clock that was ahead', async ({ page, context }) => {
+  const store = new MemoryStore();
+  await serve(context, store);
+  await page.goto(SETTINGS);
+  await account(page, 'up', 'ada', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await synced(page);
+  const reset = async () => {
+    await page.goto(SETTINGS);
+    await page.getByTestId('reset').click();
+    await page.getByTestId('confirm-yes').click();
+  };
+  const cloud = async () => JSON.parse((await store.getSave((await store.userByName('ada'))!.id))?.data ?? '{}');
+  await reset();
+  await expect.poll(async () => (await cloud()).reset?.by).toBe('ada');
+  // As another computer an hour ahead would have left it, here and in the account.
+  const user = (await store.userByName('ada'))!.id;
+  const ahead = new Date(Date.now() + 3_600_000).toISOString();
+  const row = (await store.getSave(user))!;
+  await store.putSave(user, JSON.stringify({ ...JSON.parse(row.data), reset: { at: ahead, by: 'ada' } }), row.version, Date.now());
+  await page.reload();
+  await expect.poll(async () => (await readSave(page)).reset?.at).toBe(ahead);
+  await finish(page, 0);
+  await expect.poll(async () => Object.keys((await cloud()).best)).toEqual(ids(0));
+  await reset();
+  await expect.poll(async () => (await cloud()).reset?.at > ahead).toBe(true);
+  await finish(page, 0);
+  await expect.poll(async () => (await cloud()).records?.length).toBe(1);
+  await page.reload();
+  expect((await readSave(page)).records).toHaveLength(1);
 });

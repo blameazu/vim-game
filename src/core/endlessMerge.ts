@@ -168,15 +168,21 @@ export function mergeEndless(local: LocalEndless, remote: unknown, resetAt?: str
   return { local: { own, id: local.id, rev, ...(since ? { since } : {}), others }, cloud: { v: 1, devices } };
 }
 
+/** Practice that is new to the account: its last reset was not about it. */
+function knowing(l: LocalEndless, resetAt: string): LocalEndless {
+  if ((l.since ?? '') >= resetAt) return l;
+  return { ...l, since: resetAt, others: Object.fromEntries(Object.entries(l.others).map(([id, e]) => [id, (e.since ?? '') < resetAt ? { ...e, since: resetAt } : e])) };
+}
+
 /** One sync: `upload` gives what goes next to the save, `done` keeps the answer here. */
 export function endlessSync(store: Store) {
   let last: { cloud: unknown; resetAt: string | undefined } | null = null;
   return {
     /** Unchanged when this browser cannot keep its name: its rounds would count again at every sync. */
-    upload(remote: unknown, resetAt: string | undefined): unknown {
+    upload(remote: unknown, resetAt: string | undefined, joining = false): unknown {
       last = null;
       try {
-        const local = readLocal(store);
+        const local = joining && resetAt ? knowing(readLocal(store), resetAt) : readLocal(store);
         writeSync(store, local);
         if (!store || readSync(store.getItem(SYNC_KEY)).id !== local.id) return remote;
         const { cloud } = mergeEndless(local, remote, resetAt);

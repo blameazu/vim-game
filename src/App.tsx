@@ -195,6 +195,19 @@ export function App() {
     },
     [store],
   );
+  // The browser had no room for the last save: try again now and then, or a level finished since is only in this tab.
+  useEffect(() => {
+    if (storageOk || !store) return;
+    const again = () => {
+      if (!swapped.current && canWrite(store) && writeSave(store, mergeSaves(saveRef.current, loadSave(store)))) setStorageOk(true);
+    };
+    const timer = window.setInterval(again, 10_000);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [store, storageOk]);
   const cloud = useCloud(store, saveRef, (next) => commit(grow(next, todayNow())));
   const stat = useAnonStats(cloud.api, store, cloud.enabled && settings.stats === true);
   const answerStats = (on: boolean) => {
@@ -299,7 +312,15 @@ export function App() {
         onStats={answerStats}
         onReset={() => {
           // The time tells every other device and tab to drop what was played before it.
-          const at = new Date().toISOString();
+          // Always later than the last reset, or that one would win when this clock is slow, and take what is played from now on.
+          const last = saveRef.current.reset?.at;
+          const at = new Date(Math.max(Date.now(), last ? Date.parse(last) + 1 || 0 : 0)).toISOString();
+          try {
+            // Other tabs start again with the empty save. By the time alone they could keep plays, when this clock is slow.
+            store?.setItem(SWAP_KEY, at);
+          } catch {
+            // Then they go by the time.
+          }
           try {
             resetEndless(store, at);
             store?.setItem(WINDOWS_KEY, JSON.stringify(emptyWindows()));

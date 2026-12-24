@@ -34,9 +34,9 @@ function play(store: Memory, date: string, move = 'w', edit = false) {
   next = addSession(next, { date, mode: 'endless', rounds: 1, kpm: 100 + n, accuracy: 1, streak: n });
   store.setItem(STORAGE_KEY, JSON.stringify(ownAfter(own, all, next)));
 }
-async function sync(api: Api, token: string, store: Memory, save: SaveData = emptySave()) {
+async function sync(api: Api, token: string, store: Memory, save: SaveData = emptySave(), joining = false) {
   const e = endlessSync(store);
-  const merged = await api.sync(token, save, e);
+  const merged = await api.sync(token, save, e, joining);
   e.done();
   return merged;
 }
@@ -175,6 +175,20 @@ describe('endless practice in the account', () => {
     for (const s of [a, b, a, b]) await sync(api, token, s, s === a ? reset : emptySave());
     expect(loadEndless(a).all.days).toEqual({ [day(1)]: 1, [day(2)]: 1 });
     expect(counted(loadEndless(b).all)).toEqual(counted(loadEndless(a).all));
+  });
+
+  it('practice from before the account survives a reset the account had earlier', async () => {
+    const { api } = cloud();
+    const { token } = await api.signup('ada', 'correct horse');
+    const [a, b] = [memory(), memory()];
+    const at = `${day(1)}T10:00:00.000Z`;
+    resetEndless(a, at);
+    await sync(api, token, a, { ...emptySave(), reset: { at, by: 'ada' } });
+    play(b, day(0));
+    play(b, day(1));
+    await sync(api, token, b, emptySave(), true);
+    for (const s of [a, b, a, b]) await sync(api, token, s);
+    expect([total(a), total(b)]).toEqual([2, 2]);
   });
 
   it('a reset while signed out does not empty the account', async () => {

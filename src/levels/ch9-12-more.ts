@@ -295,7 +295,7 @@ export const CH12: EditLevel[] = [
     chapter: 12,
     title: L('Record a macro'),
     intro: [
-      L('`qa` starts recording your keys into a. Do the edit once, end on the next line, then press `q` to stop.'),
+      L('Many lines need the same edit in more than one place? `.` repeats only one change. A macro repeats all of it.'), L('`qa` starts recording your keys into a. Do the edit once, end on the next line, then press `q` to stop.'),
       L('`@a` plays the keys again. `@@` plays the last macro once more.'),
     ],
     newCommands: [cmd('q', 'qa starts recording into a; q again stops'), cmd('@', 'play a macro: @a'), cmd('@@', 'play the last macro again')],
@@ -367,7 +367,7 @@ export const CH13: EditLevel[] = [
     chapter: 13,
     title: L('Select, then act'),
     intro: [
-      L('`v` starts selecting at the cursor. Move, and the selection grows with you.'),
+      L('Hard to say in one motion what to delete? Select it first, so you see it. `v` starts selecting at the cursor, and the selection grows as you move.'),
       L('Then `d` deletes what is selected. Esc stops selecting without changing anything.'),
     ],
     newCommands: [cmd('v', 'select from the cursor; move to grow it, then d, c or y')],
@@ -388,7 +388,7 @@ export const CH13: EditLevel[] = [
     version: 1,
     chapter: 13,
     title: L('Whole lines'),
-    intro: [L('`V` selects whole lines. `Vjj` is three lines, wherever the cursor is in them.'), L('`y` copies the selection; `p` pastes lines below the cursor line.')],
+    intro: [L('`V` selects whole lines, so you see them and do not have to count. `Vjj` is three lines, wherever the cursor is in them.'), L('`y` copies the selection; `p` pastes lines below the cursor line.')],
     newCommands: [cmd('V', 'select whole lines')],
     text: v2,
     start: { line: 0, ch: 0 },
@@ -486,7 +486,7 @@ export const CH14_MOVES: MoveLevel[] = [
     chapter: 14,
     title: L('Find the next use'),
     intro: [
-      L('`*` searches for the word under the cursor and jumps to the next place it is used.'),
+      L('Where else is this name used? `*` searches for the word under the cursor and jumps to the next place. You do not type it.'),
       L('It matches whole words only: on "total" it skips "totals". Then `n` keeps going.'),
     ],
     newCommands: [cmd('*', 'search for the word under the cursor, forward')],
@@ -505,7 +505,7 @@ export const CH14_MOVES: MoveLevel[] = [
     chapter: 14,
     title: L('Where was it used before?'),
     intro: [
-      L('`#` is `*` backward: it jumps to the previous use of the word under the cursor.'),
+      L('Want to see where a name was set, further up? `#` is `*` backward: it jumps to the previous use of the word under the cursor.'),
       L('After `#`, `n` keeps going backward too.'),
     ],
     newCommands: [cmd('#', 'search for the word under the cursor, backward')],

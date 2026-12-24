@@ -250,7 +250,17 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           if (u.docChanged) moveJumps(u);
           if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
         }),
-        EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': 'Vim editor', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
+        EditorView.contentAttributes.of({
+          tabindex: '0',
+          'aria-label': 'Vim editor',
+          spellcheck: 'false',
+          autocorrect: 'off',
+          autocapitalize: 'off',
+          // Grammarly ignores spellcheck and lays its button over the text. It has changed the name it reads before.
+          'data-gramm': 'false',
+          'data-gramm_editor': 'false',
+          'data-enable-grammarly': 'false',
+        }),
         setup.extensions ?? [],
       ],
     }),

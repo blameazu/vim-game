@@ -209,7 +209,7 @@ export const CH7: EditLevel[] = [
     title: L('Inside a word'),
     intro: [
       L('After `d`, `c` or `y` you can name a thing instead of a motion. Vim calls it a text object.'),
-      L('`iw` is the word under the cursor. `aw` is the word plus a space.'),
+      L('`iw` is the word under the cursor: use it to replace a word. `aw` is the word plus a space: use it to remove one.'),
       L('They work from any letter in the word.'),
     ],
     newCommands: [cmd('iw', 'inner word (ciw, diw)'), cmd('aw', 'a word with its space (daw)')],

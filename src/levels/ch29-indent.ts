@@ -111,7 +111,7 @@ export const CH29: EditLevel[] = [
     version: 1,
     chapter: 29,
     title: L('The whole file'),
-    intro: [L('`G` goes to the last line, so `=G` straightens everything from here to the end. Go to the top first and it is the whole file: `gg=G`.')],
+    intro: [L('After pasting code, the whole file may be crooked. `G` goes to the last line, so `=G` straightens everything from here to the end. Go to the top first and it is the whole file: `gg=G`.')],
     newCommands: [],
     text: timer,
     start: { line: 6, ch: 2 },

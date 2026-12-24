@@ -26,7 +26,7 @@ export const CH21: MoveLevel[] = [
     chapter: 21,
     title: L('Back to the end of a word'),
     intro: [
-      L('`e` goes forward to the end of a word. `ge` goes back to the end of the previous one.'),
+      L('Gone one word too far? `e` goes forward to the end of a word, and `ge` goes back to the end of the previous one.'),
       L('From the middle of a word, `ge` gets there in one move. With `b` and `e` it takes three.'),
     ],
     newCommands: [cmd('ge', 'end of the previous word'), cmd('gE', 'end of the previous big word')],
@@ -199,7 +199,7 @@ export const CH23: EditLevel[] = [
     chapter: 23,
     title: L('Repeat the last : command'),
     intro: [
-      L('`.` repeats Normal-mode changes, but not `:` commands. `@:` runs your last `:` command again.'),
+      L('`.` repeats Normal-mode changes, but not `:` commands. So type the `:` command once, go to another line, and `@:` runs it again there.'),
       L('After `@:`, `@@` repeats it once more.'),
     ],
     newCommands: [cmd('@:', 'run the last : command again')],
@@ -218,7 +218,7 @@ export const CH23: EditLevel[] = [
     chapter: 23,
     title: L('A number before the dot'),
     intro: [
-      L('A number before `.` repeats the last change with that number instead.'),
+      L('Make a change once. If the next place needs more of it, put a number before `.`: it repeats the change with that number.'),
       L('After `cw` and typing none, `3.` changes three words to none.'),
     ],
     newCommands: [cmd('1-9', 'before . it sets a new number')],

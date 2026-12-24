@@ -158,7 +158,7 @@ export const CH24: Level[] = [
     chapter: 24,
     title: L('Select a block'),
     intro: [
-      L('`<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
+      L('Many lines have the same letters to remove in the same place? `<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
       L('Move down to add lines and right to add columns. Then `d` deletes only the rectangle.'),
     ],
     newCommands: [cmd('<C-v>', 'select a block of columns')],

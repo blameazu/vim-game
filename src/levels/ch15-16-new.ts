@@ -170,8 +170,8 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('Mark the spot'),
     intro: [
-      L("`ma` puts mark a on the cursor's line. `'a` jumps back to that line from anywhere."),
-      L("`'a` is a motion, so `d'a` deletes every line from here to the mark."),
+      L('To delete a long block without counting its lines, mark one end first. `ma` puts mark a on the cursor\'s line, and `\'a` jumps back to that line from anywhere.'),
+      L('Then go to the other end. `\'a` is a motion, so `d\'a` deletes every line from here to the mark.'),
     ],
     newCommands: [cmd('m', 'set a mark: ma'), cmd("'", "jump to a mark's line: 'a")],
     text: mk1,
@@ -214,7 +214,7 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('Every matching line'),
     intro: [
-      L('`:g/debug/d` runs `d` (delete line) on every line that has debug in it.'),
+      L('The lines to delete are all over the file? Do not look for them one by one: `:g/debug/d` runs `d` (delete line) on every line that has debug in it.'),
       L('`:g!/debug/d` (or `:v/debug/d`) does it on the lines that do not.'),
     ],
     newCommands: [cmd(':g', 'run a command on every matching line: :g/word/d')],

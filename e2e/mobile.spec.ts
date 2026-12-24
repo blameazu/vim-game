@@ -68,7 +68,7 @@ test('a link to the daily set names the friend, and the same link goes to the co
   // Playwright's Firefox knows no clipboard permission and does not need one.
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }));
-  await page.goto('/endless/daily?date=2026-12-20&vs=80');
+  await page.goto('/endless/daily?date=2026-12-20&vs=80&s=2');
   await expect(page.getByTestId('keyboard-note')).toContainText('A friend did this set at 80 keys/min');
   await page.getByTestId('keyboard-note-send').tap();
   await expect(page.getByTestId('keyboard-note')).toContainText('Copied.');

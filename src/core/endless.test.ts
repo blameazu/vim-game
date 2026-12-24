@@ -178,8 +178,9 @@ describe('endless practice', () => {
     expect(hasBigCount(parseKeys('21l'))).toBe(true);
     expect(hasBigCount(parseKeys('jj40ge'))).toBe(true);
     expect(hasBigCount(parseKeys('6fa'))).toBe(true);
-    // Up to five is fine, line numbers are on the screen, and f7 looks for a 7.
-    for (const k of ['5w', '12j', '14G', 'f7w', '0w']) expect(hasBigCount(parseKeys(k)), k).toBe(false);
+    // Stage 101: what someone who knows Vim would type. Words up to three, lines up to nine, G a line number, f7 looks for a 7.
+    for (const k of ['5w', '4ge', '5E', '12j', '3$', '2*']) expect(hasBigCount(parseKeys(k)), k).toBe(true);
+    for (const k of ['3w', '2fa', '9j', '14G', 'f7w', '0w', '6<C-a>']) expect(hasBigCount(parseKeys(k)), k).toBe(false);
     const r = rng(8);
     for (let i = 0; i < 24; i++) {
       const rd = makeRound(KATA_TEXTS[i % KATA_TEXTS.length]!, { line: 1, ch: 2 }, LADDER, LADDER[i]!, r)!;
@@ -197,7 +198,9 @@ describe('endless practice', () => {
         if (rd.uses.includes(focus)) hits++;
         expect(solveShortest(rd.text, rd.start, [rd.goal], LADDER)!.length, rd.best.join('')).toBe(rd.best.length);
       }
-      expect(hits, focus).toBeGreaterThanOrEqual(5);
+      // From the top-left corner only, a few moves (ge) have fewer targets now that big counts are left out (stage 101);
+      // from anywhere, every move is on the path of 39 or 40 rounds in 40.
+      expect(hits, focus).toBeGreaterThanOrEqual(4);
     }
   });
 

@@ -31,6 +31,8 @@ export interface Playing {
   /** Which texts the round is on: long ones (more than a screen) for half-screen moves. */
   long: boolean;
   textIndex: number;
+  /** Texts used lately (long ones as 1000 + index), so three sets in a row do not keep coming back to a few (stage 101). */
+  recent?: readonly number[];
   /** Remounts the editor. */
   id: number;
   shownAt: number;

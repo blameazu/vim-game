@@ -1,7 +1,7 @@
 import type { Key, PlayMode, PlayRecord } from '../core/types';
 import type { GrowthChange } from '../core/growth';
 import type { ChapterDone } from '../core/newcomer';
-import { dailyPath, isDate, utcDate } from '../core/daily';
+import { DAILY_SET_VERSION, dailyPath, isDate, utcDate } from '../core/daily';
 
 /**
  * Screens and their addresses. Every screen has a path under the site's base
@@ -125,7 +125,9 @@ export function screenOf(path: string, search: string): Screen {
     const date = tail ?? q.get('date') ?? utcDate(new Date());
     if (!isDate(date)) return { name: 'select' };
     const vs = Number(q.get('vs'));
-    return { name: 'endless', daily: { date, ...(Number.isInteger(vs) && vs > 0 && vs < 10_000 ? { vs } : {}) } };
+    // A speed from other rounds (an older version of the set) is not compared (stage 101).
+    const same = Number(q.get('s') ?? '1') === DAILY_SET_VERSION;
+    return { name: 'endless', daily: { date, ...(same && Number.isInteger(vs) && vs > 0 && vs < 10_000 ? { vs } : {}) } };
   }
   if (head === 'chapters' && parts.length === 1) return { name: 'chapters' };
   if (head === 'real-vim' && parts.length === 1) return { name: 'realVim' };

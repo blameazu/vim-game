@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound } from './endlessEdit';
+import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, commentMark, editAllowed, hasBigCount, makeEditRound } from './endlessEdit';
+import { MORE_TEXTS } from '../levels/endlessTexts';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
 import { gateAccepts } from './verify';
@@ -120,5 +121,28 @@ describe('edit rounds', () => {
     expect(pickFocus(d, () => 0.99, 'move', 'd', undefined, new Set())).toBe(LADDER[0]);
     // Edit rounds: x is taught, dd and r are not.
     expect(pickFocus(emptyEndless(), () => 0.5, 'edit', 'd', undefined, new Set(['x']))).toBe('x');
+  });
+
+  it('rounds read like real editing (stage 101): a lost line comes back, a comment uses its language\'s mark', () => {
+    const r = rng(12);
+    const all = [...KATA_TEXTS, ...MORE_TEXTS];
+    for (let i = 0; i < 30; i++) {
+      for (const focus of ['o', 'O'] as const) {
+        const rd = makeEditRound(all, focus, EDIT_LADDER, LADDER, r)!;
+        // The target is one of the texts, and the round is that text with one of its own lines gone.
+        expect(all.some((t) => t.join('\n') === rd.target.join('\n'))).toBe(true);
+        expect(rd.text.length).toBe(rd.target.length - 1);
+      }
+      const rd = makeEditRound(all, 'I', EDIT_LADDER, LADDER, r)!;
+      const mark = commentMark(rd.text)!;
+      expect(mark).not.toBeNull();
+      const changed = rd.target.find((l, j) => l !== rd.text[j])!;
+      expect(changed.trimStart().startsWith(mark), changed).toBe(true);
+      expect(changed.trim()).not.toMatch(/^\S+\s*[\]})]+[;,]?$/);
+    }
+    // Every text with code has its mark; prose has none.
+    expect(commentMark(['def area(w, h):'])).toBe('# ');
+    expect(commentMark(['The quick brown fox'])).toBeNull();
+    expect(all.filter((t) => commentMark(t)).length).toBeGreaterThanOrEqual(30);
   });
 });

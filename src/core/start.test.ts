@@ -80,6 +80,25 @@ describe('levels added or changed behind a player', () => {
     }
   });
 
+  it('passes by stops only: a level that was moved is still played, as later ones may need it', () => {
+    /** The levels of chapters 24 and 28 as they stood before stage 89 moved some. */
+    const moved = [
+      ['ctrl-redo', 'ctrl-redo-fetch', 'ctrl-half-screen', 'ctrl-number', 'ctrl-number-list', 'ctrl-block', 'ctrl-block-insert', 'ctrl-block-append', 'ctrl-challenge'],
+      ['replace-ask', 'replace-rest', 'select-replace', 'select-sort', 'replace-challenge'],
+    ];
+    for (const old of moved) {
+      const first = Math.min(...old.map(at));
+      for (let done = 0; done < old.length; done++) {
+        const save = before(LEVELS[first - 1]!.id);
+        for (const id of old.slice(0, done)) save.best[id] = { levelVersion: 1, stars: 3, keys: 9 };
+        const next = firstUnfinished(LEVELS, save);
+        const left = LEVELS.slice(0, next).filter((l) => !l.stop && !save.best[l.id]);
+        expect(left.map((l) => l.id), `${done} done of ${old[0]}`).toEqual([]);
+        expect(isUnlocked(LEVELS, next, save), LEVELS[next]!.id).toBe(true);
+      }
+    }
+  });
+
   it('offers what was passed by once everything ahead is finished, and it is open all the time', () => {
     const all = before(LEVELS.at(-1)!.id);
     expect(LEVELS[firstUnfinished(LEVELS, all)]).toBe(stops[0]);

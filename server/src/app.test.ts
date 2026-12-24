@@ -266,6 +266,18 @@ describe('leaderboard', () => {
     expect(progress.body.rows[0].furthest).toBe(LEVELS.indexOf(edit) > LEVELS.indexOf(move) ? edit.id : move.id);
   });
 
+  it('keeps the furthest level right when stops are added between the levels', async () => {
+    const { call, signup, store } = setup();
+    const a = await signup('ada');
+    // Stored before the first stop was added: the place in the path of 141 levels.
+    await store.setProgress((await store.userByName('ada'))!.id, 141, 140, 1);
+    expect((await call('GET', '/leaderboard')).body.rows[0].furthest).toBe('select-challenge');
+    // A stop is never the furthest level itself: older games do not know it.
+    const stop = LEVELS.findIndex((l) => l.stop);
+    await call('POST', '/scores', { token: a.token, body: { scores: [], done: LEVELS.slice(0, stop + 1).map((l) => l.id) } });
+    expect((await call('GET', '/leaderboard')).body.rows[0]).toMatchObject({ done: stop + 1, furthest: LEVELS[stop - 1]!.id });
+  });
+
   it('counts levels the game lists as finished (any version) on the progress board only', async () => {
     const { call, signup } = setup();
     const a = await signup('ada');

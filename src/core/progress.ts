@@ -28,12 +28,10 @@ export function bestStars(level: LevelInfo, save: SaveData): number {
   return save.best[level.id]?.stars ?? 0;
 }
 
-/** Levels added or moved behind a player come one or two at a time; a longer gap is a part of the path they left out. */
-const SHORT_GAP = 2;
-
 /**
- * The next level on the path: from where the player started, then levels that were added
- * behind them later, and then what they left out.
+ * The next level on the path: from where the player started, then stops that were added
+ * behind them later, and then what they left out. Any other level behind them is next: it may teach
+ * something the levels after it need, also when we only moved it.
  */
 export function firstUnfinished(levels: readonly LevelInfo[], save: SaveData): number {
   const start = startIndex(levels, save);
@@ -42,7 +40,7 @@ export function firstUnfinished(levels: readonly LevelInfo[], save: SaveData): n
   while (place < levels.length) {
     let end = place;
     while (open(end)) end++;
-    const passedBy = place > start && end < levels.length && end - place <= SHORT_GAP;
+    const passedBy = place > start && end < levels.length && levels.slice(place, end).every((l) => l.stop);
     if (end > place && !passedBy) break;
     place = end + 1;
   }

@@ -1,3 +1,4 @@
+import { codeSpans as spansOf } from '../core/codeText';
 import { describe, expect, it } from 'vitest';
 import { DIFFERENCES, FIRST_STEPS, STARTER, TROUBLE } from '../core/realVim';
 import { ALL_LEVELS as PATH_LEVELS } from '../levels';
@@ -8,7 +9,7 @@ import { loc, pickLocale, setLocale } from './index';
 import { levelTexts } from './levelTexts';
 import { ZH_LEVELS } from './zh-TW-levels';
 
-const codeSpans = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
+const codeSpans = (s: string) => spansOf(s).sort();
 
 const ALL_LEVELS = [...PATH_LEVELS, ...FRESH];
 

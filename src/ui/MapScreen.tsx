@@ -1,3 +1,4 @@
+import { pathDone } from '../core/optional';
 import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { firstUnfinished } from '../core/progress';
@@ -26,7 +27,7 @@ const SHOWN = 6;
 /** The main path as a line of chapters: where the player is, and where everyone else is. */
 export function RouteMap({ levels, save, others, me }: RouteMapProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
-  const allDone = levels.every((l) => save.best[l.id]);
+  const allDone = pathDone(levels, save);
   const here = allDone ? null : levels[firstUnfinished(levels, save)]!.chapter;
   return (
     <ol className="route" data-testid="map">

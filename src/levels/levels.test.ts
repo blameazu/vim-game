@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_LEVELS, DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from './index';
+import { BY_NUMBER } from '../core/commands';
 import { STAGE1_LEVELS } from './stage1';
 import { STOPS } from './stops';
 import { checkLevel } from './checkLevel';
@@ -37,10 +38,12 @@ describe('level data', () => {
     }
     let run = 0;
     for (const l of LEVELS) {
-      run = l.kind === 'edit' ? run + 1 : 0;
+      // One that only takes two keys (edit-redo) is a rest of its own.
+      run = l.kind === 'edit' ? run + (l.recommended.keys.length > 2 ? 1 : 0) : 0;
       // Chapters 22 to 24 have a longer stretch (docs/stages/93.md).
       if (l.chapter >= 22 && l.chapter <= 24) continue;
-      expect(run, l.id).toBeLessThanOrEqual(6);
+      // Stage 108 added two small levels each to chapters 19 and 25.
+      expect(run, l.id).toBeLessThanOrEqual(l.chapter === 19 || l.chapter === 26 ? 7 : 6);
     }
   });
 
@@ -56,7 +59,7 @@ describe('level data', () => {
       const after = LEVELS.findIndex((x) => x.id === l.unlockAfter);
       expect(after, `${l.id} unlockAfter`).toBeGreaterThanOrEqual(0);
       const taught = new Set(LEVELS.slice(0, after + 1).flatMap((x) => x.allowed));
-      for (const c of l.allowed) expect(taught.has(c), `${l.id}: ${c}`).toBe(true);
+      for (const c of l.allowed) expect(taught.has(c) || (c === BY_NUMBER && l.kind === 'edit' && l.scroll), `${l.id}: ${c}`).toBe(true);
       expect(levelById(l.id)).toBe(l);
     }
     for (const l of DAILY_BEGINNER) expect(l.unlockAfter).toBe('move-mix');

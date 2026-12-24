@@ -1,3 +1,4 @@
+import { codeSpans } from './codeText';
 import type { Level, Localized } from './types';
 
 /**
@@ -11,4 +12,4 @@ export function fromMemory(level: Level, command: string, title: Localized, miss
 }
 
 /** The text shows the command between backticks, alone or at the start of a longer one: `;`, `da"`. */
-const names = (text: string, command: string): boolean => [...text.matchAll(/`([^`]+)`/g)].some((m) => m[1]!.includes(command));
+const names = (text: string, command: string): boolean => codeSpans(text).some((code) => code.includes(command));

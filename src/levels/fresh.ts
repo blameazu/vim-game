@@ -1,4 +1,4 @@
-import type { Level, Pos } from '../core/types';
+import type { Before, EditHistory, Level, Pos } from '../core/types';
 import { L, at, end, keys, known } from './helpers';
 import { freshId } from '../core/fresh';
 import { LEVELS } from '.';
@@ -25,6 +25,8 @@ interface Fresh {
   /** Commands that would do the same in as few keys. */
   without?: string[];
   clipboard?: string;
+  history?: EditHistory;
+  before?: Before;
   /** Places the solver can't search to the end. */
   unproven?: true;
 }
@@ -374,6 +376,99 @@ const TEXTS: Readonly<Record<string, Fresh>> = {
     hints: ['Two replacements in the same three lines. The second time, you do not have to select them by hand.', '`Vjj`, `:`, `s/,/.` and Enter. Then `gv`, `:`, `s/EUR/USD` and Enter.'],
     likeTaught: true,
   },
+  'move-column': {
+    title: 'One wrong bit',
+    story: 'The message gives a line and a column. Go there, to see what is wrong.',
+    text: ['bits.txt:2:8 should be 1', '0110101001001011010010110100', '1101001011010010110100101101'],
+    start: (T) => end(T, 0),
+    goals: () => [{ line: 1, ch: 7 }],
+    rec: 'j8|',
+    unproven: true,
+    reason: 'Nothing on that line looks different from the rest, so there is no letter to search for. But the column is known.',
+    hints: ['The message says which column. You do not have to count from the left.', '`j`, then `8|`.'],
+  },
+  'tool-y': {
+    title: 'Three times a day',
+    story: 'The cat gets food three times a day, so this line is needed three times.',
+    text: ['Today', '- feed the cat', '- water the plants'],
+    start: (T) => at(T, 1, 'cat'),
+    target: ['Today', '- feed the cat', '- feed the cat', '- feed the cat', '- water the plants'],
+    rec: 'Ypp',
+    reason: 'One key for the whole line, wherever the cursor is, and then one for each copy.',
+    hints: ['Copy once, paste twice. For the copy, one key is enough.', '`Y`, then `pp`.'],
+  },
+  'edit-redo': {
+    title: 'Two steps back, one step forward',
+    story: 'You took back two changes to this letter. The greeting was a mistake, but the first change was right: the date had to go in.',
+    text: ['Dear Ana,', 'the parcel comes on .', 'Bo'],
+    target: ['Dear Ana,', 'the parcel comes on Friday, June 12.', 'Bo'],
+    history: { undo: [], redo: [['Dear Ana,', 'the parcel comes on Friday, June 12.', 'Bo'], ['Yo Ana,', 'the parcel comes on Friday, June 12.', 'Bo']] },
+    rec: '<C-r>',
+    reason: 'What was undone comes back one change at a time, so you can stop in between.',
+    hints: ['The date was here a moment ago. You do not have to type it.', '`<C-r>` once.'],
+  },
+  'obj-brackets': {
+    title: 'Remarks nobody needs',
+    story: 'Clean up this text from an encyclopedia: the remark in round brackets and the footnote in square ones both go.',
+    text: ['Vim(short for "Vi (much) improved") is a text editor.', 'It is from 1991[see 12, 14] and runs everywhere.'],
+    start: (T) => at(T, 1, '12'),
+    target: ['Vim is a text editor.', 'It is from 1991 and runs everywhere.'],
+    rec: 'da[kda(',
+    reason: 'One key names the pair, and it goes with everything inside, also when there are more brackets in it.',
+    hints: ['You stand inside the footnote. The brackets go too.', '`da[`, then `k` and `da(`.'],
+  },
+  'obj-tick': {
+    title: 'A greeting in the shop',
+    story: 'The greeting should only say: Hi ${name}',
+    text: ['const name = user.name;', 'const greeting = `Good morning, dear ${name}, nice to see you again!`;', 'show(greeting);'],
+    start: (T) => at(T, 1, 'dear'),
+    target: ['const name = user.name;', 'const greeting = `Hi ${name}`;', 'show(greeting);'],
+    rec: 'ci`Hi<Space>${name}<Esc>',
+    reason: 'The text has a comma, braces and an exclamation mark in it. What it stands between is still easy to name.',
+    hints: ['You stand in the middle of the text. What are the signs around it?', '`` ci` ``, type the new greeting, Esc.'],
+  },
+  'jump-typing': {
+    title: 'One more thing',
+    story: 'You were writing the list of things to pack, went down to check the weather, and see rain. Put a raincoat at the end of the list, before the full stop.',
+    text: ['Trip to the lake', '', 'Pack shoes, a map, water. Leave at nine.', 'Bus 12, then the ferry.', '', 'Weather', '  Saturday sun', '  Sunday rain'],
+    start: () => ({ line: 7, ch: 12 }),
+    before: {
+      text: ['Trip to the lake', '', 'Pack shoes, a map. Leave at nine.', 'Bus 12, then the ferry.', '', 'Weather', '  Saturday sun', '  Sunday rain'],
+      start: { line: 2, ch: 16 },
+      keys: keys('a,<Space>water<Esc>jjjjj'),
+    },
+    target: ['Trip to the lake', '', 'Pack shoes, a map, water, a raincoat. Leave at nine.', 'Bus 12, then the ferry.', '', 'Weather', '  Saturday sun', '  Sunday rain'],
+    rec: 'gi,<Space>a<Space>raincoat<Esc>',
+    reason: 'Vim kept the place where you stopped typing, so looking something up costs nothing.',
+    hints: ['You want to type on exactly where you stopped a moment ago.', '`gi`, type a comma and `a raincoat`, then Esc.'],
+  },
+  'jump-changes': {
+    title: 'The first of two',
+    story: 'You just gave tea and soup a new price, 2 and 7 euro. Tea should cost 3 euro after all.',
+    text: ['Menu', '', 'tea 1 cup 2 euro', 'milk 1 cup 2 euro', '', 'Warm', 'soup 1 bowl 7 euro', 'rice 1 bowl 6 euro', '', 'Open until 22'],
+    start: () => ({ line: 9, ch: 0 }),
+    before: {
+      text: ['Menu', '', 'tea 1 cup 1 euro', 'milk 1 cup 2 euro', '', 'Warm', 'soup 1 bowl 5 euro', 'rice 1 bowl 6 euro', '', 'Open until 22'],
+      start: { line: 2, ch: 10 },
+      keys: keys('r2jjjjllr7jjj0'),
+    },
+    target: ['Menu', '', 'tea 1 cup 3 euro', 'milk 1 cup 2 euro', '', 'Warm', 'soup 1 bowl 7 euro', 'rice 1 bowl 6 euro', '', 'Open until 22'],
+    rec: 'g;g;r3',
+    reason: 'Going back through your changes takes you to the letter itself, not only to the line.',
+    hints: ['You have been there a moment ago, and you changed something there.', '`g;` twice, then `r3`.'],
+    without: ['<C-a>'],
+  },
+  'insert-restart': {
+    title: 'That came out wrong',
+    story: 'The last line of this letter should only say: See you soon, Bo',
+    text: ['Hi Ana,', 'the bikes are ready.', '  Se yuo sonn n bring teh kyes Bi'],
+    start: (T) => end(T, 2),
+    target: ['Hi Ana,', 'the bikes are ready.', '  See you soon, Bo'],
+    rec: 'A<C-u>See<Space>you<Space>soon,<Space>Bo<Esc>',
+    reason: 'With that many typos, typing the line again is faster than repairing it, and the indent stays.',
+    hints: ['Count the typos. Would you repair them, or start the line again?', '`A`, `<C-u>`, type the sentence, Esc.'],
+    without: ['cc', 'S', 'C', 'D'],
+  },
 };
 
 function build(teaching: string, f: Fresh): Level {
@@ -398,7 +493,7 @@ function build(teaching: string, f: Fresh): Level {
   };
   return f.goals
     ? { ...shared, kind: 'move', goals: f.goals(f.text) }
-    : { ...shared, kind: 'edit', target: f.target!, ...(f.clipboard === undefined ? {} : { clipboard: f.clipboard }) };
+    : { ...shared, kind: 'edit', target: f.target!, ...(f.clipboard === undefined ? {} : { clipboard: f.clipboard }), ...(f.history ? { history: f.history } : {}), ...(f.before ? { before: f.before } : {}) };
 }
 
 export const FRESH: readonly Level[] = Object.entries(TEXTS).map(([teaching, f]) => build(teaching, f));

@@ -23,6 +23,14 @@ export function stepping(cm: any, step: () => void): void {
   if (view.state.doc === doc) jumpLists.set(view, list);
 }
 
+/** Runs something that is a jump only if it returns true. The mark is left first, so that it follows its line. */
+export function jumping(cm: any, run: () => boolean): void {
+  const view = viewOf(cm);
+  const list = jumpsOf(cm);
+  leaveMark(cm, cm.getCursor());
+  if (!run()) jumpLists.set(view, list);
+}
+
 /** Whether Ctrl-o has a place to go back to. */
 export const hasJumped = (view: EditorView): boolean => (jumpLists.get(view)?.marks.length ?? 0) > 0;
 

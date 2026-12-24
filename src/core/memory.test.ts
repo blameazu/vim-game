@@ -217,7 +217,7 @@ describe('what a command is for after its own level', () => {
    * Commands that no later level or real task needs without naming them in its text. Reviews and endless
    * practice bring them back; the rest are twins of a command that is needed (cc and S, N and n).
    */
-  const ONLY_REVIEWS = "<Esc> u T aw i[ < gu guu gUU m ' cc ge gE - _ <C-r> <C-d> <C-u> <C-i> == <C-r>+";
+  const ONLY_REVIEWS = "<Esc> u T <C-r> aw i[ < gu guu gUU m ' cc a( a[ a{ ge gE + - _ | <C-d> <C-u> <C-i> gi g; i<C-u> == <C-r>+";
 
   it('is known for every command, so a new chapter does not add one that is never needed again by accident', () => {
     const names = (l: Level, c: string) => JSON.stringify([l.title, l.intro]).includes('`' + JSON.stringify(c).slice(1, -1));

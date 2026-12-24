@@ -65,7 +65,7 @@ const DEEDS: Record<string, Deed> = {
 };
 
 /** What has to come before some commands: a search before `n`, an `f` before `;`, a recording before `@a`. */
-export type Needs = 'search' | 'find' | 'change' | 'copy' | 'macro' | 'mark' | 'played' | 'colon' | 'selection' | 'jump' | 'back';
+export type Needs = 'search' | 'find' | 'change' | 'copy' | 'macro' | 'mark' | 'played' | 'colon' | 'selection' | 'jump' | 'back' | 'changed' | 'typed';
 
 /** The keys that bring what `n` and `;` need; a level may not have taught all of them yet. */
 export const startersOf = (needs: Needs, allowed: readonly string[]): string[] =>

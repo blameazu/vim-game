@@ -1,3 +1,4 @@
+import { lineCommand } from './lineCommand';
 import { afterConfirm, CommandGate, exName, isVisual, modeAfter, modeAfterPrompt, parseNormal, SELECTED, visualKind, type GateMode } from './commands';
 import { simulate } from './motions';
 import { goalProgress } from './goals';
@@ -51,7 +52,7 @@ export function gateAccepts(level: Level, keys: readonly Key[]): string | null {
     if (mode === 'prompt') {
       // Backspace on an empty prompt closes it, like Esc.
       // :s and :g look for something too, and gn takes the last thing looked for.
-      if (k === '<CR>' && promptText !== '' && (promptKind === '/' || /^:.*[sgv]\b/.test(exName(promptText)))) searched = true;
+      if (k === '<CR>' && promptText !== '' && (promptKind === '/' || (/^:.*[sgv]\b/.test(exName(promptText)) || ['s', 'g', 'g!', 'v'].includes(lineCommand(promptText)?.verb ?? '')))) searched = true;
       if (k === '<CR>' || k === '<Esc>' || (k === '<BS>' && promptText === '')) mode = modeAfterPrompt(before, promptKind === ':' ? [exName(promptText)] : opener, k === '<CR>');
       else if (k === '<BS>') promptText = promptText.slice(0, -1);
       else promptText += k === '<Space>' ? ' ' : k;

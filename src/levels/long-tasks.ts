@@ -455,14 +455,16 @@ export const LONG_TASKS: readonly Task[] = [
       '',
       'To everyone who sent a picture.',
     ],
-    rec: 'w~jj3J/##<CR>w~nw.nw./3<CR>YPfscwinstall<Esc>j0<C-a>j.j.:%s/teh/the<CR>GkJ',
+    best: 'w~jj3J/##<CR>w~nw.nw./3<CR>YPfscwinstall<Esc>j0<C-a>j.j.:%s/teh/the<CR>GkJ',
+    whyLonger: '`Y` copies the line in one key. It is in chapter 22, which you can leave out.',
+    rec: 'w~jj3J/##<CR>w~nw.nw./3<CR>yyPfscwinstall<Esc>j0<C-a>j.j.:%s/teh/the<CR>GkJ',
     reason: 'Many small changes, and `.` does most of them twice or more. Copy the line that looks like the new one, then only one word is left to type.',
     hints: [
       'Go from top to bottom. The new step looks almost like the one after it, and the numbers below it can count themselves.',
-      '`3J` for the text, `~` and `.` for the headings, `YP` for the new step, `<C-a>` and `j.` for the numbers.',
+      '`3J` for the text, `~` and `.` for the headings, `yyP` for the new step, `<C-a>` and `j.` for the numbers.',
     ],
     ways: [
-      { name: 'All headings in one command', keys: 'w~jj3J:g/##/norm<Space>w~<CR>/3<CR>YPfscwinstall<Esc>j0<C-a>j.j.:%s/teh/the<CR>GkJ', when: 'Good when the text has many headings.' },
+      { name: 'All headings in one command', keys: 'w~jj3J:g/##/norm<Space>w~<CR>/3<CR>yyPfscwinstall<Esc>j0<C-a>j.j.:%s/teh/the<CR>GkJ', when: 'Good when the text has many headings.' },
     ],
   },
   {
@@ -511,7 +513,7 @@ export const LONG_TASKS: readonly Task[] = [
       '`:v/;/d`, `:%norm f;gu;`, `:%s/;/,/g`, then `ggjVG` and `:sort`.',
     ],
     ways: [
-      { name: 'A macro for the addresses', keys: ':v/;/d<CR>ggjVG:sort<CR>qaf;gu;+q11@a:%s/;/,/g<CR>', when: 'Good when you want to see it work on one line before the others.' },
+      { name: 'A macro for the addresses', keys: ':v/;/d<CR>ggjVG:sort<CR>qaf;gu;j0q11@a:%s/;/,/g<CR>', when: 'Good when you want to see it work on one line before the others.' },
     ],
   },
 ];

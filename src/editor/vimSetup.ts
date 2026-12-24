@@ -1,16 +1,19 @@
 import { CodeMirror } from '@replit/codemirror-vim';
 import type { EditorView } from '@codemirror/view';
 import { patchActions } from './vim/actions';
+import { patchChangeList } from './vim/changeList';
 import { patchInsertMode } from './vim/insertMode';
 import { leaveMark, patchJumps, stepping } from './vim/jumpList';
 import { patchKeys } from './vim/keys';
 import { mapMotions, patchMotions } from './vim/motions';
 import { patchOperators } from './vim/operators';
 import { dropNeedlessEscapes } from './vim/patterns';
+import { patchLineCommands } from './vim/lineCommands';
 import { patchPrompts } from './vim/prompts';
 import { V, live, proto, viewOf } from './vim/shared';
 import { patchTextObjects } from './vim/textObjects';
 
+export { hasChanged, hasTyped, noteChange, noteTyped, noteTyping } from './vim/changeList';
 export { deleteBefore } from './vim/insertMode';
 export { hasJumped, moveJumps } from './vim/jumpList';
 export { searchHop } from './vim/keys';
@@ -55,6 +58,8 @@ export function registerHooks(view: EditorView, h: EditorHooks): void {
  * - Ctrl-d and Ctrl-u move HALF_SCREEN lines and land on the first letter, like Vim's default
  *   (codemirror-vim measures pixels and keeps the column).
  * - Ctrl-o and Ctrl-i walk a jump list kept by Vim's rules, and `gd` exists.
+ * - `g;` walks the places that were changed, and `gi` types on where typing ended, both by Vim's rules.
+ * - Ctrl-u in Insert mode takes back what was typed, and `.` repeats that too.
  * - Ctrl-r in Insert mode does not stop `.` from repeating the whole command.
  * - `J` puts no space next to an empty line or before a `)`, like Vim.
  * - `it` and `at` work on HTML tags (codemirror-vim needs a language package for that).
@@ -70,6 +75,7 @@ export function patchVim(): void {
   // In this order: of two maps for the same keys, the later one wins.
   patchMotions();
   patchJumps();
+  patchChangeList();
   mapMotions();
   patchTextObjects();
   patchInsertMode();
@@ -92,6 +98,7 @@ export function patchVim(): void {
 
   patchKeys();
   patchPrompts();
+  patchLineCommands();
   V.defineEx('wq', 'wq', (cm: any) => hooks.get(viewOf(cm))?.wq());
 }
 

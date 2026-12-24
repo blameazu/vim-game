@@ -16,7 +16,7 @@ import { FRESH } from '../src/levels/fresh';
 import { copied } from '../src/core/goals';
 import { applyKeys, initialCursor } from '../src/core/motions';
 import { STARTER } from '../src/core/realVim';
-import type { Key, Pos } from '../src/core/types';
+import type { Key, Level, Pos } from '../src/core/types';
 import { EDIT_LADDER, LADDER, makeRound } from '../src/core/endless';
 import { ONE_LINE_EDITS, OWN_TEXTS, makeEditRound, makeTwoPlaceRound, setOwnMark } from '../src/core/endlessEdit';
 import { prepareOwnText } from '../src/core/ownText';
@@ -102,15 +102,19 @@ function compareLevels(chapter?: number, played?: readonly { id: string; keys: K
   const paths = [...LEVELS, ...TASKS, ...FRESH].filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
     (played ? played.filter((p) => p.id === l.id).map((p) => p.keys) : [l.recommended.keys, l.best.keys, ...((l.kind === 'edit' && l.ways) || []).map((w) => w.keys)]).map((keys) => ({ level: l, keys })),
   );
-  const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));
+  // What was typed before the level starts is typed in Vim too, and has to leave the same text and cursor.
+  const before = (l: Level) => (l.kind === 'edit' && l.before) || null;
+  const out = runVim(paths.map(({ level, keys }) => ({ text: (before(level) ?? level).text, start: (before(level) ?? level).start, keys: [...(before(level) ? [before(level)!.keys.map(raw).join('')] : []), clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));
   let bad = 0;
   paths.forEach(({ level, keys }, i) => {
-    const end = out[i]![0]!;
+    const end = out[i]!.at(-1)!;
+    const begin = before(level) ? out[i]![0]! : null;
+    const begun = !begin || (begin.text.join('\n') === level.text.join('\n') && begin.line === level.start.line && begin.ch === level.start.ch);
     const goal = level.kind === 'move' ? level.goals.at(-1)! : null;
     const ok = goal ? end.line === goal.line && end.ch === goal.ch : level.kind === 'edit' && end.text.join('\n') === level.target.join('\n') && copied(level, end.clipboard);
-    if (ok) return;
+    if (ok && begun) return;
     bad++;
-    console.log(level.id, keys.join(''), JSON.stringify(goal ? { line: end.line, ch: end.ch } : end.text));
+    console.log(level.id, keys.join(''), begun ? '' : 'STARTS DIFFERENTLY', JSON.stringify(goal ? { line: end.line, ch: end.ch } : end.text));
   });
   console.log(`${paths.length - bad} of ${paths.length} paths end the same in Vim`);
   return bad;

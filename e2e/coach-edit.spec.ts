@@ -27,10 +27,11 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
     if (level.kind !== 'edit') continue;
     const keys = naiveEditPath(level as EditLevel);
     if (!keys || keys.length <= level.recommended.keys.length) continue;
-    const setup = () => ({ text: level.text, start: level.start, editable: true, ...(level.undoFrom ? { undoFrom: level.undoFrom } : {}), ...(level.history ? { history: level.history } : {}), ...(level.clipboard !== undefined ? { clipboard: level.clipboard } : {}) });
+    const setup = () => ({ text: level.text, start: level.start, editable: true, ...(level.undoFrom ? { undoFrom: level.undoFrom } : {}), ...(level.history ? { history: level.history } : {}), ...(level.before ? { before: level.before } : {}), ...(level.clipboard !== undefined ? { clipboard: level.clipboard } : {}) });
     const [player, better] = await page.evaluate(
-      ([s, k1, k2]) => [(window as any).record(s, k1), (window as any).record(s, k2)],
-      [setup(), keys, level.recommended.keys] as const,
+      ([s1, s2, k1, k2]) => [(window as any).record(s1, k1), (window as any).record(s2, k2)],
+      // The naive path counts its steps from the start, without the column that keys before it would leave for j and k.
+      [{ ...setup(), before: undefined }, setup(), keys, level.recommended.keys] as const,
     );
     // The naive path really edits the text into the target.
     expect.soft(textEquals(player.at(-1).text, level.target), `${level.id}: the naive path ${keys.join('')} reaches the target`).toBe(true);
@@ -53,7 +54,8 @@ test('coach on a plain x and i path, every edit level', async ({ page }) => {
     expect.soft(['segment', 'habit', 'editLine', 'compare'], level.id).toContain(tip.kind);
     expect.soft(missed.length, `${level.id} names a missed command: ${text}`).toBeGreaterThan(0);
     for (const m of missed) expect.soft(own.has(m), `${level.id}: ${m} is in the recommended path`).toBe(true);
-    expect.soft(text, level.id).not.toMatch(/undefined|NaN|``/);
+    // `` ci` `` is how code with a backtick in it is written.
+    expect.soft(text.replace(/`` .+? ``/g, ''), level.id).not.toMatch(/undefined|NaN|``/);
     expect.soft(text.split(/[.!](\s|$)/).filter((x) => x.trim()).length, `${level.id}: ${text}`).toBeLessThanOrEqual(6);
   }
   await test.info().attach('coach texts', { body: report.join('\n') });

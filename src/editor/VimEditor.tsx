@@ -14,7 +14,7 @@ import { sfx } from '../ui/sound';
 import { burst, lineGlow, type BurstOptions } from './effects';
 import '../styles/07-feel.css';
 import { searchHop } from './vimSetup';
-import { createEngine, type Engine, type EngineMode } from './engine';
+import { createEngine, setupOf, type Engine, type EngineMode } from './engine';
 
 export type KeyDecision = 'pass' | 'block';
 
@@ -245,12 +245,7 @@ export function VimEditor(props: VimEditorProps) {
       }),
     );
     engine = createEngine(host, {
-      text: level.text,
-      start: level.start,
-      editable: level.kind === 'edit',
-      ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
-      ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
-      ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
+      ...setupOf(level),
       extensions,
     });
     const eng = engine;

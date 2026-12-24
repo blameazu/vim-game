@@ -105,9 +105,9 @@ export const CH31: EditLevel[] = [
     start: { line: 0, ch: 0 },
     target: ['Packing', '=======', '', 'passport', 'socks', '', 'Before you leave', '================', '', 'windows', 'keys'],
     allowed: [...MOVES, 'count', 'i', 'a', 'A', 'o', 'x', 'u', 'r', 'v', 'V', 'yy', 'Y', 'p', 'P'],
-    recommended: { keys: keys('YpVr=5jYpVr='), reason: L('The copy already has the right length, so nobody counts letters.') },
+    recommended: { keys: keys('yypVr=5jyypVr='), reason: L('The copy already has the right length, so nobody counts letters.'), whyLonger: L('`Y` copies the line in one key. It is in chapter 22, which you can leave out.') },
     best: known('YpVr=5jYpVr='),
-    hints: [L('Copy the title to the line below, then turn every letter of the copy into =.'), L('`Yp`, then `Vr=`. The same for the second title.')],
+    hints: [L('Copy the title to the line below, then turn every letter of the copy into =.'), L('`yyp`, then `Vr=`. The same for the second title.')],
   },
   {
     kind: 'edit',
@@ -139,10 +139,11 @@ export const CH31: EditLevel[] = [
     ],
     allowed: [...MOVES, ...EDITS, 'count', 'r', 'ip', 'yy', 'Y', 'p', 'P', 'dd', 'v', 'V', 'gv', '=', '==', ":'<,'>sort"],
     recommended: {
-      keys: keys('YpVr=jjV4j:sort<CR>gv:s/:/<Space>-<CR>=G'),
+      keys: keys('yypVr=jjV4j:sort<CR>gv:s/:/<Space>-<CR>=G'),
       reason: L('Each part is one command on the right piece of text: a line, a list, and the rest of the file.'),
+      whyLonger: L('`Y` copies the line in one key. It is in chapter 22, which you can leave out.'),
     },
     best: known('YpVr=jjV4j:sort<CR>gv:s/:/<Space>-<CR>=G'),
-    hints: [L('From top to bottom: the title, the five names, then the function.'), L('`YpVr=`, `jj`, `V4j:sort`, `gv:s/:/ -`, then `=G`.')],
+    hints: [L('From top to bottom: the title, the five names, then the function.'), L('`yypVr=`, `jj`, `V4j:sort`, `gv:s/:/ -`, then `=G`.')],
   },
 ];

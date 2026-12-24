@@ -7,6 +7,7 @@ const a1 = ['let tota = 10', 'let name = "Vim"'];
 const o1 = ['Shopping list:', 'milk', 'bread'];
 const r1 = ['The quick brovn fox jumqs.'];
 const d1 = ['# TODO list', '- write tests', '- DELETE ME', '- fix bug', '- DELETE ME too', '- ship it'];
+const u5 = ['For the pizza:', 'flour', 'tomatoes'];
 const x5 = ['def greet(nme):', '    print("Hello, " + name)', '    print("debug")', '    return nme'];
 
 export const CH5: EditLevel[] = [
@@ -76,6 +77,27 @@ export const CH5: EditLevel[] = [
     recommended: { keys: keys('jjddjdd'), reason: L('dd removes a line in two keys, no matter how long it is.') },
     best: known('jjddjdd'),
     hints: [L('Go to a DELETE line and delete all of it. It does not matter where in the line the cursor is.'), L('`jj` then `dd`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'edit-redo',
+    version: 1,
+    chapter: 5,
+    title: L('One undo too many'),
+    intro: [
+      L('You pressed `u` twice too often, and two lines you had typed are gone. Hold Ctrl and press `r` to redo: each press brings back one undone change.'),
+      L('Vim writes this key as `<C-r>`. It counts as one key.'),
+      L('Ctrl keys go to Vim only while the cursor is in the editor. Elsewhere on the page, the browser gets them.'),
+    ],
+    newCommands: [cmd('<C-r>', 'redo: bring back an undone change')],
+    text: u5,
+    start: { line: 0, ch: 0 },
+    target: [...u5, 'cheese', 'olive oil'],
+    history: { undo: [], redo: [[...u5, 'cheese'], [...u5, 'cheese', 'olive oil']] },
+    allowed: [...EDIT, '<C-r>'],
+    recommended: { keys: keys('<C-r><C-r>'), reason: L('Undone is not lost. So press u freely: if you go too far, Ctrl-r brings it back.') },
+    best: known('<C-r><C-r>'),
+    hints: [L('You do not have to type the two lines again. Vim still has them.'), L('`<C-r>` twice: hold Ctrl and press `r` two times.')],
   },
   {
     kind: 'edit',

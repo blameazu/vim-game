@@ -85,6 +85,13 @@ export interface MoveLevel extends LevelBase {
   goals: Pos[];
 }
 
+/** Keys pressed before a level starts, and the text and place they were pressed in. */
+export interface Before {
+  text: string[];
+  start: Pos;
+  keys: Key[];
+}
+
 /** Change the text to match the target, and end in Normal mode. */
 export interface EditLevel extends LevelBase {
   kind: 'edit';
@@ -95,6 +102,8 @@ export interface EditLevel extends LevelBase {
   undoFrom?: string[];
   /** Start with changes already made or undone. */
   history?: EditHistory;
+  /** What was already typed when the level starts, for commands that go back to it (`gi`, `g;`). It ends in `text` and at `start`. */
+  before?: Before;
   /** What the clipboard holds when the level starts (`"+p`). The game never touches the real one. */
   clipboard?: string;
   /** The level also needs this text in the clipboard at the end (`"+y`). */

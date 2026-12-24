@@ -210,7 +210,7 @@ test('shared links have a real page with its own preview, and players never down
     return { title: all(/<title>(.*?)<\/title>/g), image: all(/property="og:image" content="(.*?)"/g), url: all(/property="og:url" content="(.*?)"/g), scripts: all(/<script type="module"[^>]* src="(.*?)"/g) };
   };
   const home = await read('/');
-  const daily = await read('/endless/daily?date=2026-12-23&vs=90');
+  const daily = await read('/endless/daily?date=2026-12-23&vs=90&s=2');
   expect(home.title).toEqual(['Vim Path Coach: learn Vim by playing']);
   expect(home.url).toHaveLength(1);
   expect(daily.title[0]).toContain('daily set');
@@ -223,7 +223,7 @@ test('shared links have a real page with its own preview, and players never down
     expect(file.headers()['content-type']).toBe('image/png');
   }
   expect(await (await request.get('/sw.js')).text()).not.toContain('social');
-  await page.goto('/endless/daily?date=2026-12-23&vs=90');
+  await page.goto('/endless/daily?date=2026-12-23&vs=90&s=2');
   await expect(page.getByTestId('endless-daily')).toContainText('0/25');
-  await expect(page).toHaveURL(/\/endless\/daily\?date=2026-12-23&vs=90$/);
+  await expect(page).toHaveURL(/\/endless\/daily\?date=2026-12-23&vs=90&s=2$/);
 });

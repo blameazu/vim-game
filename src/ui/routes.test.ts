@@ -17,14 +17,17 @@ describe('addresses typed or shared wrong', () => {
 
 describe('daily set address (stage 54)', () => {
   it('has an address that opens it again', () => {
-    expect(screenOf('endless/daily', '?date=2026-12-23&vs=312')).toEqual({ name: 'endless', daily: { date: '2026-12-23', vs: 312 } });
+    expect(screenOf('endless/daily', '?date=2026-12-23&vs=312&s=2')).toEqual({ name: 'endless', daily: { date: '2026-12-23', vs: 312 } });
+    // A link from before the rounds changed (stage 101): the set opens, the friend's speed is not compared.
+    expect(screenOf('endless/daily', '?date=2026-12-23&vs=312')).toEqual({ name: 'endless', daily: { date: '2026-12-23' } });
+    expect(screenOf('endless/daily', '?date=2026-12-23&vs=312&s=1')).toEqual({ name: 'endless', daily: { date: '2026-12-23' } });
     expect(screenOf('endless/daily', '?date=2026-12-23&vs=abc')).toEqual({ name: 'endless', daily: { date: '2026-12-23' } });
     // Without a date (from a search engine or the installed app's menu): today's set.
     expect(screenOf('endless/daily', '')).toEqual({ name: 'endless', daily: { date: new Date().toISOString().slice(0, 10) } });
     expect(screenOf('endless/daily', '?date=2026-02-31')).toEqual({ name: 'select' });
-    expect(screenOf('endless/daily/2026-12-23', '?vs=312')).toEqual({ name: 'endless', daily: { date: '2026-12-23', vs: 312 } });
+    expect(screenOf('endless/daily/2026-12-23', '?vs=312&s=2')).toEqual({ name: 'endless', daily: { date: '2026-12-23', vs: 312 } });
     expect(screenOf('endless/daily/nonsense', '')).toEqual({ name: 'select' });
-    expect(pathOf({ name: 'endless', daily: { date: '2026-12-23', vs: 5 } })).toBe('endless/daily?date=2026-12-23&vs=5');
+    expect(pathOf({ name: 'endless', daily: { date: '2026-12-23', vs: 5 } })).toBe('endless/daily?date=2026-12-23&vs=5&s=2');
     expect(pathOf({ name: 'endless', daily: { date: '2026-12-23' } })).toBe('endless/daily?date=2026-12-23');
   });
 });

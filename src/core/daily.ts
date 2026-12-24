@@ -123,4 +123,9 @@ export function shareText(opts: { date: string; tier: DailyTier; record: PlayRec
 }
 
 /** The address of a daily set of endless practice, relative to the site, with a speed to race. */
-export const dailyPath = (date: string, vs?: number) => `endless/daily?date=${date}${vs ? `&vs=${vs}` : ''}`;
+/**
+ * Which rounds a date's daily set has: raised whenever the rounds change (stage 101: 1 to 2). A friend's speed
+ * from a link made with other rounds is not compared; the link still opens that date's set.
+ */
+export const DAILY_SET_VERSION = 2;
+export const dailyPath = (date: string, vs?: number) => `endless/daily?date=${date}${vs ? `&vs=${vs}&s=${DAILY_SET_VERSION}` : ''}`;

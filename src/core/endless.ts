@@ -1,6 +1,6 @@
 import type { Key, Pos } from './types';
 import { FINDS, MOTIONS } from './solver';
-import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
+import { SCREEN_ROWS, applyMotion, initialCursor, parseMotion, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
 import { DAILY_GOAL, EDIT_LADDER, editLearned, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { EDIT_ALLOWED, hasBigCount } from './endlessEdit';
@@ -213,6 +213,30 @@ export function adjustDifficulty(d: Difficulty, perfect: boolean): Difficulty {
   return { level: d.level, up: d.up + 1, down: 0 };
 }
 
+/**
+ * True when a path has an `h` or `l` that cannot move, only to change the column that `j` and `k` keep
+ * (`$lj`). Nobody types that, and real Vim keeps the column after a failed `l` (stage 101).
+ */
+export function hasIdleStep(text: readonly string[], from: Pos, keys: readonly Key[]): boolean {
+  if (!keys.some((k) => k === 'h' || k === 'l') || !keys.some((k) => k === 'j' || k === 'k')) return false;
+  let s = initialCursor(from);
+  let pending: Key[] = [];
+  for (const k of keys) {
+    pending = [...pending, k];
+    const r = parseMotion(pending);
+    if (r.status === 'pending') continue;
+    pending = [];
+    if (r.status !== 'motion') continue;
+    const next = applyMotion(text, s, r.cmd);
+    if ((r.cmd.motion === 'h' || r.cmd.motion === 'l') && next.line === s.line && next.ch === s.ch) return true;
+    s = next;
+  }
+  return false;
+}
+
+/** A path a round may show: no count nobody would type, no step that does not move. */
+const natural = (text: readonly string[], from: Pos, keys: readonly Key[]) => !hasBigCount(keys) && !hasIdleStep(text, from, keys);
+
 export function makeRound(text: readonly string[], start: Pos, allowed: readonly string[], focus: string, random: () => number, tries = 5, band?: readonly [number, number]): Round | null {
   const every = spots(text);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
@@ -232,7 +256,7 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
       const k = `${p.line},${p.ch}`;
       costs.set(k, p.cost);
       // Left out rather than given a longer path: the round says "shortest", and that must stay true.
-      if (p.cost >= 1 && worth.has(k) && !hasBigCount(p.keys)) found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
+      if (p.cost >= 1 && worth.has(k) && natural(text, from, p.keys)) found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
     }
     const longer = found.filter((r) => r.best.length >= 2);
     let hits = longer.filter((r) => r.uses.includes(focus));
@@ -284,7 +308,7 @@ function tiedRounds(text: readonly string[], from: Pos, allowed: readonly string
       const k = `${p.line},${p.ch}`;
       if (p.cost < 2 || costs.get(k) !== p.cost || seen.has(k)) continue;
       seen.add(k);
-      if (!hasBigCount(p.keys)) out.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
+      if (natural(text, from, p.keys)) out.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
     }
   }
   return out;

@@ -450,7 +450,7 @@ test('daily set: same rounds as anywhere, a result to share, and a friend link t
   expect(share).toContain('24/25 shortest');
   const kpm = Number(/(\d+) keys\/min/.exec(share)![1]);
   expect(kpm).toBeGreaterThan(0);
-  expect(share).toContain(`/endless/daily?date=2026-12-23&vs=${kpm}`);
+  expect(share).toContain(`/endless/daily?date=2026-12-23&vs=${kpm}&s=2`);
   const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), ENDLESS_KEY);
   expect(saved.dailySets['2026-12-23'].kpm).toBe(kpm);
   expect(saved.dailySets['2026-12-23'].perfect).toBe(24);
@@ -459,7 +459,7 @@ test('daily set: same rounds as anywhere, a result to share, and a friend link t
   await expect(page.getByTestId('daily-set')).toContainText(`${kpm} keys/min`);
 
   // A friend's link: the same set, raced against their speed (here a slow friend).
-  await page.goto('/endless/daily?date=2026-12-23&vs=1');
+  await page.goto('/endless/daily?date=2026-12-23&vs=1&s=2');
   for (let i = 0; i < 3; i++) await playOne(i);
   await expect(page.getByTestId('endless-race')).toContainText('ahead of your friend');
   for (let i = 3; i < DAILY_ROUNDS; i++) await playOne(i);

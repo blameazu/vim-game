@@ -49,7 +49,7 @@ describe('daily set (stage 54)', () => {
       '■■■■■',
       '■■■■■',
       '■■■■■',
-      'Beat it: https://x.test/vim-game/endless/daily?date=2026-12-23&vs=312',
+      'Beat it: https://x.test/vim-game/endless/daily?date=2026-12-23&vs=312&s=2',
     ]);
     expect(clock(59_600)).toBe('1:00');
   });

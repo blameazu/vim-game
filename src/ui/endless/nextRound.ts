@@ -9,6 +9,9 @@ import { t, type Daily, type Playing, type Practice } from './shared';
 
 /** Which round comes next, and the level the editor plays it as. No React and nothing stored here. */
 
+/** How many texts recently used a new one avoids: about 3 sets' worth of text changes. */
+const RECENT_TEXTS = 28;
+
 /** Short texts: the kata texts and more (stage 51), so a long session rarely sees one again. */
 export const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
 /** Where a round on a new text starts: its first non-blank character. */
@@ -58,7 +61,7 @@ function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned,
     const r = makeEditRound(TEXTS, focus, edits, movesOf(d, drill), random);
     if (!r) continue;
     const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
-    return { round, onText: 0, long: false, textIndex: 0, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+    return { round, onText: 0, long: false, textIndex: 0, ...(prev?.recent ? { recent: prev.recent } : {}), id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
   }
   // Every text suits x; this is not reached.
   throw new Error('no edit round');
@@ -77,15 +80,20 @@ export function nextRound(prev: Playing | null, wishes: Wishes): Playing {
   const long = needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
   const texts = long ? LONG_TEXTS : TEXTS;
   const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
-  let textIndex = prev && !changeText ? prev.textIndex : Math.floor(random() * texts.length);
+  // A new text is one not used lately (stage 101): picked from all of them, a few kept coming back within three sets.
+  const key = (i: number) => (long ? 1000 + i : i);
+  const recent = prev?.recent ?? [];
+  const fresh = texts.map((_, i) => i).filter((i) => !recent.includes(key(i)) && !(prev && prev.long === long && i === prev.textIndex));
+  let textIndex = prev && !changeText ? prev.textIndex : fresh.length > 0 ? fresh[Math.floor(random() * fresh.length)]! : Math.floor(random() * texts.length);
   if (changeText && prev && prev.long === long && textIndex === prev.textIndex) textIndex = (textIndex + 1) % texts.length;
+  const kept = changeText ? [...recent, key(textIndex)].slice(-RECENT_TEXTS) : recent;
   const text = texts[textIndex]!;
   // The cursor stays where the last round ended, unless the text changed or the round was skipped.
   const start = prev && !changeText && !skip ? prev.round.goal : firstSpot(text);
   // Practicing the first look: short rounds; the stops in a path: long ones.
   const band = LENGTH_BANDS[practice?.kind === 'think' ? 0 : practice?.kind === 'pause' ? LENGTH_BANDS.length - 1 : wishes.difficulty];
   const round = makeRound(text, start, moves, focus, random, 5, band) ?? makeRound(text, { line: 0, ch: 0 }, moves, focus, random)!;
-  return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+  return { round, onText: changeText ? 0 : prev!.onText + 1, long, textIndex, recent: kept, id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
 }
 
 /** The round as the editor plays it. */

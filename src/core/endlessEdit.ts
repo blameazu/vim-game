@@ -96,7 +96,6 @@ const indentOf = (s: string) => s.length - s.trimStart().length;
 /** Short words to spoil with: unlike any real word at the same letters. */
 const FILLER = ['zap', 'quo', 'vex', 'jib', 'kudo', 'yawn', 'fizz', 'gulp', 'oxbow', 'nymph', 'squib', 'wombat'];
 const JUNK_LINES = ['TODO remove me', 'console.log("here");', 'xxx', 'print(debug)', '# old note'];
-const NEW_LINES = ['done();', 'return;', 'x = 1', 'break;', 'end'];
 
 function unlike(word: string, random: () => number): string | null {
   const ok = FILLER.filter((f) => f.length >= 3 && f.length <= Math.max(3, word.length + 1) && [...f].every((c, i) => c.toLowerCase() !== word[i]?.toLowerCase()) && f.at(-1) !== word.at(-1)?.toLowerCase());
@@ -342,11 +341,14 @@ const MAKERS: Record<EditSkill, Maker> = {
   O: (clean, random) => missingLine(clean, random),
   // Comment a line out.
   I: (clean, random) => {
-    const lines = clean.map((_, i) => i).filter((i) => clean[i]!.trim().length > 0);
+    // Only in a language with a line comment, and with its own mark (stage 101).
+    const mark = commentMark(clean);
+    if (!mark) return null;
+    // A line that does something: commenting out a lone `}` would break the code.
+    const lines = clean.map((_, i) => i).filter((i) => clean[i]!.trim().length > 0 && !/^[\]})]+[;,]?$/.test(clean[i]!.trim()));
     const i = pick(lines, random);
     if (i === undefined) return null;
     const line = clean[i]!;
-    const mark = pick(['// ', '# '], random)!;
     const n = indentOf(line);
     const target = replaceLine(clean, i, line.slice(0, n) + mark + line.slice(n));
     return { text: [...clean], target, fixes: [{ skill: 'I', at: (q) => (q.line === i ? ['I', ...typed(mark), '<Esc>'] : null) }] };
@@ -499,32 +501,65 @@ function wrongWord(clean: readonly string[], random: () => number): Task | null 
   };
 }
 
+/**
+ * The comment mark of a text's language, or null for prose and for languages without a line comment (stage 101):
+ * a `#` in JavaScript or a `//` in Python would not be what anyone types.
+ */
+export function commentMark(text: readonly string[]): '// ' | '# ' | '-- ' | null {
+  return COMMENT_MARKS.get(text[0] ?? '') ?? null;
+}
+
+/** Texts by their first line: which line comment their language has. Prose, HTML, CSS, JSON and logs have none. */
+const COMMENT_MARKS = new Map<string, '// ' | '# ' | '-- '>([
+  ...["name = \"vim\"", "for item in items:", "git add .", "def greet(name):", "import os", "while queue:", "matrix = [", "server:", "FROM node:22-slim", "cd ~/projects/site", "grep -rn \"TODO\" src/", "class Stack:", "def area(w, h):", "git checkout -b fix-login", "x = 10"].map((l) => [l, '# '] as const),
+  ...["function add(a, b) {", "if (ready) {", "const user = {", "let total = 0;", "const items = await fetch(url);", "export function clamp(x, lo, hi) {", "fn main() {", "func add(a int, b int) int {", "#include <stdio.h>", "for (int i = 0; i < n; i++) {", "type User = {", "if err != nil {", "const [count, setCount] = useState(0);", "let names = [\"ana\", \"bo\", \"cy\"];"].map((l) => [l, '// '] as const),
+  ...["SELECT name, age", "UPDATE users"].map((l) => [l, '-- '] as const),
+]);
+
 function missingLine(clean: readonly string[], random: () => number): Task | null {
-  // Unindented neighbors that do not open a block, so the new line gets no indent from the editor.
+  // A short line of the text went missing: type it back (stage 101; it used to add a line like `break;` to a poem).
+  // It and its neighbors are unindented and do not open a block, so the editor adds no indent.
   const plain = (s: string | undefined) => s !== undefined && s.trim().length > 0 && indentOf(s) === 0 && !/[{:([]$/.test(s);
-  const spots = clean.map((_, i) => i).filter((i) => plain(clean[i]) && plain(clean[i + 1]));
+  const spots = clean.map((_, i) => i).filter((i) => i > 0 && plain(clean[i - 1]) && plain(clean[i]) && clean[i]!.length <= 20 && plain(clean[i + 1]));
   const i = pick(spots, random);
   if (i === undefined) return null;
-  const add = pick(NEW_LINES.filter((n) => n !== clean[i] && n !== clean[i + 1]), random)!;
-  const target = [...clean.slice(0, i + 1), add, ...clean.slice(i + 1)];
+  const add = clean[i]!;
+  const text = [...clean.slice(0, i), ...clean.slice(i + 1)];
   return {
-    text: [...clean],
-    target,
+    text,
+    target: [...clean],
     fixes: [
-      { skill: 'o', at: (q) => (q.line === i ? ['o', ...typed(add), '<Esc>'] : null) },
-      { skill: 'O', at: (q) => (q.line === i + 1 ? ['O', ...typed(add), '<Esc>'] : null) },
+      { skill: 'o', at: (q) => (q.line === i - 1 ? ['o', ...typed(add), '<Esc>'] : null) },
+      { skill: 'O', at: (q) => (q.line === i ? ['O', ...typed(add), '<Esc>'] : null) },
     ],
   };
 }
 
-/** The largest count a round may ask for on moves within the text. More words or letters than this cannot be counted at a glance. */
-export const MAX_COUNT = 5;
-/** Counts of lines are fine: the line numbers are on the screen. */
-const LINE_COUNTS = new Set(['j', 'k', 'G', 'gg']);
+/**
+ * The largest count a round may ask for (stage 101): what someone who knows Vim would really type.
+ * Words and letters are counted at a glance up to 3 (`3w`, `2fa`); a `5E` or `4ge` is the fewest keys
+ * but nobody counts five words. Lines up to 9: a short text has no more, and a long one shows numbers.
+ * `G` and `gg` take a line number. Other moves (`$`, `*`, `0` ...) take none.
+ */
+export const MAX_COUNT = 3;
+const LINE_MAX = 9;
+const WITHIN = new Set(['w', 'b', 'e', 'W', 'B', 'E', 'ge', 'gE', 'h', 'l', 'f', 'F', 't', 'T', ';', ',', '{', '}']);
+const LINES = new Set(['j', 'k', '+', '-', '_']);
+const NUMBERED = new Set(['G', 'gg']);
 
-/** True when a path needs a count that nobody can see at a glance, like `21l`. */
+/** True when a path's moves need a count nobody would type, like `21l`, `5E` or `3$` (edits such as `6<C-a>` are not judged). */
 export const hasBigCount = (keys: readonly Key[]): boolean =>
-  splitCommands(keys).some((c) => c.parts.includes('count') && !LINE_COUNTS.has(c.parts.at(-1)!) && parseInt(keys.slice(c.from, c.to).join(''), 10) > MAX_COUNT);
+  splitCommands(keys).some((c) => {
+    if (!c.parts.includes('count')) return false;
+    const move = c.parts.at(-1)!;
+    const n = parseInt(keys.slice(c.from, c.to).join(''), 10);
+    if (NUMBERED.has(move)) return false;
+    if (LINES.has(move)) return n > LINE_MAX;
+    if (WITHIN.has(move)) return n > MAX_COUNT;
+    // A count on another move (`3$`, `2*`), or on an edit: moves are judged, edits are not.
+    return MOVES_WITHOUT_COUNT.has(move);
+  });
+const MOVES_WITHOUT_COUNT = new Set(['$', '^', '0', '*', '#', 'n', 'N', '%', '<C-d>', '<C-u>', 'H', 'M', 'L', '|']);
 
 export interface EditRound {
   text: string[];

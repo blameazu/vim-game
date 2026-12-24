@@ -576,7 +576,7 @@ export const zhTW: Strings & PageStrings = {
     skillDetail: (eff: number, sec: string) => `${eff}% · ${sec} 秒/鍵`,
     newRecord: (n: number) => `新紀錄 ${n}！`,
     entryToday: (n: number, goal: number, days: number) => `今天 ${n}/${goal}` + (days > 0 ? ` · 連續 ${days} 天` : ''),
-    focusLost: '點一下文字繼續玩',
+    focusLost: '點一下這裡，或按 Esc 繼續玩',
     noStore: '這個瀏覽器無法儲存這個模式的進度。',
   },
 
@@ -824,7 +824,7 @@ export const zhTW: Strings & PageStrings = {
     starsNow: (stars: number, n: number) => `${stars} 顆星：${n} 鍵以內`,
     oneStar: '過關就有 1 顆星',
     waiting: 'Vim 在等這個指令剩下的鍵。按 Esc 取消。',
-    focusLost: '點一下編輯器就能繼續玩。',
+    focusLost: '點一下這裡，或按 Esc 繼續玩。',
     blocked: (key: string, allowed: readonly string[]) => `這一關不用 ${k(key)}。試試：${allowed.join(' ')}`,
     blockedOther: (name: string) => `這個遊戲不用 ${name}。`,
     unknown: (key: string) => `這裡能用的指令，沒有一個是 ${k(key)} 開頭的。`,

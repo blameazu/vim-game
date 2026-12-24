@@ -111,7 +111,7 @@
   font-size: var(--fs-small);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   .endless-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

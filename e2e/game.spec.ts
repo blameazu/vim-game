@@ -300,7 +300,13 @@ test('if a screen cannot load (old files after an update), the game reloads once
 
 test('text size can be changed and is kept after a reload', async ({ page }) => {
   await page.goto('/profile/settings');
-  const size = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-size-editor').trim());
+  const size = () => page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.fontSize = 'var(--font-size-editor)';
+    const { fontSize } = getComputedStyle(probe);
+    probe.remove();
+    return fontSize;
+  });
   await expect(page.getByTestId('text-size-m')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('20px');
   await page.getByTestId('text-size-l').click();
@@ -310,6 +316,7 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   // The app starts after the language loads: wait for the page.
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
   expect(await size()).toBe('24px');
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('18px');
   await page.getByTestId('nav-select').click();
   await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();

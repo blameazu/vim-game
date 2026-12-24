@@ -21,8 +21,8 @@
   --cursor-fg: #0b0e12;
 
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', ui-monospace, Consolas, 'Courier New', 'Noto Sans Mono CJK TC', 'Microsoft JhengHei', 'PingFang TC', monospace;
-  --font-size: 16px;
-  --font-size-editor: 20px;
+  --font-size: 100%;
+  --font-size-editor: 1.25rem;
   --line-height-editor: 2;
 
   --space-1: 4px;
@@ -56,13 +56,16 @@
   box-sizing: border-box;
 }
 
+/* On the root alone: it is a percentage, and on the body it would count twice. */
+html {
+  font-size: var(--font-size);
+}
 html,
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: var(--font-size);
   line-height: var(--lh-body);
   accent-color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -278,7 +281,7 @@ kbd.kbd-new {
 .game-title {
   margin-right: auto;
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   .game-header {
     flex-wrap: wrap;
   }
@@ -433,7 +436,7 @@ kbd.kbd-new {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .replays {
     grid-template-columns: 1fr;
   }
@@ -624,20 +627,23 @@ kbd.kbd-new {
   margin: 0;
 }
 
-/* Text size setting (S / M / L). M is the default above. */
+/* Text size setting (S / M / L). M is the default above. All of them grow with the text size of the browser. */
 :root[data-text-size='s'] {
-  --font-size: 14px;
-  --font-size-editor: 17px;
+  --font-size: 87.5%;
+  --font-size-editor: calc(1.0625rem / 0.875);
 }
 :root[data-text-size='l'] {
-  --font-size: 18px;
-  --font-size-editor: 24px;
+  --font-size: 112.5%;
+  --font-size-editor: calc(1.5rem / 1.125);
   --max-width: 1080px;
 }
 /* A phone held upright: 33 letters fit, which is most lines of the first chapters. */
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   :root:not([data-text-size='l']) {
-    --font-size-editor: 15px;
+    --font-size-editor: 0.9375rem;
+  }
+  :root[data-text-size='s'] {
+    --font-size-editor: calc(0.9375rem / 0.875);
   }
   .replay-text {
     font-size: 0.9rem;

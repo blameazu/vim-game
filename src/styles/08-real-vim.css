@@ -41,7 +41,7 @@
   overflow-x: auto;
   white-space: pre;
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   .guide-rows div {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -8,6 +8,7 @@ import { strings } from '../../i18n';
 import { pageStrings } from '../../i18n/pages';
 import { CodeText } from '../CodeText';
 import { Monk } from '../Monk';
+import { Spoken } from '../Spoken';
 
 const t = pageStrings.game;
 
@@ -60,8 +61,11 @@ export interface DockProps {
 export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, starsNow, waiting, streak, ghostKeys, monk, hint, bump, firstUse }: DockProps) {
   const practice = level.kind === 'edit' && !!level.practice;
   const complete = goalsDone >= goalTotal;
+  const modeText = mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`;
+  const progress = practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines, mode);
   return (
     <div className="dock">
+      <Spoken text={`${modeText} ${progress}`} />
       {!practice && <KeyBudget used={keyCount} recommended={level.recommended.keys.length} stars={starsNow} />}
       <div className="status-row">
         {monk && (
@@ -70,10 +74,10 @@ export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, stars
             <Monk pose={complete ? 'cheer' : mode === 'insert' ? 'insert' : 'normal'} gi={monk.gi} belt={monk.belt} scale={3} label={monk.label} />
           </span>
         )}
-        <div className="status-bar" role="status">
+        <div className="status-bar">
           <span className="mode-group">
             <span className="mode" data-testid="mode">
-              {mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`}
+              {modeText}
             </span>
             {waiting && (
               <span className="waiting" title={t.waiting} data-testid="waiting">
@@ -83,7 +87,7 @@ export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, stars
             )}
           </span>
           <span data-testid="goal-progress">
-            {practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines, mode)}
+            {progress}
           </span>
           {streak > 1 && (
             <span className="streak" title={t.streak(streak)} data-testid="streak">

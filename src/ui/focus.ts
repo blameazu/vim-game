@@ -22,5 +22,18 @@ export function PageFocus(): null {
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
   }, []);
+  // Enter takes the way on (`data-enter`) while no control has the focus, as on home and the result screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+      if (e.key !== 'Enter' || e.repeat || (at && at !== document.body && at.tagName !== 'H1')) return;
+      const way = document.querySelector<HTMLElement>('[data-enter]');
+      if (!way) return;
+      e.preventDefault();
+      way.click();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return null;
 }

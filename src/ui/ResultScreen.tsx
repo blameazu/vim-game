@@ -152,19 +152,19 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
 
   return (
     <main className="result" data-testid="result">
-      <h1 className="result-title">
+      <h1 className="result-title" aria-describedby="result-stars result-you">
         {t.heading}{strings.colon}<span className="dim">{loc(level.title)}</span>
       </h1>
 
       <div className="score-row">
-        <div className="score-stars">
+        <div className="score-stars" id="result-stars">
           <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
           {nextStar && <p className="next-star">{nextStar}</p>}
           {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
         </div>
         {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
         <dl className={atBest && !plain ? 'score-table score-alone' : 'score-table'}>
-          <div className="score-you" style={bar(record.totalKeys)}>
+          <div className="score-you" id="result-you" style={bar(record.totalKeys)}>
             <dt>{t.you}</dt>
             <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
           </div>

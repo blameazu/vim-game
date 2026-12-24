@@ -11,6 +11,7 @@ import { WINDOWS_KEY, addWindowPlay, parseWindows, type WindowSave } from '../co
 import { loc, strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 import { WINDOW_FILES, WINDOW_LEVELS } from '../levels/windows';
+import { Spoken } from './Spoken';
 import { CodeText } from './CodeText';
 import { KeyChips } from './KeyChips';
 import { Stars } from './Stars';
@@ -337,7 +338,8 @@ export function WindowsScreen({ store, onExit }: { store: KeyValueStore | null; 
         )}
       </div>
 
-      <div className="status-bar" role="status">
+      <Spoken text={done ? pageStrings.game.done : pageStrings.game.goalProgress(play.goal, level.goals.length)} />
+      <div className="status-bar">
         <span data-testid="win-waiting">{play.waiting ? '<C-w>…' : '-- NORMAL --'}</span>
         <span>{done ? pageStrings.game.done : pageStrings.game.goalProgress(play.goal, level.goals.length)}</span>
         <span>

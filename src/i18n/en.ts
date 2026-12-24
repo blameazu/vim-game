@@ -390,7 +390,7 @@ export const en = {
     skillDetail: (eff: number, sec: string) => `${eff}% · ${sec} s/key`,
     newRecord: (n: number) => `new record ${n}!`,
     entryToday: (n: number, goal: number, days: number) => `Today ${n}/${goal}` + (days > 0 ? ` · ${days === 1 ? '1 day' : `${days} days`} in a row` : ''),
-    focusLost: 'Click the text to keep playing',
+    focusLost: 'Click here or press Esc to keep playing',
     noStore: 'Progress in this mode cannot be saved in this browser.',
   },
 

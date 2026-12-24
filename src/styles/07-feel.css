@@ -137,7 +137,7 @@
 .editor-host .cm-vim-panel input {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: var(--font-size);
+  font-size: 1rem;
 }
 
 /* Typed by the game itself (an input method is on): a button as wide as its text, with a caret at the end. */
@@ -269,7 +269,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
   gap: var(--space-3) var(--space-5);
 }
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .mission-demo {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -580,7 +580,7 @@
 }
 
 /* Longer texts: the target stands beside the editor, line next to line, so both are seen at once. */
-@media (min-width: 920px) {
+@media (min-width: 57.5em) {
   .work-beside {
     --line-height-editor: 1.7;
     display: grid;
@@ -611,7 +611,7 @@
   background: var(--bg);
 }
 /* A phone on its side, or a tablet with its on-screen keyboard open: the bar would cover the text. */
-@media (max-height: 480px) {
+@media (max-height: 30em) {
   .dock {
     position: static;
   }
@@ -702,7 +702,7 @@
 }
 
 /* A low window (a laptop with the browser zoomed, or half a screen): everything closer together, so the editor shows. */
-@media (max-height: 700px) {
+@media (max-height: 43.75em) {
   .game .work,
   .game .editor-host[data-scroll] {
     --line-height-editor: 1.5;

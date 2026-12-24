@@ -172,7 +172,7 @@ export const enPages = {
     starsNow: (stars: number, n: number) => `${stars} stars: ${n} or fewer`,
     oneStar: 'finish for 1 star',
     waiting: 'Vim is waiting for the rest of this command. Esc cancels it.',
-    focusLost: 'Click the editor to keep playing.',
+    focusLost: 'Click here or press Esc to keep playing.',
     blocked: (key: string, allowed: readonly string[]) => `${k(key)} is not used in this level. Try: ${allowed.join(' ')}`,
     blockedOther: (name: string) => `${name} is not used in this game.`,
     unknown: (key: string) => `${k(key)} does not start a command you can use here.`,

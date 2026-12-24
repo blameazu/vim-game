@@ -75,7 +75,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
             </button>
           )}
           {open(goOn.id) ? (
-            <button type="button" className={here ? 'btn btn-primary small' : 'btn btn-quiet small'} onClick={() => onPlay(goOn.id)} data-testid={`route-play-${ch}`} aria-label={`${say('Play', '去玩')} ${chapterName(ch)}`}>
+            <button type="button" className={here ? 'btn btn-primary small' : 'btn btn-quiet small'} onClick={() => onPlay(goOn.id)} data-testid={`route-play-${ch}`} data-enter={here || undefined} aria-label={`${say('Play', '去玩')} ${chapterName(ch)}`}>
               {say('Play', '去玩')}
             </button>
           ) : (

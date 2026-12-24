@@ -55,7 +55,7 @@ export function StatsScreen({ save, today, onPlay, canSignIn }: StatsScreenProps
                 {of !== undefined && <span className="dim small"> / {of}</span>}
               </dd>
               {of !== undefined && (
-                <span className="lead-track" aria-hidden="true">
+                <span className="xp-bar" aria-hidden="true">
                   <span style={{ width: `${(n / of) * 100}%` }} />
                 </span>
               )}

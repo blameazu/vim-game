@@ -149,9 +149,6 @@ html[data-cursor='ember'] {
   color: var(--text-dim);
   border-style: dashed;
 }
-.app:has(.profile) {
-  max-width: var(--max-width-home);
-}
 .stat-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
@@ -170,6 +167,10 @@ html[data-cursor='ember'] {
 }
 .stat-tiles dd {
   margin: 0;
+}
+.stat-tiles .xp-bar {
+  display: block;
+  margin-top: var(--space-2);
 }
 .stat-tiles strong {
   font-size: var(--fs-title);

@@ -3,10 +3,6 @@
   max-width: var(--max-width-home);
   margin: 0 auto;
 }
-/* The app column is narrow for reading; the home page may use more width. */
-.app:has(.home) {
-  max-width: var(--max-width-home);
-}
 .home-lead {
   display: flex;
   flex-wrap: wrap;
@@ -114,6 +110,10 @@
   .home-side {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+  /* As wide as the column under it. */
+  .lead-way {
+    flex: 0 0 max(18rem, (100% - 48px) / 2.65);
   }
 }
 /* Practice: cards of the same size. */

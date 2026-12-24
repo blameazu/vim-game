@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import { MemoryStore } from '../server/src/store';
 import { LEVELS } from '../src/levels';
-import { expect, test } from './fixtures';
+import { expect, test, unlockLevels } from './fixtures';
+import { serve } from './server';
 
 /** Pages that open from home, each with the way back and its title on top (stage 66). */
 const PAGES = [`levels/${LEVELS[0]!.id}`, 'endless', 'endless/daily', 'windows', 'chapters', 'real-vim'];
@@ -40,4 +42,57 @@ test('on a phone, a found command keeps its button whole and on the first line',
   const button = await row.locator('button').evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth, top: b.getBoundingClientRect().top - b.parentElement!.getBoundingClientRect().top }));
   expect(button.cut).toBe(false);
   expect(button.top).toBeLessThan(20);
+});
+
+test('the menu stands in the same place on every page', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await serve(page, new MemoryStore());
+  await unlockLevels(page, 40);
+  let first: number[] | undefined;
+  for (const path of ['', 'leaderboard', 'profile', 'profile/settings', ...PAGES]) {
+    await page.goto(`/${path}`);
+    await expect(page.locator('main').first()).toBeVisible();
+    const now = await page.locator('.app-header').evaluate((el) => [el, el.querySelector('.nav')!].flatMap((x) => [x.getBoundingClientRect().left, x.getBoundingClientRect().right].map(Math.round)));
+    first ??= now;
+    expect(now, path).toEqual(first);
+  }
+});
+
+test('progress on home is as wide as the column under it, and the records show it as bars', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await unlockLevels(page, 40);
+  await page.goto('/');
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const [lead, side] = [await box('.lead-way'), await box('.home-side')];
+  expect(Math.abs(lead.x - side.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lead.width - side.width)).toBeLessThanOrEqual(1);
+  await page.goto('/profile/records');
+  const bar = page.getByTestId('stat-levels').locator('.xp-bar');
+  const [whole, done] = await bar.evaluate((el) => [el, el.firstElementChild!].map((x) => x.getBoundingClientRect().width));
+  expect(done! / whole!).toBeCloseTo(40 / LEVELS.length, 1);
+});
+
+test('the leaderboard starts with your own place; the text box keeps its label close and its buttons together', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  await unlockLevels(page, 20);
+  await page.goto('/leaderboard');
+  const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+  expect(await top('board-next')).toBeLessThan(await top('board-golf-section'));
+  await page.goto('/endless/own');
+  const [label, area, start, stop] = await Promise.all(['label', '#own-text-input', '[data-testid=endless-own-start]', '[data-testid=endless-own-stop]'].map(async (s) => (await page.locator(`.own-text ${s}`).boundingBox())!));
+  expect(area!.y - label!.y - label!.height).toBeLessThan(8);
+  expect(start!.y - area!.y - area!.height).toBeGreaterThanOrEqual(12);
+  expect(Math.abs(start!.y - stop!.y)).toBeLessThanOrEqual(2);
+});
+
+test('on a phone the menu keeps its height with and without the sound button', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const tops: number[] = [];
+  for (const path of ['', 'endless']) {
+    await page.goto(`/${path}`);
+    tops.push(Math.round((await page.locator('.app-header .nav').boundingBox())!.y));
+  }
+  await context.close();
+  expect(tops[1]).toBe(tops[0]);
 });

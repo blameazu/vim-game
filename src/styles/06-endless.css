@@ -199,6 +199,10 @@
 }
 
 /* The player's own text (stage 104): a plain box in the editor's colors, as wide as the editor. */
+.own-text label {
+  display: block;
+  margin: var(--space-4) 0 var(--space-1);
+}
 .own-text-input {
   display: block;
   width: 100%;

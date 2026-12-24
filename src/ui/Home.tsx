@@ -453,7 +453,7 @@ export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
                 </span>
                 <span className="level-title">{loc(level.title)}</span>
                 {open ? <Stars count={stars} label={strings.select.starsLabel(stars)} /> : <span className="level-locked">{t.taskLocked(chapterName(level.unlockAfter))}</span>}
-                {open && <span className="level-best" />}
+                {open && <span className="level-best">{stars ? strings.select.best(save.best[level.id]!.keys) : ''}</span>}
               </button>
             </li>
           );

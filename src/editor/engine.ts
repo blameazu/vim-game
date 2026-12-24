@@ -4,7 +4,7 @@ import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Level, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
 import type { Needs } from '../core/keyAdvice';
-import { ASK_LABEL, clipboardText, deleteBefore, hasJumped, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import { ASK_LABEL, clipboardText, deleteBefore, hasJumped, moveJumps, patchVim, registerHooks, resetVimGlobals, textObjectRuns, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -55,11 +55,11 @@ class UndoSteps {
     this.candidate = { doc: state.doc.toString(), cursor: { line: line.number - 1, ch: head - line.from } };
   }
 
-  onChange(u: ViewUpdate, typing: boolean): void {
+  onChange(u: ViewUpdate, typing: boolean, changeLines: boolean): void {
     if (this.applying) return;
     this.redos = [];
     if (this.candidate) {
-      this.candidate.cursor = cursorBeforeChange(u, this.candidate.cursor!, typing);
+      this.candidate.cursor = cursorBeforeChange(u, this.candidate.cursor!, typing, changeLines && !typing);
       this.undos.push(this.candidate);
       this.candidate = null;
     }
@@ -95,7 +95,7 @@ class UndoSteps {
  * The cursor position Vim saves with a change. Commands first move to the start of what they
  * change (db, ciw, A, dk), so undo comes back there and not to where the key was pressed.
  */
-function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean): Pos {
+function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean, changeLines: boolean): Pos {
   const doc = u.startState.doc;
   let from = -1;
   let to = -1;
@@ -107,6 +107,8 @@ function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean): Pos
   const line = doc.lineAt(from);
   const at = { line: line.number - 1, ch: from - line.from };
   const removed = doc.lines - u.state.doc.lines;
+  // cj empties the first line and deletes the others, which leaves the cursor on the second one.
+  if (changeLines && (removed > 0 || textObjectRuns())) return { line: at.line + (removed > 0 ? 1 : 0), ch: textObjectRuns() ? 0 : pressedAt.ch };
   // A moves to the line end to type. Otherwise a change after the cursor (p, J, dj) leaves it in place.
   if (at.line > pressedAt.line || (at.line === pressedAt.line && at.ch >= pressedAt.ch)) return typing && removed === 0 ? at : pressedAt;
   // Opening a line above, or deleting lines up to the end of the text, only touches the line before.
@@ -223,6 +225,11 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   let promptKind: ':' | '/' = ':';
   const wqListeners: (() => void)[] = [];
   let cmRef: any = null;
+  /** The change being made is a c on whole lines (cj, cip). */
+  const changesLines = () => {
+    const input = cmRef?.state?.vim?.lastEditInputState;
+    return input?.operator === 'change' && !!input.operatorArgs?.linewise;
+  };
 
   const view = new EditorView({
     parent,
@@ -251,7 +258,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
         }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) moveJumps(u);
-          if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode);
+          if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode, changesLines());
         }),
         EditorView.contentAttributes.of({
           tabindex: '0',

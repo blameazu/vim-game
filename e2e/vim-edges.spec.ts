@@ -509,6 +509,41 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['  a1', 'b', '  a2', 'c'], [0, 0], ':g/a/s/a/ZZ/<CR>', ['  ZZ1', 'b', '  ZZ2', 'c'], [2, 2]],
     ],
   },
+  {
+    name: '@: leaves the cursor where the command itself does',
+    cases: [
+      [['a,b', '  c,d,e', 'f,g'], [0, 0], ':s/,/;/g<CR>j$@:', ['a;b', '  c;d;e', 'f,g'], [1, 2]],
+      [['a,b', '  c,d,e', 'f,g'], [0, 0], ':s/,/;/g<CR>j$@:j$@@', ['a;b', '  c;d;e', 'f;g'], [2, 0]],
+    ],
+  },
+  {
+    name: 'an operator up to a match on the first word of a line takes its indent',
+    cases: [
+      [['a {', '    say', '    bye'], [0, 0], 'd/say<CR>', ['say', '    bye'], [0, 0]],
+      [['a {', '    say', '    bye'], [0, 0], '</say<CR>', ['a {', '  say', '    bye'], [0, 0]],
+      [['a {', '    say', '    bye'], [0, 0], '>/say<CR>', ['  a {', '      say', '    bye'], [0, 2]],
+      [['a {', '    say', '    bye', '    say'], [0, 0], '/say<CR>ggdn', ['say', '    bye', '    say'], [0, 0]],
+      [['a', '  say', 'b', '', 'c'], [4, 0], 'd?say<CR>', ['a', 'c'], [1, 0]],
+    ],
+  },
+  {
+    name: 'a text object turns V into v',
+    cases: [
+      [['North,12', 'South,7', 'East,31'], [0, 0], 'Viwd', [',12', 'South,7', 'East,31'], [0, 0]],
+      [['North,12', 'South,7', 'East,31'], [0, 0], 'Vjiwd', [',7', 'East,31'], [0, 0]],
+      [['a "big one" b', 'c'], [0, 5], 'Vi"d', ['a "" b', 'c'], [0, 3]],
+      [['a', 'b', '', 'c'], [0, 0], 'Vipd', ['', 'c'], [0, 0]],
+    ],
+  },
+  {
+    name: 'the cursor after undoing a change of whole lines',
+    cases: [
+      [['one two', 'three four', 'five'], [0, 4], 'cjx<Esc>u', ['one two', 'three four', 'five'], [1, 4]],
+      [['one two', 'three four', 'five'], [1, 6], 'ckx<Esc>u', ['one two', 'three four', 'five'], [1, 6]],
+      [['one two', 'three four', '', 'five'], [0, 4], 'cipx<Esc>u', ['one two', 'three four', '', 'five'], [1, 0]],
+      [['one two', 'three four', 'five'], [0, 4], 'ccx<Esc>u', ['one two', 'three four', 'five'], [0, 0]],
+    ],
+  },
 ];
 
 for (const { name, cases } of REAL_VIM) {

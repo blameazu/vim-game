@@ -2,12 +2,26 @@ import { exName } from '../../core/commands';
 import { jsExCommand, jsPattern, typedReplacement } from '../../core/vimPattern';
 import { jumpsOf, searchedInPlace } from './jumpList';
 import { registerText } from './macros';
+import { upToMatch } from './motions';
 import { Pos, V, live, proto } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** How the line starts in which `:s` with the c flag asks about a match. */
 export const ASK_LABEL = 'replace with ';
+
+/** Puts the cursor where Vim leaves it after a `:` command that changed the text. */
+let settleEx: (cm: any, name: string, from: number, text: string, before: string) => void = () => {};
+
+/** `@:` runs the last `:` command again. codemirror-vim does that without the prompt, so the cursor is put right here. */
+export function repeatEx(cm: any, repeat: () => boolean): boolean {
+  const { line } = cm.getCursor();
+  const before: string = cm.getValue();
+  const handled = repeat();
+  const last: string | undefined = V.getVimGlobalState_().lastEx;
+  if (last && cm.getValue() !== before) settleEx(cm, exName(last), line, last, before);
+  return handled;
+}
 
 /** The : and / lines. */
 export function patchPrompts(): void {
@@ -32,7 +46,7 @@ export function patchPrompts(): void {
     });
   };
   /** Vim ends :s, :sort, :d and :g on the first letter of a line: the last one changed, or the first one sorted. */
-  const settle = (cm: any, name: string, from: number, text: string, before: string) => {
+  settleEx = (cm: any, name: string, from: number, text: string, before: string) => {
     if (name === ':g' || name === ':v') {
       const [, not, pattern, command] = /^\s*\w+(!?)\/((?:\\.|[^\\/])*)\/(d|s)\b/.exec(text) ?? [];
       if (!command) return;
@@ -72,6 +86,8 @@ export function patchPrompts(): void {
       const run = (text: string) => {
         const selected = this.state.vim.visualMode ? this.state.vim.sel : null;
         if (selected) endSelection(this);
+        // With Vim's own state, so that a new level starts without it and a hidden editor gives it back.
+        V.getVimGlobalState_().lastEx = text;
         eachMatch = /\/[a-z]*g[a-z]*\s*$/.test(text);
         const { line } = this.getCursor();
         // One selected line is sorted already. codemirror-vim took the first line on its own for the whole file.
@@ -87,7 +103,7 @@ export function patchPrompts(): void {
         // The command ends Visual mode once more, and gv then forgot what was selected.
         vim.lastSelection = lastSelection;
         const name = exName(text);
-        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settle(this, name, line, text, before);
+        if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settleEx(this, name, line, text, before);
       };
       if (macro.isPlaying) {
         live.macroEx = { text: '', run };
@@ -126,7 +142,7 @@ export function patchPrompts(): void {
           // Without the g flag only the first match of a line counts. codemirror-vim went on to the next one after n.
           while (e.key === 'n' && !eachMatch && asking(this) && this.getCursor().line === line) options.onKeyDown(e, value, close);
           // After the last replacement the cursor goes to the start of its line. After n, q or Esc it stays on the match.
-          if (!asking(this) && e.key === 'a') settle(this, ':s', line, '', '');
+          if (!asking(this) && e.key === 'a') settleEx(this, ':s', line, '', '');
           if (!asking(this) && (e.key === 'y' || e.key === 'l')) this.setCursor(this.getCursor().line, 0);
           return true;
         } finally {
@@ -155,7 +171,15 @@ export function patchPrompts(): void {
       // d/word and c/word change the text here, so it counts as a key that Vim handles.
       live.handling++;
       try {
-        callback?.(jsPattern(text));
+        // As Vim's own operation, or the text d?word takes would count as a mouse selection.
+        const search = () =>
+          this.operation(() => {
+            this.curOp.isVimOp = true;
+            callback?.(jsPattern(text));
+          });
+        const operator = this.state.vim?.inputState.operator;
+        if (operator) upToMatch(this, operator, search);
+        else search();
       } finally {
         live.handling--;
       }

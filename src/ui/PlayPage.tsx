@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { answerOf } from '../core/answer';
+import { answerOf, strugglesWith } from '../core/answer';
 import { fromMemory } from '../core/fromMemory';
 import { ghostFor } from '../core/ghost';
 import { cheatSheet } from '../core/progress';
@@ -16,7 +16,7 @@ import { LevelBoardPanel } from './LevelBoardPanel';
 import type { Go } from './NavBar';
 import type { Cloud } from './useCloud';
 
-export interface PlayPageProps extends Omit<GameScreenProps, 'level' | 'answerTo' | 'sidePanel' | 'ghost' | 'onComplete' | 'onAbandon'> {
+export interface PlayPageProps extends Omit<GameScreenProps, 'level' | 'answerTo' | 'sidePanel' | 'ghost' | 'struggling' | 'onComplete' | 'onAbandon'> {
   level: LevelInfo;
   /** As in GameScreen, with the whole level: the home screen knows only a part of it. */
   onComplete: (record: PlayRecord, level: Level) => void;
@@ -44,6 +44,7 @@ export function PlayPage({ cloud, go, save, hasBoard, memoryOf, level: info, onC
       level={level}
       answerTo={(record) => answerOf(record, save.best[level.id], save.records)}
       onComplete={complete}
+      struggling={strugglesWith(level.id, save.best[level.id], save.records)}
       onAbandon={(record) => onAbandon(record, level)}
       ghost={memoryOf ? null : ghostFor(save, level)}
       {...(demo ? { demo: (playing: boolean) => <DemoPanel levelId={level.id} demo={demo} newCommands={level.newCommands} auto={!save.best[level.id]} playing={playing} /> } : {})}

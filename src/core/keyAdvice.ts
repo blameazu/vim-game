@@ -208,6 +208,20 @@ export function typedPast(last: TypedPast | null, before: readonly string[], now
   return line < 0 || now.length !== target.length ? null : { line, text: target[line]! };
 }
 
+/** The letters of both texts that are left between their common start and their common end. */
+function apart(a: string, b: string): number {
+  const most = Math.min(a.length, b.length);
+  let start = 0;
+  while (start < most && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < most - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+  return a.length + b.length - 2 * (start + end);
+}
+
+/** Did this typing lead away from the target? Then it was most likely a mistake, and not half of the way. */
+export const ledAway = (before: readonly string[], now: readonly string[], target: readonly string[]): boolean =>
+  apart(now.join('\n'), target.join('\n')) > apart(before.join('\n'), target.join('\n'));
+
 export interface NotFound {
   letter: Key;
   /** f and t look to the right, F and T to the left. */

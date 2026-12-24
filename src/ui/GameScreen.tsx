@@ -28,7 +28,7 @@ import { refusedKey } from './game/refusedKey';
 import { afterKey, beforeKey } from './game/silentKey';
 import { sfx } from './sound';
 import { followRun } from './stillTyping';
-import { strangeKey, unseenKey } from './strangeKey';
+import { mouseKeys, strangeKey, unseenKey } from './strangeKey';
 import { useIdle } from './useIdle';
 
 const t = pageStrings.game;
@@ -45,6 +45,8 @@ export interface GameScreenProps {
   answerTo?: (record: PlayRecord) => Answer;
   /** Called when an attempt with at least one key ends without the result screen: unfinished, or left just after the finish. */
   onAbandon: (record: PlayRecord) => void;
+  /** Never finished, and the last tries all ended without a finish: offer help from the start. */
+  struggling?: boolean;
   onRestart: () => void;
   onExit: () => void;
   /** Rendered under the key log (the cheat sheet). */
@@ -83,7 +85,7 @@ let keepHints: string | null = null;
 /** How soon the rest of `:wq` has to follow a refused `:` to belong to it. */
 const LEAVING_MS = 1200;
 
-export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, onAbandon, onRestart, onExit, sidePanel, demo, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
+export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, onAbandon, struggling = false, onRestart, onExit, sidePanel, demo, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
@@ -135,6 +137,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
   /** The lines as last seen, and the right line that is being typed on (see typedPast). */
   const linesRef = useRef<readonly string[]>(level.text);
   const past = useRef<TypedPast | null>(null);
+  /** The text before the typing that is going on (see ledAway). */
+  const typedFrom = useRef<readonly string[]>(level.text);
   const watchTyping = useCallback(
     (now: readonly string[], m: EngineMode) => {
       if (level.kind === 'edit' && !level.practice) {
@@ -294,6 +298,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
           refusedBefore.current = null;
           // The text is reported a moment later, so two quick keys can arrive as one report: look before each key.
           watchTyping(engine.lines(), m);
+          if (m !== 'insert') typedFrom.current = engine.lines();
           const commanding = m !== 'insert' && m !== 'prompt' && m !== 'confirm';
           if (commanding) engine.beforeNormalKey(c.key);
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
@@ -317,7 +322,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
           const sent = beforeKey(engine, c.key, waitingBefore, m, prompt);
           window.setTimeout(() => {
             setMode(engine.mode());
-            const { message, lacks } = afterKey(sent, engine, level, finished.current);
+            const { message, lacks } = afterKey(sent, engine, level, finished.current, typedFrom.current);
             if (message) setHint(message);
             // Pressed, but it did nothing: no praise for a first use.
             if (lacks) setFirstUse(null);
@@ -472,7 +477,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
             onState={onState}
             onWq={onWq}
             onFocusChange={setFocused}
-            onMouse={() => setHint(t.mouse)}
+            onMouse={(m) => setHint(t.mouse(level.chapter === 0 ? null : mouseKeys(level, m)))}
             onComposition={() => setHint(unseenKey())}
             ghost={ghost && ghostOn ? ghostAt(ghost, keys.length) : null}
           />
@@ -502,7 +507,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
       />
 
       {/* Under the editor: a line that appears above it would move the text while the player types. */}
-      {!practice && !complete && ((idle && hintsShown < LAST_HINT) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
+      {!practice && !complete && ((idle && hintsShown < LAST_HINT) || (hintsShown === 0 && (struggling || keys.length >= stuckAfter(level.recommended.keys.length)))) && (
         <p className="dim small" role="status" data-testid="stuck">
           {t.stuck}
         </p>

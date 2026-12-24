@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerOf, paceOf } from './answer';
+import { answerOf, paceOf, strugglesWith } from './answer';
 import type { PlayRecord } from './types';
 
 const play = (stars: number, keys: number, completed = true, more: Partial<PlayRecord> = {}): PlayRecord => ({
@@ -37,4 +37,13 @@ it('the pace is the usual time between keys: one long thought does not count', (
   run.keys[4]!.t = 9000;
   expect(paceOf(run)).toBe(200);
   expect(paceOf(play(3, 1))).toBeGreaterThan(0);
+});
+
+describe('strugglesWith', () => {
+  it('three tries without a finish, on a level never finished', () => {
+    expect(strugglesWith('a', undefined, [left(6), left(1)])).toBe(false);
+    expect(strugglesWith('a', undefined, [left(6), left(1), left(2)])).toBe(true);
+    expect(strugglesWith('b', undefined, [left(6), left(1), left(2)])).toBe(false);
+    expect(strugglesWith('a', { levelVersion: 1, stars: 1, keys: 9 }, [left(6), left(1), left(2), play(1, 9)])).toBe(false);
+  });
 });

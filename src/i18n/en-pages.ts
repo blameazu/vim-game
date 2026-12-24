@@ -204,7 +204,9 @@ export const enPages = {
     tabKey: 'Tab does nothing here. Shift+Tab leaves the editor, to reach the buttons.',
     imeTouch: 'Your keyboard is in another input mode. Switch to English input to play.',
     screenKeys: 'The keyboard on the screen does not tell the game which key you pressed. Connect a real one, or play on a computer.',
-    mouse: 'The mouse does not move the cursor here. Use the keyboard.',
+    /** `keys`: the ones that move here; null in a level that needs no moving. */
+    mouse: (keys: readonly string[] | null) =>
+      `The mouse does not move the cursor here. ${keys === null ? 'This level needs no moving.' : keys.length > 0 ? `Use ${keys.map(k).join(' ')}.` : 'Use the keyboard.'}`,
     done: 'Level complete!',
     ghost: 'Ghost',
     ghostHelp: (n: number) => `Shows where your best finish (${keysText(n)}) was after the same number of keys.`,
@@ -299,6 +301,7 @@ export const enPages = {
     searchNotFound: (text: string) => `${k(text)} is not in this text. Press ${k('/')} and check the spelling.`,
     typedPast: `This line was already right, and you are still in Insert mode. Backspace removes what you just typed, then press Esc.`,
     cannotDelete: `Not the same yet, and this level has no command to delete. F2 starts over. Next time Backspace fixes a typo before you press Esc.`,
+    ledAway: (undo: boolean) => `That typing is not in the target. ${undo ? `${k('u')} takes it back` : 'F2 starts over'}.`,
     capsOn: 'Caps Lock is on. In Normal mode capital letters are different commands: turn it off.',
   },
 

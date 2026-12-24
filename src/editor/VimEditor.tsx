@@ -32,7 +32,7 @@ export interface VimEditorProps {
   onState: (lines: string[], mode: EngineMode) => void;
   onWq: (lines: string[]) => void;
   onFocusChange: (focused: boolean) => void;
-  onMouse: () => void;
+  onMouse: (mode: EngineMode) => void;
   onComposition: () => void;
   /** Where the ghost of the best finish is, or null to hide it. */
   ghost?: Pos | null;
@@ -282,6 +282,11 @@ export function VimEditor(props: VimEditorProps) {
       const outside = !host.contains(e.target as Node);
       if (e.key === 'Tab') walking ||= outside;
       else if (e.key !== 'Shift') walking = false;
+      // Someone who clicked beside the text and types on means the text: the key goes there, and none is lost.
+      if (outside && document.activeElement === document.body && /^\S$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        eng.view.focus();
+        return onKeyDown(e);
+      }
       // Esc on a button brings the player back to the text. In a form it could cost what they wrote.
       if (e.key !== 'Escape' || !outside || (e.target as HTMLElement).closest?.('input, textarea, select')) return;
       e.preventDefault();
@@ -330,7 +335,7 @@ export function VimEditor(props: VimEditorProps) {
       const prompt = host.querySelector<HTMLInputElement>('.cm-vim-panel input');
       if (prompt) prompt.focus();
       else if (!eng.view.hasFocus) eng.view.focus();
-      else cb.current.onMouse();
+      else cb.current.onMouse(eng.mode());
     };
     const onBeforeInput = (e: InputEvent) => {
       if (promptInput(e) && !e.isComposing) e.preventDefault();

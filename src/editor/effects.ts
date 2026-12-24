@@ -80,7 +80,8 @@ export function lineGlow(view: EditorView, line: number): void {
  * It does not move, so it also shows with reduced motion.
  */
 export function refused(target: EventTarget | null): void {
-  const editor = (target as HTMLElement | null)?.closest?.('.cm-editor');
+  // A key typed after a click beside the editor has the page as its target.
+  const editor = target === document.body ? document.querySelector('.game .cm-editor') : (target as HTMLElement | null)?.closest?.('.cm-editor');
   if (!editor) return;
   const box = editor.getBoundingClientRect();
   let el = document.getElementById('fx-refused');

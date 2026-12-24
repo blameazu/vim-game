@@ -8,6 +8,7 @@ import { CommandGate } from '../core/commands';
 import { isTouchOnly, needsKeyboard } from '../core/device';
 import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { adviseForeign, adviseRefused, movesCaret, type AdviceContext } from '../core/keyAdvice';
+import { pageStrings } from '../i18n/pages';
 import { chapterOf } from './chapterOf';
 import { rng, KATA_TEXTS } from '../levels/kata';
 import { LONG_TEXTS, MORE_TEXTS } from '../levels/endlessTexts';
@@ -78,7 +79,7 @@ import '../styles/06-endless.css';
 
 const t = strings.endless;
 const tg = strings.game;
-const ta = strings.advice;
+const ta = pageStrings.advice;
 
 /** A round longer than this (the player walked away) counts as this long. */
 const MAX_ROUND_MS = 20_000;

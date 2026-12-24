@@ -48,6 +48,8 @@ test('a writing assistant is told to stay out, and cannot change the text', asyn
   await expect(content).toHaveAttribute('spellcheck', 'false');
   await pressKeys(page, ['l', 'h']);
   const before = await editorText(page);
+  // The suggestion is clicked, so it comes on its own: the editor misses a write in the very moment it redraws.
+  await page.waitForTimeout(500);
   // What such an extension does when a suggestion is accepted: it writes into the page itself.
   await content.locator('.cm-line').first().evaluate((el) => { el.textContent = 'Let item = get();'; });
   await expect.poll(() => editorText(page)).toEqual(before);

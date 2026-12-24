@@ -1,11 +1,121 @@
 import type { CoachTip, WhyCode } from '../core/coach';
-import { k, keyName, keysText, name, plural } from './en';
+import type { Deed, KeyAdvice, Needs, NotFound } from '../core/keyAdvice';
+import { COMMAND_LINE, k, keyName, keysText, name, plural } from './en';
+
+const DEEDS: Record<Deed, string> = {
+  undo: 'undo',
+  redo: 'redo',
+  copy: 'copy',
+  cut: 'cut',
+  paste: 'paste',
+  find: 'search',
+  delete: 'deleting the letter under the cursor',
+  lineStart: 'going to the start of the line',
+  lineEnd: 'going to the end of the line',
+  pageDown: 'scrolling down half a screen',
+  pageUp: 'scrolling up half a screen',
+  wordLeft: 'going back a word',
+  wordRight: 'going to the next word',
+};
 
 /**
  * English text that only the pages beside home show. It is apart from `en` so that home does not
  * download it. Screens read it through `pageStrings` (./pages).
  */
 export const enPages = {
+  settings: {
+    display: 'Display',
+    textSize: 'Text size',
+    sizes: { s: 'Small', m: 'Medium', l: 'Large' } as Record<'s' | 'm' | 'l', string>,
+    language: 'Language',
+    // Each language names itself, so a player who cannot read the current one still finds theirs.
+    languages: { auto: 'Auto', en: 'English', 'zh-TW': '繁體中文' } as Record<'auto' | 'en' | 'zh-TW', string>,
+    sound: 'Sound',
+    sounds: { off: 'Off', effects: 'Effects only', all: 'Effects and keys' } as Record<'off' | 'effects' | 'all', string>,
+    terminal: 'Pure terminal',
+    terminalHelp: 'No character art.',
+    stats: 'Anonymous stats',
+    reset: 'Reset progress',
+    resetHelp: 'Deletes every level, star and record in this browser, and in your account if you are signed in.',
+    resetConfirm: 'Delete all progress? This cannot be undone.',
+    resetYes: 'Delete all',
+    resetDone: 'Progress deleted.',
+    cancel: 'Cancel',
+  },
+  map: {
+    you: 'you',
+    more: (n: number) => ` and ${n} more`,
+  },
+  /** Answers to keys that do not work (src/core/keyAdvice.ts). */
+  advice: {
+    key(a: KeyAdvice): string {
+      switch (a.kind) {
+        case 'foreign': {
+          const off = `${k(a.press)} is off here. In Vim, ${DEEDS[a.deed]} is ${k(a.vim)}`;
+          if (a.where.at === 'here') return a.insert ? `${off}: press Esc first, then ${k(a.vim)}.` : `${off}.`;
+          return a.where.at === 'later' ? `${off}. Chapter ${a.where.chapter} teaches it; this level does not need it.` : `${off}, but this level does not use it.`;
+        }
+        case 'arrow': {
+          const keys = a.keys.map((x) => k(x)).join(' ');
+          if (a.mode === 'prompt') return `Arrow keys are off here. ${COMMAND_LINE}`;
+          if (a.mode === 'insert') return `Arrow keys are off here. Finish typing and press Esc${keys ? `, then move with ${keys}` : ''}.`;
+          return keys ? `Arrow keys are off here. Use ${keys} instead.` : 'Arrow keys are off here. Move with the commands in the Allowed list.';
+        }
+        case 'moveKey':
+          return `${keyName(a.key)} is off here. Use ${k(a.vim)} instead.`;
+        case 'typesNothing':
+          return `In Normal mode ${keyName(a.key)} types nothing. To type, press ${k(a.insert)} first.`;
+        case 'letterCase':
+          if (a.caps) return `${keyName(a.key)} and ${k(a.needed)} are different commands. Caps Lock is on: turn it off.`;
+          return `${keyName(a.key)} and ${k(a.needed)} are different commands. Here it is ${k(a.needed)}, ${a.needed === a.needed.toUpperCase() ? 'with' : 'without'} Shift.`;
+        case 'number': {
+          const what = 'In Vim a number repeats the command after it. This level does without: press the command again instead.';
+          return a.where.at === 'later' ? `${what} Chapter ${a.where.chapter} teaches numbers.` : what;
+        }
+        case 'visualUndo':
+          return `While text is selected, ${k('u')} is not undo: it makes letters small. Press Esc first, then ${k('u')}.`;
+        case 'noUndo':
+          return a.moves
+            ? `${k(a.press)} would undo a change to the text, and here only the cursor moves. Just move back, or press F2 to start over.`
+            : `This level has no undo (${k(a.press)}) yet. F2 starts over.`;
+        case 'cannotFollow':
+          return `${keyName(a.key)} cannot come after ${k(a.waiting)}. Vim is still waiting for the rest of ${k(a.waiting)}; Esc cancels it.`;
+        case 'noSave': {
+          const close = a.prompt ? ` Esc closes this line.` : '';
+          if (a.ends === 'wq') return `${k(a.press)} is off here. This level saves the Vim way: ${a.insert ? `Esc, then ` : ''}${k(':wq')} and Enter.`;
+          const end = a.ends === 'move' ? 'once you reach the last target' : a.insert ? `once the text is right and you press Esc` : 'once the text is right';
+          return `No need to save with ${k(a.press)}: the level ends by itself ${end}.${close}`;
+        }
+        case 'noQuit':
+          return `${k(a.press)} does not leave the level. Use “← Levels” at the top.${a.prompt ? ` Esc closes this line.` : ''}`;
+      }
+    },
+    nothingToUndo: 'Nothing left to undo: this is the text you started with.',
+    nothingToRedo: 'Nothing to redo: you are at the last change.',
+    /** `keys`: what this level offers for it. */
+    needsFirst: (needs: Needs, keys: readonly string[]) =>
+      ({
+        search: `There is no match to go to: nothing has been searched for yet. Search first${keys.length ? `, with ${keys.map(k).join(' or ')}` : ''}.`,
+        find: `This repeats the last ${k('f')} or ${k('t')}, and there was none yet. Press ${k(keys[0] ?? 'f')} and a letter first.`,
+        change: `${k('.')} repeats your last change, and you have not changed anything yet. Make the first change yourself.`,
+        copy: `There is nothing to paste yet. Copy or delete something first.`,
+        macro: `Nothing is recorded there yet. Record it first: ${k('qa')}, your keys, then ${k('q')}.`,
+        mark: `That mark is not set yet. Go to the line and press ${k('ma')} first.`,
+        played: `${k('@@')} plays the last macro again, and you have not played one yet. Play one first, like ${k('@a')}.`,
+        jump: `${k('<C-o>')} goes back to where you jumped from, and you have not jumped yet. ${k('G')}, ${k('gg')} and a search are jumps; ${k('j')} is not.`,
+        back: `${k('<C-i>')} goes forward again after ${k('<C-o>')}. Press ${k('<C-o>')} first.`,
+        colon: `${k('@:')} repeats your last ${k(':')} command, and there was none yet. Type one first.`,
+        selection: `${k('gv')} selects the last selection again, and there was none yet. Select something first.`,
+      })[needs],
+    notFound: ({ letter, right, turn, other }: NotFound) =>
+      `There is no ${keyName(letter)} to the ${right ? 'right' : 'left'} of the cursor on this line.${turn ? ` To look the other way, use ${k(turn)}.` : other ? ` There is ${k(other)}: capital and small letters are different.` : ''}`,
+    searchNotFound: (text: string) => `${k(text)} is not in this text. Press ${k('/')} and check the spelling.`,
+    typedPast: `This line was already right, and you are still in Insert mode. Backspace removes what you just typed, then press Esc.`,
+    cannotDelete: `Not the same yet, and this level has no command to delete. F2 starts over. Next time Backspace fixes a typo before you press Esc.`,
+    capsOn: 'Caps Lock is on. In Normal mode capital letters are different commands: turn it off.',
+    commandLine: COMMAND_LINE,
+  },
+
   stats: {
     summary: 'Progress',
     names: { levels: 'Levels finished', stars: 'Stars', tasks: 'Real tasks finished', dailies: 'Daily puzzles solved', finished: 'Finished plays' },

@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { LanguagePref, SoundPref, TextSize } from '../core/settings';
 import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 
-const t = strings.settings;
+const t = pageStrings.settings;
 
 export interface SettingsProps {
   /** The account form and the feedback form, when there is a server. */

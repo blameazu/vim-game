@@ -13,6 +13,7 @@ import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { chapterOf } from './chapterOf';
+import { pageStrings } from '../i18n/pages';
 import { useIdle } from './useIdle';
 import { KeyChips } from './KeyChips';
 import { commandText } from './commandText';
@@ -26,7 +27,7 @@ import { refused } from '../editor/effects';
 import type { Belt } from '../core/growth';
 
 const t = strings.game;
-const ta = strings.advice;
+const ta = pageStrings.advice;
 
 export interface GameScreenProps {
   level: Level;

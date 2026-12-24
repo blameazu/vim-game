@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
-import { en } from '../i18n/en';
+import { enPages } from '../i18n/en-pages';
 import { zhTW } from '../i18n/zh-TW';
 import { chapterOf } from '../ui/chapterOf';
 import { CommandGate, type GateMode } from './commands';
@@ -41,14 +41,14 @@ describe('keys from other editors', () => {
       const a = foreign(e, at('survive-insert'));
       expect(a, e.key).toMatchObject({ kind: e.key === 'z' ? 'noUndo' : 'foreign' });
       // Both languages have a full sentence for it.
-      expect(en.advice.key(a!)).not.toContain('undefined');
+      expect(enPages.advice.key(a!)).not.toContain('undefined');
       expect(zhTW.advice.key(a!)).not.toContain('undefined');
     }
   });
 
   it('never tells someone in Insert mode to press h j k l right away: that would type them', () => {
     const a = foreign(press('ArrowRight'), at('append-a', 'insert'))!;
-    expect(en.advice.key(a)).toBe('Arrow keys are off here. Finish typing and press Esc, then move with `h` `j` `k` `l`.');
+    expect(enPages.advice.key(a)).toBe('Arrow keys are off here. Finish typing and press Esc, then move with `h` `j` `k` `l`.');
     expect(foreign(press('ArrowRight'), at('jump-forward'))).toMatchObject({ keys: ['j', 'k'] });
   });
 

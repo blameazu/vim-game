@@ -2,8 +2,9 @@ import type { Level } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { firstUnfinished } from '../core/progress';
 import { say, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 
-const t = strings.map;
+const t = pageStrings.map;
 
 /** Where another player is: the chapter of the furthest level they finished. */
 export interface MapPlayer {

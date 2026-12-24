@@ -1,7 +1,7 @@
 import { Compartment, EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
-import type { EditHistory, Key, Pos } from '../core/types';
+import type { EditHistory, Key, Level, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
 import type { Needs } from '../core/keyAdvice';
 import { ASK_LABEL, clipboardText, deleteBefore, hasJumped, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
@@ -457,6 +457,16 @@ export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBef
     ...(engine.wqCount() > wqBefore ? { wq: true } : {}),
   };
 }
+
+/** How a level's editor starts. */
+export const setupOf = (level: Level): EngineSetup => ({
+  text: level.text,
+  start: level.start,
+  editable: level.kind === 'edit',
+  ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
+  ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
+  ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
+});
 
 /** Run keys through a hidden real editor and record a frame after each key. */
 export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] {

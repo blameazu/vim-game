@@ -11,6 +11,7 @@ import { ghostAt, type Ghost } from '../core/ghost';
 import { nextStreak, recommendedLegs } from '../core/feel';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
+import type { WayOn } from '../core/wayOn';
 import { loc, strings } from '../i18n';
 import { chapterOf } from './chapterOf';
 import { pageStrings } from '../i18n/pages';
@@ -77,6 +78,11 @@ const CHANGES_LINES = /^[%'<>,\d.$]*(s|g!?|v)\//;
 
 /** Commands that can take a wrong letter out again. The first level has none of them. */
 const REPAIRS = /^(u|x|X|s|S|r|dd?|cc?|C|D|~|:.*)$/;
+/** Two written hints, then the keys from where the player is. */
+const LAST_HINT = 3;
+/** The level whose hints stay open over a restart, because the last one said to start over. */
+let keepHints: string | null = null;
+
 /** How soon the rest of `:wq` has to follow a refused `:` to belong to it. */
 const LEAVING_MS = 1200;
 
@@ -144,14 +150,20 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   // Stage 14: the first time this try uses a command the level teaches, say what it did.
   const [firstUse, setFirstUse] = useState<{ text: string; typing: boolean } | null>(null);
   const usedNew = useRef(new Set<string>());
-  const [hintsShown, setHintsShown] = useState(0);
+  // After "start over, then press these keys", the hints stay open.
+  const [kept] = useState(() => keepHints === level.id);
+  const [hintsShown, setHintsShown] = useState(kept ? LAST_HINT : 0);
+  const [way, setWay] = useState<WayOn | null>(kept ? { restart: false, keys: level.recommended.keys } : null);
   const [focused, setFocused] = useState(true);
 
   const usesCtrl = useMemo(() => level.allowed.some((a) => a.startsWith('<C-')), [level]);
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
   const startedAt = useRef({ wall: new Date().toISOString(), perf: performance.now() });
   const keysRef = useRef<KeyStroke[]>([]);
-  const hintsRef = useRef(0);
+  const hintsRef = useRef(kept ? LAST_HINT : 0);
+  useEffect(() => {
+    keepHints = null;
+  }, []);
   const finished = useRef(false);
   /** Opens the result now; set while the finish is being shown. */
   const finishNow = useRef<(() => void) | null>(null);
@@ -225,10 +237,34 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
   const showHint = useCallback(() => {
     if (finished.current || (level.kind === 'edit' && level.practice)) return;
-    const n = Math.min(2, hintsRef.current + 1);
+    const n = Math.min(LAST_HINT, hintsRef.current + 1);
     hintsRef.current = n;
     setHintsShown(n);
+    // The last hint counts from where the player is, so pressing F4 again works it out again.
+    if (n === LAST_HINT) {
+      const played = keysRef.current;
+      void import('./lastHint').then(
+        (m) => {
+          if (finished.current || keysRef.current !== played) return;
+          const way = m.lastHint(level, played.map((s) => s.key));
+          keepHints = way.restart ? level.id : null;
+          setWay(way);
+        },
+        () => setHint(t.hintFailed),
+      );
+    }
   }, [level]);
+
+  // A hint opens above the editor. On a small screen that pushes the text under the bar: scroll it back, but keep the hint.
+  useLayoutEffect(() => {
+    if (hintsShown === 0) return;
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    const editor = box('.game .cm-editor');
+    const hints = box('.game .hints');
+    if (!editor || !hints) return;
+    const hidden = editor.bottom - (window.innerHeight - (box('.game .dock')?.height ?? 0));
+    if (hidden > 0) window.scrollBy(0, Math.max(0, Math.min(hidden, hints.top - 8)));
+  }, [hintsShown, way]);
 
   // F2 restarts and F4 shows a hint even when the editor does not have focus. Holding the key does it once.
   // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.
@@ -465,7 +501,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
               </button>
             )
           ) : (
-            <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
+            <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} data-testid="hint-button">
               {t.hint}
             </button>
           )}
@@ -506,12 +542,19 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         )}
         {hintsShown > 0 && (
           <div className="hints" data-testid="hints">
-            {level.hints.slice(0, hintsShown).map((h, i) => (
+            {/* The keys from here say it all: without the first two hints the editor stays on a small screen. */}
+            {(way ? [] : level.hints.slice(0, hintsShown)).map((h, i) => (
               <p key={i}>
                 <span className="dim">{t.hintLabel(i + 1)}</span> <CodeText text={loc(h)} />
               </p>
             ))}
-            <p className="dim small">{t.hintCap}</p>
+            {way && (
+              <div data-testid="way-on">
+                <span className="dim">{way.restart ? t.hintRestart : t.hintFromHere}</span>
+                <KeyChips keys={way.keys} testId="way-on-keys" />
+              </div>
+            )}
+            <p className="dim small">{t.hintCap}{hintsShown < LAST_HINT ? '' : ` ${t.hintAgain}`}</p>
           </div>
         )}
       </section>
@@ -639,7 +682,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
       </div>
 
       {/* Under the editor: a line that appears above it would move the text while the player types. */}
-      {!practice && !complete && ((idle && hintsShown < level.hints.length) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
+      {!practice && !complete && ((idle && hintsShown < LAST_HINT) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
         <p className="dim small" role="status" data-testid="stuck">
           {t.stuck}
         </p>

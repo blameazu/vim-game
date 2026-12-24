@@ -10,3 +10,4 @@ playwright-report/
 .env
 .env.*
 .dev.vars*
+test-results-hints.jsonl

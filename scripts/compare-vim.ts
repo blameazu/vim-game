@@ -1,6 +1,7 @@
 // Checks the game against a real Vim (needs `vim` on the PATH; Linux or WSL).
 // Usage: npx vite-node scripts/compare-vim.ts [chapter]   every path of the main levels and real tasks gives the same text or reaches its targets
 //        npx vite-node scripts/compare-vim.ts starter     the same with the settings the game suggests; NVIM=path/to/nvim checks Neovim
+//        npx vite-node scripts/compare-vim.ts hints       the keys e2e/hints.spec.ts pressed after the last hint (HINTS_ALL=1 writes them down)
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
 //        npx vite-node scripts/compare-vim.ts endless [n] n movement rounds and n edit rounds of each move of endless practice
 import { spawnSync } from 'node:child_process';
@@ -91,10 +92,10 @@ const raw = (k: Key): string => {
 /** Vim without a display has no clipboard, so register c stands in for it. */
 const clipboardAsC = (keys: string): string => keys.replaceAll('"+', '"c').replaceAll('\x12+', '\x12c');
 
-function compareLevels(chapter?: number): number {
+function compareLevels(chapter?: number, played?: readonly { id: string; keys: Key[] }[]): number {
   // Levels that start with an undo history are left out: Vim has no history to undo.
   const paths = [...LEVELS, ...TASKS].filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
-    [l.recommended.keys, l.best.keys].map((keys) => ({ level: l, keys })),
+    (played ? played.filter((p) => p.id === l.id).map((p) => p.keys) : [l.recommended.keys, l.best.keys]).map((keys) => ({ level: l, keys })),
   );
   const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));
   let bad = 0;
@@ -178,4 +179,4 @@ function compareEndless(n: number): number {
 }
 
 const arg = process.argv[2];
-process.exitCode = (arg === 'endless' ? compareEndless(Number(process.argv[3] ?? 20)) : arg === 'jumps' ? compareJumps() : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;
+process.exitCode = (arg === 'endless' ? compareEndless(Number(process.argv[3] ?? 20)) : arg === 'jumps' ? compareJumps() : arg === 'hints' ? compareLevels(undefined, readFileSync('test-results-hints.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; keys: Key[] })) : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;

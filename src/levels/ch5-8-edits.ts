@@ -43,7 +43,7 @@ export const CH5: EditLevel[] = [
     allowed: EDIT.filter((c) => !['r', 'dd'].includes(c)),
     recommended: { keys: keys('Oeggs<Esc>Goapples<Esc>'), reason: L('O and o make the line and start Insert mode in one key. G gets to the last line.') },
     best: known('Oeggs<Esc>Goapples<Esc>'),
-    hints: [L('"eggs" goes above "milk". "apples" goes below "bread".'), L('`O`, type `eggs`, Esc. Then `G` and `o`.')],
+    hints: [L('"eggs" needs a new line above "milk", "apples" a new line below "bread". One key makes the line and lets you type.'), L('`O`, type `eggs`, Esc. Then `G` and `o`.')],
   },
   {
     kind: 'edit',
@@ -59,7 +59,7 @@ export const CH5: EditLevel[] = [
     allowed: EDIT.filter((c) => c !== 'dd'),
     recommended: { keys: keys('fvrwfqrp'), reason: L('f takes you to the typo, r fixes it: four keys per typo.') },
     best: known('fvrwfqrp'),
-    hints: [L('Two letters are wrong: v and q.'), L('`fv` then `rw`.')],
+    hints: [L('Two letters are wrong: v and q. Jump to each one and put the right letter in its place.'), L('`fv` then `rw`.')],
   },
   {
     kind: 'edit',
@@ -75,7 +75,7 @@ export const CH5: EditLevel[] = [
     allowed: EDIT,
     recommended: { keys: keys('jjddjdd'), reason: L('dd removes a line in two keys, no matter how long it is.') },
     best: known('jjddjdd'),
-    hints: [L('Remove the two DELETE lines.'), L('`jj` then `dd`.')],
+    hints: [L('Go to a DELETE line and delete all of it. It does not matter where in the line the cursor is.'), L('`jj` then `dd`.')],
   },
   {
     kind: 'edit',
@@ -124,7 +124,7 @@ export const CH6: EditLevel[] = [
     allowed: [...EDIT, 'd'],
     recommended: { keys: keys('fvd2wjF:ld$'), reason: L('One verb plus one motion removes a whole piece. x would need one key per letter.') },
     best: known('fvd2wjF:ld$'),
-    hints: [L('Delete "very extra " on line 1, and everything after the colon on line 2.'), L('`fv` then `d2w`.')],
+    hints: [L('Go to the v of "very". Then delete two words with one command. On line 2, delete from after the colon to the end.'), L('`fv` then `d2w`.')],
   },
   {
     kind: 'edit',
@@ -140,7 +140,7 @@ export const CH6: EditLevel[] = [
     allowed: [...EDIT, 'd', 'c'],
     recommended: { keys: keys('wcwcolor<Esc>frcwblue<Esc>'), reason: L('cw deletes the old word and starts typing in one go.') },
     best: known('wcwcolor<Esc>frcwblue<Esc>'),
-    hints: [L('Replace two words: "colour" and "red".'), L('`w`, then `cw`, type `color`, Esc.')],
+    hints: [L('Go to the first letter of "colour" and change the word. Then do the same with "red".'), L('`w`, then `cw`, type `color`, Esc.')],
   },
   {
     kind: 'edit',
@@ -156,7 +156,7 @@ export const CH6: EditLevel[] = [
     allowed: OPS,
     recommended: { keys: keys('yypwrb'), reason: L('Copy the line instead of typing it again, then change one letter.') },
     best: known('yypwrb'),
-    hints: [L('The new line is almost the same as the first one.'), L('`yy` then `p`.')],
+    hints: [L('The new line is almost the same as the first one. Copy the line, then change one letter.'), L('`yy` then `p`.')],
   },
   {
     kind: 'edit',
@@ -172,7 +172,7 @@ export const CH6: EditLevel[] = [
     allowed: OPS,
     recommended: { keys: keys('fGct,Hi<Esc>'), reason: L('t picks the exact end of the change, so nothing extra is deleted.') },
     best: known('fGct,Hi<Esc>'),
-    hints: [L('Replace "Good morning" and keep the comma.'), L('`fG` then `ct,`.')],
+    hints: [L('Go to the G. The change goes up to the comma, but the comma itself stays.'), L('`fG` then `ct,`.')],
   },
   {
     kind: 'edit',
@@ -219,7 +219,7 @@ export const CH7: EditLevel[] = [
     allowed: [...OPS, 'iw', 'aw'],
     recommended: { keys: keys('ciwdog<Esc>fbdaw'), reason: L('You do not need to go to the start of the word first.') },
     best: known('ciwdog<Esc>fbdaw'),
-    hints: [L('"cat" becomes "dog", and "big " goes away.'), L('`ciw`, type `dog`, Esc. Then `fb` and `daw`.')],
+    hints: [L('You can change "cat" from the middle of the word. "big " has to go together with its space.'), L('`ciw`, type `dog`, Esc. Then `fb` and `daw`.')],
   },
   {
     kind: 'edit',
@@ -235,7 +235,7 @@ export const CH7: EditLevel[] = [
     allowed: [...OPS, 'iw', 'aw', 'i"'],
     recommended: { keys: keys('ci"Good<Space>night<Esc>jci"Alice<Esc>'), reason: L('ci" changes the whole string without moving to its start.') },
     best: known('ci"Good<Space>night<Esc>jci"Alice<Esc>'),
-    hints: [L('Replace both strings.'), L('`ci"`, type the new text, Esc.')],
+    hints: [L('The cursor is already between the quotes. Change all the text inside them at once.'), L('`ci"`, type the new text, Esc.')],
   },
   {
     kind: 'edit',
@@ -272,7 +272,7 @@ export const CH7: EditLevel[] = [
     allowed: [...OPS.filter((c) => !['count', '{', '}'].includes(c)), 'iw', 'aw', 'i"', 'i(', 'ip'],
     recommended: { keys: keys('dipdd'), reason: L('dip takes the whole block. dd then removes the empty line left behind.') },
     best: known('dipdd'),
-    hints: [L('Remove the old function and one empty line.'), L('`dip`, then `dd`.')],
+    hints: [L('You are inside the old function: delete the whole block from here. One empty line too many is left after that.'), L('`dip`, then `dd`.')],
   },
   {
     kind: 'edit',
@@ -316,7 +316,7 @@ export const CH8: EditLevel[] = [
     allowed: ALL,
     recommended: { keys: keys('ddj.j.'), reason: L('After the first dd, each . is a single key.') },
     best: known('ddj.j.'),
-    hints: [L('Delete every BAD line.'), L('`dd`, then `j` and `.`.')],
+    hints: [L('Delete the first BAD line. The other two need the same change, so repeat it.'), L('`dd`, then `j` and `.`.')],
   },
   {
     kind: 'edit',

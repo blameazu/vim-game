@@ -595,8 +595,17 @@ export function patchVim(): void {
   });
 
   const commands = (CodeMirror as any).commands;
-  commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
-  commands.redo = (cm: any) => hooks.get(viewOf(cm))?.redo();
+  // Each step back or forward is a jump in Vim: Ctrl-o returns to where `u` was pressed.
+  const stepping = (step: 'undo' | 'redo') => (cm: any) => {
+    const view = viewOf(cm);
+    const list = jumpsOf(cm);
+    const { doc } = view.state;
+    leaveMark(cm, cm.getCursor());
+    hooks.get(view)?.[step]();
+    if (view.state.doc === doc) jumpLists.set(view, list);
+  };
+  commands.undo = stepping('undo');
+  commands.redo = stepping('redo');
 
   const proto = (CodeMirror as any).prototype;
   // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.
@@ -1096,6 +1105,19 @@ export function resetVimGlobals(clipboard = ''): void {
   registers.getRegister('+').setText(clipboard, clipboard.endsWith('\n'));
   // codemirror-vim tells its jump list about every search; the other jumps report themselves.
   Object.assign(V.getVimGlobalState_().jumpList, { add: (cm: any, from: { line: number; ch: number }) => leaveMark(cm, from), find: () => undefined });
+}
+
+/** Run something that resets Vim's global state, such as a hidden editor, and give the open editor its state back. */
+export function keepingVimGlobals<T>(run: () => T): T {
+  const V = Vim as any;
+  const kept = { ...V.getVimGlobalState_() };
+  try {
+    return run();
+  } finally {
+    const now = V.getVimGlobalState_();
+    for (const name of Object.keys(now)) if (!(name in kept)) delete now[name];
+    Object.assign(now, kept);
+  }
 }
 
 export const clipboardText = (): string => (Vim as any).getRegisterController().getRegister('+').toString();

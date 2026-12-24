@@ -2,10 +2,10 @@ import { naiveKeys } from '../core/naive';
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
-import { coachWhy } from './coachText';
+import { coachNext, coachWhy } from './coachText';
 import { goalProgress } from '../core/goals';
 import { keysForStars } from '../core/scoring';
-import { recordFrames } from '../editor/engine';
+import { recordFrames, setupOf } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 import { Replay } from './Replay';
@@ -52,17 +52,7 @@ export interface ResultScreenProps {
 export function ResultScreen({ level, record, learned, topic, known, improvedFrom, rankUp, hasNext, nextLabel, milestone, extra, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
-  const setup = useMemo(
-    () => ({
-      text: level.text,
-      start: level.start,
-      editable: level.kind === 'edit',
-      ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
-      ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
-      ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
-    }),
-    [level],
-  );
+  const setup = useMemo(() => setupOf(level), [level]);
   const playerFrames = useMemo(() => recordFrames(setup, playerKeys), [setup, playerKeys]);
   const recFrames = useMemo(() => recordFrames(setup, recommended), [setup, recommended]);
   const report = useMemo(
@@ -143,6 +133,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   const naive = useMemo(() => naiveKeys(level), [level]);
   const tip = report.tip;
   const why = coachWhy(tip, loc(level.recommended.reason));
+  const next = coachNext(tip, level, playerKeys);
   const rec = recommended.length;
   // When 2 and 3 stars need the same keys (very short levels), name the 3 stars.
   const goal = record.stars === 1 && keysForStars(2, rec) === keysForStars(3, rec) ? 3 : record.stars + 1;
@@ -206,6 +197,11 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
         <p className="coach-why" data-testid="coach-why">
           <CodeText text={why} />
         </p>
+        {next && (
+          <p data-testid="coach-next">
+            <CodeText text={next} />
+          </p>
+        )}
         {level.recommended.whyLonger && rec > known.keys.length && (
           <p className="dim small" data-testid="why-longer">
             <CodeText text={t.whyLonger(known.keys, loc(level.recommended.whyLonger))} />

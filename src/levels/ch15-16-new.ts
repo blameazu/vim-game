@@ -30,7 +30,7 @@ export const CH15: EditLevel[] = [
       reason: L('Typing spaces means going to the line start and leaving Insert mode. >> and << fix the indent in two keys from anywhere on the line.'),
     },
     best: known('j>>j<<'),
-    hints: [L('One line needs more indent, the other less.'), L('`j` then `>>`. Then `j` and `<<`.')],
+    hints: [L('Line 2 needs more indent, line 3 less. You do not have to go to the start of the line or type spaces.'), L('`j` then `>>`. Then `j` and `<<`.')],
   },
   {
     kind: 'edit',
@@ -228,7 +228,7 @@ export const CH16: EditLevel[] = [
       whyLonger: L('b appears only in the debug lines here, so a one-letter pattern works. In real code a word you can read is safer.'),
     },
     best: known(':g/b/d<CR>'),
-    hints: [L('Delete every line that says debug, all at once.'), L('`:g/debug/d` and Enter.')],
+    hints: [L('Do not look for the lines yourself. Give Vim the word that is in all of them.'), L('`:g/debug/d` and Enter.')],
   },
   {
     kind: 'edit',
@@ -248,6 +248,6 @@ export const CH16: EditLevel[] = [
       whyLonger: L('rr appears only in error here, so :v/rr/d is shorter. In a real log a word you can read is safer.'),
     },
     best: known(':v/rr/d<CR>'),
-    hints: [L('Delete every line that does not say error.'), L('`:v/error/d` and Enter.')],
+    hints: [L('The lines you keep all have one word in common. Delete the lines without it.'), L('`:v/error/d` and Enter.')],
   },
 ];

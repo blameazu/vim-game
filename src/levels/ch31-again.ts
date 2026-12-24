@@ -69,7 +69,7 @@ export const CH31: EditLevel[] = [
     allowed: [...MOVES, ...EDITS, 'v', 'V', 'i{'],
     recommended: { keys: keys('vi{:s/pet/cat<CR>'), reason: L('i{ finds both ends of the block for you, and :s changes only the selected lines.') },
     best: known('vi{:s/pet/cat<CR>'),
-    hints: [L('Every pet inside the if becomes a cat. The if itself keeps its pet.'), L('`vi{`, `:`, then `s/pet/cat` and Enter.')],
+    hints: [L('You are inside the if. `i{` is everything between its braces: select that, then replace only there.'), L('`vi{`, `:`, then `s/pet/cat` and Enter.')],
   },
   {
     kind: 'edit',

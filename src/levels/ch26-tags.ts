@@ -34,7 +34,7 @@ export const CH26: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'it'],
     recommended: { keys: keys('citNews<Esc>jcitWelcome<Space>back<Esc>'), reason: L('cit replaces all the text and leaves both tags alone, without going to its start.') },
     best: known('citNews<Esc>jcitWelcome<Space>back<Esc>'),
-    hints: [L('Both lines keep their tags and get new text.'), L('`cit`, type News, Esc. Then `j` and `cit` again.')],
+    hints: [L('The tags stay. Change only the text between them; you do not have to go to its start.'), L('`cit`, type News, Esc. Then `j` and `cit` again.')],
   },
   {
     kind: 'edit',
@@ -57,7 +57,7 @@ export const CH26: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'it', 'at'],
     recommended: { keys: keys('datjj.'), reason: L('dat takes the start tag, the text and the end tag in one go, and . does the same in the footer.') },
     best: known('datjj.'),
-    hints: [L('The Old link goes away in the header and in the footer.'), L('`dat`, `jj`, then `.`.')],
+    hints: [L('The whole Old link goes away, tags and text. Do it once in the header, then repeat it in the footer.'), L('`dat`, `jj`, then `.`.')],
   },
   {
     kind: 'edit',
@@ -75,7 +75,7 @@ export const CH26: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'y', 'yy', 'p', 'P', 'v', 'it', 'at'],
     recommended: { keys: keys('yitjvitp'), reason: L('Copy one inner text, select the other, paste over it. The tags are never touched.') },
     best: known('yitjvitp'),
-    hints: [L('The heading should say the same as the title.'), L('`yit`, `j`, `vit`, `p`.')],
+    hints: [L('Copy the text between the title tags. Then select the text between the h1 tags and paste over it.'), L('`yit`, `j`, `vit`, `p`.')],
   },
   {
     kind: 'edit',
@@ -93,7 +93,7 @@ export const CH26: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'dd', 'it', 'at'],
     recommended: { keys: keys('jdat'), reason: L('You do not count lines or look for the end: dat finds the matching </div> for you.') },
     best: known('jdat'),
-    hints: [L('The whole ad goes away, from <div> to </div>.'), L('`j` puts you on the start tag. Then `dat`.')],
+    hints: [L('Go to the line with the start tag. From there one command takes everything up to its end tag.'), L('`j` puts you on the start tag. Then `dat`.')],
   },
   {
     kind: 'edit',

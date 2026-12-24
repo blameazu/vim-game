@@ -25,7 +25,7 @@ export const CH0: Level[] = [
     allowed: ['i'],
     recommended: { keys: keys('iVim<Esc>'), reason: L('i, the word, then Esc. Nothing else is needed.') },
     best: known('iVim<Esc>'),
-    hints: [L('The cursor is already in the right place. Switch to Insert mode.'), L('Press `i`, type `Vim`, then press Esc.')],
+    hints: [L('The cursor is already in the right place. Now you need the mode for typing.'), L('Press `i`, type `Vim`, then press Esc.')],
   },
   {
     kind: 'edit',
@@ -61,7 +61,7 @@ export const CH0: Level[] = [
     allowed: ['i', 'x', 'u'],
     recommended: { keys: keys('u'), reason: L('Do not type it again. One u brings the whole line back.') },
     best: known('u'),
-    hints: [L('You do not need to type anything.'), L('Press `u` to undo.')],
+    hints: [L('You do not have to type the line again. One key takes back the last change.'), L('Press `u` to undo.')],
   },
   {
     kind: 'edit',

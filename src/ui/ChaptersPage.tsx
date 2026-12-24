@@ -3,7 +3,7 @@ import type { SaveData } from '../core/storage';
 import { findCommand } from '../core/findCommand';
 import { firstUnfinished, isUnlocked, startIndex } from '../core/progress';
 import { loc, say, strings } from '../i18n';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { drillOf } from '../core/endlessData';
 import { CodeText } from './CodeText';
 import { Emblem } from './Emblem';

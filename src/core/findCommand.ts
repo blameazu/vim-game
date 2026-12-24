@@ -1,10 +1,10 @@
 import { parseKeys } from './keys';
 import { splitCommands } from './commands';
-import type { CommandIntro, Level } from './types';
+import type { CommandIntro, LevelInfo } from './types';
 
 export interface FoundCommand {
   command: CommandIntro;
-  level: Level;
+  level: LevelInfo;
 }
 
 /** "ctrl-r", "Ctrl+R" and "^r" as the game writes them: <C-r>. */
@@ -15,7 +15,7 @@ const ctrlName = (q: string): string => q.replace(/(?:ctrl[ +-]?|\^(?=[a-z]$)|<c
  * whole key sequence (`ci"`), which gives each of its parts. Letters keep their case in commands:
  * `y` and `Y` are two of them.
  */
-export function findCommand(levels: readonly Level[], query: string, words: (l: Level, c: CommandIntro) => string): FoundCommand[] {
+export function findCommand(levels: readonly LevelInfo[], query: string, words: (l: LevelInfo, c: CommandIntro) => string): FoundCommand[] {
   const q = query.trim();
   if (!q) return [];
   const all = levels.flatMap((level) => level.newCommands.map((command) => ({ command, level })));

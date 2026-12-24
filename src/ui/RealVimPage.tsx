@@ -3,7 +3,7 @@ import type { SaveData } from '../core/storage';
 import { cheatSheet, learnedSoFar } from '../core/progress';
 import { DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, type EditorId, type GuideRow } from '../core/realVim';
 import { loc, say as T, strings } from '../i18n';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { CodeText } from './CodeText';
 import '../styles/08-real-vim.css';
 

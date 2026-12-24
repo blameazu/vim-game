@@ -1,4 +1,4 @@
-import type { Key, Level, MoveLevel, Pos } from './types';
+import type { Key, LevelInfo, MoveLevel, Pos } from './types';
 import type { Frame } from './motions';
 import type { SaveData } from './storage';
 
@@ -48,15 +48,15 @@ export interface ChapterDone {
   /** Levels finished, this one included, of all main levels; `half` when this chapter took the player past the middle. */
   levels: { done: number; total: number; half: boolean };
   /** Real tasks this level opened. */
-  tasks: Level[];
+  tasks: LevelInfo[];
 }
 
-const commandsOf = (levels: readonly Level[], chapter: number): string[] => [
+const commandsOf = (levels: readonly LevelInfo[], chapter: number): string[] => [
   ...new Set(levels.filter((l) => l.chapter === chapter).flatMap((l) => l.newCommands.map((c) => c.keys))),
 ];
 
 /** The chapter that finishing `level` for the first time completed, or null. */
-export function chapterJustDone(levels: readonly Level[], level: Level, before: SaveData, tasks: readonly Level[] = []): ChapterDone | null {
+export function chapterJustDone(levels: readonly LevelInfo[], level: LevelInfo, before: SaveData, tasks: readonly LevelInfo[] = []): ChapterDone | null {
   if (!levels.includes(level) || before.best[level.id]) return null;
   const { chapter } = level;
   if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
@@ -82,7 +82,7 @@ export const DAILY_SET_AFTER = 'move-mix';
 export const WINDOWS_AFTER = 'dot-challenge';
 
 /** Point to endless practice when its first moves are learned, and once more at the end of that chapter, until it has been tried. */
-export function inviteToEndless(levels: readonly Level[], level: Level, before: SaveData, roundsPlayed: number): boolean {
+export function inviteToEndless(levels: readonly LevelInfo[], level: LevelInfo, before: SaveData, roundsPlayed: number): boolean {
   if (roundsPlayed > 0 || before.best[level.id]) return false;
   const ready = levels.find((l) => l.id === ENDLESS_READY);
   if (!ready) return false;

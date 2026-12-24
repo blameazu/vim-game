@@ -1,11 +1,13 @@
 import { dailyResult, shareText } from '../core/daily';
 import { reviewOutcome } from '../core/review';
 import { finishedLevels } from '../core/scores';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
+import { wholeLevel } from '../levels/whole';
 import { AccountAsk, accountAskOff } from './AccountAsk';
 import { golfResult, golfShareText } from '../core/golf';
 import type { Settings } from '../core/settings';
 import type { SaveData } from '../core/storage';
+import type { LevelInfo } from '../core/types';
 import { strings } from '../i18n';
 import { GrowthNote } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
@@ -21,8 +23,9 @@ import { StatsAsk } from './StatsAsk';
 import type { Cloud } from './useCloud';
 import { siteUrl } from './useRouter';
 
-export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'known' | 'improvedFrom' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
+export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
   screen: Extract<Screen, { name: 'result' }>;
+  level: LevelInfo;
   save: SaveData;
   settings: Settings;
   look: Settings['look'];
@@ -42,8 +45,8 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
 const ASK_STATS_AFTER = [2, 8];
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, ...result }: ResultPageProps) {
-  const { level } = result;
+export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, level: info, ...result }: ResultPageProps) {
+  const level = wholeLevel(info);
   const { mode, record } = screen;
   // After the first level, then at the end of two chapters far apart. No answer after that is an answer; the settings have it too.
   const asks = cloud.enabled && settings.stats === null && !mode && (Object.keys(save.best).length <= 1 || ASK_STATS_AFTER.includes(screen.chapterDone?.chapter ?? -1));
@@ -71,6 +74,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
   return (
     <ResultScreen
       {...result}
+      level={level}
       record={record}
       known={screen.known}
       {...(screen.improvedFrom === undefined ? {} : { improvedFrom: screen.improvedFrom })}

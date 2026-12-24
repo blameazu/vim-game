@@ -1,4 +1,4 @@
-import type { Key, Level } from './types';
+import type { Key, LevelInfo } from './types';
 import type { KeyValueStore, SaveData } from './storage';
 
 /**
@@ -22,7 +22,7 @@ export const SENT_KEY = 'vim-path-coach/scores-sent';
 export const PLAYS_PER_UPLOAD = 20;
 
 /** The fewest-keys finished play of each main level, current version only. Main-path plays only (no daily or review mode). */
-export function bestPlays(save: SaveData, levels: readonly Level[]): ScorePlay[] {
+export function bestPlays(save: SaveData, levels: readonly LevelInfo[]): ScorePlay[] {
   const byId = new Map(levels.map((l) => [l.id, l]));
   const best = new Map<string, ScorePlay>();
   for (const r of save.records) {
@@ -70,7 +70,7 @@ const refused = (p: ScorePlay, today: string) => `${p.version}:${p.keys.length}:
 const DONE = '#done';
 
 /** Every main level finished in any version: the same count as the home screen. */
-export function finishedLevels(save: SaveData, levels: readonly Level[]): string[] {
+export function finishedLevels(save: SaveData, levels: readonly LevelInfo[]): string[] {
   return levels.filter((l) => save.best[l.id]).map((l) => l.id);
 }
 

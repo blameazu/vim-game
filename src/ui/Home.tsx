@@ -1,11 +1,11 @@
-import type { DailyTier, Level, PlayMode } from '../core/types';
+import type { DailyTier, LevelInfo, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
 import { REVIEWS_A_DAY, reviewMode, reviewedToday, type ReviewItem } from '../core/review';
 import { lastLearned } from '../core/comeback';
 import { XP } from '../core/growth';
 import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked } from '../core/progress';
-import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels';
+import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../levels/outline';
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
@@ -18,15 +18,15 @@ import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
 const r = strings.review;
-const POOLS: Record<DailyTier, readonly Level[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
+const POOLS: Record<DailyTier, readonly LevelInfo[]> = { beginner: DAILY_BEGINNER, advanced: DAILY_ADVANCED };
 
 /** Extras open once their `unlockAfter` level is finished or skipped. */
-export function extraOpen(level: Level, save: SaveData): boolean {
+export function extraOpen(level: LevelInfo, save: SaveData): boolean {
   return !level.unlockAfter || isPast(LEVELS, level.unlockAfter, save);
 }
 
 /** The real tasks the player can open but has not finished, in order. */
-export const tasksToDo = (save: SaveData): Level[] => TASKS.filter((l) => extraOpen(l, save) && !save.best[l.id]);
+export const tasksToDo = (save: SaveData): LevelInfo[] => TASKS.filter((l) => extraOpen(l, save) && !save.best[l.id]);
 
 /** One thing to do today: a review, a daily puzzle or the daily shortest. */
 export interface TodayStep {
@@ -83,7 +83,7 @@ export function NextUnlock({ locked, testid }: { locked: readonly Locked[]; test
 }
 
 /** Main levels the player may open (for review practice). */
-export function openLevels(save: SaveData): Level[] {
+export function openLevels(save: SaveData): LevelInfo[] {
   return LEVELS.filter((_, i) => isUnlocked(LEVELS, i, save));
 }
 

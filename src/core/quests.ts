@@ -1,4 +1,4 @@
-import type { Level, PlayRecord } from './types';
+import type { LevelInfo, PlayRecord } from './types';
 import type { Quest, QuestWeek, SaveData } from './storage';
 import { addDays, dayNumber } from './daily';
 import { goodUses, masteryOf } from './growth';
@@ -26,8 +26,8 @@ export function isoWeek(date: string): { id: string; monday: string } {
 
 export interface QuestContext {
   save: SaveData;
-  main: readonly Level[];
-  levelById: (id: string) => Level | undefined;
+  main: readonly LevelInfo[];
+  levelById: (id: string) => LevelInfo | undefined;
   /** Whether the daily puzzles are open for this player. */
   dailiesOpen: boolean;
   /** Commands the player has learned. */
@@ -89,7 +89,7 @@ export function questParts(id: string): [string, string | undefined] {
 }
 
 /** How far a quest is: count toward its target. */
-export function questProgress(save: SaveData, weekId: string, quest: Quest, levelById: (id: string) => Level | undefined): number {
+export function questProgress(save: SaveData, weekId: string, quest: Quest, levelById: (id: string) => LevelInfo | undefined): number {
   const plays = weekPlays(save, weekId);
   const [kind, arg] = questParts(quest.id);
   const distinct = (rs: PlayRecord[]) => new Set(rs.map((r) => r.levelId)).size;
@@ -125,7 +125,7 @@ export function questProgress(save: SaveData, weekId: string, quest: Quest, leve
 }
 
 /** Mark finished quests of the stored week as done (XP.quest each). Returns the same save when nothing is new. */
-export function syncQuests(save: SaveData, levelById: (id: string) => Level | undefined): SaveData {
+export function syncQuests(save: SaveData, levelById: (id: string) => LevelInfo | undefined): SaveData {
   const week = save.growth.week;
   if (!week) return save;
   const done = week.quests

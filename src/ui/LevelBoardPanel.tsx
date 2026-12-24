@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { Level } from '../core/types';
+import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import type { LevelBoard } from '../core/cloud';
 import { placeOnBoard } from '../core/levelBoard';
@@ -18,7 +18,7 @@ const GUEST = '';
  * the player's place, their local best included. Nothing without a server;
  * nothing while loading or offline, so it never gets in the way of playing.
  */
-export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { cloud: Cloud; go: Go; level: Level; save: SaveData; size: number; testId: string }) {
+export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { cloud: Cloud; go: Go; level: LevelInfo; save: SaveData; size: number; testId: string }) {
   const token = cloud.account?.token;
   const me = cloud.account?.username ?? null;
   const board = useLoad<LevelBoard>(cloud.enabled ? () => cloud.api.levelBoard(level.id, token) : null, [cloud.enabled, token, level.id]);

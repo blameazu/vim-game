@@ -1,5 +1,5 @@
 import { loc, say, strings } from '../i18n';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 
 /** In place of a page of zeros: what fills it, and the way there. */
 export function FirstStep({ what, onPlay, canSignIn }: { what: string; onPlay: (id: string) => void; canSignIn: boolean }) {

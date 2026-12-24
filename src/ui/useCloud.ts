@@ -3,7 +3,7 @@ import { ACCOUNT_KEY, API_URL, Api, ApiError, loadAccount, saveAccount, sameSave
 import { knowingReset, mergeSaves, withoutReset } from '../core/merge';
 import type { KeyValueStore, SaveData } from '../core/storage';
 import { strings } from '../i18n';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { PLAYS_PER_UPLOAD, bestPlays, doneChanged, finishedLevels, forgetSent, golfPlays, markSent, unsentPlays } from '../core/scores';
 import { addDays, utcDate } from '../core/daily';
 import { SWAP_KEY, forgetParked, hasProgress, isJoining, loadLast, loadOwner, loadParked, park, saveLast, saveOwner, setJoining, type LastAccount } from '../core/whoPlayed';

@@ -4,7 +4,7 @@ import { finishedLevels } from '../core/scores';
 import type { SaveData } from '../core/storage';
 import { hasProgress } from '../core/whoPlayed';
 import { strings } from '../i18n';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { AccountPanel } from './AccountPanel';
 import { CheatSheet } from './CheatSheet';
 import { Dojo } from './Dojo';

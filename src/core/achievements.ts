@@ -1,4 +1,4 @@
-import type { Level } from './types';
+import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { AREAS, MAX_MASTERY, areaProgress, masteryOf, rankOf, xpOf, type Belt, BELTS } from './growth';
 import { playedOnDay } from './daily';
@@ -12,9 +12,9 @@ import { splitCommands } from './commands';
 
 export interface AchievementContext {
   save: SaveData;
-  main: readonly Level[];
-  tasks: readonly Level[];
-  levelById: (id: string) => Level | undefined;
+  main: readonly LevelInfo[];
+  tasks: readonly LevelInfo[];
+  levelById: (id: string) => LevelInfo | undefined;
 }
 
 export interface Achievement {
@@ -27,8 +27,8 @@ export interface Achievement {
 const finished = (c: AchievementContext) => c.save.records.filter((r) => r.completed);
 const levelOf = (c: AchievementContext, id: string) => c.levelById(id);
 const chapterLevels = (c: AchievementContext, chapter: number) => c.main.filter((l) => l.chapter === chapter);
-const allDone = (c: AchievementContext, ls: readonly Level[]) => ls.length > 0 && ls.every((l) => c.save.best[l.id]);
-const allThree = (c: AchievementContext, ls: readonly Level[]) => ls.length > 0 && ls.every((l) => (c.save.best[l.id]?.stars ?? 0) >= 3);
+const allDone = (c: AchievementContext, ls: readonly LevelInfo[]) => ls.length > 0 && ls.every((l) => c.save.best[l.id]);
+const allThree = (c: AchievementContext, ls: readonly LevelInfo[]) => ls.length > 0 && ls.every((l) => (c.save.best[l.id]?.stars ?? 0) >= 3);
 const rank = (c: AchievementContext) => rankOf(xpOf(c.save, c.main, c.tasks).total);
 const beltAtLeast = (c: AchievementContext, belt: Belt) => BELTS.indexOf(rank(c).belt) >= BELTS.indexOf(belt);
 const chapters = (c: AchievementContext) => [...new Set(c.main.map((l) => l.chapter))];

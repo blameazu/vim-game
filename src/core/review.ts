@@ -1,4 +1,4 @@
-import type { Level, PlayMode, PlayRecord } from './types';
+import type { LevelInfo, PlayMode, PlayRecord } from './types';
 import { setReviewCard, type ReviewCard, type SaveData } from './storage';
 import { missedCommands, splitCommands } from './commands';
 import { COMEBACK_DAYS } from './comeback';
@@ -37,7 +37,7 @@ export interface Weakness {
  * Commands the player keeps leaving out: in finished plays, commands the
  * recommended path uses that the player never pressed.
  */
-export function weaknesses(save: SaveData, levelById: (id: string) => Level | undefined, since?: string): Map<string, Weakness> {
+export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo | undefined, since?: string): Map<string, Weakness> {
   const out = new Map<string, Weakness>();
   for (const r of save.records) {
     if (!r.completed || (since && r.startedAt <= since)) continue;
@@ -63,13 +63,13 @@ export function weaknesses(save: SaveData, levelById: (id: string) => Level | un
 }
 
 /** The names a level's new commands have in splitCommands. */
-const introduced = (l: Level): string[] => l.newCommands.flatMap((c) => c.keys.split(' ')).map((c) => (c === '1-9' ? 'count' : c));
+const introduced = (l: LevelInfo): string[] => l.newCommands.flatMap((c) => c.keys.split(' ')).map((c) => (c === '1-9' ? 'count' : c));
 
 /**
  * Commands the player did with the full hint (the second one shows the keys), and not on a later day
  * without it: the level that teaches them, or a level that mixes its chapter's commands.
  */
-function hinted(save: SaveData, levels: readonly Level[], levelById: (id: string) => Level | undefined): Map<string, { levelId: string; at: string }> {
+function hinted(save: SaveData, levels: readonly LevelInfo[], levelById: (id: string) => LevelInfo | undefined): Map<string, { levelId: string; at: string }> {
   const out = new Map<string, { levelId: string; at: string }>();
   for (const r of save.records) {
     const level = levelById(r.levelId);
@@ -106,7 +106,7 @@ export interface ReviewItem {
 export const reviewMode = (item: ReviewItem): PlayMode => ({ kind: 'review', command: item.command, ...(item.blind ? { blind: true } : {}) });
 
 /** The level introduces the command. */
-export const teaches = (l: Level, command: string) =>
+export const teaches = (l: LevelInfo, command: string) =>
   l.newCommands.some((c) => c.keys.split(' ').includes(command) || (command === 'count' && c.keys === '1-9'));
 
 /**
@@ -115,8 +115,8 @@ export const teaches = (l: Level, command: string) =>
  * (practicing `b` on the Visual-mode level would mostly be about `v`); shortest
  * first within each.
  */
-export function practiceLevels(levels: readonly Level[], command: string): Level[] {
-  const focus = (l: Level) => (teaches(l, command) ? 0 : l.newCommands.length === 0 ? 1 : 2);
+export function practiceLevels(levels: readonly LevelInfo[], command: string): LevelInfo[] {
+  const focus = (l: LevelInfo) => (teaches(l, command) ? 0 : l.newCommands.length === 0 ? 1 : 2);
   return levels
     .filter((l) => splitCommands(l.recommended.keys).some((c) => c.parts.includes(command)))
     .sort((a, b) => focus(a) - focus(b) || a.recommended.keys.length - b.recommended.keys.length);
@@ -147,7 +147,7 @@ function wentWellOn(elsewhere: Readonly<Record<string, string>>, command: string
 /** For a player back after a break: how long it was, and the level they will go on with. */
 export interface Comeback {
   daysAway: number;
-  next?: Level;
+  next?: LevelInfo;
 }
 
 /**
@@ -162,8 +162,8 @@ export interface Comeback {
  */
 export function reviewQueue(
   save: SaveData,
-  levels: readonly Level[],
-  levelById: (id: string) => Level | undefined,
+  levels: readonly LevelInfo[],
+  levelById: (id: string) => LevelInfo | undefined,
   today: string,
   back?: Comeback | null,
   max = REVIEWS_A_DAY - reviewedToday(save, today),
@@ -242,7 +242,7 @@ export function reviewOutcome(record: PlayRecord): ReviewOutcome {
  * box. Anything else starts it over tomorrow. A first review of a command that was not used for
  * a while and is still known skips the shortest waits.
  */
-export function applyReview(save: SaveData, record: PlayRecord, now: Date, levelById?: (id: string) => Level | undefined): SaveData {
+export function applyReview(save: SaveData, record: PlayRecord, now: Date, levelById?: (id: string) => LevelInfo | undefined): SaveData {
   if (record.mode?.kind !== 'review' || !record.completed) return save;
   const { command } = record.mode;
   const next = moveCard(save, command, record, now, reviewOutcome(record));

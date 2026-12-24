@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Level, PlayMode, PlayRecord } from './core/types';
+import type { Level, LevelInfo, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, canWrite, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
@@ -10,11 +10,10 @@ import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, le
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
-import { fromMemory } from './core/fromMemory';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
-import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels';
+import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
@@ -62,11 +61,11 @@ function grow(save: SaveData, today: string): SaveData {
 }
 const todayNow = () => utcDate(new Date());
 /** Any playable level: main, extra, or a kata round. */
-const findLevel = (id: string): Level | undefined => levelById(id) ?? kataFromId(id)?.level ?? golfFromId(id);
+const findLevel = (id: string): LevelInfo | undefined => levelById(id) ?? kataFromId(id)?.level ?? golfFromId(id);
 
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
-function coachSet(level: Level): Set<string> {
+function coachSet(level: LevelInfo): Set<string> {
   const i = LEVELS.indexOf(level);
   if (i >= 0) return coachCommands(LEVELS, i);
   const after = LEVELS.findIndex((l) => l.id === level.unlockAfter);
@@ -74,7 +73,7 @@ function coachSet(level: Level): Set<string> {
   return new Set(level.allowed.filter((c) => learned.has(c)));
 }
 
-function modeLabel(level: Level, mode: PlayMode | undefined, today: string): string {
+function modeLabel(level: LevelInfo, mode: PlayMode | undefined, today: string): string {
   const m = strings.modeLabel;
   if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier, mode.date === today ? null : mode.date);
   if (mode?.kind === 'review') return mode.blind ? m.fromMemory : m.review(mode.command);
@@ -296,10 +295,9 @@ export function App() {
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
   }, [badAddress, noBoard, go]);
   const level = badAddress ? undefined : found;
-  // Reviews from memory do not say which command they are about. Built once: a new level object is a new level.
+  // Reviews from memory do not say which command they are about.
   const memoryOf = screen.name === 'play' && screen.mode?.kind === 'review' && screen.mode.blind ? screen.mode.command : null;
-  const shown = useMemo(() => (level && memoryOf ? fromMemory(level, memoryOf, { en: strings.review.memoryLevel }, { en: strings.review.memoryMission }) : level), [level, memoryOf]);
-  const title = pageTitle(screen, shown);
+  const title = pageTitle(screen, level && memoryOf && level.newCommands.length > 0 ? { ...level, title: { en: strings.review.memoryLevel } } : level);
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -417,10 +415,10 @@ export function App() {
     );
   } else if (screen.name === 'play') {
     const mode = screen.mode;
-    const finishPlay = (raw: PlayRecord) => {
+    const finishPlay = (raw: PlayRecord, whole: Level) => {
       const r = withMode(raw, mode);
       const before = saveRef.current;
-      const { save: played, known } = saveFinishedPlay(before, level, r);
+      const { save: played, known } = saveFinishedPlay(before, whole, r);
       const next = grow(applyReview(played, r, new Date(), levelById), todayNow());
       commit(next);
       cloud.sync();
@@ -431,12 +429,12 @@ export function App() {
     body = (
       <PlayPage
         key={`${level.id}:${screen.attempt}`}
-        level={shown ?? level}
-        fromMemory={memoryOf !== null}
+        level={level}
+        memoryOf={memoryOf}
         levelLabel={practiceIndex === null ? modeLabel(level, mode, today) : ''}
         {...(practiceIndex === null ? {} : { onAnotherText: () => play(sandboxId(practiceIndex + 1)) })}
-        onComplete={(raw) => {
-          const { r, before, next, known } = finishPlay(raw);
+        onComplete={(raw, whole) => {
+          const { r, before, next, known } = finishPlay(raw, whole);
           const growth = growthChange(before, next, LEVELS, TASKS);
           const earned = newAchievements(before, next);
           const quests = next.growth.quests.filter((q) => !before.growth.quests.includes(q));
@@ -447,10 +445,10 @@ export function App() {
           const invite = !mode && inviteToEndless(LEVELS, level, before, endlessRounds(store));
           go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(chapterDone ? { chapterDone } : {}), ...(invite ? { invite } : {}), ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
-        onAbandon={(r) => {
+        onAbandon={(r, whole) => {
           // Left in the moment between the last key and the result screen: a finish like any other.
           if (r.completed) {
-            finishPlay(r);
+            finishPlay(r, whole);
             return;
           }
           commit(addRecord(saveRef.current, withMode(r, mode)));

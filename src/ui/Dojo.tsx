@@ -5,7 +5,7 @@ import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, ran
 import { learnedSoFar } from '../core/progress';
 import { ACHIEVEMENTS } from '../core/achievements';
 import { reviewQueue } from '../core/review';
-import { LEVELS, TASKS, levelById } from '../levels';
+import { LEVELS, TASKS, levelById } from '../levels/outline';
 import { say, strings } from '../i18n';
 import { FirstStep } from './FirstStep';
 import { pageStrings } from '../i18n/pages';

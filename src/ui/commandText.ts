@@ -1,5 +1,5 @@
 import type { Localized } from '../core/types';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { loc, strings } from '../i18n';
 
 /** What a command does, in the words of the level that teaches it ('' when none does). */

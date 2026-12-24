@@ -1,8 +1,13 @@
+import { useCallback, useMemo } from 'react';
+import { fromMemory } from '../core/fromMemory';
 import { ghostFor } from '../core/ghost';
 import { cheatSheet } from '../core/progress';
 import type { SaveData } from '../core/storage';
-import { LEVELS } from '../levels';
+import type { Level, LevelInfo, PlayRecord } from '../core/types';
+import { strings } from '../i18n';
+import { LEVELS } from '../levels/outline';
 import { DEMOS } from '../levels/demos';
+import { wholeLevel } from '../levels/whole';
 import { CheatSheet } from './CheatSheet';
 import { DemoPanel } from './DemoPanel';
 import { GameScreen, type GameScreenProps } from './GameScreen';
@@ -10,23 +15,35 @@ import { LevelBoardPanel } from './LevelBoardPanel';
 import type { Go } from './NavBar';
 import type { Cloud } from './useCloud';
 
-export interface PlayPageProps extends Omit<GameScreenProps, 'sidePanel' | 'ghost'> {
+export interface PlayPageProps extends Omit<GameScreenProps, 'level' | 'sidePanel' | 'ghost' | 'onComplete' | 'onAbandon'> {
+  level: LevelInfo;
+  /** As in GameScreen, with the whole level: the home screen knows only a part of it. */
+  onComplete: (record: PlayRecord, level: Level) => void;
+  onAbandon: (record: PlayRecord, level: Level) => void;
   cloud: Cloud;
   go: Go;
   save: SaveData;
   hasBoard: boolean;
-  /** A review from memory: no ghost, which would show the way. */
-  fromMemory: boolean;
+  /** The command of a review from memory: nothing says which it is, and no ghost shows the way. */
+  memoryOf: string | null;
 }
 
 /** The game with your best run as its ghost, and beside it the level's board and the commands learned so far. */
-export function PlayPage({ cloud, go, save, hasBoard, fromMemory, ...game }: PlayPageProps) {
-  const { level } = game;
-  const demo = fromMemory ? undefined : DEMOS[level.id];
+export function PlayPage({ cloud, go, save, hasBoard, memoryOf, level: info, onComplete, onAbandon, ...game }: PlayPageProps) {
+  // Built once: a new level object is a new level.
+  const level = useMemo(() => {
+    const whole = wholeLevel(info);
+    return memoryOf ? fromMemory(whole, memoryOf, { en: strings.review.memoryLevel }, { en: strings.review.memoryMission }) : whole;
+  }, [info, memoryOf]);
+  const complete = useCallback((record: PlayRecord) => onComplete(record, level), [onComplete, level]);
+  const demo = memoryOf ? undefined : DEMOS[level.id];
   return (
     <GameScreen
       {...game}
-      ghost={fromMemory ? null : ghostFor(save, level)}
+      level={level}
+      onComplete={complete}
+      onAbandon={(record) => onAbandon(record, level)}
+      ghost={memoryOf ? null : ghostFor(save, level)}
       {...(demo ? { demo: (playing: boolean) => <DemoPanel levelId={level.id} demo={demo} newCommands={level.newCommands} auto={!save.best[level.id]} playing={playing} /> } : {})}
       sidePanel={
         <>

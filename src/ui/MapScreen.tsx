@@ -1,4 +1,4 @@
-import type { Level } from '../core/types';
+import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { firstUnfinished } from '../core/progress';
 import { say, strings } from '../i18n';
@@ -13,7 +13,7 @@ export interface MapPlayer {
 }
 
 export interface RouteMapProps {
-  levels: readonly Level[];
+  levels: readonly LevelInfo[];
   save: SaveData;
   /** Other players, from the progress board. */
   others: readonly MapPlayer[];

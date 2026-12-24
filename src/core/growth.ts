@@ -1,4 +1,4 @@
-import type { Level, PlayRecord } from './types';
+import type { LevelInfo, PlayRecord } from './types';
 import type { Growth, SaveData } from './storage';
 import { splitCommands } from './commands';
 import { utcDate } from './daily';
@@ -36,7 +36,7 @@ const dayOf = (r: PlayRecord) => utcDate(new Date(r.startedAt || 0));
  * command, the player used it too, and the play was no longer than the
  * recommended path. Easy levels cannot raise commands they do not need.
  */
-export function goodUses(record: PlayRecord, level: Level): string[] {
+export function goodUses(record: PlayRecord, level: LevelInfo): string[] {
   if (!record.completed || record.levelVersion !== level.version) return [];
   if (record.totalKeys > level.recommended.keys.length) return [];
   const used = new Set(splitCommands(record.keys.map((k) => k.key)).flatMap((c) => c.parts));
@@ -51,7 +51,7 @@ const union = (a: readonly string[], b: Iterable<string>) => {
 };
 
 /** Copy growth evidence from the records into the save. Returns the same save when nothing is new. */
-export function syncGrowth(save: SaveData, levelById: (id: string) => Level | undefined): SaveData {
+export function syncGrowth(save: SaveData, levelById: (id: string) => LevelInfo | undefined): SaveData {
   const dailies: string[] = [];
   const reviews: string[] = [];
   const kata: Record<string, number> = {};
@@ -103,9 +103,9 @@ export interface XpBreakdown {
  * tasks (20 + 5 per star), daily puzzles (15 per date and tier) and review
  * cards moved up (10, once a day per card). Replaying never earns twice.
  */
-export function xpOf(save: SaveData, main: readonly Level[], tasks: readonly Level[]): XpBreakdown {
+export function xpOf(save: SaveData, main: readonly LevelInfo[], tasks: readonly LevelInfo[]): XpBreakdown {
   // Any version counts: a level that changed keeps the XP it gave.
-  const fromBest = (ls: readonly Level[], base: number) =>
+  const fromBest = (ls: readonly LevelInfo[], base: number) =>
     ls.reduce((n, l) => {
       const b = save.best[l.id];
       return b ? n + base + Math.min(3, Math.max(0, b.stars)) * XP.perStar : n;
@@ -176,7 +176,7 @@ export interface GrowthChange {
   mastery: { command: string; level: number }[];
 }
 
-export function growthChange(before: SaveData, after: SaveData, main: readonly Level[], tasks: readonly Level[]): GrowthChange {
+export function growthChange(before: SaveData, after: SaveData, main: readonly LevelInfo[], tasks: readonly LevelInfo[]): GrowthChange {
   const xb = xpOf(before, main, tasks).total;
   const xa = xpOf(after, main, tasks).total;
   const rb = rankOf(xb);

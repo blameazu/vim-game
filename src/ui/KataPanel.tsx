@@ -3,7 +3,7 @@ import type { PlayMode } from '../core/types';
 import { XP } from '../core/growth';
 import { isPast } from '../core/progress';
 import { ENDLESS_READY, WINDOWS_AFTER, isNewcomer } from '../core/newcomer';
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import { KATA_SETS, newKataSeed } from '../levels/kata';
 import { strings } from '../i18n';
 import { NextUnlock } from './Home';

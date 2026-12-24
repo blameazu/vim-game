@@ -1,6 +1,6 @@
 import type { SaveData } from '../core/storage';
 import { solvedDailies, toPractice, topCommands, trend } from '../core/stats';
-import { LEVELS, TASKS, levelById } from '../levels';
+import { LEVELS, TASKS, levelById } from '../levels/outline';
 import { hasProgress } from '../core/whoPlayed';
 import { say } from '../i18n';
 import { FirstStep } from './FirstStep';

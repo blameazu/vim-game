@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { outlineModule } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
@@ -75,6 +76,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req)));
 });
 `;
+}
+
+/** The home screen gets the list of levels, without their texts and hints, instead of every level (src/levels/outline.ts). */
+function levelOutlines(): Plugin {
+  return {
+    name: 'level-outlines',
+    apply: 'build',
+    load: (id) => (id.endsWith('/src/levels/outlineData.ts') ? outlineModule() : null),
+  };
 }
 
 /**
@@ -177,7 +187,7 @@ function contentPolicy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
+  plugins: [react(), levelOutlines(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
   // Endless practice prepares rounds in a worker (stage 78); it imports the solver as a module.
   worker: { format: 'es' },
   build: {

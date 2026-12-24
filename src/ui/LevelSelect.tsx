@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { Level } from '../core/types';
+import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { bestStars, firstUnfinished, isUnlocked, startIndex } from '../core/progress';
 import { loc, strings } from '../i18n';
@@ -9,7 +9,7 @@ import { Emblem } from './Emblem';
 const t = strings.select;
 
 export interface LevelSelectProps {
-  levels: readonly Level[];
+  levels: readonly LevelInfo[];
   save: SaveData;
   onPlay: (id: string) => void;
   /** Across the top: the Continue button and overall progress. */

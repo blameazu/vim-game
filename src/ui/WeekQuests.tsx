@@ -2,7 +2,7 @@ import type { SaveData, Quest } from '../core/storage';
 import type { PlayMode } from '../core/types';
 import { questDone, questParts, questProgress } from '../core/quests';
 import { practiceLevels } from '../core/review';
-import { levelById } from '../levels';
+import { levelById } from '../levels/outline';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 import { openLevels } from './Home';

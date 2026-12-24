@@ -1,4 +1,4 @@
-import { LEVELS } from '../levels';
+import { LEVELS } from '../levels/outline';
 import type { Key } from '../core/types';
 
 let taught: Map<Key, number> | null = null;

@@ -3,7 +3,7 @@ import type { MoveLevel } from '../core/types';
 import type { Frame } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { ENDLESS_READY, raceFrames, stepByStep } from '../core/newcomer';
-import { LEVELS, levelById } from '../levels';
+import { LEVELS, levelById } from '../levels/outline';
 import { strings } from '../i18n';
 import { Replay } from './Replay';
 import { CodeText } from './CodeText';

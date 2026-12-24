@@ -1,9 +1,9 @@
-import type { Level } from '../core/types';
+import type { LevelInfo } from '../core/types';
 import { loc, strings } from '../i18n';
 import type { Screen } from './routes';
 
 /** The browser tab's title: the page first, so several tabs and the history can be told apart. */
-export function pageTitle(screen: Screen, level: Level | undefined): string {
+export function pageTitle(screen: Screen, level: LevelInfo | undefined): string {
   const page = (): string => {
     switch (screen.name) {
       case 'play':

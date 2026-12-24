@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Level } from '../core/types';
+import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { RouteMap } from './MapScreen';
 import type { LevelBoard, ProgressBoard } from '../core/cloud';
@@ -98,7 +98,7 @@ function Status({ loads, onRetry }: { loads: readonly (Load<unknown> | null)[]; 
 export interface LeaderboardProps {
   cloud: Cloud;
   go: Go;
-  levels: readonly Level[];
+  levels: readonly LevelInfo[];
   levelId?: string | undefined;
   save: SaveData;
   /** Play today's shortest. */
@@ -106,7 +106,7 @@ export interface LeaderboardProps {
 }
 
 /** The levels each player finished: the top, the players around you, and who is next to catch up with. */
-function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoard; me: string | null; save: SaveData; levels: readonly Level[]; titleOf: (id: string | null) => string }) {
+function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoard; me: string | null; save: SaveData; levels: readonly LevelInfo[]; titleOf: (id: string | null) => string }) {
   const [all, setAll] = useState(false);
   const mine = finishedLevels(save, levels);
   const s = standing(data, me, mine.length, mine.at(-1) ?? null);

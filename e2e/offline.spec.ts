@@ -109,13 +109,18 @@ const HOME_CSS_BUDGET = 36_000;
 
 test('the home screen loads within its size budget and without the editor', async ({ page }) => {
   const scripts: { url: string; size: number }[] = [];
+  const code: string[] = [];
   const styles: number[] = [];
   page.on('response', async (res) => {
     if (res.request().serviceWorker()) return;
     const type = res.request().resourceType();
     if (type !== 'script' && type !== 'stylesheet') return;
-    const size = (await res.body()).length;
-    if (type === 'script') scripts.push({ url: res.url(), size });
+    const body = await res.body();
+    const size = body.length;
+    if (type === 'script') {
+      scripts.push({ url: res.url(), size });
+      code.push(body.toString());
+    }
     else styles.push(size);
   });
   await page.goto('/');
@@ -125,6 +130,8 @@ test('the home screen loads within its size budget and without the editor', asyn
   const css = styles.reduce((n, s) => n + s, 0);
   console.log(`home: ${scripts.length} scripts, ${js} bytes of JS, ${css} bytes of CSS`);
   expect(scripts.map((s) => s.url).filter((u) => /editor|engine|solver|(Play|Result|Profile)Page|(Endless|Leaderboard)Screen|\/pages-|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
+  // Home knows the levels by name only (src/levels/outline.ts). One import of src/levels brings all their texts back.
+  expect(LEVELS.filter((l) => code.some((c) => c.includes(l.hints[1].en))).map((l) => l.id), 'levels loaded whole').toEqual([]);
   expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });

@@ -92,6 +92,15 @@ export interface EditLevel extends LevelBase {
 
 export type Level = MoveLevel | EditLevel;
 
+/**
+ * What the pages around a level need to know of it: progress, names and commands. The home screen loads only
+ * this much of each level (src/levels/outline.ts); the texts and hints come with the level itself. A Level is one too.
+ */
+export type LevelInfo = Pick<LevelBase, 'id' | 'version' | 'chapter' | 'title' | 'newCommands' | 'allowed' | 'unlockAfter'> & {
+  kind: Level['kind'];
+  recommended: Pick<LevelBase['recommended'], 'keys'>;
+};
+
 export interface KeyStroke {
   key: Key;
   /** Milliseconds since the attempt started. */

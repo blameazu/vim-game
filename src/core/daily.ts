@@ -1,4 +1,4 @@
-import type { DailyTier, Level, PlayRecord } from './types';
+import type { DailyTier, LevelInfo, PlayRecord } from './types';
 import type { SaveData } from './storage';
 import { keysForStars } from './scoring';
 
@@ -109,7 +109,7 @@ export function replayDates(today: string): string[] {
  * Plain text to share a daily result: date, tier, stars and keys, and the game
  * address. It never contains the keys pressed, so it does not give away the answer.
  */
-export function shareText(opts: { date: string; tier: DailyTier; record: PlayRecord; level: Level; url: string }): string {
+export function shareText(opts: { date: string; tier: DailyTier; record: PlayRecord; level: LevelInfo; url: string }): string {
   const { date, tier, record, level, url } = opts;
   const stars = '★'.repeat(record.stars) + '☆'.repeat(3 - record.stars);
   const target = keysForStars(3, level.recommended.keys.length);

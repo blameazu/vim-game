@@ -1,4 +1,4 @@
-import type { Level } from './types';
+import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { splitCommands } from './commands';
 import { addDays } from './daily';
@@ -32,7 +32,7 @@ export interface DayStats {
 }
 
 /** Finished plays and key efficiency per UTC day, oldest first, ending today. */
-export function trend(save: SaveData, levelById: (id: string) => Level | undefined, today: string, days = 7): DayStats[] {
+export function trend(save: SaveData, levelById: (id: string) => LevelInfo | undefined, today: string, days = 7): DayStats[] {
   const out: DayStats[] = [];
   for (let i = days - 1; i >= 0; i--) out.push({ date: addDays(today, -i), plays: 0, efficiency: null });
   const sums = new Map<string, number>();
@@ -48,7 +48,7 @@ export function trend(save: SaveData, levelById: (id: string) => Level | undefin
 }
 
 /** The commands most worth practicing: missed most often, most recent first on ties. */
-export function toPractice(save: SaveData, levelById: (id: string) => Level | undefined, max = 3): string[] {
+export function toPractice(save: SaveData, levelById: (id: string) => LevelInfo | undefined, max = 3): string[] {
   return [...weaknesses(save, levelById).values()]
     .sort((a, b) => b.misses - a.misses || b.lastAt.localeCompare(a.lastAt))
     .slice(0, max)

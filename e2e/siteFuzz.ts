@@ -112,7 +112,7 @@ export async function fuzzSite(browser: Browser, { seed, steps, log = () => unde
   // A broken % code only where the page is never loaded again: the web server would answer it, not the game.
   function address(): string {
     const l = pick(LEVELS.slice(0, Math.max(1, Math.min(LEVELS.length, finished + 1))));
-    return pick(['/', '/', '/profile', '/profile/records', '/profile/settings', '/leaderboard', `/leaderboard/${l.id}`, '/chapters', '/real-vim', '/windows', '/endless', '/endless', '/endless/daily', `/endless/chapter/${int(32)}`, `/practice/${int(5)}`, `/levels/${l.id}`, `/levels/${l.id}`, `/levels/${l.id}`, `/levels/${l.id}?review=w`, `/levels/${pick(TASKS).id}?task=1`, `/levels/${l.id}/result`, '/shortest/2026-12-24', '/nothing/here', ...(stays ? ['/levels/%E0%A4%A'] : [])]);
+    return pick(['/', '/', '/profile', '/profile/records', '/profile/settings', '/leaderboard', `/leaderboard/${l.id}`, '/chapters', '/real-vim', '/windows', '/endless', '/endless', '/endless/daily', '/endless/daily?date=2026-12-24&vs=300', '/endless/daily?date=2026-12-24&vs=300&s=2', `/endless/chapter/${int(32)}`, `/practice/${int(5)}`, `/levels/${l.id}`, `/levels/${l.id}`, `/levels/${l.id}`, `/levels/${l.id}?review=w`, `/levels/${pick(TASKS).id}?task=1`, `/levels/${l.id}/result`, '/shortest/2026-12-24', '/nothing/here', ...(stays ? ['/levels/%E0%A4%A'] : [])]);
   }
 
   /** Click something that can be clicked and is on screen, the way a mouse does. */

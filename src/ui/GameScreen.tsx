@@ -465,6 +465,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
         <div className={complete ? 'editor-wrap editor-cleared' : 'editor-wrap'} data-answer={answer?.atLast ? 'at-last' : answer?.again ? 'again' : undefined}>
           <VimEditor
             level={level}
+            missionFirst
             filterKey={filterKey}
             onGoalsDone={onGoalsDone}
             onLinesFixed={(fixed) => sfx.hit(fixed[fixed.length - 1]!)}

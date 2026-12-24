@@ -472,6 +472,12 @@
   min-width: 15ch;
   white-space: nowrap;
 }
+@media (max-width: 15em) {
+  .mode-group {
+    min-width: 0;
+    white-space: normal;
+  }
+}
 .waiting {
   color: var(--warn);
   font-weight: 700;
@@ -490,6 +496,7 @@
 }
 .status-row > .status-bar {
   align-self: center;
+  min-width: 0;
   border: none;
   background: transparent;
 }

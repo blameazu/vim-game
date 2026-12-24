@@ -7,7 +7,7 @@ import { ghostAt, type Ghost } from '../core/ghost';
 import { copied, textEquals } from '../core/goals';
 import type { Belt } from '../core/growth';
 import { INSERT_KEYS, adviseLeaving, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
-import { classifyKeyEvent } from '../core/keys';
+import { classifyInLevel } from '../core/keys';
 import { parOf, starsFor } from '../core/scoring';
 import type { KeyStroke, Level, PlayRecord } from '../core/types';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
@@ -237,7 +237,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
 
   const filterKey = useCallback(
     (e: KeyboardEvent, engine: Engine): KeyDecision => {
-      const c = classifyKeyEvent(e);
+      const c = classifyInLevel(e, level.allowed, engine.mode());
       const block = (message: string | null, preventDefault = true): KeyDecision => {
         if (preventDefault) e.preventDefault();
         if (message) {

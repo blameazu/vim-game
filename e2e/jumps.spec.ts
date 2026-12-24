@@ -75,3 +75,28 @@ test('the coach names Ctrl-o when the way back was walked', async ({ page }) => 
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('coach-tip').or(page.getByTestId('coach-why')).filter({ hasText: '<C-o>' }).first()).toBeVisible();
 });
+
+test('Tab is Ctrl-i in a level that has it, as in Vim, and nothing in the others', async ({ page }) => {
+  const level = LEVELS.find((l) => l.newCommands.some((c) => c.keys === '<C-i>'))!;
+  await unlockLevels(page, LEVELS.length);
+  await page.goto(`/levels/${level.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  // Someone walking past with Tab, who has not typed yet, still gets through.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.cm-content')).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await pressKeys(page, parseKeys('5GG<C-o><C-o>'));
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('result-keys')).toContainText('6');
+  await page.goto(`/levels/${LEVELS[10]!.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('key-count')).toHaveText('0');
+  await expect(page.locator('.cm-content')).toBeFocused();
+});

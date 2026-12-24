@@ -32,9 +32,9 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
           </span>
         </button>
       </div>
-      <div className="side-part" data-testid="kata">
-        {openSets.length > 0 && (
-          // Folded: endless practice trains the same moves, so the three sets do not need three rows.
+      {/* Folded: endless practice trains the same moves, so the three sets do not need three rows. */}
+      {openSets.length > 0 && (
+        <div className="side-part" data-testid="kata">
           <details className="side-fold" open={todayRounds > 0} data-testid="kata-fold">
             <summary className="side-sub" title={t.help}>
               {t.heading}
@@ -60,9 +60,9 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
               })}
             </ul>
           </details>
-        )}
-        <NextUnlock locked={locked} testid="kata-next" />
-      </div>
+          <NextUnlock locked={locked} testid="kata-next" />
+        </div>
+      )}
       <div className="side-part" data-testid="sandbox">
         <button type="button" className="row-btn" onClick={onSandbox} data-testid="sandbox-open">
           <span>{strings.sandbox.heading}</span>

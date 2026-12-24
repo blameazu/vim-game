@@ -49,7 +49,7 @@ test('the cursor is never under the status bar', async ({ page }) => {
 test('the end of a chapter shows how far you are and opens its real task', async ({ page }) => {
   await open(page, 'macro-challenge');
   await pressKeys(page, LEVELS.find((l) => l.id === 'macro-challenge')!.recommended.keys);
-  await expect(page.getByTestId('way-done')).toContainText(`of ${LEVELS.length} levels done`);
+  await expect(page.getByTestId('way-done')).toContainText('in this part');
   await page.getByTestId('new-task-html-list').click();
   await expect(page.getByTestId('game')).toHaveAttribute('data-level', 'task-html-list');
 });

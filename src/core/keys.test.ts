@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyKeyEvent, parseKeys } from './keys';
+import { classifyInLevel, classifyKeyEvent, parseKeys } from './keys';
 import { CommandGate, exName, missedCommands, parseNormal, splitCommands } from './commands';
 
 describe('parseKeys', () => {
@@ -64,6 +64,20 @@ describe('classifyKeyEvent', () => {
   });
   it('keeps shifted characters', () => {
     expect(classifyKeyEvent({ key: '$' })).toEqual({ kind: 'key', key: '$' });
+  });
+});
+
+describe('classifyInLevel', () => {
+  const jumps = ['j', '<C-o>', '<C-i>'];
+  it('reads Tab as Ctrl-i where the level has it, in Normal mode only', () => {
+    expect(classifyInLevel({ key: 'Tab' }, jumps, 'normal')).toEqual({ kind: 'ctrl', key: '<C-i>' });
+    expect(classifyInLevel({ key: 'Tab' }, jumps, 'insert').kind).toBe('other');
+    expect(classifyInLevel({ key: 'Tab' }, ['j'], 'normal').kind).toBe('other');
+  });
+  it('leaves Shift+Tab, and Tab while an input method composes', () => {
+    expect(classifyInLevel({ key: 'Tab', shiftKey: true }, jumps, 'normal').kind).toBe('other');
+    expect(classifyInLevel({ key: 'Tab', code: 'Tab', isComposing: true }, jumps, 'normal').kind).not.toBe('ctrl');
+    expect(classifyInLevel({ key: 'Process', code: 'Tab', keyCode: 229 }, jumps, 'normal').kind).not.toBe('ctrl');
   });
 });
 

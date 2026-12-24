@@ -41,7 +41,7 @@ export interface ResultScreenProps {
   /** This play raised your rank. */
   rankUp?: boolean;
   hasNext: boolean;
-  /** Text for the next button, when it does not go to the next level. */
+  /** What comes next, on the button that goes there. */
   nextLabel?: string;
   /** Between the score and the coach: a chapter just finished. */
   milestone?: ReactNode;
@@ -86,10 +86,12 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
     if (rankUp) ids.push(window.setTimeout(() => sfx.fanfare(), shrinksAt + (better ? 650 : 150)));
     return () => ids.forEach((id) => window.clearTimeout(id));
   }, [stars, gap, better, shrinksAt, rankUp]);
+  // Played exactly like the recommended path: a replay would show what the player just did.
+  const sameWay = playerKeys.length === recommended.length && playerKeys.every((key, i) => key === recommended[i]);
   const reduced = usePrefersReducedMotion();
   const maxStep = Math.max(playerKeys.length, recommended.length);
   const [step, setStep] = useState(reduced ? maxStep : 0);
-  const [playing, setPlaying] = useState(!reduced);
+  const [playing, setPlaying] = useState(!reduced && !sameWay);
 
   useEffect(() => {
     if (!playing) return;
@@ -132,7 +134,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       } else if ((e.key === 'e' || e.key === 'E') && onEndless) {
         e.preventDefault();
         onEndless();
-      } else if (e.key === ' ' && !onButton) {
+      } else if (e.key === ' ' && !onButton && !sameWay) {
         e.preventDefault();
         togglePlay();
       }
@@ -163,7 +165,6 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   // Nothing better to compare with: the way without the new commands shows what they are worth.
   const plain = atBest && naive && naive.keys > rec ? naive : null;
   const longest = Math.max(record.totalKeys, rec, shortest, plain?.keys ?? 0);
-  const sameWay = playerKeys.length === rec && playerKeys.every((key, i) => key === recommended[i]);
   const bar = (n: number) => ({ '--part': n / longest }) as CSSProperties;
 
   return (
@@ -246,7 +247,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       <div className="actions">
         {hasNext ? (
           <button type="button" className="btn btn-primary" onClick={onNext} data-testid="next">
-            {nextLabel ?? t.next}
+            {nextLabel}
           </button>
         ) : (
           <span className="all-done">{t.allDone}</span>
@@ -254,9 +255,11 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
         <button type="button" className="btn" onClick={onRetry} data-testid="retry">
           {t.retry}
         </button>
-        <button type="button" className="btn" onClick={togglePlay} data-testid="replay-toggle">
-          {playing ? t.pause : t.replay}
-        </button>
+        {!sameWay && (
+          <button type="button" className="btn" onClick={togglePlay} data-testid="replay-toggle">
+            {playing ? t.pause : t.replay}
+          </button>
+        )}
         <button type="button" className="btn btn-quiet" onClick={onLevels}>
           {t.levels}
         </button>
@@ -264,18 +267,18 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
 
       {extra}
 
-      <div className={sameWay ? 'replays replays-one' : 'replays'}>
-        <Replay
-          level={level}
-          keys={playerKeys}
-          frames={playerFrames}
-          progress={goalProgress(level, playerFrames)}
-          label={sameWay ? t.sameWay : t.you}
-          step={step}
-          highlight={goodWay ? undefined : report.playerRange}
-          testId="replay-player"
-        />
-        {!sameWay && (
+      {!sameWay && (
+        <div className="replays">
+          <Replay
+            level={level}
+            keys={playerKeys}
+            frames={playerFrames}
+            progress={goalProgress(level, playerFrames)}
+            label={t.you}
+            step={step}
+            highlight={goodWay ? undefined : report.playerRange}
+            testId="replay-player"
+          />
           <Replay
             level={level}
             keys={recommended}
@@ -286,8 +289,8 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
             highlight={goodWay ? undefined : report.betterRange}
             testId="replay-recommended"
           />
-        )}
-      </div>
+        </div>
+      )}
       {report.playerRange && !goodWay && <p className="dim small">{t.replayHint}</p>}
 
       {ways.length > 0 && (

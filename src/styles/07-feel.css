@@ -784,12 +784,15 @@
 }
 
 /* The end of the result: things to open, one line each. */
-.replays.replays-one {
-  grid-template-columns: 1fr;
-}
 /* One number has nothing to be compared with. */
 .score-alone > div::after {
   display: none;
+}
+.score-table.score-alone > div {
+  grid-template-columns: max-content max-content;
+}
+.score-table.score-alone dd {
+  grid-column: 2;
 }
 .level-board > summary {
   cursor: pointer;

@@ -12,11 +12,12 @@ const start = async (page: import('@playwright/test').Page, id: string) => {
   await expect(page.locator('.cm-content')).toBeFocused();
 };
 
-test('a play like the recommended one shows one way and one replay', async ({ page }) => {
+test('a play like the recommended one shows one way and no replay', async ({ page }) => {
   await start(page, 'move-0-dollar');
   await pressKeys(page, LEVELS[index('move-0-dollar')]!.recommended.keys);
-  await expect(page.getByTestId('replay-player')).toContainText('You, the same as recommended');
-  await expect(page.getByTestId('replay-recommended')).toHaveCount(0);
+  // A replay would show what the player just did.
+  await expect(page.getByTestId('replay-player')).toHaveCount(0);
+  await expect(page.getByTestId('replay-toggle')).toHaveCount(0);
   await expect(page.getByTestId('best-known')).toHaveCount(0);
   // The way without the new commands is what is left to compare with.
   await expect(page.locator('.score-table > div')).toHaveCount(2);

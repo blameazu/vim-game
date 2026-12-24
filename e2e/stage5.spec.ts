@@ -41,7 +41,9 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await expect(page.getByTestId('quests')).toHaveCount(0);
 
   await playLevel(page, 0);
-  await expect(page.getByTestId('achievement-new')).toHaveCount(2);
+  // Two at once share a line.
+  await expect(page.getByTestId('achievement-new')).toHaveCount(1);
+  await expect(page.getByTestId('achievement-new')).toContainText('Three stars');
   await expect(page.getByTestId('achievement-new').first()).toContainText('First steps');
   await expect(page.getByTestId('achievement-new').first().getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await page.getByRole('button', { name: /Levels/ }).click();

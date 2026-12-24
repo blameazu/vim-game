@@ -129,7 +129,8 @@ test('daily puzzles open after their chapter; the result can be shared without t
   await expect(page.getByTestId('daily-advanced')).toHaveCount(0);
   await expect(page.getByTestId('today-next')).toContainText('Big jumps');
   await expect(page.getByTestId('today-next')).toContainText('Daily shortest');
-  await expect(page.getByTestId('level-task-json')).toBeDisabled();
+  // Real tasks appear once the first one opens (stage 109).
+  await expect(page.getByTestId('level-task-json')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/home.png', fullPage: true });
 
   await page.getByTestId('daily-beginner').click();

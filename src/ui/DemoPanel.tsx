@@ -24,9 +24,10 @@ function record(demo: Demo): DemoFrame[] {
   return frames.map((f, i) => ({ ...f, selected: selected[i]! }));
 }
 
-/** From this many lines on, the keys stand beside the text, if it is no wider than this. */
+/** From this many lines on, the keys stand beside the text, if the text and the longest command are no wider than this. */
 const SIDE_ROWS = 3;
 const SIDE_CHARS = 16;
+const SIDE_KEYS = 12;
 
 /** After this many demonstrations in a row were cut short, the rest of the visit waits for the button. */
 const ENOUGH = 3;
@@ -35,7 +36,7 @@ let cutShort = 0;
 function DemoText({ step, rows, cols, small }: { step: DemoStep; rows: number; cols: number; small: boolean }) {
   const { frame, marks, top } = step;
   return (
-    <pre className={small ? 'demo-text demo-small' : 'demo-text'} style={{ minHeight: `calc(${rows}lh + 2 * var(--space-2) + 2px)`, minWidth: `calc(${cols}ch + 2 * var(--space-3) + 2px)` }}>
+    <pre className={small ? 'demo-text demo-small' : 'demo-text'} style={{ minHeight: `calc(${rows}lh + 2 * var(--space-2) + 2px)`, minWidth: `min(100%, ${cols}ch + 2 * var(--space-3) + 2px)` }}>
       {frame.text.map((line, ln) => small && (ln < top || ln >= top + SCREEN_ROWS) ? null : (
         <div key={ln}>
           {[...line, ' '].map((c, ch) => {
@@ -153,7 +154,7 @@ export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, a
         </button>
       </figcaption>
       <p className="visually-hidden">{describe}</p>
-      <div aria-hidden="true" className={rows >= SIDE_ROWS && cols <= SIDE_CHARS ? 'demo-body demo-side' : 'demo-body'}>
+      <div aria-hidden="true" className={rows >= SIDE_ROWS && cols <= SIDE_CHARS && demo.groups.every((g) => g.join('').length <= SIDE_KEYS) ? 'demo-body demo-side' : 'demo-body'}>
         <DemoText step={step} rows={rows} cols={cols} small={!!demo.scroll} />
         <div>
           <div className="demo-keys">

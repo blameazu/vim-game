@@ -33,3 +33,4 @@
 - 階段 77：錄巨集時按的 `<C-r>` 加暫存器，重播時重新讀暫存器；`.` 仍然重複同一段文字｜用 Vim 9.1 對過。codemirror-vim 只記下貼出來的文字，`ca"t(<C-r>")` 錄成巨集後每一行都變成第一行的內容。
 - 階段 84：編輯器用 `data-gramm`、`data-gramm_editor`、`data-enable-grammarly` 請 Grammarly 不要進來｜它不理會 `spellcheck="false"`，按鈕會蓋在文字上。它換過好幾次認的屬性，所以三個都寫。就算它還是出現，也改不了文字。
 - 階段 84：需要先做別的事才有用的指令（`n` `gn` `;` `.` `p` `@a` `'a` `gv` `@:` `@@` `Ctrl-o` `Ctrl-i`），什麼都沒發生時說要先做什麼｜真的 Vim 只會叫一聲，網頁上什麼都看不到。
+- 階段 85：Ctrl-a、Ctrl-x 照 `nrformats=bin,hex`：`09` 是十進位，補零的寬度留著｜defaults.vim 和 Neovim 都這樣。codemirror-vim 把 `09` 當八進位，會出錯。

@@ -1,3 +1,4 @@
+import { addToNumber } from '../core/numbers';
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { Annotation, EditorSelection } from '@codemirror/state';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
@@ -544,6 +545,15 @@ export function patchVim(): void {
     if (visual || args.after || !text || register.linewise || register.blockwise || text.includes('\n')) return;
     const at = cm.getCursor();
     cm.setCursor(new Pos(at.line, at.ch - 1));
+  });
+
+  // Ctrl-a and Ctrl-x. codemirror-vim read 09 as octal: an error, or NaN in the text.
+  V.defineAction('incrementNumberToken', (cm: any, args: any) => {
+    const { line, ch } = cm.getCursor();
+    const r = addToNumber(cm.getLine(line), ch, (args.increase ? 1 : -1) * args.repeat);
+    if (!r) return;
+    cm.replaceRange(r.text, new Pos(line, r.from), new Pos(line, r.to));
+    cm.setCursor(new Pos(line, r.from + r.text.length - 1));
   });
 
   // Joining: no space next to an empty line or before a ), nothing on the last line, and one selected line

@@ -27,13 +27,19 @@ export function useRouter() {
   const screenRef = useRef(screen);
   screenRef.current = screen;
 
+  /** When a step back in history was asked for: it happens a little later. */
+  const goingBack = useRef(0);
+
   useEffect(() => {
     // An address that is not a page (or a result page without its play) gets its real address.
     const s = current();
     if (pathOf(s) !== here()) history.replaceState({ screen: s, fromHome: false } satisfies HistoryState, '', BASE + pathOf(s));
     // The address can change between the first drawing and this effect, when nothing listens yet.
     if (pathOf(s) !== pathOf(screenRef.current)) setScreen(s);
-    const onPop = () => setScreen(current());
+    const onPop = () => {
+      goingBack.current = 0;
+      setScreen(current());
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -50,8 +56,12 @@ export function useRouter() {
 
   /** Back to the home screen: a step back in history when that is where the player came from. */
   const home = useCallback(() => {
-    if ((history.state as HistoryState | null)?.fromHome) history.back();
-    else go({ name: 'select' });
+    // The second click of a double click would go back once more, out of the game.
+    if (goingBack.current && performance.now() - goingBack.current < 1000) return;
+    if ((history.state as HistoryState | null)?.fromHome) {
+      goingBack.current = performance.now();
+      history.back();
+    } else go({ name: 'select' });
   }, [go]);
 
   return { screen, go, home };

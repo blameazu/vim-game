@@ -462,6 +462,7 @@ export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBef
 export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] {
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
+  host.dataset.replay = '';
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px;height:400px;overflow:hidden;';
   document.body.appendChild(host);
   const engine = createEngine(host, setup);

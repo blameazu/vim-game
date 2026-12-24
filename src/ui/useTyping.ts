@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isReplayed } from './stillTyping';
 
 /** How long after the last key the rest of the page stays quiet. */
 const REST_MS = 2500;
@@ -13,6 +14,7 @@ export function useTyping(): boolean {
       setTyping(false);
     };
     const onKey = (e: KeyboardEvent) => {
+      if (isReplayed(e)) return;
       // Tab walks the buttons: whoever does that wants to see them.
       if (e.key === 'Tab' || !(e.target as HTMLElement | null)?.closest?.('.cm-editor')) return stop();
       setTyping(true);

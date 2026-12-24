@@ -308,7 +308,7 @@ summary.chapter-head .chapter-title::before {
   gap: var(--space-4) var(--space-6);
 }
 .dojo .ach-list {
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: var(--space-1) var(--space-6);
 }
 .dojo .ach {

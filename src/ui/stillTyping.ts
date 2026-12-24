@@ -7,8 +7,12 @@ const REST_MS = 300;
 let last = 0;
 let ofTheRun: Event | null = null;
 
+/** A key of the hidden editor that plays a solution for the result screen (recordFrames), not the player's. */
+export const isReplayed = (e: Event): boolean => !!(e.target as HTMLElement | null)?.closest?.('[data-replay]');
+
 // On the window, so keys that arrive while the result screen is still loading count too.
 function onKey(e: KeyboardEvent): void {
+  if (isReplayed(e)) return;
   if (e.key === 'Enter' || e.timeStamp - last >= REST_MS) {
     window.removeEventListener('keydown', onKey, true);
     return;

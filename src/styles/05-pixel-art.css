@@ -53,6 +53,10 @@
 .level-board-rows .board-first .board-rank {
   color: var(--warn);
 }
+.level-board-rows .board-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .level-board-rows .board-keys {
   font-variant-numeric: tabular-nums;
 }

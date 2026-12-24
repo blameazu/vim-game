@@ -1,5 +1,8 @@
-import { test, expect, clickLevel, pressKeys, unlockLevels } from './fixtures';
+import { test, expect, clickLevel, pressKeys, settle, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
+import { MemoryStore } from '../server/src/store';
+import { account, serve } from './server';
+import { SETTINGS_KEY } from '../src/core/settings';
 
 // The dev server points at http://api.test; answer it with empty boards.
 test.beforeEach(async ({ page }) => {
@@ -98,4 +101,42 @@ test('going back just as the page appears still changes the screen', async ({ pa
   await page.goto('/');
   await expect(page).toHaveURL(/leaderboard$/);
   await expect(page.getByTestId('nav-leaderboard')).toHaveAttribute('aria-current', 'page');
+});
+
+test('a double click on the way out of a level stays in the game', async ({ page }) => {
+  await page.goto('about:blank');
+  await page.goto('/');
+  await clickLevel(page, `level-${LEVELS[0]!.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  // Both clicks arrive before the browser has gone back.
+  await page.getByTestId('game').getByRole('button', { name: '← Levels' }).evaluate((b: HTMLElement) => {
+    b.click();
+    b.click();
+  });
+  await expect(page.getByTestId(`level-${LEVELS[0]!.id}`)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/:\d+\/$/);
+  // And the same button works again later.
+  await clickLevel(page, `level-${LEVELS[0]!.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.getByTestId('game').getByRole('button', { name: '← Levels' }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+});
+
+test('with large text on the smallest phone, no page is wider than the screen', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await serve(page, new MemoryStore());
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [SETTINGS_KEY, JSON.stringify({ version: 1, textSize: 'l' })]);
+  await page.goto('/profile/settings');
+  await account(page, 'up', 'a_name_of_20_letters', 'correct horse');
+  await page.getByTestId('recovery-done').click();
+  await expect(page.getByTestId('sync-status')).toHaveText(/synced|in your account/);
+  for (const path of ['/', '/profile', '/profile/records', '/profile/settings', '/leaderboard', '/chapters', '/real-vim', '/windows', '/endless', '/practice/0', `/shortest/${new Date().toISOString().slice(0, 10)}`, `/levels/${LEVELS[5]!.id}`]) {
+    await page.goto(path);
+    await expect(page.locator('main')).toBeVisible();
+    if (path === '/leaderboard') await expect(page.getByTestId('board-progress')).toContainText('a_name_of_20_letters');
+    await settle(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
+  }
 });

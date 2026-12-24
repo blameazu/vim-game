@@ -441,6 +441,12 @@
   z-index: 2;
   background: var(--bg);
 }
+/* A phone on its side, or a tablet with its on-screen keyboard open: the bar would cover the text. */
+@media (max-height: 480px) {
+  .dock {
+    position: static;
+  }
+}
 .dock > .hint {
   margin-bottom: 0;
   padding-bottom: var(--space-2);

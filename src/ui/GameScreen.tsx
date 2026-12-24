@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditLevel, Key, KeyStroke, Level, PlayRecord, Pos } from '../core/types';
 import { CommandGate, exName, splitCommands } from '../core/commands';
-import { isTouchOnly } from '../core/device';
+import { isTouchOnly, needsKeyboard } from '../core/device';
 import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { copied, textEquals } from '../core/goals';
@@ -273,7 +273,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           if (!e.repeat) showHint();
           return 'block';
         case 'ime':
-          return block(isTouchOnly() ? t.imeTouch : t.ime);
+          return block(needsKeyboard() ? t.screenKeys : isTouchOnly() ? t.imeTouch : t.ime);
         case 'arrow':
           if (level.chapter === 0 && m === 'normal') return block(t.noMoving);
           return block(foreign() ?? t.noMoving);
@@ -551,7 +551,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           onWq={onWq}
           onFocusChange={setFocused}
           onMouse={() => setHint(t.mouse)}
-          onComposition={() => setHint(isTouchOnly() ? t.imeTouch : t.ime)}
+          onComposition={() => setHint(needsKeyboard() ? t.screenKeys : isTouchOnly() ? t.imeTouch : t.ime)}
           ghost={ghost && ghostOn ? ghostAt(ghost, keys.length) : null}
         />
         {!focused && !complete && (

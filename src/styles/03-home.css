@@ -265,6 +265,25 @@ summary.chapter-head:focus-visible .panel-title {
 .level-row .level-keys {
   margin-left: var(--space-2);
 }
+/* Little width: names take a second line instead of being cut, and the best score goes under them. */
+@media (max-width: 640px) {
+  .level-row {
+    grid-template-columns: 3ch minmax(0, 1fr) auto;
+  }
+  .level-row .level-title {
+    white-space: normal;
+  }
+  .level-row .level-keys {
+    display: inline-block;
+  }
+  .level-row .level-best {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+  .level-row .level-best:empty {
+    display: none;
+  }
+}
 .level-row .level-best {
   white-space: nowrap;
   color: var(--text-dim);

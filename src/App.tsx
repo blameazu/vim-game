@@ -8,7 +8,6 @@ import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
-import { isTouchOnly } from './core/device';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
 import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
 import { fromMemory } from './core/fromMemory';
@@ -45,7 +44,9 @@ import { useCloud } from './ui/useCloud';
 import { SWAP_KEY } from './core/whoPlayed';
 import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
-import { NavBar } from './ui/NavBar';
+import { NavBar, PageLink } from './ui/NavBar';
+import { pathOf } from './ui/routes';
+import { KeyboardNote, useNeedsKeyboard } from './ui/KeyboardNote';
 import { ChaptersLink, RealVimLink } from './ui/PageRows';
 import { Monk } from './ui/Monk';
 import { SoundButton } from './ui/SoundButton';
@@ -99,7 +100,7 @@ export function App() {
   const [save, setSave] = useState<SaveData>(() => grow(loadSave(store), todayNow()));
   const [storageOk, setStorageOk] = useState(() => canWrite(store));
   const { screen, go, home } = useRouter();
-  const touchOnly = useMemo(isTouchOnly, []);
+  const noKeys = useNeedsKeyboard();
   const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
   useEffect(() => {
     document.documentElement.dataset.textSize = settings.textSize;
@@ -345,6 +346,20 @@ export function App() {
             onPlay={play}
             onEndless={toEndless}
             comeback={back !== null && !settledIn(LEVELS, save, today)}
+            noKeys={noKeys}
+            keyboardNote={
+              <KeyboardNote progress={isNewcomer(save) || !cloud.enabled ? undefined : cloud.account ? strings.touch.progressAccount : strings.touch.progressHere}>
+                <p className="small">{strings.touch.here}</p>
+                <div className="actions">
+                  <PageLink to={{ name: 'chapters' }} go={go} current={false} testId="note-chapters" className="btn">
+                    {strings.chaptersPage.link}
+                  </PageLink>
+                  <PageLink to={{ name: 'realVim' }} go={go} current={false} testId="note-real-vim" className="btn">
+                    {strings.realVim.link}
+                  </PageLink>
+                </div>
+              </KeyboardNote>
+            }
             {...(queue[0] ? { warmUp: queue[0], warmUps: queue.length } : {})}
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
@@ -467,10 +482,8 @@ export function App() {
         {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless' || screen.name === 'windows') && <SoundButton />}
         <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} signInAgain={cloud.enabled && !cloud.account && cloud.last?.expired === true} />
       </header>
-      {touchOnly && (
-        <p className="notice" role="note">
-          ⌨ {strings.mobileNotice}
-        </p>
+      {(screen.name === 'play' || screen.name === 'endless' || screen.name === 'windows') && (
+        <KeyboardNote key={pathOf(screen)} hold vs={screen.name === 'endless' ? screen.daily?.vs : undefined} />
       )}
       {!storageOk && (
         <p className="notice" role="note">

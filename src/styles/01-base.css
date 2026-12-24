@@ -658,6 +658,15 @@ kbd.kbd-new {
   --font-size-editor: 24px;
   --max-width: 1080px;
 }
+/* A phone held upright: 33 letters fit, which is most lines of the first chapters. */
+@media (max-width: 480px) {
+  :root:not([data-text-size='l']) {
+    --font-size-editor: 15px;
+  }
+  .replay-text {
+    font-size: 0.9rem;
+  }
+}
 /* One frame around options that belong together, so two groups side by side read as two questions. */
 .segmented {
   display: inline-flex;

@@ -5,7 +5,7 @@ import { lineDiff } from '../core/diff';
 import { editAllowed, makeEditRound, type EditSkill } from '../core/endlessEdit';
 import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
-import { isTouchOnly } from '../core/device';
+import { isTouchOnly, needsKeyboard } from '../core/device';
 import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { adviseForeign, adviseRefused, movesCaret, type AdviceContext } from '../core/keyAdvice';
 import { chapterOf } from './chapterOf';
@@ -627,7 +627,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           e.preventDefault();
           return 'block';
         case 'ime':
-          return block(isTouchOnly() ? tg.imeTouch : tg.ime);
+          return block(needsKeyboard() ? tg.screenKeys : isTouchOnly() ? tg.imeTouch : tg.ime);
         case 'arrow':
           return block(foreign() ?? tg.noMoving);
         case 'modified':
@@ -843,7 +843,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               onWq={() => {}}
               onFocusChange={setFocused}
               onMouse={() => setHint(tg.mouse)}
-              onComposition={() => setHint(isTouchOnly() ? tg.imeTouch : tg.ime)}
+              onComposition={() => setHint(needsKeyboard() ? tg.screenKeys : isTouchOnly() ? tg.imeTouch : tg.ime)}
             />
             {!focused && (
               <div className="focus-overlay" aria-live="polite">

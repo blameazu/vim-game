@@ -404,3 +404,85 @@ details.side-fold > summary .side-note {
 .sound-button + .nav {
   margin-left: 0;
 }
+/* The pages get their own line, in the same place on every screen. */
+@media (max-width: 480px) {
+  .app-header .nav {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Stage 81: a touch screen without a keyboard. The word that a key was seen takes the same room, so nothing under it moves. */
+.keyboard-note {
+  display: grid;
+  flex: 1 1 100%;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+}
+.keyboard-note > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.keyboard-note-ok {
+  border-color: var(--accent);
+}
+.keyboard-note-done {
+  visibility: hidden;
+}
+.keyboard-note p {
+  margin: var(--space-2) 0 0;
+}
+.keyboard-note .actions {
+  margin-top: var(--space-3);
+}
+.keyboard-note a.btn {
+  text-decoration: none;
+}
+.keyboard-note-address {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.keyboard-note .keyboard-note-found {
+  margin: 0;
+  color: var(--accent);
+}
+.keyboard-note-found:empty {
+  display: none;
+}
+
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  .btn,
+  .nav-link,
+  .row-btn,
+  .skill-btn,
+  .text-link,
+  summary {
+    min-height: 44px;
+  }
+  .nav-link,
+  .text-link,
+  a.btn {
+    display: inline-flex;
+    align-items: center;
+  }
+  .nav-link {
+    min-width: 44px;
+    justify-content: center;
+  }
+  summary:not(.chapter-head) {
+    padding-block: 10px;
+  }
+  input[type='radio'],
+  input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  label:has(> input[type='radio'], > input[type='checkbox']) {
+    min-height: 44px;
+  }
+}

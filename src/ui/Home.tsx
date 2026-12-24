@@ -111,13 +111,16 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'onPlay'> {
   onEndless: () => void;
   /** Back after a break: say what came last, and offer a warm-up first. */
   comeback: boolean;
+  /** A touch screen without a keyboard: carrying the page to a computer is the next step, not playing. */
+  noKeys?: boolean;
+  keyboardNote?: React.ReactNode;
   /** The first of today's reviews, and how many there are. */
   warmUp?: ReviewItem;
   warmUps?: number;
 }
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, warmUps = 0 }: ContinueBarProps) {
+export function ContinueBar({ save, onPlay, monk, onEndless, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
   // With every level done: the real tasks, then the first level that can still give a star.
   const task = allDone ? tasksToDo(save)[0] : undefined;
@@ -132,7 +135,7 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
   const left = chapter.filter((l) => !save.best[l.id]).length;
   const label = !started ? t.start : allDone ? t.moreStars : t.continue;
   const wayOn = (
-    <button type="button" className={warm ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm}>
+    <button type="button" className={warm || noKeys ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm && !noKeys}>
       {task ? <>{t.realTask} {loc(task.title)}</> : next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : <>∞ {strings.endless.title}</>}
     </button>
   );
@@ -145,6 +148,7 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
           <p className="dim">{strings.intro.lead}</p>
         </div>
       )}
+      {keyboardNote}
       <div className="continue">
         {allDone && !comeback && <p className="all-done">{t.allDone}</p>}
         {comeback && (
@@ -153,7 +157,7 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
           </p>
         )}
         {warm && (
-          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(warm.levelId, reviewMode(warm))} data-testid="warm-up" autoFocus>
+          <button type="button" className={noKeys ? 'btn' : 'btn btn-primary btn-big'} onClick={() => onPlay(warm.levelId, reviewMode(warm))} data-testid="warm-up" autoFocus={!noKeys}>
             {r.warmUp(warmUps)}
           </button>
         )}{' '}

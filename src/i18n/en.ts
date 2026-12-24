@@ -35,7 +35,20 @@ export const en = {
   appTitle: 'Vim Path Coach',
   /** Browser tab titles of pages that have no title of their own elsewhere. */
   pageTitles: { home: 'Vim Path Coach: learn Vim by playing', profile: 'Me' },
-  mobileNotice: 'This game needs a physical keyboard. Please play on a computer.',
+  /** On a phone or tablet without a keyboard. */
+  touch: {
+    title: 'Play it on a computer',
+    friend: (vs: number) => `A friend did this set at ${vs} keys/min. Your turn, on a computer.`,
+    why: "You play by pressing Vim's real keys, and the keyboard on this screen does not have them all. On a tablet, connect a keyboard and press any key on it.",
+    send: 'Send the link to my computer',
+    copy: 'Copy the link',
+    copied: 'Copied. Paste it somewhere you can open on your computer.',
+    copyFailed: 'Could not copy. Type this address on your computer:',
+    here: 'What you can do here:',
+    found: 'Keyboard found. You can play.',
+    progressHere: 'Your progress is only in this browser. To take it along, create an account on the Me page.',
+    progressAccount: 'Sign in there with the same account to continue from here.',
+  },
   loading: 'Loading…',
   /** Punctuation between a label and its value, and after a sentence. */
   colon: ': ',
@@ -687,6 +700,7 @@ export const en = {
     deadKey: 'That is an accent key: it waits for a second letter. For this symbol, switch your keyboard to the US layout.',
     tabKey: 'Tab does nothing here. Shift+Tab leaves the editor, to reach the buttons.',
     imeTouch: 'Your keyboard is in another input mode. Switch to English input to play.',
+    screenKeys: 'The keyboard on the screen does not tell the game which key you pressed. Connect a real one, or play on a computer.',
     mouse: 'The mouse does not move the cursor here. Use the keyboard.',
     done: 'Level complete!',
     ghost: 'Ghost',

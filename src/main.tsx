@@ -1,8 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLocale, strings } from './i18n';
+import { watchForKeyboard } from './core/device';
 import { reloadOnceForUpdate, unlessLeaving } from './ui/reloadOnce';
 import './styles.css';
+
+// Before anything shows: a key pressed while the page loads counts.
+watchForKeyboard();
 
 // The language is loaded first: screens read their text when their module loads.
 void loadLocale()

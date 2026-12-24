@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CommandGate, splitCommands } from '../core/commands';
+import { needsKeyboard } from '../core/device';
 import { nextStreak, recommendedLegs } from '../core/feel';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { copied, textEquals } from '../core/goals';
@@ -339,13 +340,23 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
   // Looked at once: nothing changes places while playing.
   const [low] = useState(isLowWindow);
+  // The site's own header leaves the screen first when the editor needs the room. Once, before the first key: after
+  // that only Vim scrolls. The editor is made in an effect of its own, which runs before this one.
+  const screen = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // On a touch screen the note about keyboards stands above and has to be seen.
+    if (window.scrollY > 0 || needsKeyboard()) return;
+    const editor = screen.current?.querySelector('.cm-editor')?.getBoundingClientRect().bottom ?? 0;
+    const dock = screen.current?.querySelector('.dock')?.getBoundingClientRect().top ?? 0;
+    if (editor > dock + 1) window.scrollTo(0, screen.current!.offsetTop);
+  }, []);
   const complete = goalsDone >= goalTotal;
   const idle = useIdle(IDLE_MS, `${keys.length} ${hintsShown}`);
   // The stars this try still earns, and the key count that keeps them.
   const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
 
   return (
-    <main className="game" data-testid="game" data-level={level.id} data-mode={mode}>
+    <main ref={screen} className="game" data-testid="game" data-level={level.id} data-mode={mode}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.levels}

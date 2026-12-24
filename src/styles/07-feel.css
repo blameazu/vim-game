@@ -302,9 +302,29 @@
   white-space: pre;
   overflow: hidden;
 }
+/* Several lines: the keys and the words stand beside them, so the box is no taller than the text. */
+.demo-side {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.demo-side .demo-text {
+  margin-bottom: 0;
+}
+.demo-side > div {
+  margin-top: var(--space-1);
+}
+.demo-text.demo-small {
+  font-size: 0.65rem;
+  line-height: 1.15;
+}
 .demo-gone {
   background: color-mix(in srgb, var(--warn) 25%, transparent);
   text-decoration: line-through var(--warn) 2px;
+}
+.demo-changing {
+  background: color-mix(in srgb, var(--warn) 25%, transparent);
 }
 .demo-fresh {
   color: var(--accent-strong);
@@ -343,14 +363,6 @@
 .demo-captions > p {
   grid-area: 1 / 1;
   margin: 0;
-}
-@media (max-height: 700px) {
-  .mission-demo {
-    padding-block: var(--space-2);
-  }
-  .demo-text {
-    line-height: 1.4;
-  }
 }
 .demo-off {
   visibility: hidden;
@@ -658,6 +670,7 @@
   .demo-selected {
     outline: 1px dashed Highlight;
   }
+  .demo-changing,
   .demo-found {
     text-decoration: underline;
   }
@@ -679,5 +692,43 @@
   .budget-mark {
     width: 4px;
     background: Highlight;
+  }
+}
+
+/* A low window (a laptop with the browser zoomed, or half a screen): everything closer together, so the editor shows. */
+@media (max-height: 700px) {
+  .game .work,
+  .game .editor-host[data-scroll] {
+    --line-height-editor: 1.5;
+  }
+  /* Targets have a label between the lines. */
+  .game .work > .editor-wrap:first-child,
+  .game .work > .editor-wrap:first-child .editor-host[data-scroll] {
+    --line-height-editor: 1.7;
+  }
+  .game .panel {
+    padding-block: var(--space-2);
+    margin-block: var(--space-2);
+  }
+  .game .panel-title {
+    margin-bottom: var(--space-1);
+  }
+  .game .target-text {
+    line-height: 1.5;
+  }
+  .game .demo-text:not(.demo-small) {
+    line-height: 1.4;
+  }
+  .game .editor-host .cm-content {
+    padding-block: 0.8em 0;
+  }
+  .game .work:not(.work-beside) > .target + .editor-wrap .cm-content {
+    padding-top: 0;
+  }
+  .game .companion {
+    zoom: 0.7;
+  }
+  .game .hint {
+    margin-block: var(--space-1);
   }
 }

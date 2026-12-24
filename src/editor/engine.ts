@@ -280,7 +280,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   });
 
   const state = () => cm.state.vim;
-  const pressPrompt = { kind: ':' as ':' | '/' };
+  const pressPrompt = { kind: ':' as ':' | '/' | '?' };
   // After typing on every line of a Visual block (I or A), Vim goes back to the block's first corner.
   let blockStart: (Pos & { doc: string }) | null = null;
   cm.on('vim-mode-change', (e: { mode: string }) => {
@@ -398,7 +398,7 @@ function handleVimKey(cm: any, key: Key): void {
 }
 
 /** Feed one game key to an engine the way the live game would. Used by the recorder and the test harness. */
-export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/' }): void {
+export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/' | '?' }): void {
   const view = engine.view;
   const cm = getCM(view) as any;
   const mode = engine.mode();
@@ -441,11 +441,10 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
   }
   engine.beforeNormalKey(key);
   handleVimKey(cm, key);
-  if (key === ':' || key === '/') promptState.kind = key;
-  if (key === '?') promptState.kind = '/';
+  if (key === ':' || key === '/' || key === '?') promptState.kind = key;
 }
 
-export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBefore = engine.wqCount()): Frame {
+export function snapshot(engine: Engine, promptState: { kind: ':' | '/' | '?' }, wqBefore = engine.wqCount()): Frame {
   const mode = engine.mode();
   const prompt = mode === 'prompt' || mode === 'confirm' ? engine.prompt() : null;
   return {
@@ -465,7 +464,7 @@ export function recordFrames(setup: EngineSetup, keys: readonly Key[], each?: (e
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px;height:400px;overflow:hidden;';
   document.body.appendChild(host);
   const engine = createEngine(host, setup);
-  const ps = { kind: ':' as ':' | '/' };
+  const ps = { kind: ':' as ':' | '/' | '?' };
   const frames: Frame[] = [snapshot(engine, ps)];
   each?.(engine);
   try {

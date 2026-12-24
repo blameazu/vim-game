@@ -248,6 +248,7 @@ export const zhTW: Strings & PageStrings = {
     partDone: (part, name) => `第 ${part} 部分「${name}」也走完了。`,
     partLeft: (name, chapters) => `這一部分「${name}」還有 ${chapters} 章。`,
     pathDone: (levels, commands) => `整條路都走完了：${levels} 關，學過 ${commands} 個指令。`,
+    pathEnd: '接下來，打開一個自己的檔案，用用看幾個指令。第一天可以先看這一頁：',
     partCount: (done, total) => (done === total ? '已完成' : `${done} / ${total} 關`),
   },
   home: {
@@ -256,6 +257,7 @@ export const zhTW: Strings & PageStrings = {
     nextIn: (h: number, m: number) => `${h > 0 ? `${h} 小時 ` : ''}${m} 分後換題`,
     continue: '繼續：',
     allDone: '所有關卡都完成了。',
+    whatNow: '這個遊戲要教的，你都學過了。真正記牢，要靠在自己的編輯器裡用。每天都用 Vim 的話，不用再回來練；還沒有的話，做做實際情境、一天複習三題，就不容易忘。',
     moreStars: '再拿星星：',
     realTask: '實際情境：',
     nextOfToday: (name: string) => `接著做${name}（Enter）`,
@@ -311,6 +313,7 @@ export const zhTW: Strings & PageStrings = {
     nextMemory: '下一個複習：憑記憶（Enter）',
     allDone: '今天的複習都做完了。',
     oneMore: '再複習一題',
+    todays: (n: number) => `今天的複習：${n} 個短關卡`,
     next: (cmd: string) => `下一個複習：${name(cmd)}（Enter）`,
     reminder: (cmd: string, what: string) => `複習 ${k(name(cmd))}${what ? `：${what}` : ''}`,
   },

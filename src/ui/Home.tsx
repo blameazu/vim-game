@@ -113,7 +113,7 @@ export function untilNextDay(now: number): { h: number; m: number } {
 
 export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'onPlay'> {
   monk?: React.ReactNode;
-  onEndless: () => void;
+  onRealVim: () => void;
   /** Back after a break: say what came last, and offer a warm-up first. */
   comeback: boolean;
   /** A touch screen without a keyboard: carrying the page to a computer is the next step, not playing. */
@@ -125,27 +125,29 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'on
 }
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
+export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
-  // With every level done: the real tasks, then the first level that can still give a star.
+  // With every level done: the real tasks, then today's reviews, then a real editor (stage 121). Stars are left to who wants them.
   const task = allDone ? tasksToDo(save)[0] : undefined;
-  const next = allDone ? LEVELS.find((l) => bestStars(l, save) < 3) : LEVELS[firstUnfinished(LEVELS, save)]!;
+  const review = allDone && !task && !comeback ? warmUp : undefined;
+  const next = allDone ? undefined : LEVELS[firstUnfinished(LEVELS, save)]!;
+  const starless = allDone && !task ? LEVELS.find((l) => bestStars(l, save) < 3) : undefined;
   const started = LEVELS.some((l) => save.best[l.id]);
   const done = LEVELS.filter((l) => save.best[l.id]).length;
   const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   const isNew = isNewcomer(save);
   const warm = comeback ? warmUp : undefined;
   // The chapter the next level is in: how close its end is.
-  const chapter = next && !allDone ? LEVELS.filter((l) => l.chapter === next.chapter) : [];
+  const chapter = next ? LEVELS.filter((l) => l.chapter === next.chapter) : [];
   const left = chapter.filter((l) => !save.best[l.id]).length;
   const parts = partProgress(LEVELS, save);
   const part = currentPart(LEVELS, save);
   const count = commandCount(LEVELS, save);
   const lastTime = isNew || comeback || allDone ? [] : learnedLastTime(LEVELS, save, today);
-  const label = !started ? t.start : allDone ? t.moreStars : t.continue;
+  const label = !started ? t.start : t.continue;
   const wayOn = (
-    <button type="button" className={warm || noKeys ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm && !noKeys}>
-      {task ? <>{t.realTask} {loc(task.title)}</> : next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : <>∞ {strings.endless.title}</>}
+    <button type="button" className={warm || noKeys ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : review ? onPlay(review.levelId, reviewMode(review)) : onRealVim())} data-testid="continue" autoFocus={!warm && !noKeys}>
+      {task ? <>{t.realTask} {loc(task.title)}</> : next ? <>{label} <span className="dim">{LEVELS.indexOf(next) + 1}.</span> {loc(next.title)}</> : review ? r.todays(warmUps) : strings.realVim.link}
     </button>
   );
   return (
@@ -159,7 +161,12 @@ export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, no
       )}
       {keyboardNote}
       <div className="continue">
-        {allDone && !comeback && <p className="all-done">{t.allDone}</p>}
+        {allDone && !comeback && (
+          <div data-testid="path-done">
+            <p className="all-done">{t.allDone}</p>
+            <p>{t.whatNow}</p>
+          </div>
+        )}
         {comeback && (
           <p className="welcome-back" data-testid="welcome-back">
             <CodeText text={r.welcome(lastLearned(LEVELS, save))} />
@@ -170,7 +177,17 @@ export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, no
             {r.warmUp(warmUps)}
           </button>
         )}{' '}
-        {wayOn}
+        {wayOn}{' '}
+        {allDone && (task || review) && (
+          <button type="button" className="btn" onClick={onRealVim} data-testid="to-real-vim">
+            {strings.realVim.link}
+          </button>
+        )}{' '}
+        {starless && !comeback && (
+          <button type="button" className="btn btn-quiet" onClick={() => onPlay(starless.id)} data-testid="more-stars">
+            {t.moreStars} {LEVELS.indexOf(starless) + 1}. {loc(starless.title)}
+          </button>
+        )}
         {!isNew && !comeback && chapter.length > 0 && (
           <p className="lead-chapter" data-testid="lead-chapter">
             <span className="lead-pips" aria-hidden="true">

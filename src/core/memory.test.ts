@@ -3,7 +3,7 @@ import { ALL_LEVELS, LEVELS, levelById } from '../levels';
 import { FRESH } from '../levels/fresh';
 import { freshId, freshOf, hasFresh } from './fresh';
 import { splitCommands } from './commands';
-import { addDays } from './daily';
+import { addDays, dayNumber } from './daily';
 import { fromMemory } from './fromMemory';
 import { FADE_DAYS, REVIEWS_A_DAY, applyReview, oneMore, reviewMode, reviewOutcome, reviewQueue } from './review';
 import { starsFor } from './scoring';
@@ -232,6 +232,44 @@ describe('what a command is for after its own level', () => {
       }
     }
     expect(list.join(' ')).toBe(ONLY_REVIEWS);
+  });
+});
+
+describe('at the end of the path (stage 121)', () => {
+  const LAST = LEVELS.at(-1)!.id;
+  const done = playedTo(LAST, '2026-12-01');
+
+  it('a review asks for several commands at once, and none of them is listed again', () => {
+    const all = (save: SaveData) => reviewQueue(save, open(save), levelById, '2026-12-20', null, 999);
+    const { [LAST]: _, ...best } = done.best;
+    const before = all({ ...done, best });
+    const items = all(done);
+    expect(items.length).toBeLessThan(before.length * 0.75);
+    const needs = (id: string) => new Set(splitCommands(level(id).recommended.keys).flatMap((u) => u.parts));
+    for (const i of items) expect(needs(i.levelId)).toContain(i.command);
+    // Everything that was waiting is asked for by some text of the list.
+    const asked = new Set(items.flatMap((i) => [...needs(i.levelId), ...level(i.levelId).newCommands.flatMap((c) => c.keys.split(' ')), i.command]));
+    expect(before.map((i) => i.command).filter((c) => !asked.has(c))).toEqual([]);
+  });
+
+  it('a good play of a mixed text settles every waiting command it needed; a weak one only its own', () => {
+    const item = reviewQueue(done, open(done), levelById, '2026-12-20', null, 999).find((i) => level(i.levelId).newCommands.length === 0)!;
+    const settled = Object.keys(review(done, item, '2026-12-20').review);
+    expect(settled).toContain(item.command);
+    expect(settled.length).toBeGreaterThan(1);
+    expect(Object.keys(review(done, item, '2026-12-20', Array(60).fill('l')).review)).toEqual([item.command]);
+  });
+
+  it('a command that is still known after the longest wait waits twice as long, up to four months', () => {
+    let save: SaveData = { ...done, review: { f: { box: 4, due: '2026-12-20', last: at('2026-11-20') } } };
+    const waits: number[] = [];
+    let day = '2026-12-20';
+    for (let i = 0; i < 3; i++) {
+      save = review(save, { command: 'f', levelId: 'find-f', reason: { kind: 'due', daysSince: 30, box: 4 } }, day);
+      waits.push(dayNumber(save.review.f!.due) - dayNumber(day));
+      day = save.review.f!.due;
+    }
+    expect(waits).toEqual([60, 120, 120]);
   });
 });
 

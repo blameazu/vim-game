@@ -25,7 +25,7 @@ export interface KeysSaved {
 }
 
 /** On the result screen, the first time a chapter is finished: what the player can do now, and what is next. */
-export function ChapterCard({ done, saved, learned, onTask, onDrill }: { done: ChapterDone; saved?: KeysSaved | null; learned: number; onTask: (id: string) => void; onDrill?: (chapter: number) => void }) {
+export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }: { done: ChapterDone; saved?: KeysSaved | null; learned: number; onTask: (id: string) => void; onDrill?: (chapter: number) => void; onRealVim: () => void }) {
   const name = (ch: number) => strings.chapters[ch] ?? '';
   const drill = drillOf(done.commands);
   const part = partOf(done.chapter);
@@ -63,6 +63,14 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill }: { done: C
         {done.next && <>{done.partLeft > 0 ? t.partLeft(partName, done.partLeft) : <strong>{t.partDone(part + 1, partName)}</strong>} </>}
         {done.levels.done === done.levels.total ? <strong>{t.pathDone(done.levels.total, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
       </p>
+      {done.levels.done === done.levels.total && (
+        <p data-testid="path-end">
+          {t.pathEnd}{' '}
+          <button type="button" className="btn" onClick={onRealVim} data-testid="end-real-vim">
+            {strings.realVim.link}
+          </button>
+        </p>
+      )}
       {done.next && (
         <p>
           <span className="dim">{t.next}</span> {name(done.next.chapter)} <Keys list={done.next.commands} />

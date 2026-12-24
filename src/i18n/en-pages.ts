@@ -133,6 +133,7 @@ export const enPages = {
     partDone: (part: number, name: string) => `That was also the end of part ${part}, ${name}.`,
     partLeft: (name: string, chapters: number) => `${plural(chapters, 'more chapter', 'more chapters')} in this part, ${name}.`,
     pathDone: (levels: number, commands: number) => `You walked the whole path: ${levels} levels, ${commands} commands.`,
+    pathEnd: 'Now open a file of your own and use a few of them. This page helps with the first day:',
     partCount: (done: number, total: number) => (done === total ? 'done' : `${done} of ${total} levels`),
   },
   game: {

@@ -17,6 +17,13 @@ export const REVIEWS_A_DAY = 3;
 /** Longest recommended path of a level that takes over a review from the teaching level. */
 const MIXED_KEYS = 14;
 
+/** After the path, a review may be a longer text that asks for several waiting commands at once. */
+const ROUND_UP_KEYS = 24;
+/** The longest wait for a card in the last box: it doubles each time the command is still known. */
+const LONGEST_WAIT = 120;
+/** The wait a card was given. */
+const waitOf = (card: ReviewCard): number => dayNumber(card.due) - dayNumber(card.last.slice(0, 10));
+
 /** Commands never worth a review card: too basic, or typing rather than a technique. */
 const SKIP = new Set(['h', 'j', 'k', 'l', 'i', 'u', '<Esc>', ':', ':wq']);
 
@@ -245,12 +252,12 @@ export function reviewQueue(
   for (const [command, card] of Object.entries(save.review)) {
     if (card.due > today || items.some((i) => i.command === command)) continue;
     const other = [wentWellOn(elsewhere, command), thought.get(command) ?? ''].sort().at(-1);
-    if (other && other > card.last.slice(0, 10) && dayNumber(today) - dayNumber(other) < INTERVALS[card.box]!) continue;
+    if (other && other > card.last.slice(0, 10) && dayNumber(today) - dayNumber(other) < waitOf(card)) continue;
     const blind = card.box >= BLIND_BOX;
     const levelId = card.box >= 2 ? pickMixed(command) : pick(command);
     if (!levelId) continue;
     const daysSince = days(card.last);
-    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - INTERVALS[card.box]! });
+    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - waitOf(card) });
   }
   const away = !!back && back.daysAway >= COMEBACK_DAYS;
   const used = lastUses(save);
@@ -270,6 +277,7 @@ export function reviewQueue(
   }
   const inOrder = [...items].sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));
   const list = away ? inOrder : shareOut(inOrder, missedDoneToday(save, levelById, today));
+  if (!away && levels.every((l) => save.best[l.id])) roundUp(list, levels);
   // One play of a level practices everything in it: f and F on the same level are one review, not two.
   const levelIds = new Set<string>();
   const once = list.filter((it) => !levelIds.has(it.levelId) && !!levelIds.add(it.levelId));
@@ -294,6 +302,36 @@ export function oneMore(
     (i) => save.review[i.command]?.last.slice(0, 10) !== today && !played.has(i.levelId),
   );
   return due.find((i) => i.reason.kind !== 'missed') ?? due[0] ?? null;
+}
+
+const partsOf = (l: LevelInfo): Set<string> => new Set(splitCommands(l.recommended.keys).flatMap((c) => c.parts));
+
+/**
+ * At the end of the path everything is learned and one review per command never ends (stage 121): 110 commands
+ * at 3 a day. So a command that is still known goes on a text that asks for as many waiting ones as possible,
+ * and what an earlier text of the list asks for is not listed again. Changes the list.
+ */
+function roundUp(list: ReviewItem[], levels: readonly LevelInfo[]): void {
+  const waiting = new Set(list.map((i) => i.command));
+  const mixed = levels.filter((l) => l.newCommands.length === 0 && l.recommended.keys.length <= ROUND_UP_KEYS).map((l) => ({ id: l.id, parts: partsOf(l), keys: l.recommended.keys.length }));
+  const kept: ReviewItem[] = [];
+  const covered = new Set<string>();
+  for (const item of list) {
+    if (covered.has(item.command)) continue;
+    // What went wrong lately is practiced where it is taught, on its own.
+    const known = item.reason.kind === 'rusty' || (item.reason.kind === 'due' && item.reason.box >= BLIND_BOX);
+    let best: (typeof mixed)[number] | undefined;
+    let most = 1;
+    if (known)
+      for (const l of mixed) {
+        if (!l.parts.has(item.command)) continue;
+        const n = [...l.parts].filter((c) => waiting.has(c) && !covered.has(c)).length;
+        if (n > most || (n === most && best && l.keys < best.keys)) [best, most] = [l, n];
+      }
+    if (best) for (const c of best.parts) covered.add(c);
+    kept.push(best ? { ...item, levelId: best.id } : item);
+  }
+  list.splice(0, list.length, ...kept);
 }
 
 /** The day's missed commands first, as many as are left of MISSED_A_DAY, then the others by how late they are, then the rest of the missed. */
@@ -332,13 +370,15 @@ export function applyReview(save: SaveData, record: PlayRecord, now: Date, level
   // The other commands this play used well, if they were waiting for a review as well.
   const used = new Set(splitCommands(record.keys.map((k) => k.key)).flatMap((c) => c.parts));
   const weak = weaknesses(save, levelById!);
+  const before = lastUses({ ...save, growth: { ...save.growth, uses: {} }, records: save.records.filter((r) => r.startedAt < record.startedAt) });
   const waiting = (c: string) => {
     const card = save.review[c];
+    if (!card && level.newCommands.length === 0 && dayNumber(utcDate(now)) - dayNumber(before.get(c) ?? utcDate(now)) >= FADE_DAYS) return true;
     return (!!card && card.due <= utcDate(now)) || (weak.has(c) && (!card || weak.get(c)!.lastAt > card.last));
   };
-  return level.newCommands
-    .flatMap((c) => c.keys.split(' '))
-    .map((c) => (c === '1-9' ? 'count' : c))
+  // What the text needed without naming it was remembered as much as the command asked for.
+  const needed = level.newCommands.length === 0 ? [...partsOf(level)] : introduced(level);
+  return needed
     .filter((c) => c !== command && !SKIP.has(c) && used.has(c) && waiting(c))
     .reduce((s, c) => moveCard(s, c, record, now, 'good'), next);
 }
@@ -351,6 +391,8 @@ function moveCard(save: SaveData, command: string, record: PlayRecord, now: Date
     return last && dayNumber(today) - dayNumber(last) >= FADE_DAYS ? REMEMBERED_BOX : 0;
   };
   const box = outcome === 'good' ? (prev ? Math.min(MAX_BOX, prev.box + 1) : first()) : outcome === 'otherWay' ? (prev?.box ?? 0) : 0;
-  const card: ReviewCard = { box, due: addDays(today, outcome === 'again' ? 1 : INTERVALS[box]!), last: now.toISOString() };
+  // Still known after the longest box: twice as long next time.
+  const longer = outcome === 'good' && prev?.box === MAX_BOX ? Math.min(LONGEST_WAIT, 2 * waitOf(prev)) : 0;
+  const card: ReviewCard = { box, due: addDays(today, outcome === 'again' ? 1 : Math.max(INTERVALS[box]!, longer)), last: now.toISOString() };
   return setReviewCard(save, command, card);
 }

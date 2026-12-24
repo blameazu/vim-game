@@ -419,7 +419,7 @@ export function App() {
             save={save}
             today={today}
             onPlay={play}
-            onEndless={toEndless}
+            onRealVim={() => go({ name: 'realVim' })}
             comeback={comeback}
             noKeys={noKeys}
             keyboardNote={

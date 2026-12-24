@@ -18,7 +18,7 @@ const date=(d:number,m:number)=>new Date(Date.UTC(2027,0,4+d,11,m));
 let save:any=(ST as any).emptySave();
 // Chapters 0 to 7 are finished in the eight days before.
 const mem=new Map<string,{know:number,S:number,last:number}>();
-const P=(c:string,day:number)=>{const m=mem.get(c);if(!m)return .5;return m.know*(.4+.6*Math.exp(-(day-m.last)/m.S));};
+const P=(c:string,day:number)=>{if(process.env.GOOD)return Number(process.env.GOOD);const m=mem.get(c);if(!m)return .5;return m.know*(.4+.6*Math.exp(-(day-m.last)/m.S));};
 let n=0; const seen:Record<string,number>={};
 function play(level:any,day:number,min:number,mode:any,hintOk=true){
   const units=splitCommands(level.recommended.keys); const teach=new Set(level.newCommands.flatMap((c:any)=>c.keys.split(' ')));
@@ -39,6 +39,19 @@ const iso=(d:number)=>date(d,0).toISOString().slice(0,10);
 let i0=0; for(let d=-8;d<0;d++){for(let k=0;k<6&&i0<41;k++)play(LEVELS[i0++],d,k,undefined);
   for(const it of reviewQueue(save,open() as any,levelById as any,iso(d)))play(all(it.levelId),d,40+(n++%20),reviewMode(it));}
 if(process.env.DUMP){(await import('node:fs')).writeFileSync('/root/w/start-save.json',JSON.stringify(save));process.exit(0);}
+/** AFTER=60: the path is walked to its end without a break, then this many days of reviews and one real task a day (stage 121). */
+if(process.env.AFTER){ const N=Number(process.env.AFTER), {TASKS}=await import('../src/levels'); const {tasksToDo}=await import('../src/core/tasks').catch(()=>({tasksToDo:null})) as any;
+  let d=0,lead=-1; const rows:any[]=[]; const skip=Number(process.env.EVERY??1);
+  const Q=(max?:number)=>reviewQueue(save,open() as any,levelById as any,iso(d),null,max);
+  const recall=()=>{const l=[...new Set(LEVELS.flatMap((l:any)=>l.newCommands.flatMap((c:any)=>c.keys.split(' '))))] as string[]; const p=l.map(c=>P(c,d)); return p.reduce((a,b)=>a+b,0)/p.length;};
+  for(;;d++){ const over=LEVELS.every((l:any)=>save.best[l.id]); if(over&&lead<0)lead=d; if(over&&d>=lead+N)break;
+    const back=Q(999).length, kinds:any={}; let m=0; if(over&&(d-lead)%skip)continue;
+    const q=Q(); for(const it of q){play(all(it.levelId),d,m++,reviewMode(it)); kinds[it.reason.kind]=(kinds[it.reason.kind]??0)+1;}
+    if(!over)for(let k=0;k<perDay;k++){const i=firstUnfinished(LEVELS as any,save);if(save.best[LEVELS[i].id])break;play(LEVELS[i],d,20+k,undefined);}
+    else{const t=(TASKS as any[]).find(l=>!save.best[l.id]); if(t)play(t,d,30,{kind:'task'}); rows.push({day:d-lead+1,waiting:back,did:q.length,kinds,task:t?.id??'-',recall:+recall().toFixed(2)});}}
+  if(verbose)for(const x of rows)console.log(x.day,'waiting',x.waiting,'did',x.did,JSON.stringify(x.kinds),x.task,'recall',x.recall);
+  const w=(a:number,b:number)=>{const y=rows.filter(x=>x.day>a&&x.day<=b);return [y.reduce((n,x)=>n+x.did,0),+(y.reduce((n,x)=>n+x.waiting,0)/Math.max(1,y.length)).toFixed(1),y.at(-1)?.recall];};
+  console.log(JSON.stringify({pathDays:lead,'d1-10 [did,waiting,recall]':w(0,10),'d11-30':w(10,30),'d31-60':w(30,60),'d61-120':w(60,120)})); process.exit(0);}
 let tot=0; const cnt:Record<string,number>={},cmds:Record<string,number>={}; const x3=(x:any)=>x.stars===3;
 for(const d of played){ const away=daysAway(save,iso(d)); const nextL=LEVELS[firstUnfinished(LEVELS as any,save)];
   const back=away!==null&&away>=5?{daysAway:away,next:nextL}:null;

@@ -105,14 +105,30 @@ test('a review on a level that does not teach the command says what it does', as
   await expect(page.getByTestId('reminder')).toHaveCount(0);
 });
 
-test('with every level and real task done, the button leads to missing stars, or to endless practice', async ({ page }) => {
+test('at the end of the path: real tasks first, then the reviews of the day, then a real editor', async ({ page }) => {
   const save = finished(LEVELS.length, '2026-12-19');
-  for (const l of TASKS) save.best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
-  await open(page, save);
-  await expect(page.getByTestId('continue')).toContainText('Endless practice');
   save.best[LEVELS[9]!.id] = { levelVersion: LEVELS[9]!.version, stars: 2, keys: 99 };
-  save.records = [];
-  await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify(save)]);
-  await page.reload();
-  await expect(page.getByTestId('continue')).toContainText('More stars: 10.');
+  await open(page, save);
+  await expect(page.getByTestId('path-done')).toContainText('in your own editor');
+  await expect(page.getByTestId('continue')).toContainText('Real task:');
+  await page.getByTestId('to-real-vim').click();
+  await expect(page.getByTestId('real-vim')).toBeVisible();
+
+  for (const l of TASKS) save.best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
+  const put = async () => {
+    await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify(save)]);
+    await page.goto('/');
+  };
+  // Nothing is due yet: there is nothing left to do here, and the game says so.
+  await put();
+  await expect(page.getByTestId('continue')).toHaveText('Use it in real Vim');
+  await expect(page.getByTestId('more-stars')).toContainText('More stars: 10.');
+  // Two weeks later, with a play yesterday: the reviews come first.
+  save.records = save.records.map((r) => ({ ...r, startedAt: r.startedAt.replace('2026-12-19', '2026-12-08') }));
+  save.records.push({ ...save.records.at(-1)!, startedAt: '2026-12-19T18:00:00.000Z' });
+  await put();
+  await expect(page.getByTestId('continue')).toHaveText("Today's reviews: 3 short levels");
+  await expect(page.getByTestId('to-real-vim')).toBeVisible();
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('game')).toBeVisible();
 });

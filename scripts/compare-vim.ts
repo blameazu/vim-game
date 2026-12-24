@@ -4,6 +4,7 @@
 //        npx vite-node scripts/compare-vim.ts hints       the keys e2e/hints.spec.ts pressed after the last hint (HINTS_ALL=1 writes them down)
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
 //        npx vite-node scripts/compare-vim.ts endless [n] n movement rounds and n edit rounds of each move of endless practice
+//        npx vite-node scripts/compare-vim.ts endless 300 cgn n.   only the rounds of these moves
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -148,11 +149,12 @@ function compareJumps(): number {
 }
 
 /** Endless practice (stage 65): every shown shortest path reaches the target, or makes the text, in Vim too. */
-function compareEndless(n: number): number {
+function compareEndless(n: number, only: readonly string[] = []): number {
+  const wanted = (focus: string) => only.length === 0 || only.includes(focus);
   const random = rng(65);
   const texts = [...KATA_TEXTS, ...MORE_TEXTS];
   const rounds: { what: string; text: readonly string[]; start: Pos; keys: Key[]; goal?: Pos; target?: readonly string[] }[] = [];
-  for (const focus of LADDER) {
+  for (const focus of LADDER.filter(wanted)) {
     for (let i = 0; i < n; i++) {
       const long = focus === '<C-d>' || focus === '<C-u>' || (focus === 'gg' && i % 2 === 0);
       const pool = long ? LONG_TEXTS : texts;
@@ -161,7 +163,7 @@ function compareEndless(n: number): number {
       if (r) rounds.push({ what: `move ${focus}`, text: r.text, start: r.start, keys: r.best, goal: r.goal });
     }
   }
-  for (const focus of EDIT_LADDER) {
+  for (const focus of EDIT_LADDER.filter(wanted)) {
     for (let i = 0; i < n; i++) {
       const r = makeEditRound(texts, focus, EDIT_LADDER, LADDER, random);
       if (r) rounds.push({ what: `edit ${focus}`, text: r.text, start: r.start, keys: r.best, target: r.target });
@@ -180,4 +182,4 @@ function compareEndless(n: number): number {
 }
 
 const arg = process.argv[2];
-process.exitCode = (arg === 'endless' ? compareEndless(Number(process.argv[3] ?? 20)) : arg === 'jumps' ? compareJumps() : arg === 'hints' ? compareLevels(undefined, readFileSync('test-results-hints.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; keys: Key[] })) : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;
+process.exitCode = (arg === 'endless' ? compareEndless(Number(process.argv[3] ?? 20), process.argv.slice(4)) : arg === 'jumps' ? compareJumps() : arg === 'hints' ? compareLevels(undefined, readFileSync('test-results-hints.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; keys: Key[] })) : compareLevels(arg && !STARTING ? Number(arg) : undefined)) ? 1 : 0;

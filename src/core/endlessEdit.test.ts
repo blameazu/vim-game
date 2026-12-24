@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound, routeAllowed } from './endlessEdit';
+import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound, routeAllowed, renamed } from './endlessEdit';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
 import { gateAccepts } from './verify';
@@ -125,5 +125,18 @@ describe('edit rounds', () => {
     expect(pickFocus(d, () => 0.99, 'move', 'd', undefined, new Set())).toBe(LADDER[0]);
     // Edit rounds: x is taught, dd and r are not.
     expect(pickFocus(emptyEndless(), () => 0.5, 'edit', 'd', undefined, new Set(['x']))).toBe('x');
+  });
+});
+
+describe('a wrong name in several places', () => {
+  it('gives the places of the wrong name in the changed text, also twice on one line', () => {
+    let twice = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const r = renamed(rng(seed));
+      if (!r) continue;
+      for (const a of r.at) expect(r.text[a.line]!.slice(a.ch, a.ch + r.wrong.length)).toBe(r.wrong);
+      if (r.wrong.length !== r.right.length && new Set(r.at.map((a) => a.line)).size < r.at.length) twice++;
+    }
+    expect(twice).toBeGreaterThan(0);
   });
 });

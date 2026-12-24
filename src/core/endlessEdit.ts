@@ -145,7 +145,7 @@ function repeated(lines: readonly string[]): { word: string; at: Pos[] }[] {
 }
 
 /** A name written wrong in all its places (as if a rename went wrong): the round puts it back everywhere. */
-function renamed(random: () => number): { text: string[]; target: string[]; wrong: string; right: string; at: Pos[] } | null {
+export function renamed(random: () => number): { text: string[]; target: string[]; wrong: string; right: string; at: Pos[] } | null {
   const clean = pick(REPEAT_TEXTS, random)!;
   const r = pick(repeated(clean), random);
   if (!r) return null;
@@ -155,7 +155,9 @@ function renamed(random: () => number): { text: string[]; target: string[]; wron
   // The wrong name must be found only where it was put, even inside other words or in other case.
   const found = text.join('\n').toLowerCase().split(wrong.toLowerCase()).length - 1;
   if (found !== r.at.length) return null;
-  return { text, target: [...clean], wrong, right: r.word, at: r.at };
+  // The places in the changed text: a name of another length moves the ones after it on the same line.
+  const at = r.at.map((a) => ({ line: a.line, ch: a.ch + r.at.filter((o) => o.line === a.line && o.ch < a.ch).length * (wrong.length - r.word.length) }));
+  return { text, target: [...clean], wrong, right: r.word, at };
 }
 
 const MAKERS: Record<EditSkill, Maker> = {

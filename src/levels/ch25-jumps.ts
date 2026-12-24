@@ -67,11 +67,11 @@ const copies = [
   'let copies = 3;',
   '',
   'function name(job) {',
-  '  return job.title + " " + paper;',
+  '  return job.id + " " + paper;',
   '}',
   '',
   'function sheets(pages) {',
-  '  // every copy needs all pages',
+  '  // each copy has all pages',
   '  return pages + copies;',
   '}',
 ];
@@ -159,7 +159,7 @@ export const CH25: Level[] = [
   {
     kind: 'edit',
     id: 'back-challenge',
-    version: 1,
+    version: 2,
     chapter: 25,
     title: L('Challenge: more copies'),
     intro: [L('No new commands. Set copies to 5 where it is defined. Then come back and fix the sum: it should multiply, not add.')],

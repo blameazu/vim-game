@@ -118,7 +118,7 @@ export const CH17: EditLevel[] = [
 
 // ---------- Chapter 18: Search and change ----------
 
-const sb1 = ['const config = {', "  host: '10.0.0.3',", '  port: 8080,', '  retries: 3,', '  timeout: 30,', '  debug: false,', '  verbose: false,', '};'];
+const sb1 = ['// dev: npm run dev', 'const config = {', "  host: 'dev.shop.test',", '  port: 8080,', '  retries: 3,', '  timeout: 30,', "  mail: 'dev.mail.test',", '};'];
 const sg1 = ['let item = get();', 'use(item);', 'save(item, items);'];
 const sch = ['let hits = 0;', '// two hits per page', 'for (const p of pages) hits++;', 'log(hits);'];
 
@@ -126,24 +126,25 @@ export const CH18: EditLevel[] = [
   {
     kind: 'edit',
     id: 'search-back',
-    version: 1,
+    version: 2,
     chapter: 18,
     title: L('Search upward'),
     intro: [
       L('What you want is above the cursor? `?` searches like `/`, but upward. Type what to find, then Enter.'),
-      L('After a search, `n` goes to the next match in the same direction, and `N` in the other one.'),
+      L('After a search, `n` goes to the next match in the same direction, and `N` turns around.'),
+      L('The shop goes live: both addresses change. The note at the top stays.'),
     ],
     newCommands: [cmd('?', 'search upward: ?word then Enter'), cmd('N', 'the match in the other direction')],
     text: sb1,
-    start: { line: 7, ch: 0 },
-    target: ['const config = {', "  host: '10.0.0.3',", '  port: 8080,', '  retries: 5,', '  timeout: 30,', '  debug: false,', '  verbose: false,', '};'],
-    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '/', 'n', 'N', '?', 'i', 'a', 'x', 'u', 'r'],
+    start: { line: 4, ch: 0 },
+    target: ['// dev: npm run dev', 'const config = {', "  host: 'live.shop.test',", '  port: 8080,', '  retries: 3,', '  timeout: 30,', "  mail: 'live.mail.test',", '};'],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '/', 'n', 'N', '?', 'i', 'a', 'x', 'u', 'r', 'c', '.'],
     recommended: {
-      keys: keys('?3,<CR>r5'),
-      reason: L('The line is above you, so search upward. 3, (with the comma) is only on the retries line: 30, has 0, after the 3.'),
+      keys: keys('?dev<CR>cwlive<Esc>N.'),
+      reason: L('The first address is above you, so search upward. The other one is further down, and N goes there. n would go up to the note.'),
     },
-    best: known('?3,<CR>r5'),
-    hints: [L('Search upward for the 3 of retries.'), L('`?3,` and Enter, then `r5`.')],
+    best: known('?dev<CR>cwlive<Esc>N.'),
+    hints: [L('Which address is nearer, and is it above or below you?'), L('Start with `?dev` and Enter. `N` takes you down again.')],
   },
   {
     kind: 'edit',

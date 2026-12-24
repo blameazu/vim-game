@@ -11,7 +11,7 @@ const site = [
   '<footer><a href="/">Home</a><a href="/old">Old</a></footer>',
 ];
 const title = ['<title>Rice and beans</title>', '<h1>Heading</h1>'];
-const block = ['<main>', '  <h2>News</h2>', '  <div class="ad">', '    <h3>Big sale</h3>', '    <p>Only today!</p>', '    <a href="/buy">Buy</a>', '  </div>', '  <p>The library is open again.</p>', '</main>'];
+const block = ['<main>', '  <h2>News</h2>', '  <div class="ad">', '    <h3>Big sale</h3>', '    <p>Only today!</p>', '    <a href="/buy">Buy</a>', '  </div>', '  <p>The library is open.</p>', '</main>'];
 const menu = ['<h1>Menu</h1>', '<p>Soup of the <b>month</b> with bread</p>', '<p><i>Sold out: </i>Juice</p>'];
 
 const EDITS = ['i', 'a', 'x', 'u', 'c', 'd', '.', 'iw', 'aw', 'i"', 'a"', 'i<'];
@@ -80,7 +80,7 @@ export const CH26: EditLevel[] = [
   {
     kind: 'edit',
     id: 'tag-block',
-    version: 1,
+    version: 2,
     chapter: 26,
     title: L('Many lines, one tag'),
     intro: [
@@ -89,7 +89,7 @@ export const CH26: EditLevel[] = [
     newCommands: [],
     text: block,
     start: at(block, 1, 'News'),
-    target: ['<main>', '  <h2>News</h2>', '  <p>The library is open again.</p>', '</main>'],
+    target: ['<main>', '  <h2>News</h2>', '  <p>The library is open.</p>', '</main>'],
     allowed: [...FIND, ...EDITS, 'dd', 'it', 'at'],
     recommended: { keys: keys('jdat'), reason: L('You do not count lines or look for the end: dat finds the matching </div> for you.') },
     best: known('jdat'),

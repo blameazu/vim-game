@@ -7,7 +7,7 @@ import { FIND, L, cmd, keys, known } from './helpers';
 const MOVES = [...FIND, 'count', 'gg', 'G', '{', '}', '%', '/', 'n'];
 const EDITS = ['i', 'x', 'u', '.', '>>', '<<', '=='];
 
-const greet = ['function greet(name) {', "          const hello = 'Hi, ';", '  say(hello + name);', "  if (name === 'Vim') {", 'bow();', '  }', '}'];
+const greet = ['function greet(name) {', "          const hi = 'Hi, ';", '  say(hi + name);', "  if (name === 'Vim') {", 'bow();', '  }', '}'];
 const cart = [
   'function add(item) {',
   '  cart.push(item);',
@@ -57,7 +57,7 @@ export const CH29: EditLevel[] = [
   {
     kind: 'edit',
     id: 'indent-line',
-    version: 1,
+    version: 2,
     chapter: 29,
     title: L('Where it belongs'),
     intro: [
@@ -67,7 +67,7 @@ export const CH29: EditLevel[] = [
     newCommands: [cmd('==', 'give the line the indent it should have')],
     text: greet,
     start: { line: 1, ch: 10 },
-    target: ['function greet(name) {', "  const hello = 'Hi, ';", '  say(hello + name);', "  if (name === 'Vim') {", '    bow();', '  }', '}'],
+    target: ['function greet(name) {', "  const hi = 'Hi, ';", '  say(hi + name);', "  if (name === 'Vim') {", '    bow();', '  }', '}'],
     allowed: [...MOVES, ...EDITS],
     recommended: { keys: keys('==3j.'), reason: L('One line was four steps too far right and the other two steps too far left. == fixes both without counting.') },
     best: known('==3j.'),

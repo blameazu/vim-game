@@ -11,7 +11,7 @@ const trip = ['The plan: see every planet.', 'A plan needs a map, and a map need
 const map = ['My Old Town Guide', '', '1. Old Street', '2. Old Market', '3. Old Mill', '4. Old Harbor, by the Old Bridge'];
 const shops = ['Shops', 'North,12,open,yes', 'South,7,closed,no', 'East,31,open,yes', '', 'Ask Ann, Bo, or Kim.'];
 const code = ['import time', 'import json', 'import csv', 'import sys', 'import os', '', 'load()', 'check()', 'save()'];
-const guests = ['Guests', 'Zoe;3;soup', 'Kim;2;fish', 'Bo;4;soup', 'Tom;1;soup', 'Ann;2;fish', '', 'Note; the fish is fresh; buy more fish.'];
+const guests = ['Guests', 'Zoe, soup', 'Kim, fish', 'Bo, soup', 'Tom, soup', 'Ann, fish', '', 'Note: fresh fish. Buy fish.'];
 
 export const CH28: EditLevel[] = [
   {
@@ -39,25 +39,6 @@ export const CH28: EditLevel[] = [
   },
   {
     kind: 'edit',
-    id: 'replace-rest',
-    version: 1,
-    chapter: 28,
-    title: L('All the others'),
-    intro: [
-      L('There are more answers. `a` means all: replace this match and all the rest without asking again.'),
-      L('`q` quits and leaves the rest alone, and `l` replaces this last one and then quits.'),
-    ],
-    newCommands: [],
-    text: map,
-    start: at(map, 0, 'Old'),
-    target: ['My Old Town Guide', '', '1. New Street', '2. New Market', '3. New Mill', '4. New Harbor, by the New Bridge'],
-    allowed: [...FIND, ...EDITS, ASK],
-    recommended: { keys: keys(':%s/Old/New/gc<CR>na'), reason: L('n skips the title. Everything after it changes, so a does the rest in one key.') },
-    best: known(':%s/Old/New/gc<CR>na'),
-    hints: [L('Only the title keeps its Old.'), L('`:%s/Old/New/gc`, Enter, `n`, then `a`.')],
-  },
-  {
-    kind: 'edit',
     id: 'select-replace',
     version: 1,
     chapter: 28,
@@ -74,6 +55,25 @@ export const CH28: EditLevel[] = [
     recommended: { keys: keys('Vjj:s/,/;/g<CR>'), reason: L('You see which lines are meant before anything changes, and the last line keeps its commas.') },
     best: known('Vjj:s/,/;/g<CR>'),
     hints: [L('The three shops get semicolons. The last line stays as it is.'), L('`Vjj`, `:`, then `s/,/;/g` and Enter.')],
+  },
+  {
+    kind: 'edit',
+    id: 'replace-rest',
+    version: 1,
+    chapter: 28,
+    title: L('All the others'),
+    intro: [
+      L('When Vim asks about a match, there are more answers. `a` means all: replace this match and all the rest without asking again.'),
+      L('`q` quits and leaves the rest alone, and `l` replaces this last one and then quits.'),
+    ],
+    newCommands: [],
+    text: map,
+    start: at(map, 0, 'Old'),
+    target: ['My Old Town Guide', '', '1. New Street', '2. New Market', '3. New Mill', '4. New Harbor, by the New Bridge'],
+    allowed: [...FIND, ...EDITS, ASK],
+    recommended: { keys: keys(':%s/Old/New/gc<CR>na'), reason: L('n skips the title. Everything after it changes, so a does the rest in one key.') },
+    best: known(':%s/Old/New/gc<CR>na'),
+    hints: [L('Only the title keeps its Old.'), L('`:%s/Old/New/gc`, Enter, `n`, then `a`.')],
   },
   {
     kind: 'edit',
@@ -94,20 +94,20 @@ export const CH28: EditLevel[] = [
   {
     kind: 'edit',
     id: 'replace-challenge',
-    version: 1,
+    version: 2,
     chapter: 28,
     title: L('Challenge: the guest list'),
-    intro: [L('No new commands. Sort the five guests and give them commas. Then the fish becomes rice, but the note still says that the fish is fresh.')],
+    intro: [L('No new commands. Sort the five guests. Then the guests who ordered fish get rice, and rice is what to buy. The words fresh fish stay.')],
     newCommands: [],
     text: guests,
     start: { line: 1, ch: 0 },
-    target: ['Guests', 'Ann,2,rice', 'Bo,4,soup', 'Kim,2,rice', 'Tom,1,soup', 'Zoe,3,soup', '', 'Note; the fish is fresh; buy more rice.'],
+    target: ['Guests', 'Ann, rice', 'Bo, soup', 'Kim, rice', 'Tom, soup', 'Zoe, soup', '', 'Note: fresh fish. Buy rice.'],
     allowed: [...FIND, ...EDITS, 'count', 'dd', 'p', 'P', 'v', 'V', ASK, ":'<,'>s", ":'<,'>sort"],
     recommended: {
-      keys: keys('V4j:sort<CR>V4j:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
+      keys: keys('V4j:sort<CR>:%s/fish/rice/gc<CR>yyny'),
       reason: L('A selection for what belongs together, and c for what needs a decision each time.'),
     },
-    best: known('V4j:sort<CR>V4j:s/;/,/g<CR>:%s/fish/rice/gc<CR>yyny'),
-    hints: [L('Three steps: sort the guests, commas for the guests, then the fish.'), L('`V4j:sort`, `V4j:s/;/,/g`, `:%s/fish/rice/gc` with `y`, `y`, `n`, `y`.')],
+    best: known('V4j:sort<CR>:%s/fish/rice/gc<CR>yyny'),
+    hints: [L('Sort first. Then ask yourself which fish has to stay.'), L('Start with `V4j` and `:sort`. For the fish, a `c` at the end makes Vim ask at every match.')],
   },
 ];

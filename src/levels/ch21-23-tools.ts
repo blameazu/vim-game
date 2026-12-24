@@ -101,7 +101,7 @@ export const CH21: MoveLevel[] = [
 // ---------- Chapter 22: Small tools ----------
 
 const xs1 = ['print(valuee)', 'let n = 0;'];
-const y1 = ['import os', 'import sys', '', 'print(os.name)'];
+const y1 = ['+------+-----+', '| Name | Age |', '| Ann  | 31  |', '| Bo   | 28  |'];
 const gt1 = ['hELLO wORLD', 'tHE cAPS lOCK was on'];
 const tch = ['def greet(namee):', '    print("hi " + x)', '', 'GREET("bob")'];
 
@@ -131,19 +131,18 @@ export const CH22: EditLevel[] = [
   {
     kind: 'edit',
     id: 'tool-y',
-    version: 1,
+    version: 2,
     chapter: 22,
     title: L('Y copies the line'),
-    intro: [L('`Y` copies the whole line, like `yy`, in one key.')],
+    intro: [L('`Y` copies the whole line, like `yy`, in one key.'), L('One copy is enough for many places: `p` pastes it as often as you like.')],
     newCommands: [cmd('Y', 'copy the whole line')],
     text: y1,
     start: { line: 0, ch: 0 },
-    target: ['import os', 'import os', 'import sys', 'import sys', '', 'print(os.name)'],
-    // Not y: `yjp` copies both lines at once, without Y.
+    target: ['+------+-----+', '| Name | Age |', '+------+-----+', '| Ann  | 31  |', '| Bo   | 28  |', '+------+-----+'],
     allowed: [...LINE, 'gg', 'G', 'i', 'x', 'u', 'Y', 'p', 'P', 'dd'],
-    recommended: { keys: keys('YpjYp'), reason: L('Y is yy in one key. Copy, paste below, and the cursor is ready for the next line.') },
-    best: known('YpjYp'),
-    hints: [L('Each import line should appear twice.'), L('`Yp`, then `j` and `Yp`.')],
+    recommended: { keys: keys('YjpGp'), reason: L('Y is yy in one key. You copy the border once, and paste it under the names of the columns and at the end.') },
+    best: known('YjpGp'),
+    hints: [L('The same line is missing in two places. How often do you have to copy it?'), L('Start with `Y`. `p` pastes below the line of the cursor.')],
   },
   {
     kind: 'edit',
@@ -167,21 +166,21 @@ export const CH22: EditLevel[] = [
   {
     kind: 'edit',
     id: 'tool-challenge',
-    version: 1,
+    version: 2,
     chapter: 22,
     title: L('Challenge: fix the greeting'),
-    intro: [L('No new commands. Fix the typo, the short name and the shouting call, then call it once more for amy.')],
+    intro: [L('No new commands. Fix the typo, the short name and the shouting call, then greet bob twice.')],
     newCommands: [],
     text: tch,
     start: { line: 0, ch: 0 },
-    target: ['def greet(name):', '    print("hi " + name)', '', 'greet("bob")', 'greet("amy")'],
+    target: ['def greet(name):', '    print("hi " + name)', '', 'greet("bob")', 'greet("bob")'],
     allowed: [...JUMP, 'i', 'x', 'X', 'u', 'a', 's', 'r', 'c', 'd', 'y', 'yy', 'Y', 'p', 'P', '~', 'g~', 'g~~', 'gu', 'guu', 'iw', 'dd'],
     recommended: {
-      keys: keys('f)Xjfxsname<Esc>Gg~eYpfbcwamy<Esc>'),
+      keys: keys('f)Xjfxsname<Esc>Gg~eYp'),
       reason: L('Each fix uses the smallest tool: X for the extra letter, s for the name, g~e for the word, Y and p for the copy.'),
     },
-    best: known('f)Xjfxsname<Esc>Gg~eYpfbcwamy<Esc>'),
-    hints: [L('Four fixes, top to bottom, then copy the last line.'), L('`f)X`, `jfx` and `s`, `G` and `g~e`, then `Yp` and change bob.')],
+    best: known('f)Xjfxsname<Esc>Gg~eYp'),
+    hints: [L('Go from top to bottom. Each fix has its own small command.'), L('Start with `f)` and `X`. For the shouting there is `g~e`.')],
   },
 ];
 

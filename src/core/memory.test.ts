@@ -303,4 +303,12 @@ describe('a day of reviews (stage 111)', () => {
     expect(has(save, 'f')).toBe(false);
     expect(has(save, 'b')).toBe(true);
   });
+
+  it('still asks for a command after a play from a clock that was a year ahead', () => {
+    let save = addRecord(slips('2026-12-02'), record(level('find-challenge'), '2027-12-04'));
+    const has = () => reviewQueue(save, open(save), levelById, '2026-12-05', null, 99).some((i) => i.command === 'f');
+    expect(has()).toBe(true);
+    save = { ...save, review: { f: { box: 0, due: '2026-12-04', last: '2026-12-03T00:00:00.000Z' } } };
+    expect(has()).toBe(true);
+  });
 });

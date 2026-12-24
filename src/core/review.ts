@@ -150,9 +150,10 @@ function wentWellOn(elsewhere: Readonly<Record<string, string>>, command: string
 
 /**
  * The last day each command was used well on a level that does not teach it, nor in its own review: nobody asked
- * for it there, so the player thought of it themselves (stage 111).
+ * for it there, so the player thought of it themselves (stage 111). A play from a clock that was ahead does not count:
+ * until its day had come, the command would never be asked for.
  */
-function thoughtOf(save: SaveData, levelById: (id: string) => LevelInfo | undefined): Map<string, string> {
+function thoughtOf(save: SaveData, levelById: (id: string) => LevelInfo | undefined, today: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const r of save.records) {
     if (r.hintsUsed > 0) continue;
@@ -160,6 +161,7 @@ function thoughtOf(save: SaveData, levelById: (id: string) => LevelInfo | undefi
     const level = levelById(r.levelId);
     if (!level) continue;
     const date = r.startedAt.slice(0, 10);
+    if (date > today) continue;
     for (const c of goodUses(r, level)) if (c !== asked && date > (out.get(c) ?? '') && !teaches(level, c)) out.set(c, date);
   }
   return out;
@@ -227,7 +229,7 @@ export function reviewQueue(
     const second = options.find((l) => teaches(l, command) && hasFresh(l.id));
     return mixed?.id ?? (second ? freshId(second.id) : pick(command));
   };
-  const thought = thoughtOf(save, levelById);
+  const thought = thoughtOf(save, levelById, today);
   // Only what was left out since the last practice counts: a slip of weeks ago must not bring a command back first for ever.
   for (const w of weaknesses(save, levelById, (command) => save.review[command]?.last).values()) {
     if ((thought.get(w.command) ?? '') > w.lastAt.slice(0, 10)) continue;

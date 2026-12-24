@@ -40,6 +40,8 @@ export function OwnTextForm({ initial, onStart, onStop }: { initial: string; onS
         aria-describedby={problem ? 'own-text-problem' : undefined}
         aria-invalid={problem ? true : undefined}
         spellCheck={false}
+        // Some browsers keep what was typed for the next visit.
+        autoComplete="off"
         autoFocus
         rows={12}
         data-testid="endless-own-input"

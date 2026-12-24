@@ -275,6 +275,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     setMode('endless');
     ownRef.current = next;
     setOwnTexts(next);
+    // A problem report has the last round in it, and that one may be on the player's text.
+    setLastRound(null);
     setDailyEnd(null);
     setSprintStart(null);
     setSprintEnd(null);
@@ -301,6 +303,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     setOwnMark(own.chunks, own.mark);
     changeTexts(own.chunks);
   };
+  // The browser's own Back leaves the player's text as well.
+  useEffect(() => {
+    if (!ownProp && ownRef.current) changeTexts(null);
+  }, [ownProp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (mode !== 'sprint' || sprintStart === null || sprintEnd) return;

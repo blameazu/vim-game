@@ -69,6 +69,25 @@ export function wrapLine(line: string, max = MAX_LINE): string[] {
   return out;
 }
 
+/** What web pages and word processors make of plain signs, and spaces that only look like one. */
+const TYPED: readonly (readonly [RegExp, string])[] = [
+  [/[\v\f\u0085\u2028\u2029]/g, '\n'],
+  [/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' '],
+  [/[\u00ad\u200b-\u200d\u2060\ufeff]/g, ''],
+  [/[\u2018\u2019\u201a\u2032]/g, "'"],
+  [/[\u201c\u201d\u201e\u2033]/g, '"'],
+  [/[\u2010-\u2015\u2022\u2212]/g, '-'],
+  [/\u2026/g, '...'],
+];
+const asTyped = (text: string) => TYPED.reduce((t, [sign, plain]) => t.replace(sign, plain), text);
+
+/** Mostly words, whatever signs stand between them: `the feelings (if any) are known; he said so.` */
+function isSentence(line: string): boolean {
+  const all = line.trim().split(/\s+/);
+  const words = all.filter((w) => /^["'(]*[A-Za-z]+(['-][A-Za-z]+)*(\([a-z]+\))?[)"'.,;:!?]*$/.test(w));
+  return words.length >= 4 && words.length >= all.length * 0.8;
+}
+
 /** Code rather than prose: wrapping it would make lines nobody writes. */
 const looksLikeCode = (line: string) => /[;{}=<>[\]]|\w\(|^ {2}/.test(line);
 
@@ -94,7 +113,7 @@ export const BREAK = null;
  */
 export function cleanLines(raw: string): { lines: (string | null)[]; changed: OwnChanges } {
   const cut = raw.length > MAX_CHARS;
-  const text = (cut ? raw.slice(0, MAX_CHARS) : raw).replace(/^\uFEFF/, '');
+  const text = asTyped(cut ? raw.slice(0, MAX_CHARS) : raw);
   const changed: OwnChanges = { tabs: text.includes('\t'), wrapped: 0, foreign: 0, long: 0, cut };
   const lines: (string | null)[] = [];
   const all = text.split(/\r\n|\r|\n/);
@@ -103,7 +122,7 @@ export function cleanLines(raw: string): { lines: (string | null)[]; changed: Ow
   for (const l of all) {
     const tidy = l.replace(/\t/g, '    ').replace(/\s+$/, '');
     const line = plainPart(tidy);
-    const long = line !== null && line.length > MAX_LINE && looksLikeCode(line);
+    const long = line !== null && line.length > MAX_LINE && looksLikeCode(line) && (line.startsWith('  ') || !isSentence(line));
     if (line === null || long) {
       if (long) changed.long++;
       else changed.foreign++;

@@ -102,6 +102,27 @@ test("practice on the player's own text: rounds come from it, and it never leave
   await expect(page).toHaveURL(/\/endless$/);
   await expect(page.getByTestId('endless-own-intro')).toHaveCount(0);
   await expect(page.getByTestId('endless-mode-sprint')).toBeVisible();
+  // The last round was on the player's text: the report, still open, has nothing of it either.
+  await expect(page.getByTestId('report-preview')).toBeVisible();
+  const report = (await page.getByTestId('report-preview').textContent())!;
+  for (const l of lines) if (l.length > 6) expect(report).not.toContain(l);
+});
+
+test("the browser's Back goes from the own text to the game's texts", async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless')).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState({}, '', '/endless/own');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByLabel('Your text', { exact: true }).fill(CODE);
+  await page.getByTestId('endless-own-start').click();
+  await expect(page.getByTestId('endless-own-intro')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/endless$/);
+  await expect(page.getByTestId('endless-own-intro')).toHaveCount(0);
+  await playRound(page);
 });
 
 test('the link to the own text waits for the first rounds, and a reload starts from the empty box', async ({ page }) => {

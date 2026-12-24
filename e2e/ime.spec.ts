@@ -61,6 +61,18 @@ for (const level of new Set(picked)) {
   });
 }
 
+// An input method with nothing to convert leaves Tab alone.
+test('Tab is Ctrl-i with an input method left on', async ({ page }) => {
+  const level = LEVELS.find((l) => l.newCommands.some((c) => c.keys === '<C-i>'))!;
+  await unlockLevels(page, LEVELS.length);
+  await openLevel(page, level.id);
+  await pressWithIme(page, level.recommended.keys.slice(0, -1));
+  expect(level.recommended.keys.at(-1)).toBe('<C-i>');
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('result')).toBeVisible();
+  expect((await readSave(page)).records.at(-1).keys.map((k: { key: string }) => k.key)).toEqual(level.recommended.keys);
+});
+
 test('a Cyrillic keyboard plays by the place of the keys', async ({ page }) => {
   await openLevel(page, LEVELS[0]!.id);
   const ru: Record<string, string> = { i: 'ш', V: 'М', m: 'ь' };

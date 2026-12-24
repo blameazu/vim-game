@@ -218,7 +218,7 @@ export const enPages = {
       'no-repeat': ['Never twice', 'Finish chapters 0 to 12 and learn macros.'],
       'find-change': ['Find and change', 'Finish chapters 0 to 18.'],
       'ctrl-hand': ['Left hand on Ctrl', 'Finish chapters 0 to 24.'],
-      'only-looking': ['Look before you type', 'Finish eight "Only looking" levels.'],
+      'only-looking': ['Look before you type', 'Finish ten "Only looking" levels.'],
       editor: ['Editor', 'Finish all main levels.'],
       'perfect-chapter': ['Perfect chapter', 'Get 3 stars on every level of a chapter.'],
       'all-three-stars': ['Star collector', 'Get 3 stars on every main level.'],

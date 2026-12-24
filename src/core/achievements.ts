@@ -88,7 +88,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'no-repeat', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 12)) },
   { id: 'find-change', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 18)) },
   { id: 'ctrl-hand', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 24)) },
-  { id: 'only-looking', group: 'chapters', check: (c) => c.main.filter((l) => l.stop && c.save.best[l.id]).length >= 8 },
+  { id: 'only-looking', group: 'chapters', check: (c) => c.main.filter((l) => l.stop && c.save.best[l.id]).length >= 10 },
   { id: 'editor', group: 'chapters', check: (c) => allDone(c, c.main) },
   { id: 'perfect-chapter', group: 'chapters', check: (c) => chapters(c).some((ch) => allThree(c, chapterLevels(c, ch))) },
   { id: 'all-three-stars', group: 'chapters', check: (c) => allThree(c, c.main) },

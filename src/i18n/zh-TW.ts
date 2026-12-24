@@ -324,7 +324,7 @@ export const zhTW: Strings & PageStrings = {
       'no-repeat': ['不做第二次', '完成第 0 到 12 章，學會巨集。'],
       'find-change': ['找到就改', '完成第 0 到 18 章。'],
       'ctrl-hand': ['左手放在 Ctrl 上', '完成第 0 到 24 章。'],
-      'only-looking': ['先看再動手', '完成八個「只看不改」的關。'],
+      'only-looking': ['先看再動手', '完成十個「只看不改」的關。'],
       editor: ['編輯者', '完成所有主線關卡。'],
       'perfect-chapter': ['完美的一章', '一章裡每一關都拿到 3 顆星。'],
       'all-three-stars': ['收集星星', '所有主線關卡都拿到 3 顆星。'],

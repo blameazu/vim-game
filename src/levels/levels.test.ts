@@ -38,8 +38,8 @@ describe('level data', () => {
     let run = 0;
     for (const l of LEVELS) {
       run = l.kind === 'edit' ? run + 1 : 0;
-      // Chapters 10 to 13, and 22 to 24, have a longer stretch (docs/stages/92.md).
-      if ((l.chapter >= 10 && l.chapter <= 13) || (l.chapter >= 22 && l.chapter <= 24)) continue;
+      // Chapters 22 to 24 have a longer stretch (docs/stages/93.md).
+      if (l.chapter >= 22 && l.chapter <= 24) continue;
       expect(run, l.id).toBeLessThanOrEqual(6);
     }
   });

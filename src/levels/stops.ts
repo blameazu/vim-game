@@ -141,6 +141,17 @@ const failed = [
   'run_all()',
 ];
 
+const requests = [
+  'GET /api/users?id=7 200',
+  'POST /api/cart/items 500',
+  'GET /img/logo.png 404',
+];
+
+const paths = [
+  'src/pages/shop/cart/summary.ts',
+  'src/pages/help.ts',
+];
+
 /** By the id of the level they come after. */
 export const STOPS: Readonly<Record<string, MoveLevel>> = {
   'op-delete': {
@@ -182,6 +193,46 @@ export const STOPS: Readonly<Record<string, MoveLevel>> = {
     recommended: { keys: keys('/ana<CR>nnn'), reason: L('You search once. Every n is the next place, and after the last one it starts again at the top.') },
     best: known('/ana<CR>nnn'),
     hints: [L('Every target is the same name. Let Vim look for it.'), L('`/ana` and Enter. Then `n` three times.')],
+  },
+  'sub-s': {
+    kind: 'move',
+    id: 'stop-requests',
+    version: 1,
+    chapter: 11,
+    stop: true,
+    title: L('Only looking: what did they ask for?'),
+    intro: [
+      L('A short stop: only moving. Each line has an address and a number. Check the last character of the first address, then of its number.'),
+      L('Then do the same on the next line.'),
+    ],
+    newCommands: [],
+    text: requests,
+    start: { line: 0, ch: 0 },
+    goals: [at(requests, 0, '7'), end(requests, 0), at(requests, 1, 'items', 0, 4), end(requests, 1)],
+    allowed: [...LINE, 'W', 'B', 'E'],
+    recommended: { keys: keys('EE$EE$'), reason: L('E goes to the last character before a space, so all the signs in an address are one step. From the end of a line it goes on in the next one.') },
+    best: proven('wEeeEe'),
+    hints: [L('Every target is the last character before a space or at the end of the line.'), L('`E` twice and `$`. From there, the same three keys again.')],
+  },
+  'macro-count': {
+    kind: 'move',
+    id: 'stop-folders',
+    version: 1,
+    chapter: 12,
+    stop: true,
+    title: L('Only looking: which folder is it in?'),
+    intro: [
+      L('A short stop: only moving. You are at the end of a long path. Go back to the last slash, and then to the one before it.'),
+      L('Then find the last slash of the second path.'),
+    ],
+    newCommands: [],
+    text: paths,
+    start: end(paths, 0),
+    goals: [at(paths, 0, '/', 3), at(paths, 0, '/', 2), at(paths, 1, '/', 1)],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'f', 'F', 't', 'T', ';', ','],
+    recommended: { keys: keys('F/;j;'), reason: L('From the end, the last slash is the nearest one, so look backward. ; does the same search again, on another line too.') },
+    best: proven('F/;j;'),
+    hints: [L('The slash is before the cursor. You looked for characters to the left in chapter 3.'), L('`F/` and `;`. Then `j`, and `;` once more.')],
   },
   'case-word': {
     kind: 'move',

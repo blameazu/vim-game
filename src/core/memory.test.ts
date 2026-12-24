@@ -5,7 +5,7 @@ import { freshId, freshOf, hasFresh } from './fresh';
 import { splitCommands } from './commands';
 import { addDays } from './daily';
 import { fromMemory } from './fromMemory';
-import { FADE_DAYS, REVIEWS_A_DAY, applyReview, reviewMode, reviewOutcome, reviewQueue } from './review';
+import { FADE_DAYS, REVIEWS_A_DAY, applyReview, oneMore, reviewMode, reviewOutcome, reviewQueue } from './review';
 import { starsFor } from './scoring';
 import { addRecord, emptySave, migrate, type SaveData } from './storage';
 import type { Level, PlayMode, PlayRecord } from './types';
@@ -217,7 +217,7 @@ describe('what a command is for after its own level', () => {
    * Commands that no later level or real task needs without naming them in its text. Reviews and endless
    * practice bring them back; the rest are twins of a command that is needed (cc and S, N and n).
    */
-  const ONLY_REVIEWS = "<Esc> u T aw i[ >> < gu guu gUU m ' S cc ge gE - _ <C-r> <C-d> <C-u> <C-i> == <C-r>+";
+  const ONLY_REVIEWS = "<Esc> u T aw i[ < gu guu gUU m ' cc ge gE - _ <C-r> <C-d> <C-u> <C-i> == <C-r>+";
 
   it('is known for every command, so a new chapter does not add one that is never needed again by accident', () => {
     const names = (l: Level, c: string) => JSON.stringify([l.title, l.intro]).includes('`' + JSON.stringify(c).slice(1, -1));
@@ -253,6 +253,31 @@ describe('a day of reviews (stage 111)', () => {
     expect(queue(oldFirst, '2026-12-10').map((i) => i.reason.kind)).toEqual(['missed', 'rusty']);
     save = review(save, missed!, '2026-12-10');
     expect(kinds(save, '2026-12-10')).toEqual(['rusty', 'rusty']);
+  });
+
+  it('has one more for a player who asks, the latest first, and never the same thing twice', () => {
+    let save = slips('2026-12-09');
+    let minute = 1;
+    // Each at its own time: cards with the same time are one review.
+    const play = (item: ReturnType<typeof queue>[number], keys?: readonly string[]) => {
+      const r = record(level(item.levelId), '2026-12-10', { mode: reviewMode(item), ...(keys ? { keys } : {}) });
+      save = applyReview(addRecord(save, r), r, new Date(at('2026-12-10', `10:${String(minute++).padStart(2, '0')}:00.000`)), levelById);
+    };
+    const more = () => oneMore(save, open(save), levelById, '2026-12-10');
+    expect(more()).toBeNull();
+    for (let i = 0; i < 3; i++) play(queue(save, '2026-12-10')[0]!);
+    expect(queue(save, '2026-12-10')).toEqual([]);
+    const due = reviewQueue(save, open(save), levelById, '2026-12-10', null, 99);
+    const seen: string[] = [];
+    for (let next = more(); next; next = more()) {
+      // What was left out only yesterday waits until nothing older is due.
+      if (seen.length === 0) expect(next.reason.kind).toBe('rusty');
+      expect(seen).not.toContain(next.levelId);
+      seen.push(next.levelId);
+      play(next, Array(40).fill('l'));
+    }
+    expect(seen.length).toBeGreaterThan(2);
+    expect(seen.length).toBeLessThanOrEqual(due.length);
   });
 
   it('is all for commands left out when nothing else waits', () => {

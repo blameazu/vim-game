@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
-import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
+import { applyReview, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
 import { freshOf } from './core/fresh';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
@@ -279,12 +279,17 @@ export function App() {
 
   // Back after a break: a warm-up comes before the next level, for the rest of this day.
   const listsReviews = screen.name === 'select' || screen.name === 'result';
-  const { back, queue } = useMemo(() => {
-    if (!listsReviews) return { back: null, queue: [] };
+  const { back, queue, more } = useMemo(() => {
+    if (!listsReviews) return { back: null, queue: [], more: null };
     const endless = endlessToday(store, today);
     const away = daysAway(save, today, endless.dates);
     const back = away !== null && away >= COMEBACK_DAYS ? { daysAway: away, next: LEVELS[firstUnfinished(LEVELS, save)]! } : null;
-    return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back, undefined, endless.went) };
+    const open = openLevels(save);
+    return {
+      back,
+      queue: reviewQueue(save, open, levelById, today, back, undefined, endless.went),
+      more: oneMore(save, open, levelById, today, back, endless.went),
+    };
   }, [listsReviews, save, today, store]);
 
   // The second texts for reviews load when one is played. Without them the review uses the level that teaches the command.
@@ -432,7 +437,7 @@ export function App() {
           />
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
-            <Home save={save} today={today} now={now} queue={queue} comeback={comeback && !!queue[0]} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
+            <Home save={save} today={today} now={now} queue={queue} more={more} comeback={comeback && !!queue[0]} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
         }
         practice={<PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />}
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
@@ -529,6 +534,7 @@ export function App() {
         hasNext={!!mode || !!next || !!nextTask}
         {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: nextReview.blind ? strings.review.nextMemory : strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : next ? { nextLabel: strings.result.next(loc(next.title)) } : {})}
         reviewsLeft={queue.length}
+        {...(more ? { onMoreReview: () => play(more.levelId, reviewMode(more)) } : {})}
         onStats={answerStats}
         onEndless={toEndless}
         onTask={(id) => play(id, { kind: 'task' })}

@@ -287,6 +287,15 @@ const TEXTS: Readonly<Record<string, Fresh>> = {
     hints: ['A whole line, and then one word. No letter has to be typed again.', '`g~~`, then `j` and `g~w`.'],
     likeTaught: true,
   },
+  'ctrl-number': {
+    title: 'One more coin, less time',
+    story: 'You picked up one more coin, and it took 15 seconds. Change both numbers.',
+    text: ['coins = 199', 'seconds = 100'],
+    target: ['coins = 200', 'seconds = 85'],
+    rec: '<C-a>j15<C-x>',
+    reason: 'Vim does the sum and finds the number on the line. You only say how much.',
+    hints: ['One more, and 15 less. You do not have to work out the new numbers or type them.', '`<C-a>`, then `j` and `15<C-x>`.'],
+  },
   'again-at-colon': {
     title: 'New things for the house',
     story: 'The things in the house are new now. The lines that say Keep stay as they are.',

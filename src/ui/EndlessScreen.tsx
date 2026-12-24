@@ -31,7 +31,10 @@ import { CodeText } from './CodeText';
 import { ReportProblem } from './ReportProblem';
 import { Target } from './Target';
 import { chapterOf } from './chapterOf';
+import { setOwnMark } from '../core/endlessEdit';
+import type { OwnText } from '../core/ownText';
 import { DailyEndPanel } from './endless/DailyEnd';
+import { OwnTextForm } from './endless/OwnText';
 import { FeedbackLine } from './endless/FeedbackLine';
 import { Progress } from './endless/Progress';
 import { DailyRace, SetRace } from './endless/Races';
@@ -64,6 +67,9 @@ const REPORT_LEVEL: Level = { kind: 'move', id: 'endless', version: 1, chapter: 
 const shownOf = (r: Round) =>
   `last round: ${r.target ? 'edit' : 'move'} ${r.focus}, start ${r.start.line + 1}:${r.start.ch + 1}${r.target ? '' : `, target ${r.goal.line + 1}:${r.goal.ch + 1}`}, shortest \`${r.best.join('')}\`, text \`${r.text.join(' | ')}\`${r.target ? `, to make \`${r.target.join(' | ')}\`` : ''}`;
 
+/** A round on the player's own text, in a report: nothing of the text or the keys (stage 104). */
+const OWN_SHOWN = "last round: on the player's own text (not sent)";
+
 export interface EndlessScreenProps {
   store: KeyValueStore | null;
   today: string;
@@ -82,9 +88,15 @@ export interface EndlessScreenProps {
   learned?: ReadonlySet<string>;
   /** Whether the daily set is open on the main path yet (as on the home screen). */
   dailyOpen?: boolean;
+  /** Practice on the player's own text (stage 104): it is pasted here first. */
+  own?: boolean;
+  /** Back from the own text to the game's texts: the address follows. */
+  onOwnEnd?: () => void;
+  /** Opens practice on the player's own text. */
+  onOwn?: () => void;
 }
 
-export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned, dailyOpen }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned, dailyOpen, own: ownProp, onOwnEnd, onOwn }: EndlessScreenProps) {
   const typing = useTyping();
   const learnedRef = useRef(learned);
   learnedRef.current = learned;
@@ -101,6 +113,13 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const drillRef = useRef(drill);
   drillRef.current = drill;
   const [track, setTrack] = useState<Track>(drill && drill.moves.length === 0 ? 'edit' : 'move');
+  // The player's own texts (stage 104): only in this page's memory. The pasted text is kept to change it.
+  const [ownTexts, setOwnTexts] = useState<string[][] | null>(null);
+  const ownRef = useRef(ownTexts);
+  ownRef.current = ownTexts;
+  const ownRawRef = useRef('');
+  // What was changed in it on the way in (tabs, long lines), said once above the rounds.
+  const [ownNote, setOwnNote] = useState('');
   const trackRef = useRef(track);
   trackRef.current = track;
   // A move the player chose to practice: every round asks for it until unpinned.
@@ -136,6 +155,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         practice: practiceRef.current,
         difficulty: difficultyRef.current.level,
         learned: learnedRef.current,
+        own: ownRef.current,
         ...opts,
       }),
     [random, today, dataRef],
@@ -239,6 +259,44 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     difficultyRef.current = startDifficulty();
     beginSet(t);
     restart(true);
+  };
+
+  /** Rounds on the player's own texts from now on, or on the game's again (null): a new set, on a new text. */
+  const changeTexts = (next: string[][] | null) => {
+    if (mode === 'endless') endSession('endless');
+    else setSession(emptySession());
+    if (mode === 'daily') {
+      dailyRef.current = null;
+      onDaily?.(null);
+    }
+    setMode('endless');
+    ownRef.current = next;
+    setOwnTexts(next);
+    setDailyEnd(null);
+    setSprintStart(null);
+    setSprintEnd(null);
+    setSetEnd(null);
+    setFeedback(null);
+    practiceRef.current = null;
+    setPracticing(null);
+    difficultyRef.current = startDifficulty();
+    beginSet(trackRef.current);
+    keysRef.current = 0;
+    roundKeysRef.current = [];
+    roundTimesRef.current = [];
+    setKeyCount(0);
+    doneRef.current = false;
+    setHint(null);
+    retryRef.current = null;
+    // Not from the last round: its text and place belong to the other texts.
+    setPlaying((p) => ({ ...newPlaying(null), id: p.id + 1 }));
+  };
+  const startOwn = (own: OwnText, raw: string) => {
+    ownRawRef.current = raw;
+    const c = own.changed;
+    setOwnNote(t.ownChanged(c.tabs, c.wrapped, c.foreign + c.long, c.cut));
+    setOwnMark(own.chunks, own.mark);
+    changeTexts(own.chunks);
   };
 
   useEffect(() => {
@@ -367,6 +425,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         set: setStartRef.current,
         timings: setTimingsRef.current,
         learned: learnedRef.current,
+        own: ownRef.current !== null,
       },
     );
     setTimingsRef.current = after.timings;
@@ -395,7 +454,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   // While this round is played, a helper does the searches the next one will likely need (stage 78).
   useEffect(() => {
     const d = dataRef.current;
-    const jobs = searchesAhead(playing, d, movesOf(d, drillRef.current), pinnedRef.current, dailyRef.current);
+    const jobs = searchesAhead(playing, d, movesOf(d, drillRef.current), pinnedRef.current, dailyRef.current, ownRef.current);
     if (jobs) prefetch(jobs);
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -500,6 +559,25 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     </>
   );
 
+  // The own text is pasted first (stage 104).
+  if (ownProp && !ownTexts && !dailyProp && !drill)
+    return (
+      <main className="game endless" data-testid="endless-own">
+        <header className="game-header">
+          <button type="button" className="btn btn-quiet" onClick={onExit}>
+            ← {t.back}
+          </button>
+          <h1 className="game-title">{t.title}</h1>
+        </header>
+        <OwnTextForm initial={ownRawRef.current} onStart={startOwn} />
+        <p>
+          <button type="button" className="btn btn-quiet small" onClick={onOwnEnd} data-testid="endless-own-stop">
+            {t.ownStop}
+          </button>
+        </p>
+      </main>
+    );
+
   return (
     <main className="game endless" data-typing={typing} data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
       <header className="game-header">
@@ -515,14 +593,15 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               </button>
             ))}
           </span>
-          <span className="segmented" role="group" aria-label={t.modeLabel}>
+          {/* On the player's own text there is only endless: no sprint best, no daily set (stage 104). */}
+          {!ownTexts && <span className="segmented" role="group" aria-label={t.modeLabel}>
             {/* The daily set uses moves taught up to its chapter: its tab waits like its home entry (stage 90). A friend's link still opens it. */}
             {(['endless', 'sprint', 'daily'] as const).filter((m) => m !== 'daily' || dailyOpen !== false || mode === 'daily').map((m) => (
               <button key={m} type="button" className="btn" aria-pressed={mode === m} onMouseDown={keepFocus} onClick={() => switchMode(m)} data-testid={`endless-mode-${m}`}>
                 {t.modes[m]}
               </button>
             ))}
-          </span>
+          </span>}
           <button type="button" className="btn" onMouseDown={keepFocus} onClick={skip} data-testid="endless-skip">
             {mode === 'daily' ? t.dailyRestart : t.skip}
           </button>
@@ -562,6 +641,26 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
                 data-testid="endless-drill-stop"
               >
                 {t.drillStop}
+              </button>
+            </p>
+          )}
+          {ownTexts && (
+            <p className="dim small" data-testid="endless-own-intro">
+              {t.ownIntro(ownTexts.length)} {ownNote}{' '}
+              <button type="button" className="btn btn-quiet small" onMouseDown={keepFocus} onClick={() => changeTexts(null)} data-testid="endless-own-other">
+                {t.ownOther}
+              </button>{' '}
+              <button
+                type="button"
+                className="btn btn-quiet small"
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  changeTexts(null);
+                  onOwnEnd?.();
+                }}
+                data-testid="endless-own-stop"
+              >
+                {t.ownStop}
               </button>
             </p>
           )}
@@ -617,7 +716,16 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
 
       <Progress data={data} today={today} track={track} streak={s.maxStreak} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}
-      <ReportProblem level={REPORT_LEVEL} keys={lastRound?.keys ?? []} shown={lastRound ? shownOf(lastRound.round) : null} />
+      {/* Quiet, at the end, and not in the very first rounds: most players never need it (stage 104). */}
+      {onOwn && !ownTexts && !drill && mode !== 'daily' && data.totalRounds >= 3 && (
+        <p>
+          <button type="button" className="btn btn-quiet small" onClick={onOwn} data-testid="endless-own-link">
+            {t.ownLink}
+          </button>
+        </p>
+      )}
+      {/* The player's own text is never put in a report: only that the round was on it. */}
+      <ReportProblem level={REPORT_LEVEL} keys={ownTexts ? [] : (lastRound?.keys ?? [])} shown={lastRound ? (ownTexts ? OWN_SHOWN : shownOf(lastRound.round)) : null} />
     </main>
   );
 }

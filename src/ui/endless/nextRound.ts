@@ -1,6 +1,6 @@
 import { ROUNDS_PER_TEXT, LENGTH_BANDS, makeRound, masteryOf, needsLongText, openCommands, openEdits, pickFocus, type EndlessData, type Round, type Track } from '../../core/endless';
 import { DAILY_MOVES, dailyRound } from '../../core/endlessDaily';
-import { editAllowed, makeEditRound, type EditSkill } from '../../core/endlessEdit';
+import { OWN_TEXTS, editAllowed, makeEditRound, type EditSkill } from '../../core/endlessEdit';
 import { SCREEN_ROWS } from '../../core/motions';
 import type { Level } from '../../core/types';
 import { LONG_TEXTS, MORE_TEXTS } from '../../levels/endlessTexts';
@@ -47,18 +47,22 @@ export interface Wishes {
   retry?: string | null;
   /** Commands the main path has taught so far: rounds ask for those first (stage 90). */
   learned?: ReadonlySet<string> | undefined;
+  /** The player's own texts (stage 104): rounds are made on them instead. */
+  own?: readonly (readonly string[])[] | null;
 }
 
 /** An edit round for the weakest edit move (another open one if no text suits it). */
-function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned }: Wishes): Playing {
+function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, own }: Wishes): Playing {
   const pin = pinned as EditSkill | null;
   const again = (retry ?? null) as EditSkill | null;
   const edits = editsOf(d, drill);
   const among = drill?.edits;
   const first = pin && edits.includes(pin) ? pin : again && edits.includes(again) ? again : (pickFocus(d, random, 'edit', today, among, learned) as EditSkill);
   const order = [first, ...(among && among.length > 0 ? among : edits).filter((e) => e !== first), ...edits.filter((e) => e !== first && !among?.includes(e))];
-  for (const focus of order) {
-    const r = makeEditRound(TEXTS, focus, edits, movesOf(d, drill), random);
+  // On the player's own text, edits that need texts of their own are asked for last, so they come only when nothing else can.
+  const sorted = own ? [...order.filter((e) => !OWN_TEXTS.has(e)), ...order.filter((e) => OWN_TEXTS.has(e))] : order;
+  for (const focus of sorted) {
+    const r = makeEditRound(own && !OWN_TEXTS.has(focus) ? own : TEXTS, focus, edits, movesOf(d, drill), random);
     if (!r) continue;
     const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill], focus };
     return { round, onText: 0, long: false, textIndex: 0, ...(prev?.recent ? { recent: prev.recent } : {}), id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
@@ -75,10 +79,15 @@ export function nextRound(prev: Playing | null, wishes: Wishes): Playing {
   const moves = movesOf(d, drill);
   // Practicing the keys themselves: a move the player knows best, so only speed matters.
   const known = practice?.kind === 'keys' ? Object.entries(masteryOf(d, 'move')).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
-  const focus = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drill?.moves, wishes.learned);
+  const own = wishes.own ?? null;
+  // The player's own texts are short: half-screen moves have nowhere to go there (stage 104).
+  const fits = (c: string) => !own || !needsLongText(c, moves);
+  const among = own ? (drill?.moves ?? moves).filter(fits) : drill?.moves;
+  const chosen = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, among, wishes.learned);
+  const focus = fits(chosen) ? chosen : pickFocus(d, random, 'move', today, among, wishes.learned);
   // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
-  const long = needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
-  const texts = long ? LONG_TEXTS : TEXTS;
+  const long = !own && (needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT));
+  const texts = own ?? (long ? LONG_TEXTS : TEXTS);
   const changeText = !prev || prev.long !== long || !!prev.round.target || prev.onText + 1 >= ROUNDS_PER_TEXT;
   // A new text is one not used lately (stage 101): picked from all of them, a few kept coming back within three sets.
   const key = (i: number) => (long ? 1000 + i : i);
@@ -86,7 +95,9 @@ export function nextRound(prev: Playing | null, wishes: Wishes): Playing {
   const fresh = texts.map((_, i) => i).filter((i) => !recent.includes(key(i)) && !(prev && prev.long === long && i === prev.textIndex));
   let textIndex = prev && !changeText ? prev.textIndex : fresh.length > 0 ? fresh[Math.floor(random() * fresh.length)]! : Math.floor(random() * texts.length);
   if (changeText && prev && prev.long === long && textIndex === prev.textIndex) textIndex = (textIndex + 1) % texts.length;
-  const kept = changeText ? [...recent, key(textIndex)].slice(-RECENT_TEXTS) : recent;
+  // Own texts may be few: half of them are kept out, not 28.
+  const keep = own ? Math.floor(texts.length / 2) : RECENT_TEXTS;
+  const kept = changeText ? (keep > 0 ? [...recent, key(textIndex)].slice(-keep) : []) : recent;
   const text = texts[textIndex]!;
   // The cursor stays where the last round ended, unless the text changed or the round was skipped.
   const start = prev && !changeText && !skip ? prev.round.goal : firstSpot(text);

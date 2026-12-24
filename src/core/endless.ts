@@ -527,8 +527,11 @@ export function setStats(start: SessionStats, now: SessionStats): SessionStats {
   };
 }
 
-/** The set's summary, and the data with the best set updated. */
-export function finishSet(d: EndlessData, track: Track, set: SessionStats, before: Record<string, number>): { data: EndlessData; summary: SetSummary } {
+/**
+ * The set's summary, and the data with the best set updated. A set on the player's own text (stage 104) is not
+ * compared with the best: its text may be far easier or harder than the game's.
+ */
+export function finishSet(d: EndlessData, track: Track, set: SessionStats, before: Record<string, number>, own = false): { data: EndlessData; summary: SetSummary } {
   const t = track === 'edit' ? 'e' : 'm';
   const kpm = kpmOf(set);
   const best = d.bestSet[t] ?? 0;
@@ -545,9 +548,9 @@ export function finishSet(d: EndlessData, track: Track, set: SessionStats, befor
     accuracy: Math.round(accuracyOf(set) * 100),
     perfect: set.perfect,
     best,
-    record: kpm > best,
+    record: !own && kpm > best,
     improved,
     weakest: weakest && weakest[1] < 1 ? weakest[0] : null,
   };
-  return { data: kpm > best ? { ...d, bestSet: { ...d.bestSet, [t]: kpm } } : d, summary };
+  return { data: summary.record ? { ...d, bestSet: { ...d.bestSet, [t]: kpm } } : d, summary };
 }

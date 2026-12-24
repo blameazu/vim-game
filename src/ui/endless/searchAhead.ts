@@ -12,7 +12,7 @@ import type { Daily, Playing } from './shared';
  * The searches the next round will likely need (stage 78), most likely first: from where this round ends, for
  * each move from there (weakest first), and every text from its start. A helper does them while the player plays.
  */
-export function searchesAhead(playing: Playing, d: EndlessData, moves: string[], pinned: string | null, daily: Daily | null): PrefetchJob[] | null {
+export function searchesAhead(playing: Playing, d: EndlessData, moves: string[], pinned: string | null, daily: Daily | null, own: readonly (readonly string[])[] | null = null): PrefetchJob[] | null {
   if (daily) return [{ kind: 'daily', date: daily.date, upto: DAILY_ROUNDS }];
   if (playing.round.target) return null;
   const { text, goal } = playing.round;
@@ -29,7 +29,8 @@ export function searchesAhead(playing: Playing, d: EndlessData, moves: string[],
   const chars = [...new Set(text[goal.line] ?? '')];
   const finds = byWeak.filter((c) => FINDS.some((f) => f === c));
   const findJobs = (list: string[]) => list.flatMap((c) => chars.flatMap((char) => tied({ motion: c as MotionName, char })));
-  const starts: PrefetchJob[] = [...TEXTS, ...LONG_TEXTS].map((t) => ({ kind: 'reach', job: { text: t, from: firstSpot(t), allowed: moves } }));
+  // On the player's own text (stage 104), the next text is one of theirs.
+  const starts: PrefetchJob[] = (own ?? [...TEXTS, ...LONG_TEXTS]).map((t) => ({ kind: 'reach', job: { text: t, from: firstSpot(t), allowed: moves } }));
   // Other places on this text, where a move that does not suit this start is tried next.
   const others: PrefetchJob[] = spots(text).map((from) => ({ kind: 'reach', job: { text, from, allowed: moves } }));
   // The text changes after a few rounds: then a new text's start comes first.

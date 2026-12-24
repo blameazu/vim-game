@@ -59,3 +59,19 @@ describe('a finished round', () => {
     expect(after.setEnd).toBeNull();
   });
 });
+
+describe('a set on the player\'s own text (stage 104)', () => {
+  it('ends like any set, but is not the fastest set', () => {
+    let b: Before = { ...before, own: true };
+    let after = endRound(played(['w', 'w']), b);
+    for (let i = 1; i < SET_ROUNDS; i++) {
+      b = { ...b, data: after.data, session: after.session, timings: after.timings };
+      after = endRound(played(['w', 'w']), b);
+    }
+    expect(after.setEnd).not.toBeNull();
+    expect(after.setEnd!.record).toBe(false);
+    expect(after.data.bestSet).toEqual({});
+    // The moves were practiced all the same.
+    expect(after.data.skills.w?.length).toBeGreaterThan(0);
+  });
+});

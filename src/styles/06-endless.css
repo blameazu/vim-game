@@ -190,3 +190,22 @@
     background: CanvasText;
   }
 }
+
+/* The player's own text (stage 104): a plain box in the editor's colors, as wide as the editor. */
+.own-text-input {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor);
+  color: var(--text);
+  font: inherit;
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+}
+.own-text-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}

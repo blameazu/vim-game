@@ -4,6 +4,7 @@
 //        npx vite-node scripts/compare-vim.ts jumps       random jumps, Ctrl-o, Ctrl-i and gd against the motion model
 //        npx vite-node scripts/compare-vim.ts endless [n] n movement rounds and n edit rounds of each move of endless practice
 //        npx vite-node scripts/compare-vim.ts endless 300 cgn n.   only the rounds of these moves
+//        OWN=file.txt npx vite-node scripts/compare-vim.ts endless [n]   the same on a text of your own, as pasted (stage 104)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,8 @@ import { applyKeys, initialCursor } from '../src/core/motions';
 import { STARTER } from '../src/core/realVim';
 import type { Key, Pos } from '../src/core/types';
 import { EDIT_LADDER, LADDER, makeRound } from '../src/core/endless';
-import { makeEditRound } from '../src/core/endlessEdit';
+import { OWN_TEXTS, makeEditRound, setOwnMark } from '../src/core/endlessEdit';
+import { prepareOwnText } from '../src/core/ownText';
 import { KATA_TEXTS, rng } from '../src/levels/kata';
 import { LONG_TEXTS, MORE_TEXTS } from '../src/levels/endlessTexts';
 
@@ -150,18 +152,23 @@ function compareJumps(): number {
 function compareEndless(n: number, only: readonly string[] = []): number {
   const wanted = (focus: string) => only.length === 0 || only.includes(focus);
   const random = rng(65);
-  const texts = [...KATA_TEXTS, ...MORE_TEXTS];
+  // A text of the player's own (stage 104): its pieces instead of the game's texts, without what cannot be on them.
+  const own = process.env.OWN ? prepareOwnText(readFileSync(process.env.OWN, 'utf8')) : null;
+  if (own && 'problem' in own) throw new Error(`${process.env.OWN}: ${own.problem}`);
+  if (own) setOwnMark(own.chunks, own.mark);
+  const texts = own ? own.chunks : [...KATA_TEXTS, ...MORE_TEXTS];
+  const onOwn = (focus: string) => !own || (focus !== '<C-d>' && focus !== '<C-u>' && !OWN_TEXTS.has(focus as never));
   const rounds: { what: string; text: readonly string[]; start: Pos; keys: Key[]; goal?: Pos; target?: readonly string[] }[] = [];
-  for (const focus of LADDER.filter(wanted)) {
+  for (const focus of LADDER.filter(wanted).filter(onOwn)) {
     for (let i = 0; i < n; i++) {
-      const long = focus === '<C-d>' || focus === '<C-u>' || (focus === 'gg' && i % 2 === 0);
+      const long = !own && (focus === '<C-d>' || focus === '<C-u>' || (focus === 'gg' && i % 2 === 0));
       const pool = long ? LONG_TEXTS : texts;
       const text = pool[Math.floor(random() * pool.length)]!;
       const r = makeRound(text, { line: 0, ch: 0 }, LADDER, focus, random);
       if (r) rounds.push({ what: `move ${focus}`, text: r.text, start: r.start, keys: r.best, goal: r.goal });
     }
   }
-  for (const focus of EDIT_LADDER.filter(wanted)) {
+  for (const focus of EDIT_LADDER.filter(wanted).filter(onOwn)) {
     for (let i = 0; i < n; i++) {
       const r = makeEditRound(texts, focus, EDIT_LADDER, LADDER, random);
       if (r) rounds.push({ what: `edit ${focus}`, text: r.text, start: r.start, keys: r.best, target: r.target });

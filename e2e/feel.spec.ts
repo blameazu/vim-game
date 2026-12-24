@@ -39,7 +39,8 @@ test('targets burst, the streak counts targets without a wasted key, and effects
   await pressKeys(page, ['h', 'F', 'a']);
   await expect(page.getByTestId('goal-progress')).toHaveText('Level complete!');
   await expect(page.getByTestId('streak')).toHaveCount(0);
-  expect(await effects(page)).toEqual(['fx-burst|', 'fx-burst|×2', 'fx-burst fx-burst-big|']);
+  // One key too many: not the big one of 3 stars.
+  expect(await effects(page)).toEqual(['fx-burst|', 'fx-burst|×2', 'fx-burst|']);
   await expect(page.locator('#fx > *')).toHaveCount(0);
   await expect(page.getByTestId('result')).toBeVisible();
 });

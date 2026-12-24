@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { paceOf, type Answer } from '../core/answer';
 import { CommandGate, splitCommands } from '../core/commands';
 import { needsKeyboard } from '../core/device';
 import { nextStreak, recommendedLegs } from '../core/feel';
@@ -40,6 +41,8 @@ export interface GameScreenProps {
   /** Shown before the title: the level number, or the mode ("Daily"). */
   levelLabel: string;
   onComplete: (record: PlayRecord) => void;
+  /** What this finish means after the plays before it, for how the game answers. */
+  answerTo?: (record: PlayRecord) => Answer;
   /** Called when an attempt with at least one key ends without the result screen: unfinished, or left just after the finish. */
   onAbandon: (record: PlayRecord) => void;
   onRestart: () => void;
@@ -63,6 +66,8 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 /** Delay before the result screen, so the player sees the last move land. */
 const FINISH_DELAY_MS = 600;
+/** The same finish again: seen before, so it passes sooner. */
+const AGAIN_DELAY_MS = 350;
 
 /** A player who presses nothing for this long may not know how to begin: say that there is a hint. */
 const IDLE_MS = 40_000;
@@ -78,7 +83,7 @@ let keepHints: string | null = null;
 /** How soon the rest of `:wq` has to follow a refused `:` to belong to it. */
 const LEAVING_MS = 1200;
 
-export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, demo, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
+export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, onAbandon, onRestart, onExit, sidePanel, demo, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
@@ -117,6 +122,9 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
     keepHints = null;
   }, []);
   const finished = useRef(false);
+  const answerRef = useRef(answerTo);
+  answerRef.current = answerTo;
+  const [answer, setAnswer] = useState<Answer | undefined>();
   /** Opens the result now; set while the finish is being shown. */
   const finishNow = useRef<(() => void) | null>(null);
   /** The finish that is waiting for the result screen (see FINISH_DELAY_MS). */
@@ -161,14 +169,16 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
     followRun();
     setGoalsDone(goalTotal);
     const record = makeRecord(true);
-    sfx.clear(record.stars);
+    const how = answerRef.current?.(record);
+    setAnswer(how);
+    sfx.clear(record.stars, { pace: paceOf(record), ...how });
     const open = () => {
       if (finishing.current?.record !== record) return;
       window.clearTimeout(finishing.current.timer);
       finishing.current = null;
       onComplete(record);
     };
-    finishing.current = { timer: window.setTimeout(open, FINISH_DELAY_MS), record };
+    finishing.current = { timer: window.setTimeout(open, how?.again ? AGAIN_DELAY_MS : FINISH_DELAY_MS), record };
     finishNow.current = open;
   }, [goalTotal, makeRecord, onComplete]);
 
@@ -334,11 +344,16 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
       legStart.current = keysRef.current.length;
       streakRef.current = n;
       setStreak(n);
-      if (done >= goalTotal) finish();
-      else sfx.hit(Math.max(0, n - 1));
-      return n > 1 ? `×${n}` : undefined;
+      const label = n > 1 ? { label: `×${n}` } : {};
+      if (done >= goalTotal) {
+        finish();
+        return starsFor(true, keysRef.current.length, level.recommended.keys.length, hintsRef.current) === 3 ? { ...label, size: 'big' as const } : label;
+      }
+      if (n > 0) sfx.hit(n - 1);
+      else sfx.reached();
+      return n > 0 ? label : { size: 'small' as const };
     },
-    [goalTotal, finish, legs],
+    [goalTotal, finish, legs, level],
   );
 
   const onState = useCallback(
@@ -447,7 +462,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           />
         )}
 
-        <div className={complete ? 'editor-wrap editor-cleared' : 'editor-wrap'}>
+        <div className={complete ? 'editor-wrap editor-cleared' : 'editor-wrap'} data-answer={answer?.atLast ? 'at-last' : answer?.again ? 'again' : undefined}>
           <VimEditor
             level={level}
             filterKey={filterKey}

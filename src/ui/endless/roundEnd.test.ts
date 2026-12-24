@@ -31,6 +31,13 @@ describe('a finished round', () => {
     expect(before.data.totalRounds).toBe(0);
   });
 
+  it('sounds different after wasted keys, and when the move that went wrong is right', () => {
+    const keys = 'llllllll'.split('');
+    expect(endRound(played(keys), before).sounds).toEqual([{ kind: 'reached' }]);
+    expect(endRound(played(['w', 'w']), { ...before, retried: 'w' }).sounds).toEqual([{ kind: 'gotIt' }]);
+    expect(endRound(played(keys), { ...before, retried: 'w' }).sounds).toEqual([{ kind: 'reached' }]);
+  });
+
   it('asks again for a move it missed, but not twice in a row and not when a move is pinned', () => {
     const keys = 'llllllll'.split('');
     expect(endRound(played(keys), before).retry).toBe('w');

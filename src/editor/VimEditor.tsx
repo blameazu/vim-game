@@ -11,7 +11,7 @@ import { toChange } from '../core/diff';
 import { goalAt } from '../core/goals';
 import { isTinyWindow } from '../ui/game/layout';
 import { sfx } from '../ui/sound';
-import { burst, lineGlow } from './effects';
+import { burst, lineGlow, type BurstOptions } from './effects';
 import '../styles/07-feel.css';
 import { searchHop } from './vimSetup';
 import { createEngine, type Engine, type EngineMode } from './engine';
@@ -23,7 +23,7 @@ export interface VimEditorProps {
   /** Called for every keydown before Vim sees it. Return 'block' to stop it. */
   filterKey: (e: KeyboardEvent, engine: Engine) => KeyDecision;
   /** Move levels: goals reached so far. Returning a short text makes it float up from the target ("×3"). */
-  onGoalsDone: (done: number) => unknown;
+  onGoalsDone: (done: number) => BurstOptions | void;
   /** Edit levels: a change made these target lines right (0-based). */
   onLinesFixed?: (lines: number[]) => void;
   /** Move levels: the cursor landed on a later target (1-based) before the current one. */
@@ -216,9 +216,7 @@ export function VimEditor(props: VimEditorProps) {
           const before = u.startState.field(field);
           const after = u.state.field(field);
           if (after !== before) {
-            const label = cb.current.onGoalsDone(after);
-            const last = level.kind === 'move' && after >= level.goals.length;
-            burst(u.view, u.state.selection.main.head, { ...(typeof label === 'string' ? { label } : {}), big: last });
+            burst(u.view, u.state.selection.main.head, cb.current.onGoalsDone(after) ?? {});
           }
           else if (u.selectionSet && level.kind === 'move' && !u.transactions.some((t) => t.annotation(searchHop))) {
             const head = u.state.selection.main.head;
@@ -293,7 +291,8 @@ export function VimEditor(props: VimEditorProps) {
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (typing) return;
-      if (walking && e.key === 'Tab') return e.stopPropagation();
+      // Only at rest: in the middle of a word or a command, Tab stays here.
+      if (walking && e.key === 'Tab' && eng.mode() === 'normal' && eng.idle()) return e.stopPropagation();
       if (!e.repeat) pressed = true;
       else if (!pressed) {
         e.preventDefault();

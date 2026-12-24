@@ -22,7 +22,7 @@ import { classifyKeyEvent } from '../core/keys';
 import type { KeyValueStore } from '../core/storage';
 import type { Key, Level } from '../core/types';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
-import { refused } from '../editor/effects';
+import { refused, type BurstOptions } from '../editor/effects';
 import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
@@ -344,8 +344,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     return () => window.removeEventListener('keydown', onKey);
   }, [skip, again, ended, ready]);
 
-  /** Ends the round; returns the streak label that floats up from a target (×3), if any. */
-  const finishRound = useCallback((): string | undefined => {
+  /** Ends the round; returns how the target answers: smaller after wasted keys, with the streak (×3) if there is one. */
+  const finishRound = useCallback((): BurstOptions | undefined => {
     if (doneRef.current) return undefined;
     doneRef.current = true;
     const round = playing.round;
@@ -382,6 +382,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     for (const sound of after.sounds) {
       if (sound.kind === 'fanfare') sfx.fanfare();
       else if (sound.kind === 'clear') sfx.clear(sound.stars);
+      else if (sound.kind === 'gotIt') sfx.gotIt();
+      else if (sound.kind === 'reached') sfx.reached();
       else sfx.hit(sound.step);
     }
     retriedRef.current = after.retry;
@@ -389,7 +391,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     setFeedback(after.feedback);
     if (after.opened) setOpened(after.opened);
     restart(false);
-    return after.session.streak > 1 ? `×${after.session.streak}` : undefined;
+    const { streak } = after.session;
+    return streak === 0 ? { size: 'small' } : streak > 1 ? { label: `×${streak}` } : undefined;
   }, [playing, today, setData, latest, restart]);
 
   // While this round is played, a helper does the searches the next one will likely need (stage 78).

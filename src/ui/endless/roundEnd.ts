@@ -56,7 +56,7 @@ export interface Before {
   learned?: ReadonlySet<string>;
 }
 
-export type Sound = { kind: 'fanfare' } | { kind: 'clear'; stars: number } | { kind: 'hit'; step: number };
+export type Sound = { kind: 'fanfare' } | { kind: 'clear'; stars: number } | { kind: 'hit'; step: number } | { kind: 'reached' } | { kind: 'gotIt' };
 
 export interface After {
   data: EndlessData;
@@ -135,8 +135,8 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
     }
   }
 
-  // The note rises with the perfect streak.
-  if (!over) sounds.push({ kind: 'hit', step: Math.max(0, session.streak - 1) });
+  // The note rises with the perfect streak. The move that went wrong just before and is right now has its own.
+  if (!over) sounds.push(!perfect ? { kind: 'reached' } : before.retried ? { kind: 'gotIt' } : { kind: 'hit', step: Math.max(0, session.streak - 1) });
   if (opened) sounds.push({ kind: 'fanfare' });
   // Not when a move is pinned: the next round asks for that one anyway.
   const retry = before.pinned || daily ? null : retryFocus(round, keys, round.target ? editsOf(data, drill) : movesOf(data, drill), before.retried);

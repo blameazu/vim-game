@@ -30,10 +30,16 @@ export function currentPart(levels: readonly LevelInfo[], save: SaveData): numbe
 /** This many good uses (mastery 3 of 5) and a command counts as well practiced. */
 const PRACTICED = MASTERY_STEPS[2];
 
-/** Commands from finished levels, and how many commands were used well several times. */
+/**
+ * Commands from finished levels, and how many commands were used well several times. Those count as learned too:
+ * who started further on (save.start) knew them before.
+ */
 export function commandCount(levels: readonly LevelInfo[], save: SaveData): { learned: number; practiced: number } {
   const learned = new Set(levels.filter((l) => save.best[l.id]).flatMap((l) => l.newCommands.flatMap((c) => c.keys.split(' '))));
-  return { learned: learned.size, practiced: Object.values(save.growth.uses).filter((u) => u.length >= PRACTICED).length };
+  const practiced = Object.keys(save.growth.uses).filter((c) => save.growth.uses[c]!.length >= PRACTICED);
+  // The level that teaches counts calls them 1-9.
+  for (const c of practiced) learned.add(c === 'count' ? '1-9' : c);
+  return { learned: learned.size, practiced: practiced.length };
 }
 
 /**

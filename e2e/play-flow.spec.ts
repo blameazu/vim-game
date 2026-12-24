@@ -81,12 +81,13 @@ test('on the result screen Enter and Space work on the focused link or fold, not
   await openLevel(page, first.id);
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  const fold = page.locator('main summary').first();
-  await fold.focus();
+  // By name: "the first fold" may change, because the leaderboard comes in when it has loaded.
+  const fold = page.getByTestId('feedback');
+  await fold.locator('summary').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('main details').first()).toHaveAttribute('open', '');
+  await expect(fold).toHaveAttribute('open', '');
   await page.keyboard.press('Space');
-  await expect(page.locator('main details').first()).not.toHaveAttribute('open', '');
+  await expect(fold).not.toHaveAttribute('open', '');
   await page.getByTestId('nav-profile').focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/profile$/);
@@ -224,4 +225,18 @@ test('. and macros repeat typing with its Backspaces, in the game and in the rep
     );
     expect.soft(replay.slice(0, 2), `replay of ${keys}`).toEqual([first, second]);
   }
+});
+
+test('leaving in the same moment as the finishing key stays on the page the player went to', async ({ page }) => {
+  await unlockLevels(page, upTo('survive-undo'));
+  await openLevel(page, 'survive-undo');
+  await page.evaluate(() => {
+    document.querySelector('.cm-content')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', bubbles: true, cancelable: true }));
+    history.pushState({}, '', '/');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  // Longer than the pause before the result screen.
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await expect(page.getByTestId('result')).toHaveCount(0);
 });

@@ -139,6 +139,7 @@ summary.chapter-head .chapter-title::before {
 /* Tabs on the player's page. */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   border-bottom: 1px solid var(--border);
   margin-bottom: var(--space-5);
@@ -544,5 +545,11 @@ details.side-fold > summary .side-note {
   }
   .route-count {
     display: block;
+  }
+}
+/* Very large text on a phone: the pages take a second line. */
+@media (max-width: 15em) {
+  .app-header .nav {
+    flex-wrap: wrap;
   }
 }

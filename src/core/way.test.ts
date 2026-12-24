@@ -37,7 +37,10 @@ it('counts learned commands once, and those used well several times', () => {
   const s = after(6);
   expect(commandCount(LEVELS, s)).toEqual({ learned: 9, practiced: 0 });
   s.growth.uses = { h: ['a', 'b', 'c', 'd', 'e', 'f'], j: ['a'] };
-  expect(commandCount(LEVELS, s).practiced).toBe(1);
+  expect(commandCount(LEVELS, s)).toEqual({ learned: 9, practiced: 1 });
+  // Never more practiced than learned: this player started further on.
+  s.growth.uses.fx = s.growth.uses.count = s.growth.uses.h!;
+  expect(commandCount(LEVELS, s)).toEqual({ learned: 11, practiced: 3 });
 });
 
 describe('what was learned last time', () => {

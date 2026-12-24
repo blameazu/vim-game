@@ -60,6 +60,14 @@ describe("the player's own text", () => {
     expect(lines).toEqual(['let a = 1;', 'let b = 2;', BREAK, 'let c = 3;']);
   });
 
+  it('reads what web pages make of quotes, dashes and spaces, and wraps sentences whatever signs they have', () => {
+    const lines = cleanLines('\u201cIt\u2019s late\u201d \u2014 he said\u2026\ndef\u00a0f(x):\n\u00a0\u00a0return\u200b x').lines;
+    expect(lines).toEqual(['"It\'s late" - he said...', 'def f(x):', '  return x']);
+    const long = 'The park (the big one) is let at last; Mrs. Long has just been here, and she told me all about it.';
+    expect(cleanLines(long).lines.join(' ')).toBe(long);
+    expect(cleanLines(long).changed).toMatchObject({ wrapped: 1, long: 0 });
+  });
+
   it('says why a text cannot be used', () => {
     expect(prepareOwnText('   \n\n')).toEqual({ problem: 'empty' });
     expect(prepareOwnText('hello world\nfoo')).toEqual({ problem: 'tooShort' });

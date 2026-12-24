@@ -37,6 +37,17 @@ for (const chapter of new Set(LEVELS.map((l) => l.chapter))) {
   }
 }
 
+// The tests above go from one level to the next: this one opens each from its row at home.
+test('every level opens from its row on the home screen', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length);
+  await page.goto('/');
+  for (const level of LEVELS) {
+    await clickLevel(page, `level-${level.id}`);
+    await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
+    await page.goBack();
+  }
+});
+
 // The recorder (used for replays and the coach) gives the same end state as live play.
 test('recorder replays every path to the level goal', async ({ page }) => {
   await openHarness(page);

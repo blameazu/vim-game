@@ -7,7 +7,7 @@ export function FirstStep({ what, onPlay, canSignIn }: { what: string; onPlay: (
   return (
     <div className="first-step" data-testid="first-step">
       <p>{what}</p>
-      <button type="button" className="btn btn-primary" onClick={() => onPlay(first.id)} data-testid="first-step-play">
+      <button type="button" className="btn btn-primary" onClick={() => onPlay(first.id)} data-testid="first-step-play" data-enter>
         {strings.home.start} <span className="dim">1.</span> {loc(first.title)}
       </button>
       {canSignIn && <p className="dim small">{say('Played on another device? Sign in under Settings and your progress comes along.', '在別的裝置玩過？到「設定」登入，進度就會過來。')}</p>}

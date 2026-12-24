@@ -1,9 +1,11 @@
 import type { ChapterDone } from '../core/newcomer';
 import { drillOf } from '../core/endlessData';
+import { partOf } from '../core/way';
 import { loc, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { Emblem } from './Emblem';
 
-const t = strings.milestone;
+const t = pageStrings.chapterEnd;
 
 const Keys = ({ list }: { list: readonly string[] }) => (
   <>
@@ -15,21 +17,30 @@ const Keys = ({ list }: { list: readonly string[] }) => (
   </>
 );
 
+/** The keys a chapter's levels take without its commands, and the player's best for the same levels. */
+export interface KeysSaved {
+  levels: number;
+  naive: number;
+  you: number;
+}
+
 /** On the result screen, the first time a chapter is finished: what the player can do now, and what is next. */
-export function ChapterCard({ done, onTask, onDrill }: { done: ChapterDone; onTask: (id: string) => void; onDrill?: (chapter: number) => void }) {
+export function ChapterCard({ done, saved, learned, onTask, onDrill }: { done: ChapterDone; saved?: KeysSaved | null; learned: number; onTask: (id: string) => void; onDrill?: (chapter: number) => void }) {
   const name = (ch: number) => strings.chapters[ch] ?? '';
   const drill = drillOf(done.commands);
+  const part = partOf(done.chapter);
+  const partName = strings.parts[part]!;
   return (
     <section className="panel milestone" aria-labelledby="milestone-h" data-testid="chapter-done">
       <h2 id="milestone-h" className="milestone-title">
         <Emblem chapter={done.chapter} /> {t.title(done.chapter, name(done.chapter))}
       </h2>
-      {done.chapter === 0 && <p>{t.survived}</p>}
-      {done.commands.length > 0 && (
-        <p>
-          <span className="dim">{t.learned}</span> <Keys list={done.commands} />
+      {t.canDo[done.chapter] && (
+        <p className="milestone-now" data-testid="can-do">
+          {t.now} <strong>{t.canDo[done.chapter]}</strong> <Keys list={done.commands} />
         </p>
       )}
+      {saved && <p data-testid="chapter-saved">{t.saved(saved.levels, saved.naive, saved.you)}</p>}
       {done.tasks.length > 0 && (
         <p data-testid="new-tasks">
           <span className="dim">{t.newTasks}</span>{' '}
@@ -49,7 +60,8 @@ export function ChapterCard({ done, onTask, onDrill }: { done: ChapterDone; onTa
         </p>
       )}
       <p className="dim" data-testid="way-done">
-        {t.way(done.levels.done, done.levels.total, done.levels.half)}
+        {done.next && <>{done.partLeft > 0 ? t.partLeft(partName, done.partLeft) : <strong>{t.partDone(part + 1, partName)}</strong>} </>}
+        {done.levels.done === done.levels.total ? <strong>{t.pathDone(done.levels.total, learned)}</strong> : t.way(done.levels.done, done.levels.total, done.levels.half)}
       </p>
       {done.next && (
         <p>

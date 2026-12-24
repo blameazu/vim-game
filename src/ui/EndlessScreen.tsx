@@ -594,7 +594,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               </div>
             )}
           </div>
-          <div className="status-bar" role="status">
+          <div className="status-bar">
             <span>
               {tg.keys}
               {strings.colon}

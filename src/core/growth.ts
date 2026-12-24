@@ -158,6 +158,10 @@ export const AREAS = [
   { id: 'bridge', commands: ['f', 'F', 't', 'T', ';', ',', 'count', 'gg', 'G', '{', '}', '%', '/', 'n', '*', '#'] },
   { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~', ':s', ':%s', 'q', '@', 'v', 'V'] },
   { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'i{', 'i[', 'ip'] },
+  // Chapters 15 and later. Apart from the four above, so that nobody's percentage went down.
+  { id: 'lookout', commands: ["'", '?', 'N', 'ge', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'] },
+  { id: 'forge', commands: ['>>', '<<', '>', '<', 'gU', 'guu', 'S', 'gn', 'a"', "i'", 'ap', 'i<', 'X', 's', 'Y', 'g~', 'g~~', '<C-r>', '<C-a>', '<C-x>', 'it', 'at', '==', '='] },
+  { id: 'library', commands: ['m', '"', ':g', ':v', ':norm', ':sort', '@@', '@:', '<C-v>', '<C-r>0', '<C-r>"', ':%s///c', ":'<,'>s", ":'<,'>sort", '"+', '<C-r>+', 'gv'] },
 ] as const;
 
 /** An area's progress: total mastery over the most it could have (0 to 1). */

@@ -399,6 +399,7 @@ export function App() {
   } else if (loadingSecond) {
     body = null;
   } else if (!level) {
+    const comeback = back !== null && !settledIn(LEVELS, save, today);
     body = (
       <LevelSelect
         levels={LEVELS}
@@ -407,9 +408,10 @@ export function App() {
         lead={
           <ContinueBar
             save={save}
+            today={today}
             onPlay={play}
             onEndless={toEndless}
-            comeback={back !== null && !settledIn(LEVELS, save, today)}
+            comeback={comeback}
             noKeys={noKeys}
             keyboardNote={
               <KeyboardNote progress={isNewcomer(save) || !cloud.enabled ? undefined : cloud.account ? strings.touch.progressAccount : strings.touch.progressHere}>
@@ -429,7 +431,7 @@ export function App() {
           />
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
-            <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
+            <Home save={save} today={today} now={now} queue={queue} comeback={comeback && !!queue[0]} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
         }
         practice={<PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />}
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}

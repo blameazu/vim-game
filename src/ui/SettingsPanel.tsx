@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import type { LanguagePref, SoundPref, TextSize } from '../core/settings';
-import { strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 
 const t = pageStrings.settings;
@@ -66,7 +65,7 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
           <label className="setting">
             <span className="setting-name">{t.stats}</span>
             <span>
-              <input type="checkbox" checked={stats === true} onChange={(e) => onStats(e.target.checked)} data-testid="stats-setting" /> {strings.anonStats.what}
+              <input type="checkbox" checked={stats === true} onChange={(e) => onStats(e.target.checked)} data-testid="stats-setting" /> {pageStrings.anonStats.what}
             </span>
           </label>
         )}

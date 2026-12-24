@@ -14,6 +14,7 @@ import { CheatSheet } from './CheatSheet';
 import { WeekQuests } from './WeekQuests';
 import { golfResult } from '../core/golf';
 import { DAILY_SET_AFTER, isNewcomer } from '../core/newcomer';
+import { commandCount, currentPart, learnedLastTime, partProgress } from '../core/way';
 import { GOLF_AFTER, golfForDate } from '../levels/golf';
 
 const t = strings.home;
@@ -97,6 +98,8 @@ export interface HomeProps {
   onPlay: (id: string, mode?: PlayMode) => void;
   /** Today's endless set, the same for everyone (stage 54): the best speed so far, or null. */
   dailySet?: { kpm: number | null; onPlay: () => void };
+  /** Back after a break: the big button starts the reviews, so they are not listed a second time. */
+  comeback?: boolean;
 }
 
 /** "5 h 12 min" until the next UTC midnight. */
@@ -106,7 +109,7 @@ export function untilNextDay(now: number): { h: number; m: number } {
   return { h: Math.floor(mins / 60), m: mins % 60 };
 }
 
-export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'onPlay'> {
+export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'onPlay'> {
   monk?: React.ReactNode;
   onEndless: () => void;
   /** Back after a break: say what came last, and offer a warm-up first. */
@@ -120,7 +123,7 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'onPlay'> {
 }
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, onPlay, monk, onEndless, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
+export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = LEVELS.every((l) => save.best[l.id]);
   // With every level done: the real tasks, then the first level that can still give a star.
   const task = allDone ? tasksToDo(save)[0] : undefined;
@@ -133,6 +136,10 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, noKeys = 
   // The chapter the next level is in: how close its end is.
   const chapter = next && !allDone ? LEVELS.filter((l) => l.chapter === next.chapter) : [];
   const left = chapter.filter((l) => !save.best[l.id]).length;
+  const parts = partProgress(LEVELS, save);
+  const part = currentPart(LEVELS, save);
+  const count = commandCount(LEVELS, save);
+  const lastTime = isNew || comeback || allDone ? [] : learnedLastTime(LEVELS, save, today);
   const label = !started ? t.start : allDone ? t.moreStars : t.continue;
   const wayOn = (
     <button type="button" className={warm || noKeys ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm && !noKeys}>
@@ -172,22 +179,33 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, noKeys = 
             {t.leadChapter(next!.chapter, strings.chapters[next!.chapter] ?? '', left)}
           </p>
         )}
+        {lastTime.length > 0 && (
+          <p className="dim small lead-last" data-testid="last-time">
+            <CodeText text={t.lastTime(lastTime)} />
+          </p>
+        )}
         {comeback && <CheatSheet entries={cheatSheet(LEVELS, save)} />}
       </div>
       {/* Zero of everything says nothing to someone who just arrived. */}
       {!isNew && (
         <div className="lead-way">
-          <p className="lead-stats" data-testid="lead-stats">
-            <span>
-              <strong>{done}</strong> {t.leadLevels(LEVELS.length)}
-            </span>
-            <span>
-              <strong>{stars}</strong> {t.leadStars(LEVELS.length * 3)}
-            </span>
-          </p>
+          {part !== null && (
+            <p className="lead-part" data-testid="lead-part">
+              <strong>{t.leadPart(part + 1, strings.parts[part]!)}</strong> <span className="dim small">{t.leadPartWay(parts[part]!.done, parts[part]!.total)}</span>
+            </p>
+          )}
+          {/* One stretch per part, as long as its levels. */}
           <span className="lead-track" aria-hidden="true">
-            <span style={{ width: `${(done / LEVELS.length) * 100}%` }} />
+            {parts.map((p) => (
+              <span key={p.part} className={p.part === part ? 'here' : undefined} style={{ flexGrow: p.total }}>
+                <span style={{ width: `${(p.done / p.total) * 100}%` }} />
+              </span>
+            ))}
           </span>
+          <p className="lead-stats" data-testid="lead-stats">
+            <span className="lead-commands">{t.leadCommands(count.learned, count.practiced)}</span>
+            <span>{t.leadTotal(done, LEVELS.length, stars)}</span>
+          </p>
         </div>
       )}
     </div>
@@ -232,7 +250,7 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
 }
 
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
-export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
+export function Home({ save, today, now, queue, onPlay, dailySet, comeback = false }: HomeProps) {
   const reviewed = Math.min(REVIEWS_A_DAY, reviewedToday(save, today));
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
@@ -241,7 +259,7 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
     return { tier, level, open: extraOpen(level, save) };
   });
   const anyDaily = tiers.some((d) => d.open);
-  const suggest = nextOfToday(save, today, queue)?.row;
+  const suggest = comeback ? undefined : nextOfToday(save, today, queue)?.row;
   const setOpen = isPast(LEVELS, DAILY_SET_AFTER, save);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
@@ -345,41 +363,43 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
             <span className="side-note" data-testid="review-count">{r.count(reviewed, queue.length + reviewed, XP.review)}</span>
           </h3>
           {queue.length === 0 && <p className="small dim">✓ {r.allDone}</p>}
-          <ul className="rows review-list">
-            {queue.map((item) => {
-              const level = levelById(item.levelId);
-              const why =
-                item.reason.kind === 'missed'
-                  ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
-                  : item.reason.kind === 'rusty'
-                    ? r.rusty(item.reason.daysSince)
-                    : item.reason.kind === 'hinted'
-                      ? r.hinted(loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
-                      : t.reviewDue(item.reason.daysSince);
-              // From memory: the row must not say what the player is asked to remember.
-              const what = item.blind ? r.memoryWhat : commandText(item.command);
-              const noLevel = !level || item.blind || ((item.reason.kind === 'missed' || item.reason.kind === 'hinted') && item.reason.levelId === item.levelId);
-              return (
-                <li key={item.command}>
-                  <button
-                    type="button"
-                    className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
-                    onClick={() => onPlay(item.levelId, reviewMode(item))}
-                    data-testid={`review-${item.command}`}
-                  >
-                    <span>
-                      <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
-                      {suggest === `review-${item.command}` && <Suggested />}
-                    </span>
-                    {what && <span className="row-sub review-what">{what}</span>}
-                    <span className="row-sub review-why" data-testid="review-why">
-                      <CodeText text={why} />{noLevel ? '' : ` ${t.reviewIn(loc(level.title))}`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {!comeback && (
+            <ul className="rows review-list">
+              {queue.map((item) => {
+                const why =
+                  item.reason.kind === 'missed'
+                    ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                    : item.reason.kind === 'rusty'
+                      ? r.rusty(item.reason.daysSince)
+                      : item.reason.kind === 'hinted'
+                        ? r.hinted(loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                        : t.reviewDue(item.reason.daysSince);
+                // From memory: the row must not say what the player is asked to remember.
+                const what = item.blind ? r.memoryWhat : commandText(item.command);
+                return (
+                  <li key={item.command}>
+                    <button
+                      type="button"
+                      className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
+                      onClick={() => onPlay(item.levelId, reviewMode(item))}
+                      data-testid={`review-${item.command}`}
+                    >
+                      <span>
+                        <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
+                        {suggest === `review-${item.command}` && <Suggested />}
+                      </span>
+                      <span className="row-sub">
+                        {what && <span className="review-what">{what} · </span>}
+                        <span data-testid="review-why">
+                          <CodeText text={why} />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           </div>
         )}
         <WeekQuests save={save} onPlay={onPlay} />

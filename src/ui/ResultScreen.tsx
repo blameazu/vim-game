@@ -140,38 +140,55 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   const nextStar =
     record.stars < 3 && record.hintsUsed === 0 ? t.nextStar(goal, keysForStars(goal as 2 | 3, rec)) : null;
   const shortest = Math.min(known.keys.length, tip.kind === 'beat' && tip.newBest ? record.totalKeys : Infinity);
-  const longest = Math.max(record.totalKeys, rec, shortest);
+  // Numbers that are the same share a row: three equal bars say one thing three times.
+  const yours = known.mine || (tip.kind === 'beat' && tip.newBest);
+  const oneBest = rec === shortest && !yours;
+  const atBest = oneBest && record.totalKeys === rec;
+  // Nothing better to compare with: the way without the new commands shows what they are worth.
+  const plain = atBest && naive && naive.keys > rec ? naive : null;
+  const longest = Math.max(record.totalKeys, rec, shortest, plain?.keys ?? 0);
+  const sameWay = playerKeys.length === rec && playerKeys.every((key, i) => key === recommended[i]);
   const bar = (n: number) => ({ '--part': n / longest }) as CSSProperties;
 
   return (
     <main className="result" data-testid="result">
-      <h1 className="result-title">
+      <h1 className="result-title" aria-describedby="result-stars result-you">
         {t.heading}{strings.colon}<span className="dim">{loc(level.title)}</span>
       </h1>
 
       <div className="score-row">
-        <div className="score-stars">
+        <div className="score-stars" id="result-stars">
           <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
           {nextStar && <p className="next-star">{nextStar}</p>}
           {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
         </div>
         {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
-        <dl className="score-table">
-          <div className="score-you" style={bar(record.totalKeys)}>
+        <dl className={atBest && !plain ? 'score-table score-alone' : 'score-table'}>
+          <div className="score-you" id="result-you" style={bar(record.totalKeys)}>
             <dt>{t.you}</dt>
             <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
           </div>
-          <div style={bar(rec)}>
-            <dt>{t.recommended}</dt>
-            <dd>{t.keys(rec)}</dd>
-          </div>
-          <div style={bar(shortest)}>
-            <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
-            <dd data-testid="best-known">
-              {t.keys(shortest)}
-              {(known.mine || (tip.kind === 'beat' && tip.newBest)) && <span className="dim small"> ({t.yours})</span>}
-            </dd>
-          </div>
+          {!atBest && (
+            <div style={bar(rec)}>
+              <dt>{t.recommended}</dt>
+              <dd>{t.keys(rec)}</dd>
+            </div>
+          )}
+          {!oneBest && (
+            <div style={bar(shortest)}>
+              <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
+              <dd data-testid="best-known">
+                {t.keys(shortest)}
+                {yours && <span className="dim small"> ({t.yours})</span>}
+              </dd>
+            </div>
+          )}
+          {plain && (
+            <div style={bar(plain.keys)} data-testid="naive-keys">
+              <dt>{t.naiveRow(plain.kind)}</dt>
+              <dd>{t.keys(plain.keys)}</dd>
+            </div>
+          )}
         </dl>
       </div>
       {improvedFrom !== undefined && (
@@ -179,7 +196,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           {t.improved(improvedFrom, record.totalKeys)}
         </p>
       )}
-      {naive && naive.keys > rec && (
+      {naive && naive.keys > rec && !plain && !milestone && (
         <p className="dim naive-keys" data-testid="naive-keys">
           {t.naive(naive.kind, naive.keys, record.totalKeys)}
         </p>
@@ -231,27 +248,29 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
 
       {extra}
 
-      <div className="replays">
+      <div className={sameWay ? 'replays replays-one' : 'replays'}>
         <Replay
           level={level}
           keys={playerKeys}
           frames={playerFrames}
           progress={goalProgress(level, playerFrames)}
-          label={t.you}
+          label={sameWay ? t.sameWay : t.you}
           step={step}
           highlight={report.playerRange}
           testId="replay-player"
         />
-        <Replay
-          level={level}
-          keys={recommended}
-          frames={recFrames}
-          progress={goalProgress(level, recFrames)}
-          label={t.recommended}
-          step={step}
-          highlight={report.betterRange}
-          testId="replay-recommended"
-        />
+        {!sameWay && (
+          <Replay
+            level={level}
+            keys={recommended}
+            frames={recFrames}
+            progress={goalProgress(level, recFrames)}
+            label={t.recommended}
+            step={step}
+            highlight={report.betterRange}
+            testId="replay-recommended"
+          />
+        )}
       </div>
       {report.playerRange && <p className="dim small">{t.replayHint}</p>}
 

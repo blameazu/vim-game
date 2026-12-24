@@ -34,7 +34,8 @@ test('after a long break: welcome, a warm-up of three, then on with the next lev
   await open(page, finished(AFTER_V, '2026-10-20'));
   await expect(page.getByTestId('welcome-back')).toContainText('@@ v V');
   await expect(page.getByTestId('review-count')).toContainText('0/3');
-  await expect(page.getByTestId('review')).toContainText('Not used for 61 days');
+  // The button starts them; they are not listed as well.
+  await expect(page.getByTestId('review-why')).toHaveCount(0);
   // The commands learned so far are one click away.
   await page.getByTestId('cheat-sheet').locator('summary').click();
   await expect(page.getByTestId('cheat-sheet')).toContainText('inner word');

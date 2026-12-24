@@ -1,6 +1,7 @@
 import type { Key, LevelInfo, MoveLevel, Pos } from './types';
 import type { Frame } from './motions';
 import type { SaveData } from './storage';
+import { partOf } from './way';
 
 /** What a player sees in the first minutes: the race on the first visit, and what a finished chapter gave them. */
 
@@ -47,6 +48,8 @@ export interface ChapterDone {
   next?: { chapter: number; commands: string[] };
   /** Levels finished, this one included, of all main levels; `half` when this chapter took the player past the middle. */
   levels: { done: number; total: number; half: boolean };
+  /** Chapters of the same part of the path (core/way.ts) that are not finished yet. */
+  partLeft: number;
   /** Real tasks this level opened. */
   tasks: LevelInfo[];
 }
@@ -63,9 +66,11 @@ export function chapterJustDone(levels: readonly LevelInfo[], level: LevelInfo, 
   const done = levels.filter((l) => l === level || before.best[l.id]).length;
   const size = levels.filter((l) => l.chapter === chapter).length;
   const next = levels[levels.findIndex((l) => l.chapter === chapter) + size]?.chapter;
+  const open = levels.filter((l) => l.chapter !== chapter && partOf(l.chapter) === partOf(chapter) && !before.best[l.id]);
   return {
     chapter,
     commands: commandsOf(levels, chapter),
+    partLeft: new Set(open.map((l) => l.chapter)).size,
     levels: { done, total: levels.length, half: done * 2 >= levels.length && (done - size) * 2 < levels.length },
     tasks: tasks.filter((l) => l.unlockAfter === level.id),
     ...(next === undefined ? {} : { next: { chapter: next, commands: commandsOf(levels, next) } }),

@@ -112,11 +112,11 @@ html[data-terminal='true'] .lead-monk {
 
 /* Windows high contrast drops background colors: progress drawn with them is drawn anyway. */
 @media (forced-colors: active) {
-  .lead-track,
+  .lead-track > span,
   .bar-cell {
     border: 1px solid CanvasText;
   }
-  .lead-track > span,
+  .lead-track > span > span,
   .pip-done,
   .bar,
   .xp-bar span,

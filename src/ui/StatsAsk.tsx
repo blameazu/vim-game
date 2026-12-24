@@ -1,6 +1,6 @@
-import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 
-const t = strings.anonStats;
+const t = pageStrings.anonStats;
 
 /** Asked once, on a result screen: may the game send anonymous level stats? */
 export function StatsAsk({ onAnswer }: { onAnswer: (yes: boolean) => void }) {

@@ -108,7 +108,7 @@
 .win-keys dd {
   margin: 0;
 }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .win-board {
     flex-direction: column;
   }

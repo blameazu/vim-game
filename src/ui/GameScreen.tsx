@@ -22,7 +22,7 @@ import { chapterOf } from './chapterOf';
 import { Dock } from './game/Dock';
 import { KeyLog } from './game/KeyLog';
 import { Mission } from './game/Mission';
-import { isLowWindow, workClass } from './game/layout';
+import { isLowWindow, isTinyWindow, workClass } from './game/layout';
 import { refusedKey } from './game/refusedKey';
 import { afterKey, beforeKey } from './game/silentKey';
 import { sfx } from './sound';
@@ -375,6 +375,14 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
     const dock = screen.current?.querySelector('.dock')?.getBoundingClientRect().top ?? 0;
     if (editor > dock + 1) window.scrollTo(0, screen.current!.offsetTop);
   }, []);
+  // Zoomed in, the mission and the editor do not fit together: the mission is read first, and the first key brings the editor.
+  const begun = keys.length > 0;
+  useEffect(() => {
+    if (!begun || needsKeyboard() || !isTinyWindow()) return;
+    const editor = screen.current?.querySelector('.cm-editor');
+    const box = editor?.getBoundingClientRect();
+    if (editor && box && box.height < window.innerHeight && (box.top < 0 || box.bottom > window.innerHeight)) editor.scrollIntoView({ block: 'center' });
+  }, [begun]);
   const complete = goalsDone >= goalTotal;
   const idle = useIdle(IDLE_MS, `${keys.length} ${hintsShown}`);
   // The stars this try still earns, and the key count that keeps them.

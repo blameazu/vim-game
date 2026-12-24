@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 
-const t = strings.share;
+const t = pageStrings.share;
 
 /** The daily result as plain text, with a copy button. */
 export function ShareBox({ text, note = t.note }: { text: string; note?: string }) {

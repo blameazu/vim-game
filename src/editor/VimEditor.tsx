@@ -9,6 +9,7 @@ import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
 import { toChange } from '../core/diff';
 import { goalAt } from '../core/goals';
+import { isTinyWindow } from '../ui/game/layout';
 import { sfx } from '../ui/sound';
 import { burst, lineGlow } from './effects';
 import '../styles/07-feel.css';
@@ -258,7 +259,8 @@ export function VimEditor(props: VimEditorProps) {
     getCM(eng.view)?.on('vim-mode-change', () => cb.current.onState(eng.lines(), eng.mode()));
     eng.onWq(() => cb.current.onWq(eng.lines()));
     cb.current.onState(eng.lines(), 'normal');
-    if (level.start.line > 0) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head) });
+    // Zoomed in, that would scroll the mission away before it is read: the first key brings the text instead.
+    if (level.start.line > 0 && !isTinyWindow()) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head) });
 
     // A key still held from the page before (R on the result screen, F2) is not a key of this try.
     let pressed = false;
@@ -276,8 +278,22 @@ export function VimEditor(props: VimEditorProps) {
       const at = eng.view.coordsAtPos(head);
       if (at && (at.top < 0 || at.bottom > window.innerHeight - covered)) eng.view.dispatch({ effects: EditorView.scrollIntoView(head, { yMargin: covered + 5 }) });
     };
+    // Someone walking through the page with Tab passes through the editor like through any other control, until they type.
+    let walking = false;
+    const onPageKey = (e: KeyboardEvent) => {
+      const outside = !host.contains(e.target as Node);
+      if (e.key === 'Tab') walking ||= outside;
+      else if (e.key !== 'Shift') walking = false;
+      // Esc on a button brings the player back to the text. In a form it could cost what they wrote.
+      if (e.key !== 'Escape' || !outside || (e.target as HTMLElement).closest?.('input, textarea, select')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pressed = false;
+      eng.view.focus();
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (typing) return;
+      if (walking && e.key === 'Tab') return e.stopPropagation();
       if (!e.repeat) pressed = true;
       else if (!pressed) {
         e.preventDefault();
@@ -340,6 +356,7 @@ export function VimEditor(props: VimEditorProps) {
     host.addEventListener('focusout', onPromptBlur);
     host.addEventListener('focusin', onFocus);
     host.addEventListener('focusout', onFocus);
+    window.addEventListener('keydown', onPageKey, true);
     host.addEventListener('keydown', onKeyDown, true);
     host.addEventListener('mousedown', onMouseDown, true);
     host.addEventListener('compositionstart', onComposition, true);
@@ -354,6 +371,7 @@ export function VimEditor(props: VimEditorProps) {
       host.removeEventListener('focusout', onPromptBlur);
       host.removeEventListener('focusin', onFocus);
       host.removeEventListener('focusout', onFocus);
+      window.removeEventListener('keydown', onPageKey, true);
       host.removeEventListener('keydown', onKeyDown, true);
       host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('compositionstart', onComposition, true);

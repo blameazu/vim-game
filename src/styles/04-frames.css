@@ -205,7 +205,7 @@ summary.chapter-head .chapter-title::before {
   display: grid;
   gap: var(--space-4) var(--space-6);
 }
-@media (min-width: 860px) {
+@media (min-width: 53.75em) {
   .board-progress {
     grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 1fr);
     align-items: start;
@@ -405,7 +405,7 @@ details.side-fold > summary .side-note {
   margin-left: 0;
 }
 /* The pages get their own line, in the same place on every screen. */
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .app-header .nav {
     flex-basis: 100%;
     margin-left: 0;
@@ -520,7 +520,7 @@ details.side-fold > summary .side-note {
 [tabindex='-1']:focus {
   outline: none;
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   /* The map under the table shows the same: each name is at its chapter. */
   .board-far {
     display: none;

@@ -1,0 +1,54 @@
+import type { LevelInfo } from './types';
+import type { SaveData } from './storage';
+import { firstUnfinished } from './progress';
+import { MASTERY_STEPS } from './growth';
+
+/** The path in five parts, by the first chapter of each. Their names are in `strings.parts`. */
+export const PART_STARTS = [0, 5, 9, 17, 24] as const;
+
+export const partOf = (chapter: number): number => PART_STARTS.filter((from) => from <= chapter).length - 1;
+
+export interface PartProgress {
+  part: number;
+  done: number;
+  total: number;
+}
+
+export function partProgress(levels: readonly LevelInfo[], save: SaveData): PartProgress[] {
+  return PART_STARTS.map((_, part) => {
+    const own = levels.filter((l) => partOf(l.chapter) === part);
+    return { part, done: own.filter((l) => save.best[l.id]).length, total: own.length };
+  });
+}
+
+/** The part the next level is in, or null when the path is finished. */
+export function currentPart(levels: readonly LevelInfo[], save: SaveData): number | null {
+  if (levels.every((l) => save.best[l.id])) return null;
+  return partOf(levels[firstUnfinished(levels, save)]!.chapter);
+}
+
+/** This many good uses (mastery 3 of 5) and a command counts as well practiced. */
+const PRACTICED = MASTERY_STEPS[2];
+
+/** Commands from finished levels, and how many commands were used well several times. */
+export function commandCount(levels: readonly LevelInfo[], save: SaveData): { learned: number; practiced: number } {
+  const learned = new Set(levels.filter((l) => save.best[l.id]).flatMap((l) => l.newCommands.flatMap((c) => c.keys.split(' '))));
+  return { learned: learned.size, practiced: Object.values(save.growth.uses).filter((u) => u.length >= PRACTICED).length };
+}
+
+/**
+ * The commands of the last day with new levels before today, oldest first, for the first look at home on a new day.
+ * Empty once a level was finished today: the player is back in.
+ */
+export function learnedLastTime(levels: readonly LevelInfo[], save: SaveData, today: string, max = 4): string[] {
+  const first = new Map<string, string>();
+  for (const r of save.records) {
+    if (!r.completed || r.mode) continue;
+    const day = r.startedAt.slice(0, 10);
+    if (day >= today) return [];
+    if (day < (first.get(r.levelId) ?? '~')) first.set(r.levelId, day);
+  }
+  const own = levels.filter((l) => first.has(l.id) && l.newCommands.length > 0);
+  const last = own.reduce((day, l) => (first.get(l.id)! > day ? first.get(l.id)! : day), '');
+  return own.filter((l) => first.get(l.id) === last).flatMap((l) => l.newCommands.map((c) => c.keys)).slice(-max);
+}

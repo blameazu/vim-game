@@ -36,6 +36,7 @@ describe('chapterJustDone', () => {
     const last = index('survive-challenge');
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))).toEqual({
       levels: { done: last + 1, total: LEVELS.length, half: false },
+      partLeft: 4,
       tasks: [],
       chapter: 0,
       commands: ['i', '<Esc>', 'x', 'u', ':wq'],

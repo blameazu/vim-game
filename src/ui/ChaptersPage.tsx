@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { SaveData } from '../core/storage';
 import { findCommand } from '../core/findCommand';
 import { firstUnfinished, isUnlocked, startIndex } from '../core/progress';
+import { PART_STARTS, partProgress } from '../core/way';
 import { loc, say, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { LEVELS } from '../levels/outline';
 import { drillOf } from '../core/endlessData';
 import { CodeText } from './CodeText';
@@ -11,14 +13,7 @@ import type { Go } from './NavBar';
 import { RealVimLink } from './PageRows';
 import '../styles/09-chapters.css';
 
-/** The path in four parts, by the first chapter of each. */
-const PARTS: readonly { from: number; name: string; text: string }[] = [
-  { from: 0, name: say('Get around', '走得到'), text: say('Open a file, move to any place, save and leave.', '打開檔案、移到任何地方、存檔離開。') },
-  { from: 5, name: say('Change text', '改得動'), text: say('After this part you can do everyday edits.', '學完這部分，就能做日常的修改。') },
-  { from: 9, name: say('Use fewer keys', '按得少'), text: say('Shortcuts for edits you can already do. Take them one at a time.', '你已經會做的修改，有更短的做法。一次學一個就好。') },
-  { from: 24, name: say('Bigger jobs', '做更多'), text: say('Ctrl commands, tags, the clipboard, and changing many places with care.', 'Ctrl 指令、標籤、剪貼簿，還有小心地一次改很多地方。') },
-];
-
+const end = pageStrings.chapterEnd;
 const CHAPTERS = [...new Set(LEVELS.map((l) => l.chapter))];
 
 export interface ChaptersPageProps {
@@ -34,6 +29,7 @@ export interface ChaptersPageProps {
 export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPageProps) {
   const [query, setQuery] = useState('');
   const found = useMemo(() => findCommand(LEVELS, query, (l, c) => `${loc(c.description)} ${c.description.en} ${loc(l.title)}`), [query]);
+  const parts = partProgress(LEVELS, save);
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const open = (id: string) => isUnlocked(LEVELS, LEVELS.findIndex((l) => l.id === id), save);
   const startHere = (chapter: number) => {
@@ -61,6 +57,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
             {done === levels.length ? say('done', '已完成') : `${done}/${levels.length}`}
             {here && ` · ${say('you are here', '你在這裡')}`}
           </span>
+          <span className="small route-can">{end.canDo[ch]}</span>
         </span>
         <span className="route-keys">
           {levels.flatMap((l) => l.newCommands).map((c) => (
@@ -147,14 +144,14 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
           </ul>
         )
       ) : (
-        PARTS.map((part, i) => {
-          const inPart = CHAPTERS.filter((ch) => ch >= part.from && ch < (PARTS[i + 1]?.from ?? Infinity));
+        PART_STARTS.map((from, i) => {
+          const inPart = CHAPTERS.filter((ch) => ch >= from && ch < (PART_STARTS[i + 1] ?? Infinity));
           return (
-            <section key={part.from} aria-labelledby={`part-${i}`}>
+            <section key={from} aria-labelledby={`part-${i}`}>
               <h2 id={`part-${i}`} className="block-title route-part">
-                {part.name} <span className="dim small">{say('Chapters', '第')} {inPart[0]}–{inPart.at(-1)}{say('', ' 章')}</span>
+                {strings.parts[i]} <span className="dim small">{say('Chapters', '第')} {inPart[0]}–{inPart.at(-1)}{say('', ' 章')} · {end.partCount(parts[i]!.done, parts[i]!.total)}</span>
               </h2>
-              <p className="dim small">{part.text}</p>
+              <p className="dim small">{end.parts[i]}</p>
               <ol className="route-list">{inPart.map(renderChapter)}</ol>
             </section>
           );

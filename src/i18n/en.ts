@@ -99,13 +99,6 @@ export const en = {
 
   sound: { on: 'Sound on', off: 'Sound off' },
 
-  anonStats: {
-    ask: 'Help make the levels better?',
-    what: 'Send anonymous counts: which levels you start, finish or leave, with your key count and stars. No account, no keys pressed.',
-    change: 'You can change this under Me > Settings.',
-    yes: 'Yes, send',
-    no: 'No thanks',
-  },
 
   /** The first visit: what this is, shown and not only said. */
   intro: {
@@ -122,17 +115,8 @@ export const en = {
     signIn: 'Sign in',
     sideLabel: 'What you will learn',
   },
-  milestone: {
-    drill: 'Drill this chapter in endless practice',
-    title: (ch: number, name: string) => `Chapter ${ch} done: ${name}`,
-    survived: 'You can now open a file in Vim, change it, save it and get out.',
-    learned: 'You can use:',
-    next: 'Next:',
-    newTasks: 'Now open, a real task to use it on:',
-    way: (done: number, total: number, half: boolean) => (done === total ? 'That was the last level of the path.' : `${done} of ${total} levels done${half ? ', more than half the way' : ''}.`),
-    invite: 'You now know every move it starts with. One target after another, no stops: see how fast you get.',
-    inviteGo: 'Try it (E)',
-  },
+  /** The parts of the path (src/core/way.ts). */
+  parts: ['Get around', 'Change text', 'Use fewer keys', 'Fill the gaps', 'Bigger jobs'],
   home: {
     today: 'Today',
     todayHelp: 'Two new puzzles every day at 00:00 UTC, the same for everyone.',
@@ -142,8 +126,11 @@ export const en = {
     moreStars: 'More stars:',
     realTask: 'Real task:',
     nextOfToday: (name: string) => `Next: ${name} (Enter)`,
-    leadLevels: (n: number) => `of ${n} levels`,
-    leadStars: (n: number) => `of ${n} stars`,
+    leadPart: (part: number, name: string) => `Part ${part}, ${name}`,
+    leadPartWay: (done: number, total: number) => (done * 2 < total ? `${done} of ${total} levels done` : done === total - 1 ? 'the last level' : `${total - done} levels to go`),
+    leadCommands: (learned: number, practiced: number) => `${plural(learned, 'command', 'commands')} learned${practiced ? `, ${practiced} well practiced` : ''}`,
+    leadTotal: (done: number, total: number, stars: number) => `${done} of ${total} levels · ${plural(stars, 'star', 'stars')}`,
+    lastTime: (keys: readonly string[]) => `Last time you learned ${keys.map(k).join(' ')}`,
     leadChapter: (ch: number, name: string, left: number) => `Chapter ${ch}, ${name}: ${left === 1 ? 'the last level' : `${left} levels to go`}`,
     lockedShort: 'locked',
     start: 'Start:',
@@ -204,18 +191,9 @@ export const en = {
   },
 
 
-  share: {
-    heading: 'Share your result',
-    copy: 'Copy result',
-    copied: 'Copied! Paste it anywhere.',
-    copyFailed: 'Could not copy. Select the text above and copy it yourself.',
-    note: 'The text shows your keys and stars, not your path, so it does not spoil the puzzle.',
-  },
 
   growth: {
-    heading: 'Dojo',
     monkLabel: (rank: number, belt: string) => `Your monk: rank ${rank}, ${belt}`,
-    rank: (n: number) => `Rank ${n}`,
     belts: {
       white: 'white belt',
       yellow: 'yellow belt',
@@ -226,40 +204,6 @@ export const en = {
       brown: 'brown belt',
       black: 'black belt',
     } as Record<string, string>,
-    beltPath: {
-      heading: 'Belt path',
-      from: (rank: number) => `from rank ${rank}`,
-      current: 'you are here',
-      reached: 'reached',
-      ahead: 'ahead',
-    },
-    toNext: (into: number, span: number) => `${into} / ${span} XP to the next rank`,
-    total: (n: number) => `${n} XP in all`,
-    from: { levels: 'Levels', tasks: 'Real tasks', dailies: 'Daily puzzles', reviews: 'Review', quests: 'Weekly quests', kata: 'Kata' } as Record<'levels' | 'tasks' | 'dailies' | 'reviews' | 'quests' | 'kata', string>,
-    stance: 'Press i and Esc to switch stance.',
-    stances: { normal: 'Normal stance', insert: 'Insert stance' } as Record<'normal' | 'insert', string>,
-    map: 'Commands',
-    mapHelp: 'A command gains mastery when you use it the way the recommended path does, with no extra keys. Each level counts once a day.',
-    areas: { garden: 'Garden of moves', bridge: 'Bridge of jumps', tower: 'Tower of verbs', pool: 'Pool of objects' } as Record<string, string>,
-    areaDone: (pct: number) => `${pct}% mastered`,
-    mastery: (level: number) => `mastery ${level} of 5`,
-    nextUse: (uses: number, next: number) => `${uses}/${next}`,
-    mastered: 'fully mastered',
-    notLearned: 'not met yet',
-    review: 'needs review',
-    rewards: 'Looks',
-    kinds: { gi: 'Gi color', dojo: 'Dojo', cursor: 'Editor cursor' } as Record<'gi' | 'dojo' | 'cursor', string>,
-    names: {
-      indigo: 'Indigo', crimson: 'Crimson', forest: 'Forest', sky: 'Sky', violet: 'Violet', gold: 'Gold', ink: 'Ink',
-      night: 'Night', dawn: 'Dawn', bamboo: 'Bamboo', snow: 'Snow',
-      classic: 'Classic', jade: 'Jade', ember: 'Ember',
-    } as Record<string, string>,
-    lockedAt: (rank: number) => `opens at rank ${rank}`,
-    gained: (xp: number) => `+${xp} XP`,
-    noXp: 'No new XP this time: you already earned it here. Try for more stars, or play something new.',
-    rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
-    masteryUp: (cmd: string, level: number) => `${k(name(cmd))} reached mastery ${level} of 5.`,
-    masteryWhy: 'Mastery grows each time you use a command without extra keys, like the recommended path.',
   },
 
 

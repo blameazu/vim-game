@@ -15,6 +15,10 @@
 .route-row.here {
   box-shadow: inset 3px 0 0 var(--accent);
 }
+.route-can {
+  display: block;
+  color: var(--text-dim);
+}
 .route-keys {
   display: flex;
   flex-wrap: wrap;

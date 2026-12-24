@@ -1,9 +1,12 @@
+import { useMemo } from 'react';
 import { dailyResult, shareText } from '../core/daily';
 import { reviewOutcome } from '../core/review';
 import { finishedLevels } from '../core/scores';
 import { LEVELS } from '../levels/outline';
+import { commandCount } from '../core/way';
 import { wholeLevel } from '../levels/whole';
 import { AccountAsk, accountAskOff } from './AccountAsk';
+import { naiveKeys } from '../core/naive';
 import { golfResult, golfShareText } from '../core/golf';
 import type { Settings } from '../core/settings';
 import type { SaveData } from '../core/storage';
@@ -13,7 +16,7 @@ import { GrowthNote } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { LevelBoardPanel } from './LevelBoardPanel';
 import { CodeText } from './CodeText';
-import { ChapterCard, EndlessInvite } from './Milestone';
+import { ChapterCard, EndlessInvite, type KeysSaved } from './Milestone';
 import type { Go } from './NavBar';
 import { ReportProblem } from './ReportProblem';
 import { ResultScreen, type ResultScreenProps } from './ResultScreen';
@@ -44,12 +47,28 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'reco
 /** Chapters whose end asks for anonymous stats again. */
 const ASK_STATS_AFTER = [2, 8];
 
+/** What the chapter's commands saved the player, over the levels that the first keys alone can do. Null when that is nothing. */
+function keysSaved(chapter: number, save: SaveData): KeysSaved | null {
+  const sum = { levels: 0, naive: 0, you: 0 };
+  for (const info of LEVELS) {
+    const you = save.best[info.id]?.keys;
+    const naive = info.chapter === chapter && you ? naiveKeys(wholeLevel(info)) : null;
+    if (!naive) continue;
+    sum.levels++;
+    sum.naive += naive.keys;
+    sum.you += you!;
+  }
+  return sum.you < sum.naive ? sum : null;
+}
+
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
 export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, level: info, ...result }: ResultPageProps) {
   const level = wholeLevel(info);
   const { mode, record } = screen;
   // After the first level, then at the end of two chapters far apart. No answer after that is an answer; the settings have it too.
   const asks = cloud.enabled && settings.stats === null && !mode && (Object.keys(save.best).length <= 1 || ASK_STATS_AFTER.includes(screen.chapterDone?.chapter ?? -1));
+  const ended = screen.chapterDone?.chapter;
+  const saved = useMemo(() => (ended === undefined ? null : keysSaved(ended, save)), [ended, save]);
   let extra: React.ReactNode = null;
   if (mode?.kind === 'daily') {
     const best = dailyResult(save, mode.date, mode.tier) ?? record;
@@ -88,7 +107,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
           {askAccount && <AccountAsk done={done} go={go} />}
         </>
       }
-      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} onTask={onTask} onDrill={onDrill} /> } : {})}
+      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} saved={saved} learned={commandCount(LEVELS, save).learned} onTask={onTask} onDrill={onDrill} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>

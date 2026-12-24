@@ -376,6 +376,7 @@ export function App() {
         lead={
           <ContinueBar
             save={save}
+            today={today}
             onPlay={play}
             onEndless={toEndless}
             comeback={back !== null && !settledIn(LEVELS, save, today)}

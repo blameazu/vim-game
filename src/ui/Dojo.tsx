@@ -15,7 +15,7 @@ import { CodeText } from './CodeText';
 import { questText } from './WeekQuests';
 import { Badge, BeltPath } from './Badges';
 
-const t = strings.growth;
+const t = { ...strings.growth, ...pageStrings.dojo };
 const a = pageStrings.achievements;
 const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY - level);
 

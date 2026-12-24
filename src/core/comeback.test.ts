@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysAway, lastLearned } from './comeback';
+import { daysAway, lastLearned, settledIn } from './comeback';
 import { REVIEWS_A_DAY, reviewQueue } from './review';
 import { splitCommands } from './commands';
 import { emptySave, setReviewCard, type SaveData } from './storage';
@@ -26,6 +26,19 @@ describe('coming back after a break', () => {
     // Endless practice leaves no record, but it is play too.
     expect(daysAway(perfect(3, '2026-12-01'), '2026-12-11', ['2026-12-09'])).toBe(2);
     expect(daysAway(emptySave(), '2026-12-11')).toBeNull();
+  });
+
+  it('has settled in after two levels of the path today; a review or the same level twice is not enough', () => {
+    const save = perfect(3, '2026-12-01');
+    const today = '2026-12-11';
+    const add = (i: number, mode?: { kind: 'review'; command: string }) => save.records.push({ ...save.records[i]!, startedAt: `${today}T08:00:00.000Z`, ...(mode ? { mode } : {}) });
+    expect(settledIn(LEVELS, save, today)).toBe(false);
+    add(0, { kind: 'review', command: 'x' });
+    add(1);
+    add(1);
+    expect(settledIn(LEVELS, save, today)).toBe(false);
+    add(2);
+    expect(settledIn(LEVELS, save, today)).toBe(true);
   });
 
   it('names the last commands learned', () => {

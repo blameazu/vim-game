@@ -30,7 +30,7 @@ const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then
 import { ContinueBar, Home, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo } from './ui/Home';
 import { Intro } from './ui/Intro';
 import { commandText, endlessText } from './ui/commandText';
-import { COMEBACK_DAYS, daysAway } from './core/comeback';
+import { COMEBACK_DAYS, daysAway, settledIn } from './core/comeback';
 import { chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
@@ -340,7 +340,7 @@ export function App() {
             save={save}
             onPlay={play}
             onEndless={toEndless}
-            comeback={back !== null}
+            comeback={back !== null && !settledIn(LEVELS, save, today)}
             {...(queue[0] ? { warmUp: queue[0], warmUps: queue.length } : {})}
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />

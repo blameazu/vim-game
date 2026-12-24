@@ -318,7 +318,8 @@ export async function fuzzSite(browser: Browser, { seed, steps, log = () => unde
         fail(`step ${step} stopped: ${String(e).split('\n').slice(0, 4).join(' ')}`);
       }
       if (problems.length === 0) await look(`after step ${step}`);
-      if (stays && step === Math.floor(steps / 3)) before = await weigh();
+      // Only Chromium says what a tab holds.
+      if (stays && step === Math.floor(steps / 3) && browser.browserType().name() === 'chromium') before = await weigh();
     }
     if (before && problems.length === 0) {
       const after = await weigh();

@@ -118,7 +118,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
           {askAccount && <AccountAsk done={done} go={go} />}
         </>
       }
-      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} saved={saved} learned={commandCount(LEVELS, save).learned} onTask={onTask} {...(screen.invite ? {} : { onDrill })} /> } : {})}
+      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} saved={saved} learned={commandCount(LEVELS, save).learned} onTask={onTask} onRealVim={() => go({ name: 'realVim' })} {...(screen.invite ? {} : { onDrill })} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>

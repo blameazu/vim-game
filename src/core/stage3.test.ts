@@ -160,7 +160,7 @@ describe('review', () => {
     for (let i = 0; i < 6; i++) {
       save = applyReview(save, rec(3), new Date(`${day}T08:00:00Z`));
       boxes.push(save.review.f!.box);
-      expect(save.review.f!.due).toBe(addDays(day, INTERVALS[save.review.f!.box]!));
+      expect(save.review.f!.due).toBe(addDays(day, i < 5 ? INTERVALS[save.review.f!.box]! : 2 * INTERVALS[4]));
       day = save.review.f!.due;
     }
     expect(boxes).toEqual([0, 1, 2, 3, 4, 4]);

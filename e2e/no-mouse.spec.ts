@@ -2,6 +2,7 @@ import { chromium, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseKeys } from '../src/core/keys';
 import { LEVELS } from '../src/levels';
 import { expect, pressKeys, test, unlockLevels } from './fixtures';
 
@@ -93,6 +94,20 @@ test('zoomed to 200%, the mission is read first and the first key brings the who
   await expect(page.locator('.cm-editor')).toBeInViewport({ ratio: 1 });
 });
 
+test('zoomed to 200%, an endless round starts with the cursor in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  await unlockLevels(page, index('word-E'));
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  const main = page.getByTestId('endless');
+  for (let i = 0; i < 8; i++) {
+    await expect(page.locator('.cm-fat-cursor').first()).toBeInViewport({ ratio: 1 });
+    const id = await main.getAttribute('data-round');
+    await pressKeys(page, parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, '')));
+    await expect(main).not.toHaveAttribute('data-round', id!);
+  }
+});
+
 test("the browser's own text size counts, and the columns make room for it", async ({ baseURL, browserName }) => {
   test.skip(browserName !== 'chromium', 'starts its own Chromium, so it says nothing about another browser');
   // Only a profile can set it, and only the full browser reads that.
@@ -107,10 +122,13 @@ test("the browser's own text size counts, and the columns make room for it", asy
   expect(await editor(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(40);
   // The words of the mission keep a readable width.
   expect((await page.locator('.mission-words').boundingBox())!.width).toBeGreaterThan(700);
-  for (const path of ['/', '/chapters', '/endless', '/profile/settings', '/levels/word-E']) {
-    await page.goto(path);
-    await expect(page.locator('main')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/', '/chapters', '/endless', '/profile/settings', '/levels/word-E']) {
+      await page.goto(path);
+      await expect(page.locator('main')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${width}`).toBeLessThanOrEqual(0);
+    }
   }
   await context.close();
 });

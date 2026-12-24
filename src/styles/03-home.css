@@ -353,6 +353,10 @@ summary.chapter-head:focus-visible .panel-title {
 }
 
 /* Account and feedback forms (stage 7). */
+.account-form,
+.account-form label {
+  grid-template-columns: minmax(0, 1fr);
+}
 .account-form {
   display: grid;
   gap: var(--space-3);

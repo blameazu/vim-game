@@ -24,6 +24,8 @@ export interface VimEditorProps {
   filterKey: (e: KeyboardEvent, engine: Engine) => KeyDecision;
   /** Move levels: goals reached so far. Returning a short text makes it float up from the target ("×3"). */
   onGoalsDone: (done: number) => BurstOptions | void;
+  /** There is a mission above to read before the first key. Endless rounds follow each other: there the cursor comes first. */
+  missionFirst?: boolean;
   /** Edit levels: a change made these target lines right (0-based). */
   onLinesFixed?: (lines: number[]) => void;
   /** Move levels: the cursor landed on a later target (1-based) before the current one. */
@@ -237,7 +239,8 @@ export function VimEditor(props: VimEditorProps) {
         }
         if (u.docChanged && engine) {
           const eng = engine;
-          window.setTimeout(() => cb.current.onState(eng.lines(), eng.mode()));
+          // Not when the player has left by then: the result would open over the next page.
+          window.setTimeout(() => viewRef.current === eng.view && cb.current.onState(eng.lines(), eng.mode()));
         }
       }),
     );
@@ -258,7 +261,7 @@ export function VimEditor(props: VimEditorProps) {
     eng.onWq(() => cb.current.onWq(eng.lines()));
     cb.current.onState(eng.lines(), 'normal');
     // Zoomed in, that would scroll the mission away before it is read: the first key brings the text instead.
-    if (level.start.line > 0 && !isTinyWindow()) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head) });
+    if (!props.missionFirst || (level.start.line > 0 && !isTinyWindow())) eng.view.dispatch({ effects: EditorView.scrollIntoView(eng.view.state.selection.main.head) });
 
     // A key still held from the page before (R on the result screen, F2) is not a key of this try.
     let pressed = false;

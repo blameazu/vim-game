@@ -950,7 +950,7 @@ export const zhTW: Strings & PageStrings = {
     home: '回首頁（Enter）',
     nextTask: '下一個情境（Enter）',
     practiceDone: '練習完成。過一陣子會再出現，看你還記不記得。',
-    practiceAgain: '練習已記錄。這題明天會再出現。',
+    practiceAgain: '練習已記錄。這題過幾天會再出現。',
     practiceOtherWay: (cmd: string) => `你的走法一樣短。這次想複習的是 ${k(name(cmd))}，過一陣子會再出現。`,
     practiceWas: (cmd: string) => `這次複習的是 ${k(name(cmd))}。`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
@@ -1035,6 +1035,7 @@ export const zhTW: Strings & PageStrings = {
       count: '重複那個指令，所以 `3w` 等於按三次 `w`',
       gg: '到第一行',
       G: '到最後一行',
+      '9G': '到第 9 行：數字就是行號',
       '{': '往上跳到前一個空行',
       '}': '往下跳到下一個空行',
       '%': '跳到配對的括號',
@@ -1155,6 +1156,7 @@ export const zhTW: Strings & PageStrings = {
       ',': '用 `f` 或 `;` 走過頭',
       'gg': '要到檔案最上面',
       'G': '要到檔案最下面',
+      '9G': '知道要去第幾行',
       '{': '要到上面那一段',
       '}': '要一次跳過整段文字',
       '%': '要找括號的另一半，或拿走到那裡為止的內容',
@@ -1251,7 +1253,7 @@ export const zhTW: Strings & PageStrings = {
       'gd': '想看一個名字是在哪裡設定的',
       '<C-v>': '好幾行的同一個位置都要改',
     },
-    next: (name, when) => `下次${when}時，用 ${k(name)}。`,
+    next: (name, when) => `下次${/^[`\w]/.test(when) ? ' ' : ''}${when}時，用 ${k(name)}。`,
     missed(names) {
       // A count is words, not a key, so it reads as its own clause: 「…，也沒有在指令前加數字」.
       const what = (n: string) => zhTW.coach.command[n] ?? '';

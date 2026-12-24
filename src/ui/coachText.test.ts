@@ -5,7 +5,7 @@ import { zhTW } from '../i18n/zh-TW';
 import { ALL_LEVELS } from '../levels';
 import { FRESH } from '../levels/fresh';
 import { parseKeys } from '../core/keys';
-import { coachNext } from './coachText';
+import { coachNext, coachWhy } from './coachText';
 
 describe('when to use a command', () => {
   // Single steps, and the first keys of all, need no "when".
@@ -26,5 +26,22 @@ describe('when to use a command', () => {
     const compare = { kind: 'compare' as const, player: 30, recommended: 12, betterKeys: [], missed: ['.', 'gn'] };
     expect(coachNext(compare, level, parseKeys('ciwentry<Esc>'))).toContain('`gn` when the same word needs the same change');
     expect(coachNext({ ...compare, missed: [] }, level, level.recommended.keys)).toBeNull();
+  });
+
+  it('says what a number does with G and |, not that it repeats them (stage 111)', () => {
+    const tip = (missed: string[]) => ({ kind: 'compare' as const, player: 30, recommended: 7, betterKeys: [], missed });
+    const at = (id: string) => ALL_LEVELS.find((l) => l.id === id)!;
+    // 9G4G14G: the last line is not the point.
+    expect(coachWhy(tip(['G', 'count']), '', at('stop-failed'))).toBe('You did not use `9G`, which goes to line 9: the number is the line number.');
+    expect(coachWhy(tip(['count']), '', at('stop-failed'))).toContain('`9G`');
+    expect(coachNext(tip(['G', 'count']), at('stop-failed'), ['j'])).toContain('`9G` when you know the number');
+    expect(coachWhy(tip(['|', 'count']), '', at('move-column'))).not.toContain('3w');
+    // Counts that do repeat are still told.
+    expect(coachWhy(tip(['count']), '', at('counts'))).toContain('3w');
+  });
+
+  it('puts a space between Chinese and a key', () => {
+    expect(zhTW.coach.next(';', zhTW.coach.when[';']!)).toMatch(/^下次 `f` /);
+    expect(zhTW.coach.next('w', zhTW.coach.when.w!)).toMatch(/^下次要去/);
   });
 });

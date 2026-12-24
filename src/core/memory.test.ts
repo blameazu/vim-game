@@ -234,3 +234,48 @@ describe('what a command is for after its own level', () => {
     expect(list.join(' ')).toBe(ONLY_REVIEWS);
   });
 });
+
+describe('a day of reviews (stage 111)', () => {
+  /** The path played well up to paragraphs, then the counts, f and w left out on a later day. */
+  const slips = (day: string) => {
+    let save = playedTo('paragraphs', '2026-12-01');
+    for (const id of ['counts', 'find-f', 'move-w-b']) save = addRecord(save, record(level(id), day, { keys: Array(40).fill('l') }));
+    return save;
+  };
+  const kinds = (save: SaveData, today: string) => queue(save, today).map((i) => i.reason.kind);
+
+  it('has one command left out lately at most while others wait, also after some are done', () => {
+    let save = slips('2026-12-09');
+    expect(kinds(save, '2026-12-10')).toEqual(['missed', 'rusty', 'rusty']);
+    const [missed, old] = queue(save, '2026-12-10');
+    // What the list shows stays there, whichever is done first.
+    const oldFirst = review(save, old!, '2026-12-10');
+    expect(queue(oldFirst, '2026-12-10').map((i) => i.reason.kind)).toEqual(['missed', 'rusty']);
+    save = review(save, missed!, '2026-12-10');
+    expect(kinds(save, '2026-12-10')).toEqual(['rusty', 'rusty']);
+  });
+
+  it('is all for commands left out when nothing else waits', () => {
+    expect(kinds(slips('2026-12-02'), '2026-12-03')).toEqual(['missed', 'missed', 'missed']);
+  });
+
+  it('counts only what was left out since the last review', () => {
+    let save = slips('2026-12-02');
+    const item = queue(save, '2026-12-03')[0]!;
+    save = review(save, item, '2026-12-03');
+    save = addRecord(save, record(level('counts'), '2026-12-04', { keys: Array(40).fill('l') }));
+    const again = reviewQueue(save, open(save), levelById, '2026-12-05', null, 99).find((i) => i.command === 'count');
+    expect(again?.reason).toMatchObject({ kind: 'missed', misses: item.command === 'count' ? 1 : 2 });
+  });
+
+  it('asks later for a command the player thought of on a level that does not teach it', () => {
+    let save = slips('2026-12-02');
+    const has = (s: SaveData, c: string) => reviewQueue(s, open(s), levelById, '2026-12-05', null, 99).some((i) => i.command === c);
+    expect(has(save, 'f')).toBe(true);
+    // Replaying the level that teaches it says little; the chapter's challenge names nothing.
+    expect(has(addRecord(save, record(level('find-f'), '2026-12-04')), 'f')).toBe(true);
+    save = addRecord(save, record(level('find-challenge'), '2026-12-04'));
+    expect(has(save, 'f')).toBe(false);
+    expect(has(save, 'b')).toBe(true);
+  });
+});

@@ -50,6 +50,10 @@ describe('what was learned last time', () => {
     const review = play('move-hjkl', '2026-12-05', { kind: 'review', command: 'h' });
     expect(learnedLastTime(LEVELS, { ...emptySave(), records: [...records, review] }, '2026-12-05')).not.toEqual([]);
   });
+  it('leaves out what was known before: a count is introduced for moves and again for .', () => {
+    const both = [play('counts', '2026-12-01'), play('again-at-colon', '2026-12-04'), play('again-count-dot', '2026-12-04')];
+    expect(learnedLastTime(LEVELS, { ...emptySave(), records: both }, '2026-12-05')).toEqual(['@:']);
+  });
   it('is nothing for a save without records', () => expect(learnedLastTime(LEVELS, after(30), '2026-12-05')).toEqual([]));
 });
 

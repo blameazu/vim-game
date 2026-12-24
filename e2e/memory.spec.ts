@@ -70,7 +70,7 @@ test('a level done with the full hint comes back the next day', async ({ page })
 });
 
 test('after two good reviews the command is asked for in a text the player has not seen', async ({ page }) => {
-  await open(page, finished(LEVELS.length, '2026-12-19', { gv: { box: 2, due: TODAY, last: '2026-12-13T10:00:00.000Z' } }));
+  await open(page, finished(LEVELS.length, '2026-12-19', { gv: { box: 2, due: TODAY, last: '2026-12-19T10:00:00.000Z' } }));
   const row = page.getByTestId('review-gv');
   await expect(row).toContainText('From memory');
   await row.click();

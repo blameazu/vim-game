@@ -567,7 +567,7 @@ export const en = {
     home: 'Back to home (Enter)',
     nextTask: 'Next task (Enter)',
     practiceDone: 'Practice done. It comes back later, to see if you still know it.',
-    practiceAgain: 'Practice saved. This one comes back tomorrow.',
+    practiceAgain: 'Practice saved. This one comes back soon.',
     practiceOtherWay: (cmd: string) => `Your way is just as short. This review was about ${k(name(cmd))}, so it comes back later.`,
     practiceWas: (cmd: string) => `It was about ${k(name(cmd))}.`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>

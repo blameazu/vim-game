@@ -124,7 +124,7 @@ describe('review', () => {
     expect(reviewQueue(save, LV, byId, '2026-12-02')).toEqual([]);
     expect(reviewQueue(save, LV, byId, '2026-12-03')[0]?.reason.kind).toBe('due');
     save = addRecord(save, missedF('2026-12-02T12:00:00.000Z'));
-    expect(reviewQueue(save, LV, byId, '2026-12-02')[0]?.reason).toEqual({ kind: 'missed', misses: 2, levelId: 'uses-f' });
+    expect(reviewQueue(save, LV, byId, '2026-12-02')[0]?.reason).toEqual({ kind: 'missed', misses: 1, levelId: 'uses-f' });
   });
 
   it('one level that teaches two commands is one review, and a good one counts for both', () => {

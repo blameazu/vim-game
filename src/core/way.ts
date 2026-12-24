@@ -50,5 +50,8 @@ export function learnedLastTime(levels: readonly LevelInfo[], save: SaveData, to
   }
   const own = levels.filter((l) => first.has(l.id) && l.newCommands.length > 0);
   const last = own.reduce((day, l) => (first.get(l.id)! > day ? first.get(l.id)! : day), '');
-  return own.filter((l) => first.get(l.id) === last).flatMap((l) => l.newCommands.map((c) => c.keys)).slice(-max);
+  const keysOf = (of: readonly LevelInfo[]) => of.flatMap((l) => l.newCommands.map((c) => c.keys));
+  // A count is introduced twice, for moves and for `.`: only the first time is it something new.
+  const known = new Set(keysOf(own.filter((l) => first.get(l.id)! < last)));
+  return keysOf(own.filter((l) => first.get(l.id) === last && !l.stop)).filter((c) => !known.has(c)).slice(-max);
 }

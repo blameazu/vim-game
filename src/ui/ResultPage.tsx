@@ -47,6 +47,9 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'reco
 /** Chapters whose end asks for anonymous stats again. Not 2: its end already invites to endless practice. */
 const ASK_STATS_AFTER = [3, 8];
 
+/** Chapters whose end offers an account to a player who has not answered. It was every chapter, five times in three days (stage 111). */
+const ASK_ACCOUNT_AFTER = [1, 4, 9, 16, 25];
+
 /** What the chapter's commands saved the player, over the levels that the first keys alone can do. Null when that is nothing. */
 function keysSaved(chapter: number, save: SaveData): KeysSaved | null {
   const sum = { levels: 0, naive: 0, you: 0 };
@@ -89,7 +92,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
   }
   // At the end of a chapter there is something to lose. One question at a time, and never again after a no.
   const done = finishedLevels(save, LEVELS).length;
-  const askAccount = cloud.enabled && !cloud.account && !!screen.chapterDone && screen.chapterDone.chapter > 0 && !screen.invite && !accountAskOff();
+  const askAccount = cloud.enabled && !cloud.account && ASK_ACCOUNT_AFTER.includes(screen.chapterDone?.chapter ?? -1) && !screen.invite && !accountAskOff();
   return (
     <ResultScreen
       {...result}

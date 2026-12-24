@@ -5,6 +5,7 @@ import { COMEBACK_DAYS } from './comeback';
 import { addDays, dayNumber, utcDate } from './daily';
 import { drillOf } from './endlessData';
 import { freshId, hasFresh } from './fresh';
+import { goodUses } from './growth';
 import { parOf } from './scoring';
 
 /** Days to wait after a good practice, per Leitner box. */
@@ -37,12 +38,12 @@ export interface Weakness {
 
 /**
  * Commands the player keeps leaving out: in finished plays, commands the
- * recommended path uses that the player never pressed.
+ * recommended path uses that the player never pressed. `since` gives the time from which a command's misses count.
  */
-export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo | undefined, since?: string): Map<string, Weakness> {
+export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo | undefined, since?: (command: string) => string | undefined): Map<string, Weakness> {
   const out = new Map<string, Weakness>();
   for (const r of save.records) {
-    if (!r.completed || (since && r.startedAt <= since)) continue;
+    if (!r.completed) continue;
     const level = levelById(r.levelId);
     if (!level || level.version !== r.levelVersion) continue;
     // Another sensible way leaves commands out on purpose.
@@ -52,7 +53,7 @@ export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo 
       level.recommended.keys,
       3,
     )) {
-      if (SKIP.has(c)) continue;
+      if (SKIP.has(c) || r.startedAt <= (since?.(c) ?? '')) continue;
       const w = out.get(c) ?? { command: c, misses: 0, lastLevelId: r.levelId, lastAt: r.startedAt };
       w.misses++;
       if (r.startedAt >= w.lastAt) {
@@ -147,6 +148,40 @@ function wentWellOn(elsewhere: Readonly<Record<string, string>>, command: string
   return [command, ...d.moves, ...d.edits].map((c) => elsewhere[c] ?? '').sort().at(-1)!;
 }
 
+/**
+ * The last day each command was used well on a level that does not teach it, nor in its own review: nobody asked
+ * for it there, so the player thought of it themselves (stage 111).
+ */
+function thoughtOf(save: SaveData, levelById: (id: string) => LevelInfo | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of save.records) {
+    if (r.hintsUsed > 0) continue;
+    const asked = r.mode?.kind === 'review' ? r.mode.command : null;
+    const level = levelById(r.levelId);
+    if (!level) continue;
+    const date = r.startedAt.slice(0, 10);
+    for (const c of goodUses(r, level)) if (c !== asked && date > (out.get(c) ?? '') && !teaches(level, c)) out.set(c, date);
+  }
+  return out;
+}
+
+/** Of a day's reviews, how many may be for commands left out lately, while others wait (stage 111). */
+const MISSED_A_DAY = 1;
+
+/** How many of today's reviews were for a command that had been left out since its review before. */
+function missedDoneToday(save: SaveData, levelById: (id: string) => LevelInfo | undefined, today: string): number {
+  const reviews = save.records.filter((r) => r.completed && r.mode?.kind === 'review');
+  const commandOf = (r: PlayRecord) => (r.mode?.kind === 'review' ? r.mode.command : '');
+  const done = new Map(reviews.filter((r) => r.startedAt.slice(0, 10) === today).map((r) => [commandOf(r), r] as const));
+  let n = 0;
+  for (const [command, r] of done) {
+    const before = reviews.filter((x) => commandOf(x) === command && x.startedAt.slice(0, 10) < today).at(-1)?.startedAt ?? '';
+    const records = save.records.filter((x) => x.startedAt > before && x.startedAt < r.startedAt);
+    if (weaknesses({ ...save, records }, levelById).has(command)) n++;
+  }
+  return n;
+}
+
 /** For a player back after a break: how long it was, and the level they will go on with. */
 export interface Comeback {
   daysAway: number;
@@ -154,13 +189,15 @@ export interface Comeback {
 }
 
 /**
- * What to practice today, most urgent first, at most `max` items (by default what is left of today's reviews).
- * 1. Commands missed again after their last practice (or never practiced).
- * 2. Commands done with the full hint on an earlier day.
- * 3. Practiced commands whose card is due.
- * 4. Learned commands not used for FADE_DAYS, the longest unused first; after a break those not used
- *    since then, the latest learned first.
- * After a break, what the next level needs comes before everything else.
+ * What to practice today, at most `max` items (by default what is left of today's reviews).
+ * - Commands missed again after their last practice (or never practiced), the most often missed first.
+ *   One a day while others wait (stage 111): someone who learns new levels every day leaves something out
+ *   every day, and these alone filled the list for weeks.
+ * - Then by how late they are for their own waiting time: practiced commands whose card is due, commands
+ *   done with the full hint on an earlier day, and learned commands not used for FADE_DAYS.
+ * Using a command well on a level that does not teach it is practice too: it settles a miss from an earlier
+ * day, and a due card waits for its days again.
+ * After a break: what the next level needs, then missed, hinted, due and forgotten ones, the latest learned first.
  * `levels` are the levels the player may open; practice uses the shortest one.
  */
 export function reviewQueue(
@@ -174,7 +211,7 @@ export function reviewQueue(
   elsewhere: Readonly<Record<string, string>> = {},
 ): ReviewItem[] {
   if (max <= 0) return [];
-  const items: (ReviewItem & { rank: number })[] = [];
+  const items: (ReviewItem & { rank: number; late: number })[] = [];
   const pick = (command: string, avoid?: string) => {
     const options = practiceLevels(levels, command);
     const first = options[0];
@@ -190,29 +227,30 @@ export function reviewQueue(
     const second = options.find((l) => teaches(l, command) && hasFresh(l.id));
     return mixed?.id ?? (second ? freshId(second.id) : pick(command));
   };
-  const weak = weaknesses(save, levelById);
-  for (const w of weak.values()) {
-    const card = save.review[w.command];
-    if (card && w.lastAt <= card.last) continue; // nothing new since the last practice
+  const thought = thoughtOf(save, levelById);
+  // Only what was left out since the last practice counts: a slip of weeks ago must not bring a command back first for ever.
+  for (const w of weaknesses(save, levelById, (command) => save.review[command]?.last).values()) {
+    if ((thought.get(w.command) ?? '') > w.lastAt.slice(0, 10)) continue;
     const levelId = pick(w.command, w.lastLevelId);
     if (!levelId) continue;
-    items.push({ command: w.command, levelId, reason: { kind: 'missed', misses: w.misses, levelId: w.lastLevelId }, rank: 1000 + w.misses });
+    items.push({ command: w.command, levelId, reason: { kind: 'missed', misses: w.misses, levelId: w.lastLevelId }, rank: 1000 + w.misses, late: 0 });
   }
+  const days = (from: string) => Math.max(0, dayNumber(today) - dayNumber(from.slice(0, 10)));
   for (const [command, { levelId: at, at: when }] of hinted(save, levels, levelById)) {
     // The same day it is still in the fingers, not in the head.
     if (when.slice(0, 10) >= today || when <= (save.review[command]?.last ?? '') || items.some((i) => i.command === command)) continue;
     const levelId = pick(command);
-    if (levelId) items.push({ command, levelId, reason: { kind: 'hinted', levelId: at }, rank: 900 });
+    if (levelId) items.push({ command, levelId, reason: { kind: 'hinted', levelId: at }, rank: 900, late: days(when) });
   }
   for (const [command, card] of Object.entries(save.review)) {
     if (card.due > today || items.some((i) => i.command === command)) continue;
-    const other = wentWellOn(elsewhere, command);
+    const other = [wentWellOn(elsewhere, command), thought.get(command) ?? ''].sort().at(-1);
     if (other && other > card.last.slice(0, 10) && dayNumber(today) - dayNumber(other) < INTERVALS[card.box]!) continue;
     const blind = card.box >= BLIND_BOX;
     const levelId = card.box >= 2 ? pickMixed(command) : pick(command);
     if (!levelId) continue;
-    const daysSince = Math.max(0, dayNumber(today) - dayNumber(card.last.slice(0, 10)));
-    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399) });
+    const daysSince = days(card.last);
+    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - INTERVALS[card.box]! });
   }
   const away = !!back && back.daysAway >= COMEBACK_DAYS;
   const used = lastUses(save);
@@ -224,17 +262,26 @@ export function reviewQueue(
     if (!last && !away) return;
     const daysSince = last ? dayNumber(today) - dayNumber(last) : back!.daysAway;
     const levelId = practiceLevels(finished, command)[0]?.id;
-    if (daysSince >= (away ? COMEBACK_DAYS : FADE_DAYS) && levelId) items.push({ command, levelId, reason: { kind: 'rusty', daysSince }, rank: away ? i : Math.min(daysSince, 499) });
+    if (daysSince >= (away ? COMEBACK_DAYS : FADE_DAYS) && levelId) items.push({ command, levelId, reason: { kind: 'rusty', daysSince }, rank: away ? i : Math.min(daysSince, 499), late: daysSince - FADE_DAYS });
   });
   if (away) {
     const needed = new Set(back!.next ? splitCommands(back!.next.recommended.keys).flatMap((c) => c.parts) : []);
     for (const it of items) if (needed.has(it.command)) it.rank += 2000;
   }
-  items.sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));
+  const inOrder = [...items].sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));
+  const list = away ? inOrder : shareOut(inOrder, missedDoneToday(save, levelById, today));
   // One play of a level practices everything in it: f and F on the same level are one review, not two.
   const levelIds = new Set<string>();
-  const once = items.filter((it) => !levelIds.has(it.levelId) && !!levelIds.add(it.levelId));
-  return once.slice(0, max).map(({ rank: _rank, ...i }) => i);
+  const once = list.filter((it) => !levelIds.has(it.levelId) && !!levelIds.add(it.levelId));
+  return once.slice(0, max).map(({ rank: _rank, late: _late, ...i }) => i);
+}
+
+/** The day's missed commands first, as many as are left of MISSED_A_DAY, then the others by how late they are, then the rest of the missed. */
+function shareOut<T extends ReviewItem & { late: number }>(items: readonly T[], missedDone: number): T[] {
+  const missed = items.filter((i) => i.reason.kind === 'missed');
+  const others = items.filter((i) => i.reason.kind !== 'missed').sort((a, b) => b.late - a.late);
+  const now = Math.max(0, MISSED_A_DAY - missedDone);
+  return [...missed.slice(0, now), ...others, ...missed.slice(now)];
 }
 
 /** Two names of one command: knowing either is knowing both. */

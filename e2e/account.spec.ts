@@ -343,3 +343,12 @@ test('at the end of a chapter, a player without an account is asked once', async
   await expect(page.getByTestId('account-ask')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('vim-path-coach/account-ask'))).toBe('no');
 });
+
+test('the end of the next chapter does not ask about an account again', async ({ page }) => {
+  await serve(page, new MemoryStore());
+  const last = LEVELS.findIndex((l) => l.chapter === 6) - 1;
+  await unlockLevels(page, last);
+  await finish(page, last);
+  await expect(page.getByTestId('chapter-done')).toBeVisible();
+  await expect(page.getByTestId('account-ask')).toHaveCount(0);
+});

@@ -68,7 +68,9 @@ for (const chapter of [...new Set(LEVELS.map((l) => l.chapter))])
             break;
           }
           steps.push([key, now.hint, now.mode, now.goal, now.text !== start.text, now.at - start.at]);
-          if (kind.startsWith('foreign')) expect.soft([now.text, now.at], `${level.id}: ${key} changes nothing`).toEqual([start.text, start.at]);
+          // Ctrl-A and Ctrl-X are Vim commands in the levels that teach them.
+          const taught = level.allowed.includes(key.replace(/^Control\+(.)$/, '<C-$1>'));
+          if (kind.startsWith('foreign') && !taught) expect.soft([now.text, now.at], `${level.id}: ${key} changes nothing`).toEqual([start.text, start.at]);
         }
         // Can the player get back? Esc and u, as often as it takes.
         let back: number | null = null;
@@ -77,7 +79,8 @@ for (const chapter of [...new Set(LEVELS.map((l) => l.chapter))])
           await pressKeys(page, ['<Esc>', '<Esc>']);
           for (back = 0; back < 12 && (await see())?.text !== start.text; back++) await pressKeys(page, ['u']);
           const now = await see();
-          if (now && kind !== 'undoAll') expect.soft(now.text, `${level.id}: u takes back ${mistake.join('')} after ${before.join('')}`).toBe(start.text);
+          // A mistake that holds a u of its own may take back what was right before it: that is what u does.
+          if (now && !mistake.includes('u') && !(level.kind === 'edit' && (level.history || level.undoFrom))) expect.soft(now.text, `${level.id}: u takes back ${mistake.join('')} after ${before.join('')}`).toBe(start.text);
         }
         appendFileSync(file, JSON.stringify({ id: level.id, kind, at: before.length, mistake: mistake.join(''), steps, back, errors: errors.length }) + '\n');
         await page.waitForTimeout(5);

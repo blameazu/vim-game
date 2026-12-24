@@ -202,7 +202,8 @@ export function patchVim(): void {
     const to = cm.clipPos(new Pos(head.line + motionArgs.repeat - 1, Infinity));
     to.ch--;
     vim.lastHSPos = cm.charCoords(to, 'div').left;
-    return new Pos(head.line + motionArgs.repeat - 1, Infinity);
+    // A Visual block takes the line as it is, so 3$ on the last lines must stop at the last one.
+    return new Pos(Math.min(head.line + motionArgs.repeat - 1, cm.lastLine()), Infinity);
   });
 
   // f F t T ; and %. A letter that is not there cancels the operator too: codemirror-vim deleted the

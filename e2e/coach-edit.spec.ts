@@ -98,6 +98,8 @@ test('coach spots select-then-operate, early :wq and undone changes, and the sug
 
   const wq = await run(':wq<CR>x', 'x');
   expect.soft(wq.tip).toMatchObject({ habit: 'earlyWq', playerKeys: parseKeys(':wq<CR>') });
-  const undo = await run('xux', 'x');
+  // The way itself was the recommended one: the coach says so first.
+  expect.soft((await run('xux', 'x')).tip).toMatchObject({ kind: 'slips', clean: 1, fixes: [{ key: 'u', count: 1 }] });
+  const undo = await run('xuxl', 'x');
   expect.soft(undo.tip).toMatchObject({ habit: 'undone', playerKeys: ['x', 'u'] });
 });

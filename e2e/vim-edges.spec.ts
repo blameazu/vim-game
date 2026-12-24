@@ -489,6 +489,10 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
     ],
   },
   {
+    name: 'a count before $ in a Visual block stops at the last line',
+    cases: [[['aaa', 'bb', 'cccc', 'ddd'], [2, 0], '<C-v>3$d', ['aaa', 'bb', '', ''], [2, 0]]],
+  },
+  {
     name: 'the cursor after :g',
     cases: [
       [['  a1', 'b', '  a2', '  c'], [3, 2], ':g/a/d<CR>', ['b', '  c'], [1, 2]],

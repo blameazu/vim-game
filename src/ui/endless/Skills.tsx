@@ -1,5 +1,6 @@
 import { ladderOf, openCommands, openEdits, settled, skillView, type EndlessData, type Track } from '../../core/endless';
-import { CodeText } from '../CodeText';
+import { EDIT_NEEDS, editLearned, type EditSkill } from '../../core/endlessData';
+import { chapterOf } from '../chapterOf';
 import { keepFocus, label, t } from './shared';
 
 export interface SkillsProps {
@@ -10,10 +11,12 @@ export interface SkillsProps {
   /** The move of this round. */
   focus: string;
   onPin: (command: string) => void;
+  /** Commands the main path has taught so far (stage 87). */
+  learned?: ReadonlySet<string> | undefined;
 }
 
 /** The moves (or edits) that are open, how well each goes, and what comes next. Clicking one pins it. */
-export function Skills({ data, track, pinned, focus, onPin }: SkillsProps) {
+export function Skills({ data, track, pinned, focus, onPin, learned }: SkillsProps) {
   const ladder = ladderOf(track);
   const open = track === 'move' ? openCommands(data) : openEdits(data);
   return (
@@ -30,7 +33,9 @@ export function Skills({ data, track, pinned, focus, onPin }: SkillsProps) {
           const v = skillView(data, c);
           const pct = Math.round(v.mastery * 100);
           const done = isOpen && settled(data, c);
-          const state = !isOpen ? (i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
+          // The next edit may wait for the main path to teach it (stage 87): say which chapter does.
+          const waits = !isOpen && i === open.length && track === 'edit' && learned && !editLearned(c, learned) ? Math.max(...(EDIT_NEEDS[c as EditSkill] ?? []).filter((k) => !learned.has(k)).map((k) => chapterOf(k) ?? 0)) : null;
+          const state = !isOpen ? (waits !== null ? t.afterChapter(waits) : i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
           const detail = v.efficiency !== null && v.msPerKey !== null ? t.skillDetail(Math.round(v.efficiency * 100), (v.msPerKey / 1000).toFixed(1)) : '';
           const body = (
             <>
@@ -67,7 +72,7 @@ export function Skills({ data, track, pinned, focus, onPin }: SkillsProps) {
       </ul>
       {ladder.length > open.length + 1 && (
         <p className="dim small" data-testid="endless-later">
-          <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
+          {t.later(ladder.length - open.length - 1)}
         </p>
       )}
     </section>

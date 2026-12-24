@@ -52,6 +52,8 @@ export interface Before {
   /** Where the set began, and the speed of its rounds so far. */
   set: { stats: SessionStats; mastery: Record<string, number> };
   timings: readonly RoundTiming[];
+  /** Commands the main path has taught so far (stage 87). */
+  learned?: ReadonlySet<string>;
 }
 
 export type Sound = { kind: 'fanfare' } | { kind: 'clear'; stars: number } | { kind: 'hit'; step: number };
@@ -93,7 +95,7 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
     practice = left > 0 ? { ...practice, left } : null;
   }
 
-  const { data: added, opened } = addRound(before.data, round, result, today);
+  const { data: added, opened } = addRound(before.data, round, result, today, before.learned);
   // Today's pace goal: celebrated the first time it is beaten today.
   const paced = celebratePace(added, today, track);
   let data = paced.data;

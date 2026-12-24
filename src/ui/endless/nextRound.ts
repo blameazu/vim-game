@@ -42,15 +42,17 @@ export interface Wishes {
   skip?: boolean;
   /** A move the last round missed. */
   retry?: string | null;
+  /** Commands the main path has taught so far: rounds ask for those first (stage 90). */
+  learned?: ReadonlySet<string> | undefined;
 }
 
 /** An edit round for the weakest edit move (another open one if no text suits it). */
-function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry }: Wishes): Playing {
+function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned }: Wishes): Playing {
   const pin = pinned as EditSkill | null;
   const again = (retry ?? null) as EditSkill | null;
   const edits = editsOf(d, drill);
   const among = drill?.edits;
-  const first = pin && edits.includes(pin) ? pin : again && edits.includes(again) ? again : (pickFocus(d, random, 'edit', today, among) as EditSkill);
+  const first = pin && edits.includes(pin) ? pin : again && edits.includes(again) ? again : (pickFocus(d, random, 'edit', today, among, learned) as EditSkill);
   const order = [first, ...(among && among.length > 0 ? among : edits).filter((e) => e !== first), ...edits.filter((e) => e !== first && !among?.includes(e))];
   for (const focus of order) {
     const r = makeEditRound(TEXTS, focus, edits, movesOf(d, drill), random);
@@ -70,7 +72,7 @@ export function nextRound(prev: Playing | null, wishes: Wishes): Playing {
   const moves = movesOf(d, drill);
   // Practicing the keys themselves: a move the player knows best, so only speed matters.
   const known = practice?.kind === 'keys' ? Object.entries(masteryOf(d, 'move')).sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
-  const focus = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drill?.moves);
+  const focus = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, drill?.moves, wishes.learned);
   // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
   const long = needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT);
   const texts = long ? LONG_TEXTS : TEXTS;

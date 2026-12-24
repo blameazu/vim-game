@@ -78,10 +78,16 @@ export interface EndlessScreenProps {
   drill?: Drill;
   /** The drill was stopped: back to plain endless practice. */
   onDrillEnd?: () => void;
+  /** Commands the main path has taught so far: rounds ask for these first, and an edit that needs others waits (stages 87, 90). */
+  learned?: ReadonlySet<string>;
+  /** Whether the daily set is open on the main path yet (as on the home screen). */
+  dailyOpen?: boolean;
 }
 
-export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned, dailyOpen }: EndlessScreenProps) {
   const typing = useTyping();
+  const learnedRef = useRef(learned);
+  learnedRef.current = learned;
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   const { data, dataRef, setData, latest, storeOk } = useEndlessData(store);
 
@@ -129,6 +135,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         pinned: pinnedRef.current,
         practice: practiceRef.current,
         difficulty: difficultyRef.current.level,
+        learned: learnedRef.current,
         ...opts,
       }),
     [random, today, dataRef],
@@ -359,6 +366,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         retried: retriedRef.current,
         set: setStartRef.current,
         timings: setTimingsRef.current,
+        learned: learnedRef.current,
       },
     );
     setTimingsRef.current = after.timings;
@@ -476,6 +484,22 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const focusCmd = playing.round.focus;
   const focusUsed = playing.round.uses.includes(focusCmd);
 
+  // A beaten pace goal and a new move (stage 90: one place for what a round brought, not a stack of boxes).
+  const notices = (
+    <>
+      {paceBeat !== null && (
+        <p className="notice" role="status" data-testid="endless-pace-beat">
+          ★ {t.paceBeat(paceBeat)}
+        </p>
+      )}
+      {opened && (
+        <p className="notice" role="status" data-testid="endless-opened">
+          ★ <CodeText text={t.opened(label(opened), describe(opened))} />
+        </p>
+      )}
+    </>
+  );
+
   return (
     <main className="game endless" data-typing={typing} data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
       <header className="game-header">
@@ -492,7 +516,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
             ))}
           </span>
           <span className="segmented" role="group" aria-label={t.modeLabel}>
-            {(['endless', 'sprint', 'daily'] as const).map((m) => (
+            {/* The daily set uses moves taught up to its chapter: its tab waits like its home entry (stage 90). A friend's link still opens it. */}
+            {(['endless', 'sprint', 'daily'] as const).filter((m) => m !== 'daily' || dailyOpen !== false || mode === 'daily').map((m) => (
               <button key={m} type="button" className="btn" aria-pressed={mode === m} onMouseDown={keepFocus} onClick={() => switchMode(m)} data-testid={`endless-mode-${m}`}>
                 {t.modes[m]}
               </button>
@@ -509,7 +534,9 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       {dailyEnd ? (
         <DailyEndPanel end={dailyEnd} onAgain={again} onBack={() => switchMode('endless')} againRef={againButton} />
       ) : setEnd ? (
-        <SetEnd end={setEnd} onAgain={again} onStop={onExit} onPractice={startPractice} againRef={againButton} />
+        <SetEnd end={setEnd} onAgain={again} onStop={onExit} onPractice={startPractice} againRef={againButton}>
+          {notices}
+        </SetEnd>
       ) : sprintEnd ? (
         <SprintEnd end={sprintEnd} onAgain={again} againRef={againButton} />
       ) : (
@@ -545,6 +572,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           )}
           <p className="endless-focus" data-testid="endless-focus">
             <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
+            {/* The very first rounds say what to do (stage 90); it stays on this line, so nothing below moves when it goes. */}
+            {!isEdit && data.totalRounds < 3 && <span className="dim"> · {t.firstRounds}</span>}
           </p>
           {isEdit && <Target id="endless-target" target={playing.round.target!} lines={lines} />}
           <div className="editor-wrap">
@@ -581,19 +610,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
 
       <FeedbackLine hint={hint} bump={bump} feedback={feedback} ended={ended} />
 
-      {/* Under the editor: above it, they would push the next target away from the eye. */}
-      {paceBeat !== null && (
-        <p className="notice" role="status" data-testid="endless-pace-beat">
-          ★ {t.paceBeat(paceBeat)}
-        </p>
-      )}
-      {opened && (
-        <p className="notice" role="status" data-testid="endless-opened">
-          ★ <CodeText text={t.opened(label(opened), describe(opened))} />
-        </p>
-      )}
+      {/* Under the editor: above it, they would push the next target away from the eye. At the end of a set, inside its panel. */}
+      {!setEnd && notices}
 
-      <Skills data={data} track={track} pinned={pinned} focus={focusCmd} onPin={pin} />
+      <Skills data={data} track={track} pinned={pinned} focus={focusCmd} onPin={pin} learned={learned} />
 
       <Progress data={data} today={today} track={track} streak={s.maxStreak} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}

@@ -2,8 +2,8 @@ import type { Key, Pos } from './types';
 import { FINDS, MOTIONS } from './solver';
 import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
-import { DAILY_GOAL, EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
-import { hasBigCount } from './endlessEdit';
+import { DAILY_GOAL, EDIT_LADDER, editLearned, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+import { EDIT_ALLOWED, hasBigCount } from './endlessEdit';
 import { reach, spots } from './endlessReach';
 
 export * from './endlessData';
@@ -96,6 +96,11 @@ export function skillView(d: EndlessData, command: string): SkillView {
   };
 }
 
+/** Whether the main path has taught what a move or an edit round needs (stage 90). */
+export function taught(c: string, track: Track, learned: ReadonlySet<string>): boolean {
+  return track === 'move' ? learned.has(c) : (EDIT_ALLOWED[c as EditSkill] ?? []).every((k) => learned.has(k));
+}
+
 /** The command to practice next: the weakest open one, with a little variety. */
 /** Rounds without the command before it stops holding back the next one. */
 export const MAX_MISSES = 12;
@@ -130,23 +135,27 @@ export const staleBoost = (last: string | undefined, today: string | undefined) 
   return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
 };
 
-export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[]): string {
+export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[], learned?: ReadonlySet<string>): string {
   // A chapter drill (stage 65) picks among that chapter's moves, open in endless practice or not.
-  const all = among && among.length > 0 ? [...among] : openOf(d, track);
+  // Otherwise the open ones the main path has taught come first (stage 90): a player early on the path
+  // is not asked for w before the level that teaches it. With none taught yet, all of them.
+  const open = openOf(d, track);
+  const known = learned ? open.filter((c) => taught(c, track, learned)) : open;
+  const all = among && among.length > 0 ? [...among] : known.length > 0 ? known : open;
   const hard = all.filter((c) => (d.misses[c] ?? 0) < MAX_MISSES);
-  const open = hard.length > 0 ? hard : all;
-  // A move with no rounds yet (just opened) comes first.
-  const fresh = open.filter((c) => !d.skills[c]?.length);
-  if (fresh.length > 0) return fresh.at(-1)!;
-  const raw = open.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
+  const pool = hard.length > 0 ? hard : all;
+  // A move with no rounds yet (just opened) comes first; a new player's first moves in the ladder's order (stage 90).
+  const fresh = pool.filter((c) => !d.skills[c]?.length);
+  if (fresh.length > 0) return fresh[0]!;
+  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
   const sum = raw.reduce((a, w) => a + w, 0);
   const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);
-  for (let i = 0; i < open.length; i++) {
+  for (let i = 0; i < pool.length; i++) {
     x -= weights[i]!;
-    if (x < 0) return open[i]!;
+    if (x < 0) return pool[i]!;
   }
-  return open.at(-1)!;
+  return pool.at(-1)!;
 }
 
 export interface Round {
@@ -299,8 +308,9 @@ export const efficiencyOf = (round: Round, r: RoundResult) => Math.min(1, round.
  * Add a finished round: a sample for every command its shortest path uses,
  * the day count, and a new command when every open one is mastered.
  * Returns the new data and the command that opened, if any.
+ * `learned` (the main path's commands taught so far) holds back an edit whose commands it lacks; left out, nothing is held.
  */
-export function addRound(d: EndlessData, round: Round, r: RoundResult, date: string): { data: EndlessData; opened: string | null } {
+export function addRound(d: EndlessData, round: Round, r: RoundResult, date: string, learned?: ReadonlySet<string>): { data: EndlessData; opened: string | null } {
   const sample: Sample = { e: efficiencyOf(round, r), t: Math.round(r.ms / Math.max(1, round.best.length)) };
   // A move the shorter path needed and the player did not use is the real weakness: it counts as half as efficient.
   const missed = new Set(r.keys ? missedCommands(r.keys, round.best, 3) : []);
@@ -313,7 +323,8 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {
-    if (data.editOpen < EDIT_LADDER.length && openEdits(data).every((c) => settled(data, c))) {
+    // An edit the main path has not taught yet waits until it has (stage 87): `learned` is what it taught so far.
+    if (data.editOpen < EDIT_LADDER.length && editLearned(EDIT_LADDER[data.editOpen]!, learned) && openEdits(data).every((c) => settled(data, c))) {
       opened = EDIT_LADDER[data.editOpen]!;
       data = { ...data, editOpen: data.editOpen + 1 };
     }

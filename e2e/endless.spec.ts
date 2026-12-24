@@ -64,7 +64,7 @@ test('a longer path shows the shortest one, and mastering the first moves opens 
   await expect(page.getByTestId(`skill-${LADDER[6]}`)).toHaveClass(/skill-locked/);
   // Only the open moves and the next one have a row; the rest wait on one line (stage 56).
   await expect(page.getByTestId(`skill-${LADDER[7]}`)).toHaveCount(0);
-  await expect(page.getByTestId('endless-later')).toContainText(LADDER[7]!);
+  await expect(page.getByTestId('endless-later')).toContainText(String(LADDER.length - 7));
   // A blocked command does not count.
   await page.locator('.cm-content').focus();
   await page.keyboard.press('G');
@@ -208,6 +208,55 @@ test('Ctrl edits: <C-a>/<C-x> fix numbers and <C-v> fixes a column, in the real 
     }
     await page.getByTestId(`pin-${c}`).click();
   }
+});
+
+test('one change in several places (stage 87): . , n with . , a macro and cgn with . fix the text in the real editor', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  for (const c of ['.', 'n.', 'q', 'cgn']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < Number(process.env.REPEAT_EDIT_ROUNDS ?? 4); i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+});
+
+test('an edit the main path has not taught yet says which chapter teaches it (stage 87)', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => localStorage.setItem(key!, value!),
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.indexOf('.') })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId('skill-.')).toHaveClass(/skill-locked/);
+  await expect(page.getByTestId('skill-.')).toContainText(/chapter 8|第 8 章/);
+});
+
+test('a first visit (stage 90): no numbers before the first round, what to do, h first, no daily set yet', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.goto('/endless');
+  await expect(page.getByTestId('endless-kpm')).toHaveText('–');
+  await expect(page.getByTestId('endless-acc')).toHaveText('–');
+  await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(LADDER[0]!);
+  await expect(page.getByTestId('endless-focus')).toContainText('▼');
+  // The daily set opens on the main path later, as on the home screen.
+  await expect(page.getByTestId('endless-mode-daily')).toHaveCount(0);
+  await playRound(page);
+  await expect(page.getByTestId('endless-acc')).toHaveText('100%');
 });
 
 test('a round that misses a move asks for it next round', async ({ page }) => {

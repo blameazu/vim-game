@@ -89,7 +89,7 @@ describe('chapter drills (stage 65)', () => {
     expect(drillOf(['>>', '<<', '<', '>', 'gU', 'gu', 'guu', 'gUU'])).toEqual({ moves: [], edits: ['>>', 'gU'] });
     expect(drillOf(['iw', 'aw', 'i"', 'i(', 'ip'])).toEqual({ moves: [], edits: ['ciw', 'daw', 'ci"', 'ci('] });
     expect(drillOf(['f', 'F', 't', 'T', ';', ',', '1-9'])).toEqual({ moves: ['f', 'F', 't', 'T', 'count'], edits: [] });
-    expect(drillOf(['q', '@', '@@'])).toEqual({ moves: [], edits: [] });
+    expect(drillOf(['q', '@', '@@'])).toEqual({ moves: [], edits: ['q'] });
   });
 
   it('pickFocus keeps to the drill\'s moves, open or not', () => {
@@ -98,7 +98,7 @@ describe('chapter drills (stage 65)', () => {
     const seen = new Set<string>();
     // Neither has rounds yet: one of them first (not h, the weakest open move).
     for (let i = 0; i < 50; i++) seen.add(pickFocus(d, r, 'move', '2026-12-20', ['gE', '+']));
-    const played = addRound(d, { text: ['a b'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 2 }, best: ['+'], uses: ['+'], focus: '+' }, { used: 1, ms: 500 }, '2026-12-20').data;
+    const played = addRound(d, { text: ['a b'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 2 }, best: ['gE'], uses: ['gE'], focus: 'gE' }, { used: 1, ms: 500 }, '2026-12-20').data;
     for (let i = 0; i < 200; i++) seen.add(pickFocus(played, r, 'move', '2026-12-20', ['gE', '+']));
     expect([...seen].sort()).toEqual(['+', 'gE']);
   });

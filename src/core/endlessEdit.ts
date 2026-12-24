@@ -159,6 +159,9 @@ export function renamed(random: () => number): { text: string[]; target: string[
   return { text, target: [...clean], wrong, right: r.word, at };
 }
 
+/** Edits whose rounds bring their own texts (a repeated name, a list): they cannot be made on the player's text (stage 104). */
+export const OWN_TEXTS: ReadonlySet<EditSkill> = new Set(['.', 'n.', 'q', 'cgn']);
+
 const MAKERS: Record<EditSkill, Maker> = {
   // The same sign is missing at the end of three or four lines in a row: A once, then j and . (stage 87).
   '.': (_clean, random) => {
@@ -505,12 +508,21 @@ function wrongWord(clean: readonly string[], random: () => number): Task | null 
  * The comment mark of a text's language, or null for prose and for languages without a line comment (stage 101):
  * a `#` in JavaScript or a `//` in Python would not be what anyone types.
  */
-export function commentMark(text: readonly string[]): '// ' | '# ' | '-- ' | null {
-  return COMMENT_MARKS.get(text[0] ?? '') ?? null;
+export function commentMark(text: readonly string[]): CommentMark | null {
+  return COMMENT_MARKS.get(text[0] ?? '') ?? ownMarks.get(text) ?? null;
+}
+
+export type CommentMark = '// ' | '# ' | '-- ';
+/** The player's own texts (stage 104), by the text itself: the mark their comments use. */
+let ownMarks = new WeakMap<readonly string[], CommentMark>();
+/** The comment mark of the player's own texts, so I rounds can comment out a line the way they would. */
+export function setOwnMark(texts: readonly (readonly string[])[], mark: CommentMark | null) {
+  ownMarks = new WeakMap();
+  if (mark) for (const t of texts) ownMarks.set(t, mark);
 }
 
 /** Texts by their first line: which line comment their language has. Prose, HTML, CSS, JSON and logs have none. */
-const COMMENT_MARKS = new Map<string, '// ' | '# ' | '-- '>([
+const COMMENT_MARKS = new Map<string, CommentMark>([
   ...["name = \"vim\"", "for item in items:", "git add .", "def greet(name):", "import os", "while queue:", "matrix = [", "server:", "FROM node:22-slim", "cd ~/projects/site", "grep -rn \"TODO\" src/", "class Stack:", "def area(w, h):", "git checkout -b fix-login", "x = 10"].map((l) => [l, '# '] as const),
   ...["function add(a, b) {", "if (ready) {", "const user = {", "let total = 0;", "const items = await fetch(url);", "export function clamp(x, lo, hi) {", "fn main() {", "func add(a int, b int) int {", "#include <stdio.h>", "for (int i = 0; i < n; i++) {", "type User = {", "if err != nil {", "const [count, setCount] = useState(0);", "let names = [\"ana\", \"bo\", \"cy\"];"].map((l) => [l, '// '] as const),
   ...["SELECT name, age", "UPDATE users"].map((l) => [l, '-- '] as const),

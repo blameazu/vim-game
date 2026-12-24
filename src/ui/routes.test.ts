@@ -39,3 +39,12 @@ describe('chapter drill address (stage 65)', () => {
     expect(screenOf('endless/chapter/x', '')).toEqual({ name: 'select' });
   });
 });
+
+describe("own text address (stage 104)", () => {
+  it('opens the paste box, and never carries the text', () => {
+    expect(screenOf('endless/own', '')).toEqual({ name: 'endless', own: true });
+    expect(screenOf('endless/own', '?text=hello')).toEqual({ name: 'endless', own: true });
+    expect(pathOf({ name: 'endless', own: true })).toBe('endless/own');
+    expect(screenOf('endless/own/x', '')).toEqual({ name: 'select' });
+  });
+});

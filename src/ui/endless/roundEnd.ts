@@ -54,6 +54,8 @@ export interface Before {
   timings: readonly RoundTiming[];
   /** Commands the main path has taught so far (stage 87). */
   learned?: ReadonlySet<string>;
+  /** Rounds on the player's own text (stage 104): no best set. */
+  own?: boolean;
 }
 
 export type Sound = { kind: 'fanfare' } | { kind: 'clear'; stars: number } | { kind: 'hit'; step: number } | { kind: 'reached' } | { kind: 'gotIt' };
@@ -127,7 +129,7 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
   if (mode === 'endless') {
     const set = setStats(before.set.stats, session);
     if (set.rounds >= SET_ROUNDS) {
-      const { data: kept, summary } = finishSet(data, track, set, before.set.mastery);
+      const { data: kept, summary } = finishSet(data, track, set, before.set.mastery, before.own);
       data = kept;
       setEnd = { ...summary, advice: setAdvice(summary.accuracy, summary.weakest, timings, track) };
       sounds.push(summary.record && summary.best > 0 ? { kind: 'fanfare' } : { kind: 'clear', stars: starsOf(summary.accuracy / 100) });

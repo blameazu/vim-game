@@ -20,7 +20,7 @@ export type Screen =
   | { name: 'select' }
   | { name: 'profile'; tab: ProfileTab }
   | { name: 'leaderboard'; levelId?: string }
-  | { name: 'endless'; daily?: { date: string; vs?: number }; chapter?: number }
+  | { name: 'endless'; daily?: { date: string; vs?: number }; chapter?: number; own?: true }
   | { name: 'windows' }
   | { name: 'realVim' }
   | { name: 'chapters' }
@@ -73,7 +73,7 @@ export function pathOf(s: Screen): string {
     case 'profile':
       return s.tab === 'growth' ? 'profile' : `profile/${s.tab}`;
     case 'endless':
-      return s.daily ? dailyPath(s.daily.date, s.daily.vs) : s.chapter !== undefined ? `endless/chapter/${s.chapter}` : 'endless';
+      return s.daily ? dailyPath(s.daily.date, s.daily.vs) : s.chapter !== undefined ? `endless/chapter/${s.chapter}` : s.own ? 'endless/own' : 'endless';
     case 'windows':
       return 'windows';
     case 'chapters':
@@ -115,6 +115,8 @@ export function screenOf(path: string, search: string): Screen {
     if ((PROFILE_TABS as readonly string[]).includes(id) && id !== 'growth') return { name: 'profile', tab: id as ProfileTab };
   }
   if (head === 'endless' && parts.length === 1) return { name: 'endless' };
+  // Practice on the player's own text (stage 104). The text itself is never in the address.
+  if (head === 'endless' && id === 'own' && parts.length === 2) return { name: 'endless', own: true };
   if (head === 'windows' && parts.length === 1) return { name: 'windows' };
   // A chapter's commands (stage 65).
   if (head === 'endless' && id === 'chapter' && parts.length === 3 && /^\d{1,2}$/.test(tail ?? '')) return { name: 'endless', chapter: Number(tail) };

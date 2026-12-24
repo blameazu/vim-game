@@ -377,7 +377,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} {...(screen.own ? { own: true } : {})} onOwn={() => go({ name: 'endless', own: true }, 'push')} onOwnEnd={() => go({ name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'chapters') {

@@ -1,9 +1,9 @@
-import type { LevelStats, Score, Store } from './store';
+import { RANKS, type LevelStats, type Score, type Store } from './store';
 import { LEVELS } from '../../src/levels';
 import { checkScore } from '../../src/core/verify';
 import { golfDate, golfForDate } from '../../src/levels/golf';
 import type { Level } from '../../src/core/types';
-import { addressKey, type BurstLimit } from './limits';
+import { addressKey, type BoardCache, type BurstLimit } from './limits';
 import { hashSecret, newRecoveryCode, newToken, normalizeCode, sha256, verifySecret } from './crypto';
 
 /**
@@ -20,6 +20,8 @@ export interface Config {
   adminToken?: string;
   /** Counts requests in memory, before any database query. Unset: no such limit. */
   burst?: BurstLimit;
+  /** Keeps boards for a short while. Unset: every look asks the database. */
+  boards?: BoardCache;
   now?: () => number;
 }
 
@@ -38,10 +40,11 @@ export const LIMITS = {
   /** Per IP: sign-ups per hour, and logins or resets per 15 minutes. */
   signupsPerHour: 5,
   signupTriesPerHour: 30,
+  signupsPerDay: 20,
   loginsPer15Min: 30,
   feedbackPerHour: 5,
   feedbackChars: 2000,
-  /** Score uploads per player per hour, plays per upload, and upload size. */
+  /** Score uploads per player per hour (counted in memory), plays per upload, and upload size. */
   scoresPerHour: 60,
   scoresPerRequest: 100,
   scoreBytes: 200_000,
@@ -53,12 +56,28 @@ export const LIMITS = {
   /** Per minute, counted in memory (see BurstLimit): requests per address, and saves per player. */
   requestsPerMinute: 300,
   savesPerMinute: 30,
+  /**
+   * How often one account may ever save: this many, and more for each day since it was made. The save's own
+   * version number counts them, so it costs nothing. It keeps one person from using up the day's writes for everyone.
+   */
+  savesAtFirst: 1000,
+  savesPerDay: 500,
+  /**
+   * The free plan's database holds 500 MB. From here on a save may still be replaced or start small, but a large
+   * one may hardly grow, so that a few accounts cannot take the room everyone else needs.
+   */
+  tightBytes: 400_000_000,
+  tightSaveBytes: 300_000,
+  tightGrowth: 20_000,
 } as const;
 
 /** Only the main path is ranked: everyone plays the same levels in the same order. */
 const MAIN = new Map<string, { level: Level; index: number }>(LEVELS.map((level, index) => [level.id, { level, index }]));
 
+const HOUR = 3_600_000;
 const DAY = 86_400_000;
+/** A recovery code is 100 random bits: nobody can guess it, so it does not need the slow hash a password needs. */
+const CODE_ITERATIONS = 1000;
 export const USERNAME = /^[a-z0-9_]{3,20}$/;
 export const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 200;
@@ -92,8 +111,9 @@ export async function handle(req: Request, store: Store, config: Config): Promis
           Vary: 'Origin',
         }
       : { Vary: 'Origin' };
-  const json = (status: number, body: Json, headers: Record<string, string> = {}) =>
-    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors, ...headers } });
+  /** `body` can be finished JSON text. */
+  const json = (status: number, body: Json | string, headers: Record<string, string> = {}) =>
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors, ...headers } });
 
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   // Browsers on other sites may not use the API.
@@ -127,11 +147,11 @@ export async function handle(req: Request, store: Store, config: Config): Promis
         return json(200, await api.readFeedback(req));
       case 'GET /save': {
         const s = await api.getSave(req);
-        return json(200, s, { ETag: `"${s.version}"` });
+        return json(200, s.text, { ETag: `"${s.tag}"` });
       }
       case 'PUT /save': {
         const s = await api.putSave(req);
-        return json(200, s, { ETag: `"${s.version}"` });
+        return json(200, { version: s.version }, { ETag: `"${s.tag}"` });
       }
       case 'POST /scores':
         return json(200, await api.postScores(req));
@@ -190,6 +210,9 @@ const str = (b: Json, k: string): string => {
   return typeof v === 'string' ? v : fail(400, 'badRequest', { field: k });
 };
 
+/** Names one stored copy. The time is part of it: after a backup is restored, version numbers start over. */
+const tag = (s: { version: number; updated: number }) => `${s.version}.${s.updated}`;
+
 function checkPassword(p: string) {
   if (p.length < MIN_PASSWORD) fail(400, 'weakPassword');
   if (p.length > MAX_PASSWORD) fail(400, 'badRequest', { field: 'password' });
@@ -214,13 +237,13 @@ class Api {
   }
 
   /** The signed-in user and their session hash, from `Authorization: Bearer <token>`. */
-  private async auth(req: Request): Promise<{ userId: number; session: string }> {
+  private async auth(req: Request): Promise<{ userId: number; session: string; expires: number; created: number }> {
     const m = /^Bearer (\S+)$/.exec(req.headers.get('Authorization') ?? '');
     if (!m) return fail(401, 'unauthorized');
     const session = await sha256(m[1]!);
-    const userId = await this.store.sessionUser(session, this.now);
-    if (userId === null) return fail(401, 'unauthorized');
-    return { userId, session };
+    const s = await this.store.sessionUser(session, this.now);
+    if (!s) return fail(401, 'unauthorized');
+    return { ...s, session };
   }
 
   async signup(b: Json) {
@@ -229,14 +252,15 @@ class Api {
     if (!USERNAME.test(username)) fail(400, 'badUsername');
     checkPassword(password);
     // Trying names that are taken must not use up the few sign-ups an address gets.
-    await this.limit('signupTry', LIMITS.signupTriesPerHour, 60 * 60_000);
+    await this.limit('signupTry', LIMITS.signupTriesPerHour, HOUR);
     if (await this.store.userByName(username)) fail(409, 'usernameTaken');
-    await this.limit('signup', LIMITS.signupsPerHour, 60 * 60_000);
+    await this.limit('signup', LIMITS.signupsPerHour, HOUR);
+    await this.limit('signupDay', LIMITS.signupsPerDay, DAY);
     const recovery = newRecoveryCode();
     const id = await this.store.createUser(
       username,
       await hashSecret(password, this.config.iterations),
-      await hashSecret(normalizeCode(recovery), this.config.iterations),
+      await hashSecret(normalizeCode(recovery), CODE_ITERATIONS),
       this.now,
     );
     if (id === null) fail(409, 'usernameTaken');
@@ -296,7 +320,7 @@ class Api {
       const { userId } = await this.auth(req);
       const user = await this.confirmPassword(userId, str(b, 'password'));
       const recovery = newRecoveryCode();
-      await this.store.setSecrets(userId, user.pass, await hashSecret(normalizeCode(recovery), this.config.iterations));
+      await this.store.setSecrets(userId, user.pass, await hashSecret(normalizeCode(recovery), CODE_ITERATIONS));
       return { recovery };
     }
     const newPassword = str(b, 'newPassword');
@@ -306,7 +330,7 @@ class Api {
       const user = await this.store.userByName(str(b, 'username').trim().toLowerCase());
       if (!user || !(await verifySecret(normalizeCode(b.recovery), user.recovery))) return fail(401, 'badRecovery');
       const recovery = newRecoveryCode();
-      await this.store.setSecrets(user.id, await hashSecret(newPassword, this.config.iterations), await hashSecret(normalizeCode(recovery), this.config.iterations));
+      await this.store.setSecrets(user.id, await hashSecret(newPassword, this.config.iterations), await hashSecret(normalizeCode(recovery), CODE_ITERATIONS));
       await this.store.lock(user.id, 0);
       await this.store.deleteSessionsExcept(user.id, null);
       return { token: await this.newSession(user.id), username: user.username, recovery };
@@ -326,7 +350,7 @@ class Api {
 
   /** Feedback from the in-game form. Signed-in players are linked; nobody has to sign in. */
   async feedback(req: Request, b: Json) {
-    await this.limit('feedback', LIMITS.feedbackPerHour, 60 * 60_000);
+    await this.limit('feedback', LIMITS.feedbackPerHour, HOUR);
     const kind = str(b, 'kind');
     if (!['bug', 'idea', 'other'].includes(kind)) fail(400, 'badRequest', { field: 'kind' });
     const message = str(b, 'message').trim();
@@ -355,7 +379,7 @@ class Api {
    * Only totals per main level version are kept; the request is never linked to an account.
    */
   async postStats(b: Json) {
-    await this.limit('stats', LIMITS.statsPerHour, 60 * 60_000);
+    await this.limit('stats', LIMITS.statsPerHour, HOUR);
     const list = Array.isArray(b.events) ? (b.events as unknown[]) : fail(400, 'badRequest');
     if (list.length > LIMITS.statsPerRequest) fail(400, 'tooMany');
     const sums = new Map<string, LevelStats>();
@@ -409,7 +433,7 @@ class Api {
    */
   async postScores(req: Request) {
     const { userId } = await this.auth(req);
-    if (!(await this.store.hit(`scores|${userId}`, this.now, this.now - 60 * 60_000, LIMITS.scoresPerHour))) fail(429, 'rateLimited');
+    if (this.config.burst && !this.config.burst.take(`scores|${userId}`, this.now, LIMITS.scoresPerHour, HOUR)) fail(429, 'rateLimited');
     let b: Json;
     try {
       b = JSON.parse(await readText(req, LIMITS.scoreBytes)) as Json;
@@ -439,8 +463,9 @@ class Api {
       }
       const check = checkScore(main.level, keys);
       // The daily shortest is a movement puzzle: only a replayed finish counts.
-      // An editing play cannot be replayed here, but no real one takes under half the keys of the best one known.
-      const tooShort = check === 'unverified' && keys.length * 2 < main.level.best.keys.length;
+      // An editing play cannot be replayed here, but no real one beats the best one known by more than a quarter.
+      const best = main.level.best.keys.length;
+      const tooShort = check === 'unverified' && keys.length < best - Math.max(1, Math.floor(best / 4));
       if (check === 'rejected' || tooShort || (golf && check !== 'verified')) {
         result.rejected.push(id);
         continue;
@@ -453,6 +478,8 @@ class Api {
     const finished = new Set([...(await this.store.scores(userId)).map((s) => s.level), ...claimed].filter((id) => MAIN.has(id)));
     const furthest = Math.max(-1, ...[...finished].map((id) => MAIN.get(id)!.index));
     await this.store.setProgress(userId, finished.size, furthest, this.now);
+    for (const s of ranked) this.config.boards?.forget(s.level);
+    this.config.boards?.forget('');
     return result;
   }
 
@@ -465,24 +492,33 @@ class Api {
     return date === today || date === yesterday ? golfForDate(date) : undefined;
   }
 
+  /** `id` is a level, or '' for the progress board. */
+  private board<T>(id: string, load: () => Promise<T>): Promise<T> {
+    return this.config.boards ? this.config.boards.get(id, this.now, load) : load();
+  }
+
   /** The fewest-keys board of one main level or daily shortest, and the player's own place. */
   async levelBoard(req: Request, id: string) {
     const golf = this.golfLevel(id);
     const main = MAIN.get(id) ?? (golf ? { level: golf } : fail(404, 'notFound'));
     const version = main.level.version;
-    const rows = await this.store.levelBoard(id, version, LIMITS.boardSize);
+    const rows = await this.board(id, () => this.store.levelBoard(id, version, LIMITS.boardSize));
     const userId = await this.maybeUser(req);
-    let me: (Score & { rank: number }) | null = null;
+    /** The rank is null too far down to count. */
+    let me: (Score & { rank: number | null }) | null = null;
     if (userId !== null) {
-      const s = (await this.store.scores(userId)).find((x) => x.level === id && x.version === version);
-      if (s) me = { ...s, rank: (await this.store.rankBefore(id, version, s)) + 1 };
+      const s = await this.store.score(userId, id);
+      if (s?.version === version) {
+        const before = await this.store.rankBefore(id, version, s);
+        me = { ...s, rank: before < RANKS ? before + 1 : null };
+      }
     }
     return { level: id, version, rows, me };
   }
 
   /** Who got furthest along the main path. */
   async progressBoard(req: Request) {
-    const rows = await this.store.progressBoard(LIMITS.progressSize);
+    const rows = await this.board('', () => this.store.progressBoard(LIMITS.progressSize));
     const userId = await this.maybeUser(req);
     const user = userId === null ? null : await this.store.userById(userId);
     return {
@@ -492,19 +528,33 @@ class Api {
     };
   }
 
+  /**
+   * The save as JSON text. `?have=<tag>` names the copy the game already has (the ETag of an earlier answer):
+   * when that is still the newest, only `same` comes back. The game asks every few minutes, and a save can
+   * be a megabyte. The save goes out as it is stored: reading and writing it again takes longer than a
+   * request on the free plan may.
+   */
   async getSave(req: Request) {
-    const { userId, session } = await this.auth(req);
-    // Using the game keeps the session alive. At most one write a day: the game asks every minute.
-    await this.store.extendSession(session, this.now + LIMITS.sessionDays * DAY, DAY);
+    const { userId, session, expires } = await this.auth(req);
+    // Using the game keeps the session alive. At most one write a day, and none is needed to read a save.
+    const until = this.now + LIMITS.sessionDays * DAY;
+    if (expires <= until - DAY) await this.store.extendSession(session, until).catch(() => undefined);
+    const have = new URL(req.url).searchParams.get('have');
+    if (have) {
+      const s = await this.store.saveInfo(userId);
+      if (s && tag(s) === have) return { tag: have, text: JSON.stringify({ version: s.version, same: true }) };
+    }
     const s = await this.store.getSave(userId);
-    return s ? { version: s.version, save: JSON.parse(s.data) as unknown } : { version: 0, save: null };
+    return s ? { tag: tag(s), text: `{"version":${s.version},"save":${s.data}}` } : { tag: '0', text: '{"version":0,"save":null}' };
   }
 
   async putSave(req: Request) {
-    const { userId } = await this.auth(req);
+    const { userId, created } = await this.auth(req);
     if (this.config.burst && !this.config.burst.take(`save|${userId}`, this.now, LIMITS.savesPerMinute)) fail(429, 'rateLimited');
     const m = /^"?(\d+)"?$/.exec(req.headers.get('If-Match') ?? '');
     if (!m) fail(428, 'versionRequired');
+    const days = Math.max(0, this.now - created) / DAY;
+    if (Number(m![1]) >= LIMITS.savesAtFirst + LIMITS.savesPerDay * days) fail(429, 'rateLimited');
     const text = await readText(req, LIMITS.saveBytes);
     let parsed: unknown;
     try {
@@ -519,15 +569,19 @@ class Api {
     const save = parsed as Json;
     if (!('endless' in save)) {
       const cur = await this.store.getSave(userId);
-      const endless = cur && (JSON.parse(cur.data) as { endless?: unknown }).endless;
+      const endless = cur?.data.includes('"endless":') && (JSON.parse(cur.data) as { endless?: unknown }).endless;
       if (endless) data = JSON.stringify({ ...save, endless });
       if (new TextEncoder().encode(data).length > LIMITS.saveBytes) fail(413, 'tooLarge');
+    }
+    if (this.store.usedBytes() > LIMITS.tightBytes) {
+      const bytes = new TextEncoder().encode(data).length;
+      if (bytes > LIMITS.tightSaveBytes && bytes > (await this.store.saveBytes(userId)) + LIMITS.tightGrowth) fail(413, 'tooLarge');
     }
     const version = await this.store.putSave(userId, data, Number(m![1]), this.now);
     if (version === null) {
       const cur = await this.store.getSave(userId);
       return fail(409, 'conflict', { version: cur?.version ?? 0 });
     }
-    return { version };
+    return { version, tag: tag({ version, updated: this.now }) };
   }
 }

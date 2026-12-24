@@ -79,6 +79,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
 - 和真正的 Vim 9.1 比對（電腦要有 `vim`）：`npx vite-node scripts/compare-vim.ts`、`npx vite-node scripts/windows-vim.ts`
 - 照 CI 的方式跑瀏覽器測試：`CI=1 npm run test:e2e`
+- 量伺服器每種請求的資料庫用量（在本機，先在 `server/` 執行 `npm ci --ignore-scripts`）：`npx vite-node scripts/server-load.ts [人數]`
 - 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`
 
 ## 決策紀錄

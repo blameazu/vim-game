@@ -66,6 +66,20 @@ export interface LevelStats {
   stars3: number;
 }
 
+export interface Session {
+  userId: number;
+  expires: number;
+  created: number;
+}
+
+/**
+ * How many rows a board looks at. On a well-known level nearly everyone ties at the fewest keys, and the
+ * database counts every row it sorts: without a limit, one look costs as much as there are players.
+ */
+export const TIES = 100;
+/** Places are counted up to here. */
+export const RANKS = 1000;
+
 export interface Store {
   /** Returns null when the username is taken. */
   createUser(username: string, pass: string, recovery: string, now: number): Promise<number | null>;
@@ -84,15 +98,20 @@ export interface Store {
   deleteUser(id: number): Promise<void>;
 
   createSession(token: string, userId: number, expires: number): Promise<void>;
-  /** The user of a session that has not expired. */
-  sessionUser(token: string, now: number): Promise<number | null>;
-  /** Only writes when it adds at least `step` ms: the database allows a limited number of writes a day. */
-  extendSession(token: string, expires: number, step: number): Promise<void>;
+  /** The user of a session that has not expired, when it ends, and when the account was made. */
+  sessionUser(token: string, now: number): Promise<Session | null>;
+  extendSession(token: string, expires: number): Promise<void>;
   deleteSession(token: string): Promise<void>;
   /** Log out every other device. */
   deleteSessionsExcept(userId: number, keep: string | null): Promise<void>;
 
-  getSave(userId: number): Promise<{ data: string; version: number } | null>;
+  getSave(userId: number): Promise<{ data: string; version: number; updated: number } | null>;
+  /** The same without the save itself. */
+  saveInfo(userId: number): Promise<{ version: number; updated: number } | null>;
+  /** How large the stored save is (0: none). */
+  saveBytes(userId: number): Promise<number>;
+  /** Bytes in the whole database, as far as this server instance knows (0: not yet). */
+  usedBytes(): number;
   /** Write if the stored version is still `expected` (0 = no save yet). Returns the new version, or null on a conflict. */
   putSave(userId: number, data: string, expected: number, now: number): Promise<number | null>;
 
@@ -111,11 +130,13 @@ export interface Store {
 
   /** A player's best plays, one per level. */
   scores(userId: number): Promise<Score[]>;
+  /** A player's best play of one level. */
+  score(userId: number, level: string): Promise<Score | null>;
   /** Store plays that beat the player's current ones (see `better`; `scores` gives those). In one database call. */
   putScores(userId: number, list: readonly Score[]): Promise<void>;
-  /** The best plays of one level version, in board order. */
+  /** The best plays of one level version, in board order. Looks at `TIES` plays at most. */
   levelBoard(level: string, version: number, limit: number): Promise<BoardRow[]>;
-  /** How many plays of this level version took fewer keys: the same number of keys is the same place. */
+  /** How many plays of this level version took fewer keys, up to `RANKS`: the same number of keys is the same place. */
   rankBefore(level: string, version: number, s: Score): Promise<number>;
   /** The time only changes with the progress: it breaks ties. */
   setProgress(userId: number, done: number, furthest: number, now: number): Promise<void>;
@@ -130,17 +151,21 @@ export interface Store {
 export class MemoryStore implements Store {
   private users = new Map<number, User>();
   private sessions = new Map<string, { userId: number; expires: number }>();
-  private saves = new Map<number, { data: string; version: number }>();
+  private saves = new Map<number, { data: string; version: number; updated: number }>();
+  /** For tests: pretend the database is this large. */
+  bytes = 0;
+  private created = new Map<number, number>();
   private hits: { key: string; at: number }[] = [];
   private scoreRows = new Map<number, Map<string, Score>>();
   private progress = new Map<number, { done: number; furthest: number; updated: number }>();
   readonly feedback: (Feedback & { id: number })[] = [];
   private nextId = 1;
 
-  async createUser(username: string, pass: string, recovery: string) {
+  async createUser(username: string, pass: string, recovery: string, now: number) {
     if ([...this.users.values()].some((u) => u.username === username)) return null;
     const id = this.nextId++;
     this.users.set(id, { id, username, pass, recovery, fails: 0, failFrom: 0, lockedUntil: 0 });
+    this.created.set(id, now);
     return id;
   }
   async userByName(username: string) {
@@ -183,11 +208,11 @@ export class MemoryStore implements Store {
   }
   async sessionUser(token: string, now: number) {
     const s = this.sessions.get(token);
-    return s && s.expires > now ? s.userId : null;
+    return s && s.expires > now ? { ...s, created: this.created.get(s.userId) ?? 0 } : null;
   }
-  async extendSession(token: string, expires: number, step: number) {
+  async extendSession(token: string, expires: number) {
     const s = this.sessions.get(token);
-    if (s && s.expires <= expires - step) s.expires = expires;
+    if (s) s.expires = expires;
   }
   async deleteSession(token: string) {
     this.sessions.delete(token);
@@ -198,10 +223,20 @@ export class MemoryStore implements Store {
   async getSave(userId: number) {
     return this.saves.get(userId) ?? null;
   }
-  async putSave(userId: number, data: string, expected: number) {
+  async saveInfo(userId: number) {
+    const s = this.saves.get(userId);
+    return s ? { version: s.version, updated: s.updated } : null;
+  }
+  async saveBytes(userId: number) {
+    return new TextEncoder().encode(this.saves.get(userId)?.data ?? '').length;
+  }
+  usedBytes() {
+    return this.bytes;
+  }
+  async putSave(userId: number, data: string, expected: number, now: number) {
     const cur = this.saves.get(userId)?.version ?? 0;
     if (cur !== expected) return null;
-    this.saves.set(userId, { data, version: cur + 1 });
+    this.saves.set(userId, { data, version: cur + 1, updated: now });
     return cur + 1;
   }
   async addFeedback(f: Feedback) {
@@ -245,6 +280,9 @@ export class MemoryStore implements Store {
   async scores(userId: number) {
     return [...(this.scoreRows.get(userId)?.values() ?? [])];
   }
+  async score(userId: number, level: string) {
+    return this.scoreRows.get(userId)?.get(level) ?? null;
+  }
   async putScores(userId: number, list: readonly Score[]) {
     const mine = this.scoreRows.get(userId) ?? new Map<string, Score>();
     this.scoreRows.set(userId, mine);
@@ -264,7 +302,7 @@ export class MemoryStore implements Store {
       .map((s) => ({ username: this.users.get(s.userId)?.username ?? '?', keys: s.keys, verified: s.verified, at: s.at }));
   }
   async rankBefore(level: string, version: number, s: Score) {
-    return this.ranked(level, version).filter((o) => o.keys < s.keys).length;
+    return this.ranked(level, version).filter((o) => o.keys < s.keys).slice(0, RANKS).length;
   }
   async setProgress(userId: number, done: number, furthest: number, now: number) {
     const cur = this.progress.get(userId);
@@ -276,6 +314,11 @@ export class MemoryStore implements Store {
       .sort(([, a], [, b]) => b.done - a.done || b.furthest - a.furthest || a.updated - b.updated)
       .slice(0, limit)
       .map(([id, p]) => ({ username: this.users.get(id)!.username, done: p.done, furthest: p.furthest }));
+  }
+  /** For tests: a backup came back (null: nothing did). */
+  restore(userId: number, save: { data: string; version: number; updated: number } | null) {
+    if (save) this.saves.set(userId, save);
+    else this.saves.delete(userId);
   }
   /** For tests: how many rate-limit entries are kept. */
   hitCount() {
@@ -295,7 +338,7 @@ export interface D1Like {
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<{ meta: { changes: number } }>;
+  run(): Promise<{ meta: { changes: number; size_after?: number } }>;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
 }
 
@@ -332,7 +375,11 @@ const toUser = (r: UserRow | null): User | null =>
   r && { id: r.id, username: r.username, pass: r.pass, recovery: r.recovery, fails: r.fails, failFrom: r.fail_from, lockedUntil: r.locked_until };
 
 export class D1Store implements Store {
-  constructor(private db: D1Like) {}
+  constructor(
+    private db: D1Like,
+    /** Kept between requests by the caller. */
+    private size = { bytes: 0 },
+  ) {}
 
   async createUser(username: string, pass: string, recovery: string, now: number) {
     const r = await this.db
@@ -384,11 +431,13 @@ export class D1Store implements Store {
     await this.db.prepare('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)').bind(token, userId, expires).run();
   }
   async sessionUser(token: string, now: number) {
-    const r = await this.db.prepare('SELECT user_id FROM sessions WHERE token = ? AND expires > ?').bind(token, now).first<{ user_id: number }>();
-    return r?.user_id ?? null;
+    return this.db
+      .prepare('SELECT s.user_id AS userId, s.expires, u.created FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?')
+      .bind(token, now)
+      .first<Session>();
   }
-  async extendSession(token: string, expires: number, step: number) {
-    await this.db.prepare('UPDATE sessions SET expires = ? WHERE token = ? AND expires <= ?').bind(expires, token, expires - step).run();
+  async extendSession(token: string, expires: number) {
+    await this.db.prepare('UPDATE sessions SET expires = ? WHERE token = ?').bind(expires, token).run();
   }
   async deleteSession(token: string) {
     await this.db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
@@ -397,17 +446,29 @@ export class D1Store implements Store {
     await this.db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(userId, keep ?? '').run();
   }
   async getSave(userId: number) {
-    return this.db.prepare('SELECT data, version FROM saves WHERE user_id = ?').bind(userId).first<{ data: string; version: number }>();
+    return this.db.prepare('SELECT data, version, updated FROM saves WHERE user_id = ?').bind(userId).first<{ data: string; version: number; updated: number }>();
+  }
+  async saveInfo(userId: number) {
+    return this.db.prepare('SELECT version, updated FROM saves WHERE user_id = ?').bind(userId).first<{ version: number; updated: number }>();
+  }
+  async saveBytes(userId: number) {
+    const r = await this.db.prepare('SELECT length(CAST(data AS BLOB)) AS n FROM saves WHERE user_id = ?').bind(userId).first<{ n: number }>();
+    return r?.n ?? 0;
+  }
+  usedBytes() {
+    return this.size.bytes;
   }
   async putSave(userId: number, data: string, expected: number, now: number) {
     if (expected === 0) {
       const r = await this.db.prepare('INSERT INTO saves (user_id, data, version, updated) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING').bind(userId, data, now).run();
+      this.size.bytes = r.meta.size_after ?? this.size.bytes;
       return r.meta.changes === 1 ? 1 : null;
     }
     const r = await this.db
       .prepare('UPDATE saves SET data = ?, version = version + 1, updated = ? WHERE user_id = ? AND version = ?')
       .bind(data, now, userId, expected)
       .run();
+    this.size.bytes = r.meta.size_after ?? this.size.bytes;
     return r.meta.changes === 1 ? expected + 1 : null;
   }
   async addFeedback(f: Feedback) {
@@ -423,6 +484,10 @@ export class D1Store implements Store {
   async scores(userId: number) {
     const r = await this.db.prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ?').bind(userId).all<ScoreRow>();
     return r.results.map(toScore);
+  }
+  async score(userId: number, level: string) {
+    const r = await this.db.prepare('SELECT level, version, keys, verified, at FROM scores WHERE user_id = ? AND level = ?').bind(userId, level).first<ScoreRow>();
+    return r && toScore(r);
   }
   async putScores(userId: number, list: readonly Score[]) {
     if (list.length === 0) return;
@@ -443,17 +508,18 @@ export class D1Store implements Store {
   async levelBoard(level: string, version: number, limit: number) {
     const r = await this.db
       .prepare(
-        'SELECT u.username, s.keys, s.verified, s.at FROM scores s JOIN users u ON u.id = s.user_id ' +
-          'WHERE s.level = ? AND s.version = ? ORDER BY s.keys, s.verified DESC, s.at LIMIT ?',
+        'SELECT u.username, s.keys, s.verified, s.at FROM ' +
+          '(SELECT * FROM (SELECT user_id, keys, verified, at FROM scores WHERE level = ? AND version = ? ORDER BY keys LIMIT ?) ORDER BY keys, verified DESC, at LIMIT ?) s ' +
+          'JOIN users u ON u.id = s.user_id ORDER BY s.keys, s.verified DESC, s.at',
       )
-      .bind(level, version, limit)
+      .bind(level, version, TIES, limit)
       .all<{ username: string; keys: number; verified: number; at: number }>();
     return r.results.map((x) => ({ username: x.username, keys: x.keys, verified: x.verified === 1, at: x.at }));
   }
   async rankBefore(level: string, version: number, s: Score) {
     const r = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM scores WHERE level = ? AND version = ? AND keys < ?')
-      .bind(level, version, s.keys)
+      .prepare('SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE level = ? AND version = ? AND keys < ? LIMIT ?)')
+      .bind(level, version, s.keys, RANKS)
       .first<{ n: number }>();
     return r?.n ?? 0;
   }
@@ -470,10 +536,11 @@ export class D1Store implements Store {
   async progressBoard(limit: number) {
     const r = await this.db
       .prepare(
-        'SELECT u.username, p.done, p.furthest FROM progress p JOIN users u ON u.id = p.user_id ' +
-          'WHERE p.done > 0 ORDER BY p.done DESC, p.furthest DESC, p.updated LIMIT ?',
+        'SELECT u.username, p.done, p.furthest FROM ' +
+          '(SELECT * FROM (SELECT user_id, done, furthest, updated FROM progress WHERE done > 0 ORDER BY done DESC, furthest DESC LIMIT ?) ORDER BY done DESC, furthest DESC, updated LIMIT ?) p ' +
+          'JOIN users u ON u.id = p.user_id ORDER BY p.done DESC, p.furthest DESC, p.updated',
       )
-      .bind(limit)
+      .bind(2 * limit, limit)
       .all<ProgressRow>();
     return r.results;
   }

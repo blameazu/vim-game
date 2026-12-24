@@ -581,7 +581,7 @@ export const en = {
       syncing: 'Syncing…',
       ok: 'Progress synced.',
       offline: 'Cannot reach the server. Your progress is saved on this device and syncs when the connection is back.',
-      error: 'Sync failed. Your progress is saved on this device.',
+      error: 'The server could not take your progress just now. It is saved on this device, and the game tries again on its own.',
     } as Record<string, string>,
     recoveryTitle: 'Your recovery code',
     recoveryHelp: 'There is no email. If you forget your password, only this code gets your account back. Write it down or save it somewhere safe. It is shown only now.',

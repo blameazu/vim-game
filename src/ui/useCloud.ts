@@ -16,9 +16,15 @@ type Merge = Awaited<ReturnType<typeof loadMerge>>;
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'offline' | 'error';
 
-/** While signed in and online: pull other devices' progress this often, and retry a failed sync sooner. */
+/**
+ * While signed in and online: pull other devices' progress this often, and retry a failed sync sooner.
+ * Each time in a row that brings nothing new, or fails, the next wait is twice as long, up to `LONGEST_WAIT_MS`:
+ * an open tab would otherwise use up the server's daily requests, most of all while it is in trouble.
+ * Finishing a level, coming back to the tab or to the internet always syncs at once.
+ */
 export const SYNC_EVERY_MS = 60_000;
 export const RETRY_EVERY_MS = 15_000;
+export const LONGEST_WAIT_MS = 5 * 60_000;
 /** After the leaderboard refused an upload (too many this hour): trying again at once only keeps it refusing. */
 export const SCORES_WAIT_MS = 10 * 60_000;
 
@@ -79,8 +85,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
   }, []);
   const running = useRef(false);
   const again = useRef(false);
-  /** When the last sync finished (ms), and whether it failed. */
-  const last = useRef({ at: 0, failed: false });
+  /** When the last sync finished (ms), whether it failed, and how long to wait for the next. */
+  const last = useRef({ at: 0, failed: false, wait: SYNC_EVERY_MS });
   /** No leaderboard uploads before this time (ms). */
   const scoresFrom = useRef(0);
 
@@ -133,7 +139,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
 
   /** Another player's progress took over in another tab, and this one is about to start again: send nothing more. */
   const swapped = useRef(false);
-  const sync = useCallback(async () => {
+  /** `auto`: on the clock, not because the player did something. */
+  const sync = useCallback(async (auto = false) => {
     if (!accountRef.current || swapped.current) return;
     if (running.current) {
       again.current = true;
@@ -143,6 +150,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     setStatus('syncing');
     let token: string | undefined;
     let takenBack = false;
+    let news = false;
     try {
       // A few rounds at most: each one only adds what changed meanwhile.
       for (let round = 0; round < 3 && (round === 0 || again.current); round++) {
@@ -167,7 +175,10 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         endless?.done();
         // The player may have finished a level while the request ran: keep that too.
         const next = mergeSaves(mine(), merged);
-        if (!sameSave(next, saveRef.current)) applyRef.current(next);
+        if (!sameSave(next, saveRef.current)) {
+          news = true;
+          applyRef.current(next);
+        }
         if (!sameSave(next, merged)) again.current = true;
       }
       // Then the leaderboard: best plays not sent yet (all of them the first time).
@@ -210,10 +221,11 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         }
       }
       setStatus('ok');
-      last.current = { at: Date.now(), failed: false };
+      const quiet = auto && !news && !last.current.failed;
+      last.current = { at: Date.now(), failed: false, wait: quiet ? Math.min(last.current.wait * 2, LONGEST_WAIT_MS) : SYNC_EVERY_MS };
     } catch (e) {
       if (!lost(e, token)) setStatus(e instanceof ApiError && e.code === 'offline' ? 'offline' : 'error');
-      last.current = { at: Date.now(), failed: true };
+      last.current = { at: Date.now(), failed: true, wait: last.current.failed ? Math.min(last.current.wait * 2, LONGEST_WAIT_MS) : RETRY_EVERY_MS };
     } finally {
       running.current = false;
       // Another account signed in while this ran, and its own sync had to wait.
@@ -252,8 +264,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     // And on its own while the tab is open and the browser is online: no "sync now" button needed.
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-      const wait = last.current.failed ? RETRY_EVERY_MS : SYNC_EVERY_MS;
-      if (Date.now() - last.current.at >= wait) void sync();
+      if (Date.now() - last.current.at >= last.current.wait) void sync(true);
     }, RETRY_EVERY_MS);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);

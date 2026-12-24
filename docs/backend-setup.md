@@ -97,12 +97,57 @@ token 只放在 GitHub 的 Secrets，不要放進 repo 或聊天。token 過期�
 
 玩家遇到「伺服器錯誤」時，在 `server/` 執行 `npx wrangler tail`，會即時印出哪個功能出錯和錯誤訊息。裡面沒有密碼、token、IP 或使用者名稱。
 
+## 能撐多少人
+
+免費方案大約每天 700 個認真玩的玩家（怎麼量的在 `docs/stages/80.md`）。超過時當天不能同步和看排行榜，遊戲照常能玩，進度留在玩家的裝置上，台灣時間早上 8 點額度恢復後會自己送出。資料庫的讀寫額度用完時 Cloudflare 會寄信給你；想自己看，到 Cloudflare 的 Workers & Pages → `vim-game-api`（請求）和 D1 → `vim-game`（讀寫和大小，上限 500 MB）。
+
+## 還原資料庫
+
+資料被弄壞或刪錯時，可以把**整個資料庫**倒回過去 7 天內的任何時間，不用事先備份。在 `server/` 執行：
+
+```powershell
+npx wrangler d1 time-travel info vim-game --timestamp="2026-12-24T08:00:00+08:00"
+npx wrangler d1 time-travel restore vim-game --timestamp="2026-12-24T08:00:00+08:00"
+```
+
+- 時間選出錯之前一點點，`+08:00` 是台灣時間。第二行會先問你確定嗎。
+- 它會印出還原**之前**的 bookmark，先記下來：選錯時間的話，用 `--bookmark=那一串` 可以回到還原前。
+- 那個時間之後的進度，玩家下次打開遊戲時會從自己的裝置補回去。那之後才註冊的帳號會不見，要重新註冊，進度會跟著帶進去；那之後改的密碼會變回舊的。
+
+想留超過 7 天，偶爾匯出一份放在自己的電腦（不要放進 repo，裡面有玩家的資料）。匯出時伺服器會停一下：
+
+```powershell
+npx wrangler d1 export vim-game --remote --output="$HOME\vim-game-backup.sql"
+```
+
+匯出檔裡超過約 100 KB 的存檔，`wrangler` 不能直接匯入，要另外寫程式放回去。平常用上面的還原就好。
+
+## 刪除搗亂的名字
+
+排行榜出現難看的名字或假成績時，先看是哪個帳號：
+
+```powershell
+npx wrangler d1 execute vim-game --remote --command "SELECT id, username FROM users WHERE username = '名字'"
+```
+
+只拿掉排行榜上的成績，把 `編號` 換成查到的 id：
+
+```powershell
+npx wrangler d1 execute vim-game --remote --command "DELETE FROM scores WHERE user_id = 編號; DELETE FROM progress WHERE user_id = 編號"
+```
+
+對方再玩，新成績還是會出現。要連帳號一起刪掉，再執行：
+
+```powershell
+npx wrangler d1 execute vim-game --remote --command "DELETE FROM sessions WHERE user_id = 編號; DELETE FROM saves WHERE user_id = 編號; UPDATE feedback SET user_id = NULL WHERE user_id = 編號; DELETE FROM users WHERE id = 編號"
+```
+
 ## 存了哪些資料
 
 - 帳號：使用者名稱、密碼的雜湊、復原碼的雜湊、登入工作階段的雜湊。沒有 email。
 - 進度：和瀏覽器裡的存檔相同的 JSON。
 - 回饋：內容、類型、時間、關卡、語言、瀏覽器；登入時會連到帳號。
 - 排行榜：每關最佳成績（鍵數、是否驗證、時間）和破關進度，連同使用者名稱公開顯示。
-- 防濫用：IP（IPv6 只記前半段）和時間，每天清一次，最多保留約一天。
+- 防濫用：IP（IPv6 只記前半段）和時間，每天清掉一天以前的，最多保留約兩天。
 
 玩家刪除帳號時，帳號、進度、排行榜成績和工作階段都會刪除。回饋不會刪除，但不再連到任何帳號。

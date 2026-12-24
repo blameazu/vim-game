@@ -6,9 +6,13 @@ import { BASE_URL } from './fixtures';
 const API = 'http://api.test';
 
 /** Answer the game's API calls with the real server code and an in-memory store. */
-export async function serve(target: Page | BrowserContext, store: MemoryStore, state: { down: boolean; without?: string } = { down: false }) {
+export async function serve(target: Page | BrowserContext, store: MemoryStore, state: { down: boolean; without?: string; trouble?: 'database' | 'limit' | null } = { down: false }) {
   await target.route(`${API}/**`, async (route) => {
     if (state.down) return route.abort('internetdisconnected');
+    // The database takes no more queries today: the server answers every request with an error of its own.
+    if (state.trouble === 'database') return route.fulfill({ status: 500, headers: { 'Access-Control-Allow-Origin': BASE_URL }, contentType: 'application/json', body: '{"error":"server"}' });
+    // No more requests today: Cloudflare answers with a page the game may not read, which looks like no connection.
+    if (state.trouble === 'limit') return route.abort('failed');
     const req = route.request();
     let body = req.postData();
     if (state.without && body && req.url().endsWith('/scores')) {

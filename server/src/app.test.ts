@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { handle, LIMITS, type Config } from './app';
-import { addressKey, BurstLimit } from './limits';
+import { addressKey, BoardCache, BurstLimit } from './limits';
 import { MemoryStore, type Store } from './store';
 import { verifySecret, hashSecret, normalizeCode } from './crypto';
 import { LEVELS } from '../../src/levels';
@@ -163,7 +163,7 @@ describe('saves', () => {
     expect((await call('PUT', '/save', { token, body: { a: 1 } })).status).toBe(428);
     const put = await call('PUT', '/save', { token, ifMatch: 0, body: { a: 1 } });
     expect(put.body.version).toBe(1);
-    expect(put.headers.get('ETag')).toBe('"1"');
+    expect(put.headers.get('ETag')).toMatch(/^"1\.\d+"$/);
     // Another device still thinks the version is 0.
     const stale = await call('PUT', '/save', { token, ifMatch: 0, body: { a: 2 } });
     expect(stale.status).toBe(409);
@@ -384,7 +384,7 @@ describe('anonymous stats', () => {
 
 describe('rate limits', () => {
   it('lets a client that keeps trying back in once the counted uploads are an hour old', async () => {
-    const { call, signup, tick } = setup();
+    const { call, signup, tick } = setup(undefined, { burst: new BurstLimit() });
     const { token } = await signup();
     for (let i = 0; i < LIMITS.scoresPerHour; i++) expect((await call('POST', '/scores', { token, body: { scores: [] } })).status).toBe(200);
     // The game retries every 15 seconds. Refused tries used to count too, so it never got through again.
@@ -526,6 +526,93 @@ describe('request limits', () => {
   });
 });
 
+describe('a busy or broken server', () => {
+  it('answers in a few bytes when the game already has the newest save, and in full after a restored backup', async () => {
+    const { call, signup, store, tick } = setup();
+    const { token } = await signup();
+    const tagOf = (r: { headers: Headers }) => r.headers.get('ETag')!.slice(1, -1);
+    const first = tagOf(await call('PUT', '/save', { token, ifMatch: 0, body: { a: 1 } }));
+    expect((await call('GET', `/save?have=${first}`, { token })).body).toEqual({ version: 1, same: true });
+    const backup = (await store.getSave(1))!;
+    tick(1000);
+    const second = tagOf(await call('PUT', '/save', { token, ifMatch: 1, body: { a: 2 } }));
+    const got = await call('GET', `/save?have=${first}`, { token });
+    expect([got.body, tagOf(got)]).toEqual([{ version: 2, save: { a: 2 } }, second]);
+    // The backup comes back, and another device saves: version 2 again, but not the same save.
+    store.getSave = async () => ({ ...backup, version: 2, updated: backup.updated + 5000, data: '{"a":3}' });
+    store.saveInfo = async () => ({ version: 2, updated: backup.updated + 5000 });
+    expect((await call('GET', `/save?have=${second}`, { token })).body).toEqual({ version: 2, save: { a: 3 } });
+  });
+
+  it('still hands out the save when the database takes no more writes today', async () => {
+    const { call, signup, store, tick } = setup();
+    const { token } = await signup();
+    await call('PUT', '/save', { token, ifMatch: 0, body: { a: 1 } });
+    tick(2 * 86_400_000);
+    store.extendSession = () => Promise.reject(new Error('D1_ERROR: exceeded daily row write limit'));
+    expect((await call('GET', '/save', { token })).body.save).toEqual({ a: 1 });
+  });
+
+  it('one account cannot save without end, and gets more room every day', async () => {
+    const { call, signup, store, tick } = setup();
+    const { token } = await signup();
+    const realPut = store.putSave.bind(store);
+    for (let i = 0; i < LIMITS.savesAtFirst; i++) await realPut(1, '{}', i, 0);
+    expect((await call('PUT', '/save', { token, ifMatch: LIMITS.savesAtFirst, body: {} })).body.error).toBe('rateLimited');
+    tick(2 * 60_000);
+    expect((await call('PUT', '/save', { token, ifMatch: LIMITS.savesAtFirst, body: {} })).status).toBe(200);
+    expect((await call('PUT', '/save', { token, ifMatch: LIMITS.savesAtFirst + 1, body: {} })).status).toBe(429);
+  });
+
+  it('in a nearly full database large saves stop growing, and everything else goes on', async () => {
+    const { call, signup, store } = setup();
+    const { token } = await signup();
+    const save = (n: number) => ({ x: 'x'.repeat(n) });
+    expect((await call('PUT', '/save', { token, ifMatch: 0, body: save(500_000) })).status).toBe(200);
+    store.bytes = LIMITS.tightBytes + 1;
+    expect((await call('PUT', '/save', { token, ifMatch: 1, body: save(500_000 + LIMITS.tightGrowth - 100) })).status).toBe(200);
+    expect((await call('PUT', '/save', { token, ifMatch: 2, body: save(900_000) })).body.error).toBe('tooLarge');
+    const bob = await signup('bob');
+    expect((await call('PUT', '/save', { token: bob.token, ifMatch: 0, body: save(LIMITS.tightSaveBytes + 1) })).status).toBe(413);
+    expect((await call('PUT', '/save', { token: bob.token, ifMatch: 0, body: save(LIMITS.tightSaveBytes - 100) })).status).toBe(200);
+  });
+
+  it('one address makes a limited number of accounts a day', async () => {
+    const { signup, tick } = setup();
+    let made = 0;
+    for (let h = 0; h < 23; h++) {
+      for (let i = 0; i < LIMITS.signupsPerHour; i++) if ((await signup(`p${h}_${i}`)).token) made++;
+      tick(60 * 60_000 + 1);
+    }
+    expect(made).toBe(LIMITS.signupsPerDay);
+    expect((await signup('elsewhere', 'correct horse', '5.6.7.8')).token).toBeTruthy();
+    tick(24 * 60 * 60_000);
+    expect((await signup('next_day')).token).toBeTruthy();
+  });
+
+  it('keeps a board for a moment, but shows a new score here at once', async () => {
+    const { call, signup, store, tick } = setup(undefined, { boards: new BoardCache() });
+    const ada = await signup('ada');
+    const l = LEVELS[0]!;
+    const looks = vi.spyOn(store, 'levelBoard');
+    const board = async () => (await call('GET', `/leaderboard/${l.id}`)).body.rows.map((r: any) => r.username);
+    expect([await board(), await board()]).toEqual([[], []]);
+    expect(looks).toHaveBeenCalledTimes(1);
+    await call('POST', '/scores', { token: ada.token, body: { scores: [{ level: l.id, version: l.version, keys: l.recommended.keys }] } });
+    expect(await board()).toEqual(['ada']);
+    tick(30_001);
+    await board();
+    expect(looks).toHaveBeenCalledTimes(3);
+    // A failure is not kept.
+    tick(30_001);
+    looks.mockRejectedValueOnce(new Error('down'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await call('GET', `/leaderboard/${l.id}`)).status).toBe(500);
+    logged.mockRestore();
+    expect(await board()).toEqual(['ada']);
+  });
+});
+
 describe('one player and another', () => {
   it('a session only reaches its own save, scores and account', async () => {
     const { call, signup, store } = setup();
@@ -571,5 +658,8 @@ it('an editing play with impossibly few keys is not ranked', async () => {
   const level = LEVELS.find((l) => l.kind === 'edit' && l.best.keys.length >= 10 && l.allowed.includes('x'))!;
   const send = async (keys: readonly string[]) => (await call('POST', '/scores', { token, body: { scores: [{ level: level.id, version: level.version, keys }] } })).body;
   expect((await send(['x'])).rejected).toEqual([level.id]);
+  // Better than the best one known is possible, but not by this much.
+  const n = level.best.keys.length;
+  expect((await send(Array(n - Math.floor(n / 4) - 1).fill('x'))).rejected).toEqual([level.id]);
   expect((await send(level.best.keys)).unverified).toEqual([level.id]);
 });

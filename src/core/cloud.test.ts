@@ -9,9 +9,12 @@ import { LEVELS } from '../levels';
 function devices() {
   const store = new MemoryStore();
   const config = { origins: ['https://game.example'], iterations: 1000 };
-  const fetchFn = ((url: string, init?: RequestInit) =>
-    handle(new Request(url, { ...init, headers: { ...(init?.headers as Record<string, string>), Origin: 'https://game.example' } }), store, config)) as typeof fetch;
-  return { api: new Api('https://api.example', fetchFn), store };
+  const asked: string[] = [];
+  const fetchFn = ((url: string, init?: RequestInit) => {
+    asked.push(`${init?.method} ${url.replace('https://api.example', '')}`);
+    return handle(new Request(url, { ...init, headers: { ...(init?.headers as Record<string, string>), Origin: 'https://game.example' } }), store, config);
+  }) as typeof fetch;
+  return { api: new Api('https://api.example', fetchFn), store, asked };
 }
 
 const finished = (s: SaveData, i: number, at: string) =>
@@ -39,12 +42,12 @@ describe('cloud sync', () => {
     // Simulate a write that lands between this device's download and upload.
     const realPut = store.putSave.bind(store);
     let once = true;
-    store.putSave = async (id: number, data: string, expected: number) => {
+    store.putSave = async (id: number, data: string, expected: number, now: number) => {
       if (once) {
         once = false;
-        await realPut(id, JSON.stringify(finished(emptySave(), 2, '2026-12-03T10:00:00.000Z')), expected);
+        await realPut(id, JSON.stringify(finished(emptySave(), 2, '2026-12-03T10:00:00.000Z')), expected, now);
       }
-      return realPut(id, data, expected);
+      return realPut(id, data, expected, now);
     };
     const merged = await api.sync(token, finished(emptySave(), 1, '2026-12-02T10:00:00.000Z'));
     // The other device's level is merged in on the second try.
@@ -80,5 +83,53 @@ describe('cloud sync', () => {
     await expect(cut.levelBoard('hjkl')).rejects.toMatchObject({ code: 'offline' });
     const failed = new Api('https://api.example', (() => Promise.resolve(new Response('', { status: 502 }))) as typeof fetch);
     await expect(failed.levelBoard('hjkl')).rejects.toMatchObject({ code: 'server', status: 502 });
+  });
+
+  it('asks for little: one small request when nothing is new, and one upload for a finished level', async () => {
+    const { api, store, asked } = devices();
+    const { token } = await api.signup('ada', 'correct horse');
+    const first = finished(emptySave(), 0, '2026-12-01T10:00:00.000Z');
+    await api.sync(token, first);
+    asked.length = 0;
+    await api.sync(token, first);
+    expect(asked).toEqual([expect.stringMatching(/^GET \/save\?have=1\.\d+$/)]);
+    asked.length = 0;
+    const second = finished(first, 1, '2026-12-02T10:00:00.000Z');
+    expect(sameSave(await api.sync(token, second), second)).toBe(true);
+    expect(asked).toEqual(['PUT /save']);
+    // Another device: found by the small question, and by an upload that comes too late.
+    const cur = (await store.getSave(1))!;
+    await store.putSave(1, JSON.stringify(finished(second, 2, '2026-12-03T10:00:00.000Z')), cur.version, 5);
+    const third = await api.sync(token, second);
+    expect(Object.keys(third.best)).toHaveLength(3);
+    await store.putSave(1, JSON.stringify(finished(third, 3, '2026-12-04T10:00:00.000Z')), cur.version + 1, 6);
+    asked.length = 0;
+    const all = await api.sync(token, finished(third, 4, '2026-12-05T10:00:00.000Z'));
+    expect(Object.keys(all.best)).toHaveLength(5);
+    expect(asked).toEqual(['PUT /save', 'GET /save', 'PUT /save']);
+  });
+
+  it('a restored backup loses nothing the player still has on a device', async () => {
+    const { api, store } = devices();
+    const { token } = await api.signup('ada', 'correct horse');
+    let save = await api.sync(token, finished(emptySave(), 0, '2026-12-01T10:00:00.000Z'));
+    const backup = await store.getSave(1);
+    for (let i = 1; i < 4; i++) save = await api.sync(token, finished(save, i, `2026-12-0${i + 1}T10:00:00.000Z`));
+    // Back to the old copy, while this tab still remembers the newer one.
+    store.restore(1, backup!);
+    await api.sync(token, save);
+    expect(Object.keys(JSON.parse((await store.getSave(1))!.data).best)).toHaveLength(4);
+    // The save is gone altogether.
+    store.restore(1, null);
+    await api.sync(token, save);
+    expect(Object.keys(JSON.parse((await store.getSave(1))!.data).best)).toHaveLength(4);
+  });
+
+  it('asks for the same board only once in a while', async () => {
+    const { api, asked } = devices();
+    await api.levelBoard(LEVELS[0]!.id);
+    await api.levelBoard(LEVELS[0]!.id);
+    await api.levelBoard(LEVELS[1]!.id);
+    expect(asked).toHaveLength(2);
   });
 });

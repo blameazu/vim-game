@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { handle, LIMITS } from './app';
-import { D1Store, type D1Like } from './store';
+import { D1Store, TIES, type D1Like } from './store';
 import { LEVELS } from '../../src/levels';
 import { PLAYS_PER_UPLOAD } from '../../src/core/scores';
 
@@ -78,6 +78,27 @@ describe.skipIf(!sqlite)('the database queries', () => {
     await store.putScores(1, [{ ...before, keys: before.keys - 1, at: 7 }]);
     expect((await store.scores(1)).find((s) => s.level === before.level)).toMatchObject({ keys: before.keys - 1, at: 7 });
     expect((await call('GET', `/leaderboard/${before.level}`, undefined, token)).body.me).toMatchObject({ rank: 1 });
+  });
+
+  it('boards look at a limited number of rows, and still show the first ones in order', async () => {
+    const { store } = setup();
+    const l = LEVELS[0]!;
+    for (let i = 1; i <= TIES * 2; i++) {
+      const id = (await store.createUser(`p${i}`, 'x', 'x', 0))!;
+      await store.putScores(id, [{ level: l.id, version: l.version, keys: 5, verified: i % 2 === 0, at: i }]);
+      await store.setProgress(id, 9, 8, i);
+    }
+    await store.putScores(TIES * 2, [{ level: l.id, version: l.version, keys: 4, verified: true, at: 999 }]);
+    const rows = await store.levelBoard(l.id, l.version, 20);
+    expect(rows).toHaveLength(20);
+    expect(rows.slice(0, 3).map((r) => r.username)).toEqual([`p${TIES * 2}`, 'p2', 'p4']);
+    expect((await store.progressBoard(100)).slice(0, 2).map((r) => r.username)).toEqual(['p1', 'p2']);
+    const s = (await store.score(3, l.id))!;
+    expect(await store.rankBefore(l.id, l.version, s)).toBe(1);
+    expect(await store.score(3, 'nothing')).toBeNull();
+    expect(await store.saveBytes(3)).toBe(0);
+    await store.putSave(3, '{"x":"字"}', 0, 7);
+    expect([await store.saveBytes(3), await store.saveInfo(3)]).toEqual([11, { version: 1, updated: 7 }]);
   });
 
   it('counts password tries, locks, opens again, and cleans up', async () => {

@@ -19,7 +19,8 @@ export interface LevelBoard {
   level: string;
   version: number;
   rows: { username: string; keys: number; verified: boolean; at: number }[];
-  me: { keys: number; verified: boolean; rank: number } | null;
+  /** The rank is null when too many players are ahead to count. */
+  me: { keys: number; verified: boolean; rank: number | null } | null;
 }
 
 export interface ProgressBoard {
@@ -65,13 +66,32 @@ export class ApiError extends Error {
 
 export type Fetch = typeof fetch;
 
+interface RequestOptions {
+  token?: string | undefined;
+  body?: unknown;
+  ifMatch?: number;
+}
+
+/** Boards seen this recently are shown again: a level and its result each show the same one. */
+const BOARD_MS = 5 * 60_000;
+
 export class Api {
   constructor(
     private base: string,
     private fetchFn: Fetch = (...a) => fetch(...a),
   ) {}
 
-  async request(method: string, path: string, opts: { token?: string | undefined; body?: unknown; ifMatch?: number } = {}): Promise<Record<string, any>> {
+  /**
+   * The account's save as this tab last saw it on the server, so that most syncs take one small request:
+   * nothing new is a short answer, and a finished level goes up without downloading everything first.
+   */
+  private seen: { token: string; tag: string; version: number; save: string } | null = null;
+
+  async request(method: string, path: string, opts: RequestOptions = {}): Promise<Record<string, any>> {
+    return (await this.send(method, path, opts)).body;
+  }
+
+  private async send(method: string, path: string, opts: RequestOptions): Promise<{ body: Record<string, any>; tag: string }> {
     const headers: Record<string, string> = {};
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
@@ -86,7 +106,7 @@ export class Api {
     if (!res.ok) throw new ApiError(res.status, typeof body?.error === 'string' ? body.error : 'server', body ?? {});
     // The server always answers with an object: without one, the connection broke halfway.
     if (!body) throw new ApiError(0, 'offline');
-    return body;
+    return { body, tag: (res.headers.get('ETag') ?? '').replace(/^W\/|"/g, '') };
   }
 
   signup(username: string, password: string) {
@@ -120,8 +140,15 @@ export class Api {
   sendStats(events: readonly StatEvent[]) {
     return this.request('POST', '/stats', { body: { events } });
   }
-  levelBoard(level: string, token?: string) {
-    return this.request('GET', `/leaderboard/${encodeURIComponent(level)}`, { token }) as Promise<LevelBoard>;
+  private boards = new Map<string, { until: number; board: Promise<LevelBoard> }>();
+  levelBoard(level: string, token?: string): Promise<LevelBoard> {
+    const key = `${level} ${token ?? ''}`;
+    const have = this.boards.get(key);
+    if (have && have.until > Date.now()) return have.board;
+    const board = this.request('GET', `/leaderboard/${encodeURIComponent(level)}`, { token }) as Promise<LevelBoard>;
+    this.boards.set(key, { until: Date.now() + BOARD_MS, board });
+    board.catch(() => this.boards.delete(key));
+    return board;
   }
   progressBoard(token?: string) {
     return this.request('GET', '/leaderboard', { token }) as Promise<ProgressBoard>;
@@ -133,14 +160,25 @@ export class Api {
    * then download, merge and try again. Endless practice (stage 71) travels next to the save.
    */
   async sync(token: string, local: SaveData, endless?: EndlessSync): Promise<SaveData> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const got = await this.request('GET', '/save', { token });
+    let known = this.seen?.token === token ? this.seen : null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const got = known ? { version: known.version, save: JSON.parse(known.save) } : await this.download(token);
       const remote = got.save ? migrate(got.save) : null;
       const merged = remote ? mergeSaves(local, remote) : local;
       const before: unknown = got.save?.endless;
       const practice = endless ? endless.upload(before, merged.reset?.at) : before;
-      if (remote && sameSave(merged, remote) && canonical(practice) === canonical(before)) return merged;
-      const put = (extra: unknown) => this.request('PUT', '/save', { token, body: extra ? { ...merged, endless: extra } : merged, ifMatch: Number(got.version) || 0 });
+      if (remote && sameSave(merged, remote) && canonical(practice) === canonical(before)) {
+        // Nothing to send. Compared with an earlier copy, ask whether another device sent something since.
+        if (!known || (await this.unchanged(token, known.tag))) return merged;
+        known = this.seen;
+        continue;
+      }
+      const put = async (extra: unknown) => {
+        const body = extra ? { ...merged, endless: extra } : merged;
+        this.seen = null;
+        const { body: answer, tag } = await this.send('PUT', '/save', { token, body, ifMatch: Number(got.version) || 0 });
+        if (tag) this.seen = { token, tag, version: Number(answer.version), save: JSON.stringify(body) };
+      };
       try {
         await put(practice).catch((e: unknown) => {
           // No room for more practice in the account: the levels still go in, and the practice stays on this device.
@@ -150,9 +188,22 @@ export class Api {
         return merged;
       } catch (e) {
         if (!(e instanceof ApiError && e.code === 'conflict')) throw e;
+        known = null;
       }
     }
     throw new ApiError(409, 'conflict');
+  }
+
+  /** The save on the server, kept as `seen`. */
+  private async download(token: string, have?: string): Promise<Record<string, any>> {
+    const { body, tag } = await this.send('GET', have ? `/save?have=${encodeURIComponent(have)}` : '/save', { token });
+    if (!body.same) this.seen = tag && body.save ? { token, tag, version: Number(body.version), save: JSON.stringify(body.save) } : null;
+    return body;
+  }
+
+  /** Is the copy with this tag still the newest? If not, the new one is in `seen` (or nothing is, when it is gone). */
+  private async unchanged(token: string, tag: string): Promise<boolean> {
+    return (await this.download(token, tag)).same === true;
   }
 }
 

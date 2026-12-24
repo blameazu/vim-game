@@ -1,5 +1,5 @@
 import { handle } from './app';
-import { BurstLimit } from './limits';
+import { BoardCache, BurstLimit } from './limits';
 import { D1Store, type D1Like } from './store';
 
 /** Cloudflare Worker entry: bindings and settings come from wrangler.toml and secrets. */
@@ -14,16 +14,19 @@ interface Env {
 
 /** Lives as long as this instance of the server. */
 const burst = new BurstLimit();
+const boards = new BoardCache();
+const size = { bytes: 0 };
 
-/** The longest rate-limit window is an hour: older entries are not needed. */
-const KEEP_HITS_MS = 60 * 60_000;
+/** The longest rate-limit window is a day: older entries are not needed. */
+const KEEP_HITS_MS = 24 * 60 * 60_000;
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
-    return handle(req, new D1Store(env.DB), {
+    return handle(req, new D1Store(env.DB, size), {
       origins: env.ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
       iterations: Number(env.ITERATIONS) || 100_000,
       burst,
+      boards,
       ...(env.ADMIN_TOKEN ? { adminToken: env.ADMIN_TOKEN } : {}),
     });
   },

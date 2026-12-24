@@ -44,7 +44,7 @@ function KeysTable({ data, me, testid }: { data: LevelBoard; me: string | null; 
         </table>
       )}
       {data.me && !data.rows.some((r) => r.username === me) && (
-        <p data-testid={`${testid}-me`}>{data.me.rank === 1 ? t.shareFirst(data.me.keys) : t.myPlace(data.me.rank, data.me.keys)}</p>
+        <p data-testid={`${testid}-me`}>{data.me.rank === 1 ? t.shareFirst(data.me.keys) : data.me.rank === null ? t.myKeys(data.me.keys) : t.myPlace(data.me.rank, data.me.keys)}</p>
       )}
     </>
   );

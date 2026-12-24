@@ -87,6 +87,53 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   expect(other).toEqual([]);
 });
 
+for (const [trouble, says] of [
+  ['database', 'could not take your progress just now'],
+  ['limit', 'Cannot reach the server'],
+] as const) {
+  test(`a server past its daily limit (${trouble}): playing goes on, and everything arrives later`, async ({ page, errors }) => {
+    const store = new MemoryStore();
+    const state: Parameters<typeof serve>[2] = { down: false };
+    let asked = 0;
+    page.on('request', (r) => {
+      if (r.url().startsWith('http://api.test/save')) asked++;
+    });
+    await serve(page, store, state);
+    await page.clock.install();
+    await page.goto('/profile/settings');
+    await account(page, 'up', 'bob', 'long password');
+    await page.getByTestId('recovery-done').click();
+    await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+    state.trouble = trouble;
+    await finishFirstLevel(page);
+    await page.reload();
+    await expect(page.getByTestId('result')).toBeVisible();
+    await page.goto(`/levels/${LEVELS[1]!.id}`);
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, LEVELS[1]!.recommended.keys);
+    await expect(page.getByTestId('result')).toBeVisible();
+    await page.goto('/leaderboard');
+    await expect(page.getByTestId('leaderboard')).toBeVisible();
+    await page.goto('/profile/settings');
+    await expect(page.getByTestId('sync-status')).toContainText(says);
+    // Still signed in, and an open tab does not keep asking every few seconds.
+    await expect(page.getByTestId('signed-in')).toContainText('bob');
+    asked = 0;
+    for (let i = 0; i < 60; i++) await page.clock.runFor(60_000);
+    expect(asked).toBeGreaterThan(5);
+    expect(asked).toBeLessThan(25);
+    state.trouble = null;
+    for (let i = 0; i < 6; i++) await page.clock.runFor(60_000);
+    await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+    expect(Object.keys(JSON.parse((await store.getSave(1))!.data).best).sort()).toEqual([LEVELS[0]!.id, LEVELS[1]!.id].sort());
+    expect(await store.scores(1)).toHaveLength(2);
+    // The browser logs each refused request; nothing else may fail.
+    const other = errors.filter((e) => !/status of (429|500)|ERR_FAILED|CORS/.test(e));
+    errors.length = 0;
+    expect(other).toEqual([]);
+  });
+}
+
 test('wrong passwords, a forgotten password, and deleting the account', async ({ page, errors }) => {
   const store = new MemoryStore();
   await serve(page, store);
@@ -145,7 +192,7 @@ test('feedback from the result screen, without an account', async ({ page }) => 
 test('each level shows its fewest keys, the new finish included; the map shows where other players are', async ({ page }) => {
   const store = new MemoryStore();
   // Another player, already in chapter 1.
-  const other = (await store.createUser('zoe', 'x', 'x'))!;
+  const other = (await store.createUser('zoe', 'x', 'x', 0))!;
   const ch1 = LEVELS.findIndex((l) => l.chapter === 1);
   await store.putScores(other, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: 99, verified: true, at: 0 }]);
   await store.setProgress(other, ch1 + 1, ch1, 0);

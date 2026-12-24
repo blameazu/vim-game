@@ -288,7 +288,7 @@ test('the seams of the first days: an account from another device, endless pract
 /** 40 other players: the first ones far ahead, and the shortest path of level 1 found by all of them. */
 async function crowd(store: MemoryStore) {
   for (let i = 0; i < 40; i++) {
-    const id = (await store.createUser(`p${i}`, 'x', 'x'))!;
+    const id = (await store.createUser(`p${i}`, 'x', 'x', 0))!;
     await store.setProgress(id, 80 - 2 * i, 79 - 2 * i, i);
     await store.putScores(id, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: LEVELS[0]!.best.keys.length, verified: true, at: i }]);
   }

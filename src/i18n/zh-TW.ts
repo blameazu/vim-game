@@ -623,7 +623,7 @@ export const zhTW: Strings & PageStrings = {
       syncing: '同步中…',
       ok: '進度已同步。',
       offline: '連不到伺服器。進度已存在這台裝置，連線恢復後會自動同步。',
-      error: '同步失敗。進度已存在這台裝置。',
+      error: '伺服器現在收不下進度。進度已存在這台裝置，遊戲會自己再試。',
     } as Record<string, string>,
     recoveryTitle: '你的復原碼',
     recoveryHelp: '我們不收 email。忘記密碼時，只有這組復原碼能找回帳號。請抄下來或存在安全的地方。它只會顯示這一次。',

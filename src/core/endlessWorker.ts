@@ -5,8 +5,23 @@
  */
 import { reach, recordReach, type ReachJob, type Reached } from './endlessReach';
 import { dailyRound } from './endlessDaily';
+import { makeTwoPlaceRound, type EditRound, type EditSkill } from './endlessEdit';
+import { KATA_TEXTS } from '../levels/kata';
+import { MORE_TEXTS } from '../levels/endlessTexts';
 
-export type PrefetchJob = { kind: 'reach'; job: ReachJob } | { kind: 'daily'; date: string; upto: number };
+// The game's texts, as edit rounds use them (src/ui/endless/nextRound.ts).
+const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
+
+/** A two-place edit round (stage 116) made ahead: it takes two searches, too long to make when a round ends. */
+export interface TwoPlaceJob {
+  kind: 'two';
+  focus: EditSkill;
+  edits: readonly EditSkill[];
+  motions: readonly string[];
+}
+export type PrefetchJob = { kind: 'reach'; job: ReachJob } | { kind: 'daily'; date: string; upto: number } | TwoPlaceJob;
+/** What the helper sends back: searches, or a two-place round (null when none could be made). */
+export type PrefetchAnswer = [string, readonly Reached[]][] | { two: EditRound | null; focus: EditSkill };
 
 let queue: PrefetchJob[] = [];
 let running = false;
@@ -22,6 +37,7 @@ function step() {
     return;
   }
   if (job.kind === 'reach') reach(job.job);
+  else if (job.kind === 'two') post({ two: makeTwoPlaceRound(TEXTS, job.focus, job.edits, job.motions, Math.random), focus: job.focus });
   else for (let i = 0; i < job.upto; i++) dailyRound(job.date, i);
   if (done.length) {
     post(done);

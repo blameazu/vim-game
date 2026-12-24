@@ -19,7 +19,7 @@
  *   thinking time shrinks with practice and grows when recall is low.
  * - Hurrying: a profile may trade accuracy for speed when the game asks for speed (`hurry`).
  */
-import { LADDER, addRound, emptyEndless, focusWeight, mastery, msTargetOf, openCommands, MAX_MISSES, daysBetween, logKpm, type EndlessData, type Round } from './endless';
+import { LADDER, addRound, emptyEndless, focusWeight, mastery, msTargetOf, openCommands, slowBoost, MAX_MISSES, daysBetween, logKpm, type EndlessData, type Round } from './endless';
 import { rng } from '../levels/kata';
 
 export interface Learner {
@@ -87,7 +87,8 @@ function choose(d: EndlessData, p: Policy, random: () => number, today: string):
   const pool = hard.length > 0 ? hard : pool0;
   const fresh = pool.filter((c) => !d.skills[c]?.length);
   if (fresh.length > 0) return fresh[0]!;
-  const raw = pool.map((c) => p.weight(mastery(d.skills[c], msTargetOf(d, c)), d.last[c] ? daysBetween(d.last[c]!, today) : null));
+  // Slower moves among (nearly) mastered ones come more often, whatever the rule (stage 116), as in the game.
+  const raw = pool.map((c) => p.weight(mastery(d.skills[c], msTargetOf(d, c)), d.last[c] ? daysBetween(d.last[c]!, today) : null) * slowBoost(d, c, pool));
   const sum = raw.reduce((a, w) => a + w, 0);
   const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);

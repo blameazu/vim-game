@@ -135,6 +135,26 @@ export const staleBoost = (last: string | undefined, today: string | undefined) 
   return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
 };
 
+/** How mastered every move must be before the slow ones are asked more. */
+const SLOW_FROM = 0.8;
+
+/** Time per key of a move, averaged over its kept rounds. */
+const timeOf = (d: EndlessData, c: string) => d.skills[c]!.reduce((a, s) => a + s.t, 0) / d.skills[c]!.length;
+
+/**
+ * Once every move in the pool is (nearly) mastered (stage 116), the slower ones come more often, as keybr asks
+ * for the slowest keys: (time / median time)², kept between half and four times. Before that it is 1, so a
+ * player still learning gets exactly the rounds they got before. "Nearly": a slow move sits right at the edge of
+ * mastery and would switch this on and off from one round to the next.
+ */
+export function slowBoost(d: EndlessData, c: string, pool: readonly string[]): number {
+  if (pool.length < 3 || !pool.every((m) => mastery(d.skills[m], msTargetOf(d, m)) >= SLOW_FROM)) return 1;
+  const times = pool.map((m) => timeOf(d, m)).sort((a, b) => a - b);
+  const median = times[Math.floor(times.length / 2)]!;
+  if (!(median > 0)) return 1;
+  return Math.min(4, Math.max(0.5, (timeOf(d, c) / median) ** 2));
+}
+
 export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[], learned?: ReadonlySet<string>): string {
   // A chapter drill (stage 65) picks among that chapter's moves, open in endless practice or not.
   // Otherwise the open ones the main path has taught come first (stage 90): a player early on the path
@@ -147,7 +167,7 @@ export function pickFocus(d: EndlessData, random: () => number, track: Track = '
   // A move with no rounds yet (just opened) comes first; a new player's first moves in the ladder's order (stage 90).
   const fresh = pool.filter((c) => !d.skills[c]?.length);
   if (fresh.length > 0) return fresh[0]!;
-  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today));
+  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today) * slowBoost(d, c, pool));
   const sum = raw.reduce((a, w) => a + w, 0);
   const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, commentMark, editAllowed, hasBigCount, makeEditRound, renamed, routeAllowed } from './endlessEdit';
+import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, commentMark, editAllowed, hasBigCount, makeEditRound, makeTwoPlaceRound, ONE_LINE_EDITS, renamed, routeAllowed } from './endlessEdit';
 import { MORE_TEXTS } from '../levels/endlessTexts';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
@@ -162,5 +162,34 @@ describe('a wrong name in several places', () => {
       if (r.wrong.length !== r.right.length && new Set(r.at.map((a) => a.line)).size < r.at.length) twice++;
     }
     expect(twice).toBeGreaterThan(0);
+  });
+});
+
+describe('two fixes in one round (stage 116)', () => {
+  it('changes two different lines with one-line edits, practices both, and ends with the focus fix', () => {
+    const random = rng(116);
+    let made = 0;
+    for (const focus of ONE_LINE_EDITS) {
+      for (let i = 0; i < 3; i++) {
+        const r = makeTwoPlaceRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, random);
+        if (!r) continue;
+        made++;
+        const changed = r.text.flatMap((l, j) => (l !== r.target[j] ? [j] : []));
+        expect(changed, focus).toHaveLength(2);
+        expect(r.text).toHaveLength(r.target.length);
+        expect(r.also && ONE_LINE_EDITS.has(r.also) && r.also !== focus, focus).toBe(true);
+        expect(r.skill).toBe(focus);
+        expect(r.best.slice(-r.edit.length)).toEqual(r.edit);
+        expect(hasBigCount(r.best), r.best.join(' ')).toBe(false);
+      }
+    }
+    expect(made).toBeGreaterThan(ONE_LINE_EDITS.size * 2);
+  });
+
+  it('is not made for edits that add lines, bring their own texts, or without 0', () => {
+    const random = rng(3);
+    for (const focus of ['o', 'dd', 'J', '.', 'cgn', 'q', '<C-v>'] as const) expect(makeTwoPlaceRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, random), focus).toBeNull();
+    expect(makeTwoPlaceRound(KATA_TEXTS, 'x', EDIT_LADDER, LADDER.filter((m) => m !== '0'), random)).toBeNull();
+    expect(makeTwoPlaceRound(KATA_TEXTS, 'x', ['x', 'o'], LADDER, random)).toBeNull();
   });
 });

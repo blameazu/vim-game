@@ -15,6 +15,7 @@ import {
   type Round,
   type SessionStats,
   type Track,
+  pickFocus,
 } from '../core/endless';
 import { PRACTICE_ROUNDS, type PaceKind, type RoundTiming } from '../core/endlessPace';
 import { textEquals } from '../core/goals';
@@ -32,7 +33,7 @@ import { CodeText } from './CodeText';
 import { ReportProblem } from './ReportProblem';
 import { Target } from './Target';
 import { chapterOf } from './chapterOf';
-import { setOwnMark } from '../core/endlessEdit';
+import { setOwnMark, type EditSkill } from '../core/endlessEdit';
 import type { OwnText } from '../core/ownText';
 import { DailyEndPanel } from './endless/DailyEnd';
 import { OwnTextForm } from './endless/OwnText';
@@ -43,12 +44,12 @@ import { SetEnd, type SetResult } from './endless/SetEnd';
 import { Skills } from './endless/Skills';
 import { SprintEnd } from './endless/SprintEnd';
 import { StatsBar } from './endless/StatsBar';
-import { levelOf, movesOf, nextRound, type Drill } from './endless/nextRound';
+import { editsOf, levelOf, movesOf, nextRound, wantsTwoPlace, type Drill } from './endless/nextRound';
 import { endRound, starsOf } from './endless/roundEnd';
 import { searchesAhead } from './endless/searchAhead';
 import { keepFocus, label, t, type Daily, type DailyEnd, type Feedback, type Mode, type Playing, type Practice, type SprintResult } from './endless/shared';
 import { useEndlessData } from './endless/useEndlessData';
-import { prefetch } from './prefetch';
+import { prefetch, prepareTwoPlace, takeTwoPlace } from './prefetch';
 import { sfx } from './sound';
 import { strangeKey, unseenKey } from './strangeKey';
 import { useTyping } from './useTyping';
@@ -157,6 +158,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         difficulty: difficultyRef.current.level,
         learned: learnedRef.current,
         own: ownRef.current,
+        twoPlace: () => takeTwoPlace(prev?.id ?? 0),
         ...opts,
       }),
     [random, today, dataRef],
@@ -460,6 +462,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const d = dataRef.current;
     const jobs = searchesAhead(playing, d, movesOf(d, drillRef.current), pinnedRef.current, dailyRef.current, ownRef.current);
     if (jobs) prefetch(jobs);
+    // A player who has mastered every edit: a round with two places, made ahead for one of the next rounds (stage 116).
+    const drill = drillRef.current;
+    if (trackRef.current === 'edit' && !dailyRef.current && wantsTwoPlace(d, drill, pinnedRef.current, ownRef.current))
+      prepareTwoPlace({ kind: 'two', focus: pickFocus(d, Math.random, 'edit', today, undefined, learnedRef.current) as EditSkill, edits: editsOf(d, drill), motions: movesOf(d, drill) });
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Edit rounds end when the text matches the target, back in Normal mode.
@@ -583,7 +589,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     );
 
   return (
-    <main className="game endless" data-typing={typing} data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
+    <main className="game endless" data-typing={typing} data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id} data-uses={playing.round.uses.join(" ")}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.back}

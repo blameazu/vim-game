@@ -585,6 +585,8 @@ export interface EditRound {
   skill: EditSkill;
   /** The edit part of `best` (after the motion). */
   edit: Key[];
+  /** A second edit in the same round (stage 116): the round practices both. */
+  also?: EditSkill;
 }
 
 /**
@@ -640,6 +642,84 @@ const EDIT_SEARCHES: ReadonlySet<string> = new Set(['/', 'n', '*']);
  */
 export function routeAllowed(openEdits: readonly EditSkill[], motions: readonly string[]): string[] {
   return editAllowed(openEdits, motions).filter((c) => !EDIT_SEARCHES.has(c) || motions.includes(c));
+}
+
+/**
+ * Edits that change one line and leave the cursor on it: two of them can go in one round (stage 116), and
+ * after the first the cursor's line is known. Not o O dd J (they add or take lines), not the ones that bring
+ * their own texts, not a block or a macro.
+ */
+export const ONE_LINE_EDITS: ReadonlySet<EditSkill> = new Set(['x', 'r', 'A', 'dw', 'cw', 'D', 'I', 'ciw', 'daw', 'ci"', '<C-a>', '~', '>>', 'C', 'gU', 'ci(']);
+/** Each search of a two-place round stops here: they come after a round ends, and must not keep the player waiting. */
+const TWO_PLACE_STATES = 15_000;
+/** Moves that land the same wherever on the line the cursor is: after an edit, the walk on can start with one. */
+const ANY_COLUMN = new Set(['+', '-', '_', 'G', 'gg', '{', '}', '^', '0']);
+
+const changedLines = (a: readonly string[], b: readonly string[]) => a.flatMap((l, i) => (l !== b[i] ? [i] : []));
+
+/**
+ * A round with two things to fix in different places (stage 116), for a player who has mastered the edits:
+ * closer to real editing than one fix after a walk. Both fixes are one-line edits on different lines; the
+ * suggestion fixes the one nearer by its search first. After it, the cursor's column is not known without an
+ * editor, so the walk on starts with a move that does not need it (`+`, `G`, `^` ...), or with `0`. The
+ * suggestion is then not always the fewest keys: these rounds say "suggested", as edit rounds do.
+ */
+export function makeTwoPlaceRound(
+  texts: readonly (readonly string[])[],
+  focus: EditSkill,
+  openEdits: readonly EditSkill[],
+  motions: readonly string[],
+  random: () => number,
+): EditRound | null {
+  if (!ONE_LINE_EDITS.has(focus) || !motions.includes('0')) return null;
+  const others = openEdits.filter((e) => ONE_LINE_EDITS.has(e) && e !== focus);
+  if (others.length === 0) return null;
+  const allowed = routeAllowed(openEdits, motions);
+  let searches = 0;
+  for (let looks = 0; looks < 200 && searches < 6; looks++) {
+    const clean = texts[Math.floor(random() * texts.length)]!;
+    const second = others[Math.floor(random() * others.length)]!;
+    // The focus mistake on the clean text, then another mistake on top of it, on another line.
+    const one = MAKERS[focus](clean, random);
+    if (!one || one.text.length !== clean.length) continue;
+    const two = MAKERS[second](one.text, random);
+    if (!two || two.text.length !== clean.length) continue;
+    const l1 = changedLines(one.text, clean);
+    const l2 = changedLines(two.text, one.text);
+    if (l1.length !== 1 || l2.length !== 1 || l1[0] === l2[0]) continue;
+    const f1 = one.fixes.filter((f) => f.skill === focus);
+    const f2 = two.fixes.filter((f) => f.skill === second);
+    if (f1.length === 0 || f2.length === 0) continue;
+    const keysAt = (fixes: Fix[]) => (p: Pos): Key[] | null => {
+      let best: Key[] | null = null;
+      for (const f of fixes) {
+        const k = f.at(p);
+        if (k && (!best || k.length < best.length)) best = k;
+      }
+      return best;
+    };
+    const at1 = keysAt(f1);
+    const at2 = keysAt(f2);
+    const spots: Pos[] = [];
+    two.text.forEach((l, line) => {
+      for (let ch = 0; ch < Math.max(1, l.length); ch++) if (l[ch] !== ' ') spots.push({ line, ch });
+    });
+    const start = spots[Math.floor(random() * spots.length)]!;
+    searches++;
+    // The second mistake is fixed first (its fixes work on the text with both mistakes); then the focus one.
+    const a = solveToFinish(two.text, start, (p) => at2(p)?.length ?? null, allowed, { maxStates: TWO_PLACE_STATES });
+    if (!a || hasBigCount(a.keys)) continue;
+    const from = { line: a.at.line, ch: 0 };
+    const b = solveToFinish(one.text, from, (p) => at1(p)?.length ?? null, allowed, { maxStates: TWO_PLACE_STATES });
+    if (!b || hasBigCount(b.keys)) continue;
+    const head = b.keys.find((k) => !/^[1-9]$/.test(k));
+    const free = head !== undefined && (ANY_COLUMN.has(head) || (head === 'g' && b.keys[b.keys.indexOf(head) + 1] === 'g'));
+    const bridge: Key[] = free ? [] : ['0'];
+    const edit1 = at1(b.at)!;
+    const edit2 = at2(a.at)!;
+    return { text: two.text, target: [...clean], start, at: a.at, best: [...a.keys, ...edit2, ...bridge, ...b.keys, ...edit1], skill: focus, edit: edit1, also: second };
+  }
+  return null;
 }
 
 /** Commands an edit round allows: the open motions, the open edits, `i` and `a` to type anywhere, and `u` to take a mistake back. */

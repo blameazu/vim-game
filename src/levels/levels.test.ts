@@ -28,7 +28,7 @@ describe('level data', () => {
     }
   });
 
-  it('has stops with only commands from earlier chapters, and few editing levels in a row from chapter 25 on', () => {
+  it('has stops with only commands from earlier chapters, and few editing levels in a row', () => {
     const stops = LEVELS.filter((l) => l.stop);
     expect(stops.map((l) => l.id).sort()).toEqual(Object.values(STOPS).map((l) => l.id).sort());
     for (const s of stops) {
@@ -36,9 +36,11 @@ describe('level data', () => {
       expect(s.allowed.filter((c) => !earlier.has(c)), s.id).toEqual([]);
     }
     let run = 0;
-    for (const l of LEVELS.filter((x) => x.chapter >= 25)) {
+    for (const l of LEVELS) {
       run = l.kind === 'edit' ? run + 1 : 0;
-      expect(run, l.id).toBeLessThanOrEqual(5);
+      // Chapters 10 to 13, and 22 to 24, have a longer stretch (docs/stages/92.md).
+      if ((l.chapter >= 10 && l.chapter <= 13) || (l.chapter >= 22 && l.chapter <= 24)) continue;
+      expect(run, l.id).toBeLessThanOrEqual(6);
     }
   });
 

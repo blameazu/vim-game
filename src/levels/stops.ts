@@ -2,7 +2,7 @@ import type { MoveLevel } from '../core/types';
 import { HJKL, L, LINE, at, end, keys, known, proven } from './helpers';
 
 // ---------- Short stops ----------
-// From chapter 25 on almost every level changes text. Between them, a stop is only moving:
+// Where many levels in a row change text, a stop between them is only moving:
 // commands from much earlier, and the text does not name them, so the player has to remember.
 
 const page = [
@@ -72,8 +72,197 @@ const log = [
   '08:11 stop',
 ];
 
+const trip = [
+  'Friday',
+  'Train at 08:15',
+  'Lunch at the lake',
+  '',
+  'Saturday',
+  'Walk to the old mill',
+  'Dinner at seven',
+  '',
+  'Sunday',
+  'Pack the tent',
+  'Train at 16:40',
+];
+
+const people = [
+  'Answers from the meeting',
+  'Can Ana call the printer in April?',
+  'Ask Ben for a bigger room.',
+  'We need chairs, says Cleo.',
+  'Mail the plan to Ana before noon.',
+  'Cleo brings the coffee, Ben the cake.',
+  'The key is with Ana.',
+];
+
+const commands = [
+  'cp ./notes/plan.txt /mnt/backup-1/ --verbose',
+  'mv ./old-photos/*.jpg ~/pictures/2026/',
+];
+
+const table = [
+  'Da Silva, Ana, Lisbon, 1990, ana@mail.test',
+];
+
+const cart = [
+  'function add(cart, item) {',
+  '  cart.push(item);',
+  '  save(cart);',
+  '}',
+  '',
+  'function save(cart) {',
+  '  store("cart", cart);',
+  '}',
+  '',
+  'function clear() {',
+  '  save([]);',
+  '}',
+];
+
+const failed = [
+  'FAILED on lines 9, 4 and 14',
+  '',
+  'def test_prices():',
+  '    assert price(2) == 10',
+  '    assert price(3) == 15',
+  '    assert price(0) == 0',
+  '',
+  'def test_names():',
+  '        assert name("ana") == "Ana"',
+  '        assert name("") == "?"',
+  '',
+  'def test_dates():',
+  '    for day in days:',
+  '        assert day.month == 5',
+  '        assert day.year == 2026',
+  '    assert len(days) == 31',
+  '',
+  'run_all()',
+];
+
 /** By the id of the level they come after. */
 export const STOPS: Readonly<Record<string, MoveLevel>> = {
+  'op-delete': {
+    kind: 'move',
+    id: 'stop-trip',
+    version: 1,
+    chapter: 6,
+    stop: true,
+    title: L('Only looking: the plan'),
+    intro: [
+      L('A short stop: nothing to change, only moving, with commands you know from before.'),
+      L('Look through the plan: the empty line after each day, then the very end, and back to the top.'),
+    ],
+    newCommands: [],
+    text: trip,
+    start: { line: 0, ch: 0 },
+    goals: [{ line: 3, ch: 0 }, { line: 7, ch: 0 }, { line: 10, ch: 0 }, { line: 0, ch: 0 }],
+    allowed: [...LINE, 'gg', 'G', '{', '}'],
+    recommended: { keys: keys('}}Ggg'), reason: L('Whole blocks at a time: } goes to the next empty line, G to the last line and gg to the first.') },
+    best: proven('}}Ggg'),
+    hints: [L('You do not need to go line by line. Which key goes past a whole block?'), L('`}` twice, then `G`, then `gg`.')],
+  },
+  'obj-quote': {
+    kind: 'move',
+    id: 'stop-names',
+    version: 1,
+    chapter: 7,
+    stop: true,
+    title: L('Only looking: what does Ana do?'),
+    intro: [
+      L('A short stop: only moving. Go through the notes and stop at every place that names Ana.'),
+      L('After the last one, return to the first.'),
+    ],
+    newCommands: [],
+    text: people,
+    start: { line: 0, ch: 0 },
+    goals: [at(people, 1, 'Ana'), at(people, 4, 'Ana'), at(people, 6, 'Ana'), at(people, 1, 'Ana')],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '/', 'n'],
+    recommended: { keys: keys('/ana<CR>nnn'), reason: L('You search once. Every n is the next place, and after the last one it starts again at the top.') },
+    best: known('/ana<CR>nnn'),
+    hints: [L('Every target is the same name. Let Vim look for it.'), L('`/ana` and Enter. Then `n` three times.')],
+  },
+  'case-word': {
+    kind: 'move',
+    id: 'stop-paths',
+    version: 1,
+    chapter: 15,
+    stop: true,
+    title: L('Only looking: from where to where?'),
+    intro: [
+      L('A short stop: only moving. Read the two commands: what is copied, and to where. Then the same for what is moved.'),
+      L('File names are full of signs. Take each one as a single big word.'),
+    ],
+    newCommands: [],
+    text: commands,
+    start: { line: 0, ch: 0 },
+    goals: [at(commands, 0, './'), at(commands, 0, '/mnt'), at(commands, 1, './'), at(commands, 1, '~/')],
+    allowed: [...LINE, 'W', 'B', 'E'],
+    recommended: { keys: keys('WWjBW'), reason: L('W only stops after a space, so a whole file name is one step, whatever is in it. B is the same step back.') },
+    best: proven('wWjBW'),
+    hints: [L('With `w` you stop at every sign. Which move only stops after a space?'), L('`W` twice, then `j`. `B` goes back to the start of the file name, and `W` on to the next.')],
+  },
+  'global-delete': {
+    kind: 'move',
+    id: 'stop-table',
+    version: 1,
+    chapter: 16,
+    stop: true,
+    title: L('Only looking: one comma too far'),
+    intro: [
+      L('A short stop: only moving. Follow the commas in the address book to the last one.'),
+      L('That was one too far: go back to the one before it.'),
+    ],
+    newCommands: [],
+    text: table,
+    start: { line: 0, ch: 0 },
+    goals: [at(table, 0, ',', 0), at(table, 0, ',', 1), at(table, 0, ',', 2), at(table, 0, ',', 3), at(table, 0, ',', 2)],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'f', 'F', 't', 'T', ';', ','],
+    recommended: { keys: keys('f,;;;,'), reason: L('Name the comma once. ; goes on to the next one, and , turns back.') },
+    best: proven('f,;;;,'),
+    hints: [L('You look for the same character each time. You only have to name it once.'), L('`f,` and then `;`. One key goes back: `,`.')],
+  },
+  'quick-cc': {
+    kind: 'move',
+    id: 'stop-functions',
+    version: 1,
+    chapter: 17,
+    stop: true,
+    title: L('Only looking: the end of each function'),
+    intro: [
+      L('A short stop: only moving. Go to the bracket that closes the first function, and to the empty line after it.'),
+      L('Then to the end of the last function, and to the bracket that opens it.'),
+    ],
+    newCommands: [],
+    text: cart,
+    start: end(cart, 0),
+    goals: [at(cart, 3, '}'), { line: 4, ch: 0 }, at(cart, 11, '}'), end(cart, 9)],
+    allowed: [...HJKL, 'w', 'b', 'e', '0', '^', '$', 'gg', 'G', '{', '}', '%'],
+    recommended: { keys: keys('%}G%'), reason: L('% goes from a bracket to its partner, however far away it is. } and G take you from one function to the next.') },
+    best: proven('%jG%'),
+    hints: [L('The cursor is on a bracket. One key goes to its partner.'), L('`%`, `}`, `G`, and `%` again.')],
+  },
+  'obj-ap': {
+    kind: 'move',
+    id: 'stop-failed',
+    version: 1,
+    chapter: 19,
+    stop: true,
+    title: L('Only looking: which tests failed?'),
+    intro: [
+      L('A short stop: only moving. The first line says which lines failed: go to each of them, in that order.'),
+      L('Count lines from the top. The message is line 1.'),
+    ],
+    newCommands: [],
+    text: failed,
+    start: { line: 0, ch: 0 },
+    goals: [at(failed, 8, 'assert'), at(failed, 3, 'assert'), at(failed, 13, 'assert')],
+    allowed: [...LINE, 'count', 'gg', 'G'],
+    recommended: { keys: keys('9G4G14G'), reason: L('The message already has the line numbers. A number and G goes there, and lands on the first letter.') },
+    best: proven('9G4G48w'),
+    hints: [L('You know the line numbers, so there is nothing to count.'), L('`9G`, `4G`, `14G`.')],
+  },
   'tag-copy': {
     kind: 'move',
     id: 'stop-menu',

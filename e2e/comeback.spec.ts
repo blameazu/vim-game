@@ -27,8 +27,11 @@ async function open(page: import('@playwright/test').Page, save: unknown) {
   await page.goto('/');
 }
 
+/** How many levels are finished right after V was learned. */
+const AFTER_V = LEVELS.findIndex((l) => l.id === 'visual-line') + 1;
+
 test('after a long break: welcome, a warm-up of three, then on with the next level', async ({ page }) => {
-  await open(page, finished(60, '2026-10-20'));
+  await open(page, finished(AFTER_V, '2026-10-20'));
   await expect(page.getByTestId('welcome-back')).toContainText('@@ v V');
   await expect(page.getByTestId('review-count')).toContainText('0/3');
   await expect(page.getByTestId('review')).toContainText('Not used for 61 days');
@@ -51,7 +54,7 @@ test('after a long break: welcome, a warm-up of three, then on with the next lev
   await expect(page.getByTestId('review-count')).toContainText('3/3');
   await expect(page.getByTestId('warm-up')).toHaveCount(0);
   await expect(page.getByTestId('continue')).toBeFocused();
-  await expect(page.getByTestId('continue')).toContainText('61.');
+  await expect(page.getByTestId('continue')).toContainText(`${AFTER_V + 1}.`);
 });
 
 test('the next day there is no welcome, only Continue', async ({ page }) => {

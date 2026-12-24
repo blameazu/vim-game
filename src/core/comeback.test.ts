@@ -5,6 +5,9 @@ import { splitCommands } from './commands';
 import { emptySave, setReviewCard, type SaveData } from './storage';
 import { LEVELS, levelById } from '../levels';
 
+/** How many levels are finished right after V was learned. */
+const AT = LEVELS.findIndex((l) => l.id === 'visual-line') + 1;
+
 /** The first `n` levels finished on `date` with the recommended path: nothing was ever missed. */
 function perfect(n: number, date: string): SaveData {
   const save = emptySave();
@@ -42,14 +45,14 @@ describe('coming back after a break', () => {
   });
 
   it('names the last commands learned', () => {
-    const save = perfect(60, '2026-12-01');
+    const save = perfect(AT, '2026-12-01');
     expect(lastLearned(LEVELS, save)).toEqual(['@@', 'v', 'V']);
   });
 
   it('offers forgotten commands even to a player who never missed one, what the next level needs first', () => {
-    const save = perfect(60, '2026-10-01');
-    const open = LEVELS.slice(0, 61);
-    const next = LEVELS[60]!;
+    const save = perfect(AT, '2026-10-01');
+    const open = LEVELS.slice(0, AT + 1);
+    const next = LEVELS[AT]!;
     expect(reviewQueue(save, open, levelById, '2026-10-05')).toEqual([]);
     expect(reviewQueue(save, open, levelById, '2026-10-05', { daysAway: 4, next })).toEqual([]);
     const queue = reviewQueue(save, open, levelById, '2026-12-01', { daysAway: 61, next });
@@ -65,15 +68,15 @@ describe('coming back after a break', () => {
 
 describe('reviews of a day', () => {
   it('can be finished: a done review does not make room for another', () => {
-    const back = { daysAway: 61, next: LEVELS[60]! };
-    let save = perfect(60, '2026-10-01');
+    const back = { daysAway: 61, next: LEVELS[AT]! };
+    let save = perfect(AT, '2026-10-01');
     for (let left = REVIEWS_A_DAY; left > 0; left--) {
-      const queue = reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-01', back);
+      const queue = reviewQueue(save, LEVELS.slice(0, AT + 1), levelById, '2026-12-01', back);
       expect(queue).toHaveLength(left);
       save = setReviewCard(save, queue[0]!.command, { box: 0, due: '2026-12-02', last: `2026-12-01T10:0${left}:00.000Z` });
     }
-    expect(reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-01', back)).toEqual([]);
-    expect(reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-02')).toHaveLength(REVIEWS_A_DAY);
+    expect(reviewQueue(save, LEVELS.slice(0, AT + 1), levelById, '2026-12-01', back)).toEqual([]);
+    expect(reviewQueue(save, LEVELS.slice(0, AT + 1), levelById, '2026-12-02')).toHaveLength(REVIEWS_A_DAY);
   });
 
   it('go back to the level that teaches the command, rather than a long one that only uses it', () => {

@@ -93,7 +93,8 @@ test('zoomed to 200%, the mission is read first and the first key brings the who
   await expect(page.locator('.cm-editor')).toBeInViewport({ ratio: 1 });
 });
 
-test("the browser's own text size counts, and the columns make room for it", async ({ baseURL }) => {
+test("the browser's own text size counts, and the columns make room for it", async ({ baseURL, browserName }) => {
+  test.skip(browserName !== 'chromium', 'starts its own Chromium, so it says nothing about another browser');
   // Only a profile can set it, and only the full browser reads that.
   const profile = mkdtempSync(join(tmpdir(), 'large-text-'));
   mkdirSync(join(profile, 'Default'));

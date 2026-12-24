@@ -876,7 +876,6 @@ export const zhTW: Strings & PageStrings = {
     typedPast: `這一行本來已經對了，而且你還在 Insert 模式。用 Backspace 刪掉剛剛打的，再按 Esc。`,
     cannotDelete: `文字還不一樣，這一關也沒有刪除的指令。按 F2 重來。下次打錯字，在按 Esc 之前用 Backspace 就能改。`,
     capsOn: 'Caps Lock 開著。Normal 模式裡大寫字母是不同的指令，請把它關掉。',
-    commandLine: COMMAND_LINE,
   },
 
   result: {

@@ -97,8 +97,3 @@ const BY_ID = new Map(ALL_LEVELS.map((l) => [l.id, l]));
 export function levelById(id: string): Level | undefined {
   return BY_ID.get(id);
 }
-
-export function nextLevel(id: string): Level | undefined {
-  const i = LEVELS.findIndex((l) => l.id === id);
-  return i >= 0 ? LEVELS[i + 1] : undefined;
-}

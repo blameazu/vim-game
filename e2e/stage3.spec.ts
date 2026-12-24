@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { allowClipboard, BASE_URL, test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
+import { allowClipboard, BASE_URL, test, expect, clickLevel, pathsOf, pressKeys, unlockLevels, readSave, saveWith, skipFinishPause, typePath } from './fixtures';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
 import { addDays, dailyPuzzle } from '../src/core/daily';
 import { starsFor } from '../src/core/scoring';
@@ -22,52 +22,40 @@ async function atDate(page: Page, date: string) {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
 }
 
-/** Type a path key by key: every key allowed and counted, and the level ends on the last key. */
-async function typePath(page: Page, keys: readonly string[]) {
-  for (let i = 0; i < keys.length - 1; i++) {
-    await pressKeys(page, [keys[i]!]);
-    await expect(page.getByTestId('key-count')).toHaveText(String(i + 1));
-    await expect(page.getByTestId('hint')).not.toContainText('not used');
-    await expect(page.getByTestId('hint')).not.toContainText('does not');
-  }
-  await expect(page.getByTestId('result')).toHaveCount(0);
-  await pressKeys(page, [keys.at(-1)!]);
-  await expect(page.getByTestId('result')).toBeVisible();
-}
-
-function pathsOf(level: Level) {
-  const paths = [{ name: 'recommended', keys: level.recommended.keys }];
-  if (level.best.keys.join('') !== level.recommended.keys.join('')) {
-    paths.push({ name: level.best.proven ? 'shortest' : 'best known', keys: level.best.keys });
-  }
-  return paths;
-}
-
 const tierOf = (l: Level): DailyTier => (DAILY_BEGINNER.includes(l) ? 'beginner' : 'advanced');
 
-// Every daily puzzle, opened from the home screen on its own date, typed live.
-for (const level of [...DAILY_BEGINNER, ...DAILY_ADVANCED]) {
-  for (const path of pathsOf(level)) {
-    test(`${level.id}: ${path.name} path (${path.keys.join('')}) as the daily puzzle`, async ({ page }) => {
+// Every daily puzzle on its own date, typed live. The first of each part is opened from the home screen.
+const PART = 8;
+const dailies = [...DAILY_BEGINNER, ...DAILY_ADVANCED];
+for (let c = 0; c < dailies.length; c += PART) {
+  const part = dailies.slice(c, c + PART);
+  test(`daily puzzles ${part[0]!.id} to ${part.at(-1)!.id}: every path finishes, as the puzzle of its day`, async ({ page }) => {
+    await skipFinishPause(page);
+    await unlockLevels(page, LEVELS.length);
+    for (const [i, level] of part.entries()) {
       const tier = tierOf(level);
       const date = dateFor(tier, level);
       await atDate(page, date);
-      await unlockLevels(page, LEVELS.length);
-      await page.goto('/');
-      const button = page.getByTestId(`daily-${tier}`);
-      await expect(button).toHaveAttribute('data-level', level.id);
-      await button.click();
-      await expect(page.locator('.cm-content')).toBeFocused();
-      await typePath(page, path.keys);
-      const n = path.keys.length;
-      await expect(page.getByTestId('result-keys')).toHaveText(`${n} ${n === 1 ? 'key' : 'keys'}`);
-      const stars = starsFor(true, n, level.recommended.keys.length);
-      const rec = (await readSave(page)).records.at(-1);
-      expect(rec).toMatchObject({ levelId: level.id, totalKeys: n, stars, completed: true, mode: { kind: 'daily', date, tier } });
-      expect(rec.keys.map((k: { key: string }) => k.key)).toEqual(path.keys);
-      await expect(page.getByTestId('share-text')).toContainText(`daily ${date} (${tier})`);
-    });
-  }
+      if (i === 0) {
+        await page.goto('/');
+        await expect(page.getByTestId(`daily-${tier}`)).toHaveAttribute('data-level', level.id);
+        await page.getByTestId(`daily-${tier}`).click();
+      } else await page.goto(`/levels/${level.id}?daily=${date}&tier=${tier}`);
+      for (const [n, path] of pathsOf(level).entries())
+        await test.step(`${level.id}: ${path.name} path (${path.keys.join('')})`, async () => {
+          if (n > 0) await page.getByTestId('retry').click();
+          await expect(page.locator('.cm-content')).toBeFocused();
+          await typePath(page, path.keys);
+          const total = path.keys.length;
+          await expect(page.getByTestId('result-keys')).toHaveText(`${total} ${total === 1 ? 'key' : 'keys'}`);
+          const stars = starsFor(true, total, level.recommended.keys.length);
+          const rec = (await readSave(page)).records.at(-1);
+          expect(rec).toMatchObject({ levelId: level.id, totalKeys: total, stars, completed: true, mode: { kind: 'daily', date, tier } });
+          expect(rec.keys.map((k: { key: string }) => k.key)).toEqual(path.keys);
+          await expect(page.getByTestId('share-text')).toContainText(`daily ${date} (${tier})`);
+        });
+    }
+  });
 }
 
 test('past daily puzzles can be replayed; replays are marked and do not add to days done', async ({ page }) => {
@@ -103,19 +91,31 @@ test('past daily puzzles can be replayed; replays are marked and do not add to d
   await expect(page.getByTestId('daily-counts')).toHaveText('Daily puzzles: 1/7 days this week');
 });
 
-// Every real task, opened from the task list, typed live.
-for (const level of TASKS) {
-  for (const path of pathsOf(level)) {
-    test(`${level.id}: ${path.name} path as a real task`, async ({ page }) => {
-      await unlockLevels(page, LEVELS.findIndex((l) => l.id === level.unlockAfter) + 1);
-      await page.goto('/');
-      await clickLevel(page, `level-${level.id}`);
-      await expect(page.locator('.cm-content')).toBeFocused();
-      await typePath(page, path.keys);
-      const rec = (await readSave(page)).records.at(-1);
-      expect(rec).toMatchObject({ levelId: level.id, totalKeys: path.keys.length, completed: true, mode: { kind: 'task' } });
-    });
-  }
+// Every real task, typed live, with nothing finished but what opens it. The first of each part is opened from the task list.
+for (let c = 0; c < TASKS.length; c += PART) {
+  const part = TASKS.slice(c, c + PART);
+  test(`real tasks ${part[0]!.id} to ${part.at(-1)!.id}: every path finishes`, async ({ page }) => {
+    await skipFinishPause(page);
+    const opens = (level: Level) => LEVELS.findIndex((l) => l.id === level.unlockAfter) + 1;
+    await unlockLevels(page, opens(part[0]!));
+    for (const [i, level] of part.entries()) {
+      if (i === 0) {
+        await page.goto('/');
+        await clickLevel(page, `level-${level.id}`);
+      } else {
+        await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, saveWith(opens(level))]);
+        await page.goto(`/levels/${level.id}?task=1`);
+      }
+      for (const [n, path] of pathsOf(level).entries())
+        await test.step(`${level.id}: ${path.name} path (${path.keys.join('')})`, async () => {
+          if (n > 0) await page.getByTestId('retry').click();
+          await expect(page.locator('.cm-content')).toBeFocused();
+          await typePath(page, path.keys);
+          const rec = (await readSave(page)).records.at(-1);
+          expect(rec).toMatchObject({ levelId: level.id, totalKeys: path.keys.length, completed: true, mode: { kind: 'task' } });
+        });
+    }
+  });
 }
 
 test('daily puzzles open after their chapter; the result can be shared without the path', async ({ page, context }) => {

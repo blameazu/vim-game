@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave } from './fixtures';
+import { test, expect, openHarness, pressKeys, problemWith, readSave, skipFinishPause, typePath } from './fixtures';
+import { gateAccepts } from '../src/core/verify';
 import { LEVELS } from '../src/levels';
 import { GOLF_SEEDS, golfForDate } from '../src/levels/golf';
 import { addDays } from '../src/core/daily';
@@ -104,25 +105,27 @@ test('daily shortest: an old day redirects home', async ({ page }) => {
   await expect(page.getByTestId('game')).toHaveAttribute('data-level', golfForDate(addDays(TODAY, -1)).id);
 });
 
-// Every pool puzzle: its proven shortest path, typed in the real editor. One day per seed (no repeats within the pool).
+// Every pool puzzle: its proven shortest path in the game's editor. A few of them are also played on their day.
 const DAYS = GOLF_SEEDS.map((_, i) => addDays('2027-01-01', i));
-// Small parts, so that they run side by side and no machine in CI gets one very long test.
-const CHUNK = 10;
-for (let c = 0; c * CHUNK < DAYS.length; c++) {
-  const days = DAYS.slice(c * CHUNK, (c + 1) * CHUNK);
-  test(`daily shortest pool part ${c + 1}: every proven path finishes in the real editor with its key count`, async ({ page }) => {
-    test.setTimeout(300_000);
-    await seed_(page, levelsDone());
-    for (const date of days) {
-      const level = golfForDate(date);
-      await at(page, date);
-      await page.goto(`/shortest/${date}`);
-      // The full suite runs this beside heavy tests: give the page load more time than the default.
-      await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id, { timeout: 20_000 });
-      await expect(page.locator('.cm-content')).toBeFocused();
-      await pressKeys(page, level.best.keys);
-      await expect(page.getByTestId('result'), date).toBeVisible();
-      await expect(page.getByTestId('result-keys')).toHaveText(`${level.best.keys.length} keys`);
-    }
-  });
-}
+test('daily shortest pool: every proven path finishes in the real editor, with its last key and with open commands only', async ({ page }) => {
+  await openHarness(page);
+  for (const date of DAYS) {
+    const level = golfForDate(date);
+    expect.soft(gateAccepts(level, level.best.keys), date).toBeNull();
+    expect.soft(await problemWith(page, level, level.best.keys), date).toBeNull();
+  }
+});
+
+test('daily shortest: puzzles opened by their address on their day', async ({ page }) => {
+  await seed_(page, levelsDone());
+  await skipFinishPause(page);
+  for (const date of DAYS.filter((_, i) => i % 30 === 7)) {
+    const level = golfForDate(date);
+    await at(page, date);
+    await page.goto(`/shortest/${date}`);
+    await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await typePath(page, level.best.keys);
+    await expect(page.getByTestId('result-keys')).toHaveText(`${level.best.keys.length} keys`);
+  }
+});

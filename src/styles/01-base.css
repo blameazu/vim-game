@@ -623,11 +623,6 @@ kbd.kbd-new {
   font-size: 1.05rem;
   padding: var(--space-2) var(--space-4);
 }
-.plain-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
 
 /* Text size setting (S / M / L). M is the default above. */
 :root[data-text-size='s'] {

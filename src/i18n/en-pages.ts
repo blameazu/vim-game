@@ -186,7 +186,6 @@ export const enPages = {
     typedPast: `This line was already right, and you are still in Insert mode. Backspace removes what you just typed, then press Esc.`,
     cannotDelete: `Not the same yet, and this level has no command to delete. F2 starts over. Next time Backspace fixes a typo before you press Esc.`,
     capsOn: 'Caps Lock is on. In Normal mode capital letters are different commands: turn it off.',
-    commandLine: COMMAND_LINE,
   },
 
   stats: {

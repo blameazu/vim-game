@@ -1,7 +1,8 @@
 import { ACHIEVEMENTS } from '../src/core/achievements';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, clickLevel, pressKeys, readSave, settle } from './fixtures';
+import { test, expect, clickLevel, openHarness, pressKeys, problemWith, readSave, settle } from './fixtures';
+import { gateAccepts } from '../src/core/verify';
 import { LEVELS } from '../src/levels';
 import { kataSeeds, makeKata, type KataSetId } from '../src/levels/kata';
 import { STORAGE_KEY } from '../src/core/storage';
@@ -184,39 +185,16 @@ for (const [set, seeds] of [['lines', [1, 2, 3]], ['finds', [1, 2]], ['jumps', [
   }
 }
 
-// Every stored kata path, typed in the real editor: rounds chained with "Next kata", in small parts that run side by side.
-const KATA_CHUNK = 10;
-for (const set of ['lines', 'finds', 'jumps'] as const) {
-  const all = kataSeeds(set);
-  for (let c = 0; c * KATA_CHUNK < all.length; c++) {
-    const seeds = all.slice(c * KATA_CHUNK, (c + 1) * KATA_CHUNK);
-    test(`kata ${set} part ${c + 1}: every stored path finishes in the real editor with its key count`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await at(page, TODAY);
-      await seed_(page, allLevelsDone());
-      await pickSeed(page, set, seeds[0]!);
-      await page.goto('/');
-      await openKata(page, set);
-      for (let i = 0; i < seeds.length; i++) {
-        const { level } = makeKata(set, seeds[i]!);
-        await expect(page.getByTestId('game')).toHaveAttribute('data-level', level.id);
-        await expect(page.locator('.cm-content')).toBeFocused();
-        await pressKeys(page, level.recommended.keys);
-        await expect(page.getByTestId('result')).toBeVisible();
-        await expect(page.getByTestId('result-keys')).toHaveText(`${level.recommended.keys.length} keys`);
-        if (i + 1 < seeds.length) {
-          const s = seeds[i + 1]!;
-          // newKataSeed drops the last seed from the list before picking.
-          const rest = all.filter((x) => x !== seeds[i]);
-          await page.evaluate(([idx, total]) => {
-            Math.random = () => (idx! + 0.5) / total!;
-          }, [rest.indexOf(s), rest.length]);
-          await page.getByTestId('next').click();
-        }
-      }
-    });
-  }
-}
+// Every stored kata path, in the game's editor. The tests above and below play some of them live.
+test('kata pools: every stored path finishes in the real editor, with its last key and with open commands only', async ({ page }) => {
+  await openHarness(page);
+  for (const set of ['lines', 'finds', 'jumps'] as const)
+    for (const seed of kataSeeds(set)) {
+      const { level } = makeKata(set, seed);
+      expect.soft(gateAccepts(level, level.recommended.keys), `${set} ${seed}`).toBeNull();
+      expect.soft(await problemWith(page, level, level.recommended.keys), `${set} ${seed}`).toBeNull();
+    }
+});
 
 test('kata: next round is a different one; after 3 rounds a day there is no more XP', async ({ page }) => {
   await at(page, TODAY);

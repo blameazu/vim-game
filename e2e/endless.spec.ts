@@ -1,10 +1,13 @@
-import { test, expect, pressKeys, unlockLevels } from './fixtures';
+import { test, expect, openHarness, pressKeys, problemWith, unlockLevels } from './fixtures';
+import { gateAccepts } from '../src/core/verify';
+import { rng } from '../src/levels/kata';
+import { levelOf, nextRound } from '../src/ui/endless/nextRound';
 import { LADDER, SET_ROUNDS, STORAGE_KEY as ENDLESS_KEY, emptyEndless } from '../src/core/endless';
 import { parseKeys } from '../src/core/keys';
 import { EDIT_LADDER, EDIT_START } from '../src/core/endlessEdit';
 
-const ROUNDS = Number(process.env.ENDLESS_ROUNDS ?? 25);
-const EDIT_ROUNDS = Number(process.env.ENDLESS_EDIT_ROUNDS ?? 30);
+const ROUNDS = Number(process.env.ENDLESS_ROUNDS ?? 10);
+const EDIT_ROUNDS = Number(process.env.ENDLESS_EDIT_ROUNDS ?? 10);
 
 async function seedEndless(page: import('@playwright/test').Page, open: number) {
   await page.addInitScript(
@@ -18,7 +21,29 @@ async function seedEndless(page: import('@playwright/test').Page, open: number) 
   );
 }
 
-/** Type the round's shortest path and wait for the next round (after `wait` ms of looking first). */
+// The rounds themselves, many for every move and edit, in the game's editor. The tests after this one play a few
+// of each live, on the endless screen: more with ENDLESS_ROUNDS, NEW_ROUNDS and the others.
+test('for every move and edit, the path a round calls the shortest finishes it in the real editor', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openHarness(page);
+  const random = rng(106);
+  const wishes = { random, today: '2026-12-24', daily: null, drill: null, practice: null, difficulty: 1, data: { ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length } };
+  const problems: string[] = [];
+  for (const [track, skills] of [['move', LADDER], ['edit', EDIT_LADDER]] as const)
+    for (const pinned of skills) {
+      // A half screen needs the window of the endless screen: played live below.
+      if (/^<C-[du]>$/.test(pinned)) continue;
+      for (let i = 0; i < 8; i++) {
+        const playing = nextRound(null, { ...wishes, track, pinned, skip: true });
+        const level = levelOf(playing, wishes.data, null, false);
+        const problem = gateAccepts(level, level.best.keys) ?? (await problemWith(page, level, level.best.keys));
+        if (problem) problems.push(`${pinned}: ${level.best.keys.join('')} from ${level.start.line},${level.start.ch} in ${JSON.stringify(level.text)} ${problem}`);
+      }
+    }
+  expect(problems).toEqual([]);
+});
+
+/** Type the round's shortest path and wait for the next round (after `wait` ms of looking first, on the page's own clock). */
 async function playRound(page: import('@playwright/test').Page, wait = 0): Promise<string[]> {
   const main = page.getByTestId('endless');
   // A set ended: go on to the next one.
@@ -29,7 +54,7 @@ async function playRound(page: import('@playwright/test').Page, wait = 0): Promi
   const id = await main.getAttribute('data-round');
   const best = parseKeys((await main.getAttribute('data-best'))!.replace(/ /g, ''));
   await expect(page.locator('.cm-content')).toBeFocused();
-  if (wait) await page.waitForTimeout(wait);
+  if (wait) await page.clock.fastForward(wait);
   await pressKeys(page, best);
   try {
     await expect(main).not.toHaveAttribute('data-round', id!);
@@ -201,7 +226,7 @@ test('Ctrl edits: <C-a>/<C-x> fix numbers and <C-v> fixes a column, in the real 
   await page.getByTestId('endless-track-edit').click();
   for (const c of ['<C-a>', '<C-v>']) {
     await page.getByTestId(`pin-${c}`).click();
-    for (let i = 0; i < Number(process.env.CTRL_EDIT_ROUNDS ?? 6); i++) {
+    for (let i = 0; i < Number(process.env.CTRL_EDIT_ROUNDS ?? 2); i++) {
       await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
       await playRound(page);
       await expect(page.getByTestId('endless-feedback')).toContainText('✓');
@@ -225,7 +250,7 @@ test('one change in several places (stage 87): . , n with . , a macro and cgn wi
   await page.getByTestId('endless-track-edit').click();
   for (const c of ['.', 'n.', 'q', 'cgn']) {
     await page.getByTestId(`pin-${c}`).click();
-    for (let i = 0; i < Number(process.env.REPEAT_EDIT_ROUNDS ?? 4); i++) {
+    for (let i = 0; i < Number(process.env.REPEAT_EDIT_ROUNDS ?? 1); i++) {
       await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
       await playRound(page);
       await expect(page.getByTestId('endless-feedback')).toContainText('✓');
@@ -495,7 +520,7 @@ test('new rounds from the main path: + - gE and ~ >> C gU ci( land in the real e
     [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
   );
   await page.goto('/endless');
-  const rounds = Number(process.env.NEW_ROUNDS ?? 4);
+  const rounds = Number(process.env.NEW_ROUNDS ?? 1);
   for (const c of ['+', '-', 'gE']) {
     await page.getByTestId(`pin-${c}`).click();
     for (let i = 0; i < rounds; i++) {
@@ -557,8 +582,8 @@ test('a finished chapter can be drilled in one step: its commands only, open her
 
 // Stage 70: where the time goes. A player who looks long before the first key is told so, and can practice it.
 test('a set played slowly before the first key ends with advice on that, and two rounds that practice it', async ({ page }) => {
-  test.setTimeout(120_000);
   await unlockLevels(page, 1);
+  await page.clock.install();
   await page.goto('/endless');
   for (let i = 0; i < SET_ROUNDS; i++) await playRound(page, 1700);
   const tip = page.getByTestId('endless-set-tip');

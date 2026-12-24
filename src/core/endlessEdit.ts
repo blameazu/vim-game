@@ -40,7 +40,15 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
   gU: ['gU', 'gu', 'iw'],
   // Any bracket: ( [ {.
   'ci(': ['c', 'i(', 'i[', 'i{'],
+  // Stage 87: one change in several places.
+  '.': ['A', '.'],
+  'n.': ['/', 'n', 'c', '.'],
+  q: ['q', '@', '@@', 'I', 'A', 'count'],
+  cgn: ['*', '/', 'c', 'gn', '.'],
 };
+
+/** Edits whose fix changes several places: the fix may start right where the cursor is. */
+const SEVERAL: ReadonlySet<EditSkill> = new Set(['.', 'n.', 'q', 'cgn']);
 
 /** One way to fix a spoiled text: where it can start and the keys from there. */
 interface Fix {
@@ -95,7 +103,114 @@ function unlike(word: string, random: () => number): string | null {
   return pick(ok, random) ?? null;
 }
 
+/**
+ * Short code with one name used three times or more, and lines in a row that end in ; (stage 87).
+ * Rounds that rename in several places use these, not the other texts: few of those repeat a name.
+ */
+export const REPEAT_TEXTS: readonly (readonly string[])[] = [
+  ['const user = load(id);', 'user.name = name;', 'user.mail = mail;', 'save(user);'],
+  ['let count = 0;', 'count += step;', 'count += step;', 'print(count);'],
+  ['const price = base * 2;', 'const tax = price / 10;', 'const sum = price + tax;', 'show(price, sum);'],
+  ['items.push(first);', 'items.push(second);', 'items.sort();', 'return items;'],
+  ['let path = root + "/";', 'path = path + name;', 'open(path);', 'log(path);'],
+  ['def greet(name):', '    text = "hi " + name', '    print(text)', '    return name'],
+  ['if (ready) {', '  start(ready);', '  wait(ready);', '}'],
+  ['const list = [];', 'list.push(a);', 'list.push(b);', 'draw(list);'],
+  ['let speed = 10;', 'speed = speed * 2;', 'move(speed);', 'stop();'],
+  ['const total = sum(rows);', 'const mean = total / rows.length;', 'report(total, mean);'],
+];
+
+/** Short lists: each line gets the same two changes, which one . cannot repeat (a macro can). */
+export const LIST_TEXTS: readonly (readonly string[])[] = [
+  ['red', 'green', 'blue', 'gold'],
+  ['apple', 'pear', 'plum'],
+  ['north', 'south', 'east', 'west'],
+  ['alpha', 'beta', 'gamma'],
+  ['mon', 'tue', 'wed', 'thu', 'fri'],
+  ['ana', 'bo', 'cy', 'dee'],
+];
+
+/** A name used three times or more in a text, as a whole word, with all its places. */
+function repeated(lines: readonly string[]): { word: string; at: Pos[] }[] {
+  const seen = new Map<string, Pos[]>();
+  lines.forEach((text, line) => {
+    for (const m of text.matchAll(/[A-Za-z]{3,}/g)) {
+      const before = text[m.index! - 1];
+      const after = text[m.index! + m[0].length];
+      if ((before && /\w/.test(before)) || (after && /\w/.test(after))) continue;
+      seen.set(m[0], [...(seen.get(m[0]) ?? []), { line, ch: m.index! }]);
+    }
+  });
+  return [...seen].filter(([, at]) => at.length >= 3).map(([word, at]) => ({ word, at }));
+}
+
+/** A name written wrong in all its places (as if a rename went wrong): the round puts it back everywhere. */
+function renamed(random: () => number): { text: string[]; target: string[]; wrong: string; right: string; at: Pos[] } | null {
+  const clean = pick(REPEAT_TEXTS, random)!;
+  const r = pick(repeated(clean), random);
+  if (!r) return null;
+  const wrong = unlike(r.word, random);
+  if (!wrong) return null;
+  const text = clean.map((l) => l.replace(new RegExp(`\\b${r.word}\\b`, 'g'), wrong));
+  // The wrong name must be found only where it was put, even inside other words or in other case.
+  const found = text.join('\n').toLowerCase().split(wrong.toLowerCase()).length - 1;
+  if (found !== r.at.length) return null;
+  return { text, target: [...clean], wrong, right: r.word, at: r.at };
+}
+
 const MAKERS: Record<EditSkill, Maker> = {
+  // The same sign is missing at the end of three or four lines in a row: A once, then j and . (stage 87).
+  '.': (_clean, random) => {
+    const clean = pick(REPEAT_TEXTS, random)!;
+    const runs: { i: number; n: number; sign: string }[] = [];
+    for (let i = 0; i < clean.length; i++) {
+      const sign = clean[i]!.at(-1)!;
+      if (!/[;,]/.test(sign)) continue;
+      let n = 1;
+      while (i + n < clean.length && n < 4 && clean[i + n]!.at(-1) === sign) n++;
+      if (n >= 3) runs.push({ i, n, sign });
+    }
+    const r = pick(runs, random);
+    if (!r) return null;
+    const text = clean.map((l, j) => (j >= r.i && j < r.i + r.n ? l.slice(0, -1) : l));
+    const rest = (step: Key): Key[] => Array.from({ length: r.n - 1 }, () => [step, '.'] as Key[]).flat();
+    return {
+      text,
+      target: [...clean],
+      fixes: [{ skill: '.', at: (q) => (q.line === r.i ? ['A', r.sign, '<Esc>', ...rest('j')] : q.line === r.i + r.n - 1 ? ['A', r.sign, '<Esc>', ...rest('k')] : null) }],
+    };
+  },
+  // A name is wrong everywhere: search it, change one, then n and . for each of the others (stage 87).
+  'n.': (_clean, random) => {
+    const r = renamed(random);
+    if (!r) return null;
+    const keys: Key[] = ['/', ...typed(r.wrong), '<CR>', 'c', 'w', ...typed(r.right), '<Esc>', ...Array.from({ length: r.at.length - 1 }, () => ['n', '.'] as Key[]).flat()];
+    return { text: r.text, target: r.target, fixes: [{ skill: 'n.', at: () => keys }] };
+  },
+  // The same: cgn changes the next match, and . alone does the others (stage 87).
+  cgn: (_clean, random) => {
+    const r = renamed(random);
+    if (!r) return null;
+    const dots: Key[] = Array(r.at.length - 1).fill('.');
+    const change: Key[] = ['c', 'g', 'n', ...typed(r.right), '<Esc>', ...dots];
+    const on = (q: Pos) => r.at.some((a) => a.line === q.line && q.ch >= a.ch && q.ch < a.ch + r.wrong.length);
+    return {
+      text: r.text,
+      target: r.target,
+      fixes: [
+        // On the name, * searches it; from anywhere, / does.
+        { skill: 'cgn', at: (q) => (on(q) ? ['*', ...change] : ['/', ...typed(r.wrong), '<CR>', ...change]) },
+      ],
+    };
+  },
+  // Each line of a list needs quotes and a comma: record it once on the first line, then play it on the others (stage 87).
+  q: (_clean, random) => {
+    const list = pick(LIST_TEXTS, random)!;
+    const target = list.map((w) => `"${w}",`);
+    const n = list.length;
+    const keys: Key[] = ['q', 'a', 'I', '"', '<Esc>', 'A', '"', ',', '<Esc>', 'j', 'q', ...(n - 1 > 1 ? [String(n - 1)] : []), '@', 'a'];
+    return { text: [...list], target, fixes: [{ skill: 'q', at: (q) => (q.line === 0 ? keys : null) }] };
+  },
   // A word starts with the wrong case: ~ on its first letter (stage 65).
   '~': (clean, random) => {
     const w = pick(words(clean), random);
@@ -460,7 +575,7 @@ export function makeEditRound(
     };
     searches++;
     const sol = solveToFinish(task.text, start, (p) => keysAt(p)?.length ?? null, allowed, { maxStates: 60_000 });
-    if (!sol || sol.keys.length === 0 || hasBigCount(sol.keys)) continue;
+    if (!sol || (sol.keys.length === 0 && !SEVERAL.has(focus)) || hasBigCount(sol.keys)) continue;
     const edit = keysAt(sol.at)!;
     return { text: task.text, target: task.target, start, at: sol.at, best: [...sol.keys, ...edit], skill: focus, edit };
   }

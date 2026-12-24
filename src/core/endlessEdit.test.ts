@@ -24,7 +24,8 @@ describe('edit rounds', () => {
         // The motion part is the shortest way to where the edit starts.
         const motion = rd.best.length - rd.edit.length;
         expect(splitCommands(rd.best.slice(motion)).length, rd.best.join(' ')).toBeGreaterThan(0);
-        expect(solveShortest(rd.text, rd.start, [rd.at], editAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(" ")} at ${JSON.stringify(rd.at)}`).toBe(motion);
+        // A change in several places may start right where the cursor is (stage 87).
+        if (motion > 0) expect(solveShortest(rd.text, rd.start, [rd.at], editAllowed(EDIT_LADDER, motions))!.length, `${focus} ${rd.best.join(" ")} at ${JSON.stringify(rd.at)}`).toBe(motion);
       }
       // A player can pin any of these: none may turn into another move.
       expect(made, focus).toBe(15);
@@ -63,5 +64,41 @@ describe('edit rounds', () => {
     expect(opened).toBe(EDIT_LADDER[EDIT_START]);
     expect(d.open).toBe(emptyEndless().open);
     expect(pickFocus(d, () => 0.5, 'edit')).toBe(EDIT_LADDER[EDIT_START]);
+  });
+
+  it('an edit the main path has not taught yet waits until it has (stage 87)', () => {
+    const at = EDIT_LADDER.indexOf('.');
+    const round = (skill: string): Round => ({ text: ['a'], start: { line: 0, ch: 0 }, goal: { line: 0, ch: 0 }, target: ['b'], best: ['x', 'x'], uses: [skill], focus: skill });
+    const master = (d: ReturnType<typeof emptyEndless>, learned?: ReadonlySet<string>) => {
+      let opened: string | null = null;
+      for (const skill of openEdits(d)) for (let i = 0; i < MIN_SAMPLES; i++) ({ data: d, opened } = addRound(d, round(skill), { used: 2, ms: 2 * TARGET_MS_PER_KEY_EDIT - 100 }, 'd', learned));
+      return { d, opened };
+    };
+    const before = { ...emptyEndless(), editOpen: at };
+    // Not taught: it stays shut however well the open edits go.
+    expect(master(before, new Set(['x'])).d.editOpen).toBe(at);
+    // Taught, or not known: it opens.
+    expect(master(before, new Set(['.'])).opened).toBe('.');
+    expect(master(before).opened).toBe('.');
+    // n with . needs both; cgn needs gn.
+    expect(master({ ...before, editOpen: at + 1 }, new Set(['.'])).d.editOpen).toBe(at + 1);
+    expect(master({ ...before, editOpen: at + 1 }, new Set(['.', 'n'])).opened).toBe('n.');
+    expect(master({ ...before, editOpen: at + 3 }, new Set(['.', 'n', 'q', '@'])).d.editOpen).toBe(at + 3);
+  });
+
+  it('a change in several places: fixing it one by one by hand takes clearly more keys (stage 87)', () => {
+    const r = rng(11);
+    for (const focus of ['.', 'n.', 'q', 'cgn'] as const)
+      for (let i = 0; i < 8; i++) {
+        const rd = makeEditRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, r)!;
+        // Places changed: each . repeats one; a macro changes every line of its list.
+        const places = focus === 'q' ? rd.text.length : 1 + rd.edit.filter((k) => k === '.').length;
+        expect(places, rd.text.join('|')).toBeGreaterThanOrEqual(3);
+        expect(rd.text.filter((l, j) => l !== rd.target[j]).length).toBeGreaterThanOrEqual(focus === '.' || focus === 'q' ? 3 : 2);
+        // By hand, each place needs the whole change again plus at least one key to get there.
+        const right = rd.target.join(' ').split(/\W+/).find((w) => !rd.text.join(' ').split(/\W+/).includes(w)) ?? '';
+        const one = focus === '.' ? 3 : focus === 'q' ? 8 : 3 + right.length;
+        expect(rd.edit.length, `${focus}: ${rd.edit.join(' ')}`).toBeLessThanOrEqual(0.75 * places * (one + 1));
+      }
   });
 });

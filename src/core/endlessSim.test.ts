@@ -89,7 +89,7 @@ describe('chapter drills (stage 65)', () => {
     expect(drillOf(['>>', '<<', '<', '>', 'gU', 'gu', 'guu', 'gUU'])).toEqual({ moves: [], edits: ['>>', 'gU'] });
     expect(drillOf(['iw', 'aw', 'i"', 'i(', 'ip'])).toEqual({ moves: [], edits: ['ciw', 'daw', 'ci"', 'ci('] });
     expect(drillOf(['f', 'F', 't', 'T', ';', ',', '1-9'])).toEqual({ moves: ['f', 'F', 't', 'T', 'count'], edits: [] });
-    expect(drillOf(['q', '@', '@@'])).toEqual({ moves: [], edits: [] });
+    expect(drillOf(['q', '@', '@@'])).toEqual({ moves: [], edits: ['q'] });
   });
 
   it('pickFocus keeps to the drill\'s moves, open or not', () => {

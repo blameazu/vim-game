@@ -13,8 +13,15 @@ export const START = 6;
 
 /** Edit moves in the order they open. The first `EDIT_START` are open from the beginning. */
 // Stage 65: ~, >>, C, gU and ci( from chapters 7, 10 and 15, appended.
-export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>', '~', '>>', 'C', 'gU', 'ci('] as const;
+export const EDIT_LADDER = ['x', 'dd', 'r', 'A', 'dw', 'cw', 'D', 'o', 'I', 'J', 'ciw', 'daw', 'O', 'ci"', '<C-a>', '<C-v>', '~', '>>', 'C', 'gU', 'ci(', '.', 'n.', 'q', 'cgn'] as const;
+// Stage 87: one change in several places, appended in the order the main path teaches them: . (chapter 8),
+// n with . (chapters 4 and 8), a short macro (chapter 12), cgn with . (chapter 18).
 export type EditSkill = (typeof EDIT_LADDER)[number];
+
+/** Edits that open in endless practice only once the main path has taught these commands (stage 87). */
+export const EDIT_NEEDS: Partial<Record<EditSkill, readonly string[]>> = { '.': ['.'], 'n.': ['n', '.'], q: ['q', '@'], cgn: ['gn', '.'] };
+/** Whether an edit may open, for a player who has learned `learned` (all, when not known). */
+export const editLearned = (skill: string, learned?: ReadonlySet<string>) => !learned || (EDIT_NEEDS[skill as EditSkill] ?? []).every((c) => learned.has(c));
 export const EDIT_START = 3;
 
 /** How the main path names a command, for the endless move or edit that practices it (stage 65). */
@@ -33,6 +40,10 @@ const DRILL_NAMES: Record<string, string> = {
   d: 'dw',
   c: 'cw',
   '<C-x>': '<C-a>',
+  // Stage 87: chapters 8, 12 and 18 (the same name: . and q).
+  gn: 'cgn',
+  '@': 'q',
+  '@@': 'q',
 };
 
 /** The endless moves and edits that practice a chapter's commands (its other commands have no rounds). */

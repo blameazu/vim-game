@@ -2,7 +2,7 @@ import type { Key, Pos } from './types';
 import { FINDS, MOTIONS } from './solver';
 import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
-import { DAILY_GOAL, EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
+import { DAILY_GOAL, EDIT_LADDER, editLearned, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { hasBigCount } from './endlessEdit';
 import { reach, spots } from './endlessReach';
 
@@ -299,8 +299,9 @@ export const efficiencyOf = (round: Round, r: RoundResult) => Math.min(1, round.
  * Add a finished round: a sample for every command its shortest path uses,
  * the day count, and a new command when every open one is mastered.
  * Returns the new data and the command that opened, if any.
+ * `learned` (the main path's commands taught so far) holds back an edit whose commands it lacks; left out, nothing is held.
  */
-export function addRound(d: EndlessData, round: Round, r: RoundResult, date: string): { data: EndlessData; opened: string | null } {
+export function addRound(d: EndlessData, round: Round, r: RoundResult, date: string, learned?: ReadonlySet<string>): { data: EndlessData; opened: string | null } {
   const sample: Sample = { e: efficiencyOf(round, r), t: Math.round(r.ms / Math.max(1, round.best.length)) };
   // A move the shorter path needed and the player did not use is the real weakness: it counts as half as efficient.
   const missed = new Set(r.keys ? missedCommands(r.keys, round.best, 3) : []);
@@ -313,7 +314,8 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {
-    if (data.editOpen < EDIT_LADDER.length && openEdits(data).every((c) => settled(data, c))) {
+    // An edit the main path has not taught yet waits until it has (stage 87): `learned` is what it taught so far.
+    if (data.editOpen < EDIT_LADDER.length && editLearned(EDIT_LADDER[data.editOpen]!, learned) && openEdits(data).every((c) => settled(data, c))) {
       opened = EDIT_LADDER[data.editOpen]!;
       data = { ...data, editOpen: data.editOpen + 1 };
     }

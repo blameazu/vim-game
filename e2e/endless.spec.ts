@@ -210,6 +210,42 @@ test('Ctrl edits: <C-a>/<C-x> fix numbers and <C-v> fixes a column, in the real 
   }
 });
 
+test('one change in several places (stage 87): . , n with . , a macro and cgn with . fix the text in the real editor', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  for (const c of ['.', 'n.', 'q', 'cgn']) {
+    await page.getByTestId(`pin-${c}`).click();
+    for (let i = 0; i < Number(process.env.REPEAT_EDIT_ROUNDS ?? 4); i++) {
+      await expect(page.getByTestId('endless-focus').locator('kbd')).toHaveText(c);
+      await playRound(page);
+      await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+    }
+    await page.getByTestId(`pin-${c}`).click();
+  }
+});
+
+test('an edit the main path has not taught yet says which chapter teaches it (stage 87)', async ({ page }) => {
+  await unlockLevels(page, 1);
+  await page.addInitScript(
+    ([key, value]) => localStorage.setItem(key!, value!),
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.indexOf('.') })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId('skill-.')).toHaveClass(/skill-locked/);
+  await expect(page.getByTestId('skill-.')).toContainText(/chapter 8|第 8 章/);
+});
+
 test('a round that misses a move asks for it next round', async ({ page }) => {
   const { solveShortest } = await import('../src/core/solver');
   const { KATA_TEXTS } = await import('../src/levels/kata');

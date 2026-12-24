@@ -78,10 +78,14 @@ export interface EndlessScreenProps {
   drill?: Drill;
   /** The drill was stopped: back to plain endless practice. */
   onDrillEnd?: () => void;
+  /** Commands the main path has taught so far: rounds ask for these first, and an edit that needs others waits (stages 87, 90). */
+  learned?: ReadonlySet<string>;
 }
 
-export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned }: EndlessScreenProps) {
   const typing = useTyping();
+  const learnedRef = useRef(learned);
+  learnedRef.current = learned;
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   const { data, dataRef, setData, latest, storeOk } = useEndlessData(store);
 
@@ -129,6 +133,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         pinned: pinnedRef.current,
         practice: practiceRef.current,
         difficulty: difficultyRef.current.level,
+        learned: learnedRef.current,
         ...opts,
       }),
     [random, today, dataRef],
@@ -359,6 +364,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         retried: retriedRef.current,
         set: setStartRef.current,
         timings: setTimingsRef.current,
+        learned: learnedRef.current,
       },
     );
     setTimingsRef.current = after.timings;
@@ -593,7 +599,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         </p>
       )}
 
-      <Skills data={data} track={track} pinned={pinned} focus={focusCmd} onPin={pin} />
+      <Skills data={data} track={track} pinned={pinned} focus={focusCmd} onPin={pin} learned={learned} />
 
       <Progress data={data} today={today} track={track} streak={s.maxStreak} />
       {!storeOk && <p className="notice">ⓘ {t.noStore}</p>}

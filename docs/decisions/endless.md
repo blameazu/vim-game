@@ -49,4 +49,4 @@
 - `EndlessScreen.tsx` 只留狀態和接線；每一區畫面在 `src/ui/endless/` 各一個檔案，資料用 props 傳進去；選題和一題結束的計算不碰 React（階段 94）｜同時進行的階段一直在同一個檔案衝突。
 - 出題規則不改（階段 99）｜會忘記的模擬玩家裡，5 種替代規則和現在的差距都在約 1 個百分點，而且沒有一種對每種玩家都比較好。分散在幾天玩的差距大十倍以上，遊戲已經用每天 25 回合和連續天數鼓勵這件事。
 - 速度圖只量玩家練的那些招，所以很少玩、會忘的人，圖會比真正的程度好看（階段 99）｜先記下來，沒有改：要改得先有真人資料，知道忘掉的招多常見。
-- The way to an edit uses open moves only (merge of stages 87 to 97). The searches that come with `n.` and `cgn` (`/`, `n`, `*`) had also become ways to walk there, and trying them all took up to 3 s a round for a player with every edit open, against 25 ms before.
+- 走到編輯位置的路只用已開放的移動（合併階段 87 到 97 時）｜`n.` 和 `cgn` 帶來的 `/`、`n`、`*` 也被當成走路的方法，全部試過要 1 到 3 秒一題（所有編輯都開放時），原本是 25 毫秒｜`routeAllowed`

@@ -13,8 +13,11 @@
 - 用 `overrides` 把 tinypool 換到 2.1.2（階段 60）｜舊版有兩個重大漏洞，只影響開發工具。`npm audit` 還剩兩個中度的 vitest 警告，只跟它的瀏覽器模式有關，這裡沒用到；修好要升到 vitest 5，它不支援 Node 20，而這台電腦還是 Node 20。
 - workflow 每次 push／PR 跑型別檢查、單元和 e2e，main 或 master 通過後才部署。
 - 首次開啟（階段 33）：頁面直接寫出 App 檔和（瀏覽器是中文時）中文文字檔，和第一個檔一起下載；service worker 安裝時，檔名帶雜湊的檔案用瀏覽器已有的那份，不再下載第二次｜1.6 Mbps、延遲 150 ms 時，首頁能按的時間中文 1.75 → 1.48 秒、英文 1.35 → 1.22 秒；第一次造訪總下載 527 → 365 KB。
-- PWA：自寫的 Vite plugin 產生 `sw.js`，導覽 network-first，其餘 cache-first 並 `ignoreVary`；快取名含雜湊；service worker 和 manifest 跟著 `base`；進度只在 localStorage。
+- PWA：自寫的 Vite plugin 產生 `sw.js`，導覽 network-first（4 秒沒回應或 5xx 就用存好的頁面，階段 112），其餘 cache-first 並 `ignoreVary`；快取名含雜湊；service worker 和 manifest 跟著 `base`；進度只在 localStorage。
 - `sw.js` 安裝時直接向伺服器拿檔案（不用瀏覽器快取），之後不再更換快取的頁面（階段 33）｜新頁面配舊檔案，離線時會打不開。
 - 檔案載入失敗時，如果玩家正要離開這一頁，先等 10 秒再當成更新處理（階段 73，`unlessLeaving`）｜Firefox 一離開就放棄還在載入的檔案，馬上重新整理會把玩家拉回原來的頁面。
 - 階段 82：build 時在頁面最前面加 Content-Security-Policy（`vite.config.ts` 的 `contentPolicy`）：只執行自己的檔案，只連自己和 `VITE_API_URL`｜GitHub Pages 不能設 header。樣式要允許 inline，因為編輯器會自己寫樣式表。要連新的外部網址、或加 inline script 時要改這裡；開發伺服器沒有這條，用 `CI=1` 跑瀏覽器測試才會發現。
 - 首頁出現以後才載入關卡畫面，之後才開始離線用的下載（階段 100，`src/ui/offline.ts`）；直接打開關卡或無限練習的網址，頁面一開始就寫出那個畫面的檔案｜慢網路上，看首頁 1 秒再按開始要等 1.3 → 1.0 秒，從連結打開無限練習 3.5 → 2.9 秒。改到載入時用 `scripts/load-time.ts` 和舊版比。
+- 開著的分頁自己找新版，等換畫面或分頁在背景時才重新載入，不問玩家（階段 112，`src/ui/update.ts`）｜分頁常開好幾天，不會自己更新；跳出來問會打斷練習。新的畫面如果有只存在記憶體的東西，不要加進 `QUIET`。
+- service worker 多留上一版的檔案；快取名從 `vim-path-coach-2-` 開始才留（階段 112）｜關卡中換版時，舊頁面還要載入提示和結果頁。更早的版本不會自己更新，留著它們的檔案只會讓舊分頁更晚換掉。
+- 安裝成應用程式只放在設定頁，不主動推薦（階段 112）｜想裝的人找得到就好。

@@ -193,7 +193,7 @@ test('only the version before stays stored; older ones, and those from before st
   await expect.poll(async () => (await page.evaluate(() => caches.keys())).sort()).toEqual(['another-project', mine, `${mine}v2`].sort());
 });
 
-test('in the middle of a deploy, the old page is never stored with the new files', async ({ page, context }) => {
+test('in the middle of a deploy, the old page is never stored with the new files', async ({ page }) => {
   await visit(page);
   site = { version: 'v2', page: 'v1' };
   const failed = await page.evaluate(async () => {
@@ -204,15 +204,15 @@ test('in the middle of a deploy, the old page is never stored with the new files
   });
   expect(failed).toBe('redundant');
   expect(await stored(page)).toBe(1);
-  await context.setOffline(true);
+  site.trouble = 503;
   await page.goto(`${base}/`);
   await expect(page.getByTestId('continue')).toBeVisible();
-  await context.setOffline(false);
+  expect(await versionOf(page)).toBe('v1');
   // The rest of the deploy arrives.
   site = { version: 'v2' };
   await page.goto(`${base}/`);
   await expect.poll(() => stored(page)).toBe(2);
-  await context.setOffline(true);
+  site.trouble = 503;
   await page.goto(`${base}/`);
   await expect(page.getByTestId('continue')).toBeVisible();
   expect(await versionOf(page)).toBe('v2');

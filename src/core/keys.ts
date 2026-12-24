@@ -100,3 +100,13 @@ export function classifyKeyEvent(e: KeyEventLike, mac = IS_MAC): KeyEventClass {
   if (e.key.length === 1) return { kind: 'key', key: e.key === ' ' ? '<Space>' : e.key };
   return { kind: 'other', name: e.key };
 }
+
+/**
+ * classifyKeyEvent inside a level. Tab and Ctrl-i are one key in Vim, so where a level has <C-i>, Tab in Normal mode
+ * is <C-i>. Everywhere else Tab is not a key of the game.
+ */
+export function classifyInLevel(e: KeyEventLike, allowed: readonly string[], mode: string): KeyEventClass {
+  const c = classifyKeyEvent(e);
+  // While an input method composes, Tab belongs to it.
+  return c.kind === 'other' && c.name === 'Tab' && !e.isComposing && e.keyCode !== 229 && !e.shiftKey && mode === 'normal' && allowed.includes('<C-i>') ? { kind: 'ctrl', key: '<C-i>' } : c;
+}

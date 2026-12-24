@@ -413,6 +413,8 @@ export function Tasks({ save, onPlay }: Pick<HomeProps, 'save' | 'onPlay'>) {
   // With every level done, the tasks are what is left to play.
   const levelsDone = LEVELS.every((l) => save.best[l.id]);
   const toDo = tasksToDo(save).length;
+  // A long list of locked rows says nothing yet: the chapter that opens the first task tells of it.
+  if (!TASKS.some((l) => extraOpen(l, save))) return null;
   return (
     <details className="chapter" open={levelsDone && toDo > 0} data-testid="tasks">
       <summary className="chapter-head">

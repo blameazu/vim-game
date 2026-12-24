@@ -82,7 +82,7 @@ export const enPages = {
     title: (ch: number, name: string) => `Chapter ${ch} done: ${name}`,
     next: 'Next:',
     newTasks: 'Now open, a real task to use it on:',
-    way: (done: number, total: number, half: boolean) => `${done} of ${total} levels done${half ? ', more than half the way' : ''}.`,
+    way: (done: number, total: number) => `${done} of ${total} levels done, more than half the way.`,
     invite: 'You now know every move it starts with. One target after another, no stops: see how fast you get.',
     inviteGo: 'Try it (E)',
     now: 'You can now:',
@@ -321,6 +321,7 @@ export const enPages = {
     count: (got: number, total: number) => `${got} of ${total} earned`,
     groups: { path: 'Path coach', chapters: 'Chapters', daily: 'Daily and review', dojo: 'Dojo' } as Record<string, string>,
     newOne: 'New achievement!',
+    newOnes: 'New achievements!',
     locked: 'locked',
     list: {
       'first-level': ['First steps', 'Finish your first level.'],

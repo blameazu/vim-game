@@ -230,6 +230,9 @@ function areaPercent(p: number): number {
 export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
   const r = rankOf(xpOf(save, LEVELS, TASKS).total);
   const belt = t.belts[r.belt] ?? r.belt;
+  const nameOf = (id: string) => a.list[id]?.[0] ?? id;
+  // The first step only says that the command was used, and the level just did.
+  const better = change.mastery.filter((m) => m.level > 1);
   // Nothing gained: one line, not a panel with a picture.
   if (change.xp === 0 && change.rankAfter === change.rankBefore && !quests.length && !earned.length && !change.mastery.length)
     return (
@@ -279,20 +282,29 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
             </p>
           );
         })}
-        {earned.map((id) => {
-          const [name, how] = a.list[id] ?? [id, ''];
-          return (
-            <p key={id} className="achievement-new celebrate" data-testid="achievement-new">
-              <Badge id={id} earned scale={3} /> <strong>{a.newOne}</strong> {name} <span className="dim small">· <CodeText text={how} /></span>
-            </p>
-          );
-        })}
-        {change.mastery.map((m) => (
+        {earned.length === 1 && (
+          <p className="achievement-new celebrate" data-testid="achievement-new">
+            <Badge id={earned[0]!} earned scale={3} /> <strong>{a.newOne}</strong> {nameOf(earned[0]!)} <span className="dim small">· <CodeText text={a.list[earned[0]!]?.[1] ?? ''} /></span>
+          </p>
+        )}
+        {/* Several at once: their names on one line. What each is for stands on the player's page. */}
+        {earned.length > 1 && (
+          <p className="achievement-new celebrate" data-testid="achievement-new">
+            <strong>{a.newOnes}</strong>
+            {earned.map((id) => (
+              <span key={id} title={a.list[id]?.[1]}>
+                {' '}
+                <Badge id={id} earned scale={2} /> {nameOf(id)}
+              </span>
+            ))}
+          </p>
+        )}
+        {better.map((m) => (
           <p key={m.command} className="small" data-testid="mastery-up">
             <CodeText text={t.masteryUp(m.command, m.level)} />
           </p>
         ))}
-        {change.mastery.length > 0 && Object.values(save.growth.uses).every((u) => u.length < 2) && <p className="dim small">{t.masteryWhy}</p>}
+        {better.length > 0 && Object.values(save.growth.uses).every((u) => u.length < 3) && <p className="dim small">{t.masteryWhy}</p>}
       </div>
     </section>
   );

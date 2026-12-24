@@ -73,7 +73,7 @@ test('a stage 3 save gets its XP, rank and mastery at once, and nothing is lost'
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 });
 
-test('a finished level shows the XP it gave and new mastery; replaying the same way gives none', async ({ page }) => {
+test('a finished level shows the XP it gave; replaying the same way gives none', async ({ page }) => {
   await page.goto('/');
   const first = LEVELS[0]!;
   await page.getByTestId('continue').click();
@@ -84,7 +84,8 @@ test('a finished level shows the XP it gave and new mastery; replaying the same 
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
-  await expect(page.getByTestId('mastery-up').first()).toContainText('reached mastery 1');
+  // Used once: the level itself said so (stage 109). From mastery 2 on it is news.
+  await expect(page.getByTestId('mastery-up')).toHaveCount(0);
   await expect(page.getByTestId('growth-note').getByTestId('monk')).toBeVisible();
   await page.getByTestId('retry').click();
   await expect(page.locator('.cm-content')).toBeFocused();

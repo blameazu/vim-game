@@ -286,11 +286,11 @@ test('the seams of the first days: an account from another device, endless pract
 });
 
 /** 40 other players: the first ones far ahead, and the shortest path of level 1 found by all of them. */
-async function crowd(store: MemoryStore) {
+async function crowd(store: MemoryStore, level = LEVELS[0]!) {
   for (let i = 0; i < 40; i++) {
     const id = (await store.createUser(`p${i}`, 'x', 'x', 0))!;
     await store.setProgress(id, 80 - 2 * i, 79 - 2 * i, i);
-    await store.putScores(id, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: LEVELS[0]!.best.keys.length, verified: true, at: i }]);
+    await store.putScores(id, [{ level: level.id, version: level.version, keys: level.best.keys.length, verified: true, at: i }]);
   }
 }
 
@@ -317,16 +317,19 @@ test('a beginner on a busy leaderboard: their place, the players around them, an
 
 test('the shortest path is first place, also for the forty-first player who finds it', async ({ page }) => {
   const store = new MemoryStore();
-  await crowd(store);
+  // The first chapter shows no ranking (stage 109).
+  const index = LEVELS.findIndex((l) => l.chapter > 0 && l.recommended.keys.length === l.best.keys.length);
+  const level = LEVELS[index]!;
+  await crowd(store, level);
   await serve(page, store);
-  test.skip(LEVELS[0]!.recommended.keys.length !== LEVELS[0]!.best.keys.length, 'needs a level whose recommended path is the shortest');
-  await finish(page, 0);
+  await unlockLevels(page, index);
+  await finish(page, index);
   await expect(page.getByTestId('result-board-me')).toContainText('You share first place');
   await page.getByTestId('result-board').locator('summary').click();
   await page.getByTestId('result-board-join').click();
   await account(page, 'up', 'ada', 'correct horse');
   await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
-  await page.goto(`/levels/${LEVELS[0]!.id}`);
+  await page.goto(`/levels/${level.id}`);
   await expect(page.getByTestId('level-board-me')).toContainText('You share first place');
 });
 

@@ -61,7 +61,7 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill }: { done: C
       )}
       <p className="dim" data-testid="way-done">
         {done.next && <>{done.partLeft > 0 ? t.partLeft(partName, done.partLeft) : <strong>{t.partDone(part + 1, partName)}</strong>} </>}
-        {done.levels.done === done.levels.total ? <strong>{t.pathDone(done.levels.total, learned)}</strong> : t.way(done.levels.done, done.levels.total, done.levels.half)}
+        {done.levels.done === done.levels.total ? <strong>{t.pathDone(done.levels.total, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
       </p>
       {done.next && (
         <p>

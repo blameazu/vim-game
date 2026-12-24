@@ -5,7 +5,7 @@ import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
 import { samePos, SCREEN_ROWS } from '../core/motions';
 import { isTouchOnly } from '../core/device';
-import { classifyKeyEvent } from '../core/keys';
+import { classifyInLevel } from '../core/keys';
 import { newlyMatched } from '../core/feel';
 import { toChange } from '../core/diff';
 import { goalAt } from '../core/goals';
@@ -299,7 +299,7 @@ export function VimEditor(props: VimEditorProps) {
         e.stopPropagation();
         return;
       }
-      const c = classifyKeyEvent(e);
+      const c = classifyInLevel(e, level.allowed, eng.mode());
       if (!eng.direct() && (c.kind === 'ime' ? !isTouchOnly() : 'byCode' in c)) eng.goDirect();
       if (cb.current.filterKey(e, eng) === 'block') e.stopPropagation();
       else {

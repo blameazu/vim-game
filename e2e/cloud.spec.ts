@@ -194,26 +194,32 @@ test('each level shows its fewest keys, the new finish included; the map shows w
   // Another player, already in chapter 1.
   const other = (await store.createUser('zoe', 'x', 'x', 0))!;
   const ch1 = LEVELS.findIndex((l) => l.chapter === 1);
-  await store.putScores(other, [{ level: LEVELS[0]!.id, version: LEVELS[0]!.version, keys: 99, verified: true, at: 0 }]);
-  await store.setProgress(other, ch1 + 1, ch1, 0);
+  // The first chapter shows no ranking after a finish (stage 109).
+  const level = LEVELS[ch1]!;
+  await unlockLevels(page, ch1);
+  await store.putScores(other, [{ level: level.id, version: level.version, keys: 99, verified: true, at: 0 }]);
+  await store.setProgress(other, ch1 + 2, ch1 + 1, 0);
   await serve(page, store);
   await page.goto('/profile/settings');
   await account(page, 'up', 'ada', 'correct horse');
   await page.getByTestId('recovery-done').click();
-  await finishFirstLevel(page);
+  await page.goto(`/levels/${level.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, level.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
   // Right away the result screen ranks the finish, before the server has it.
   const result = page.getByTestId('result-board');
   await expect(result.locator('li')).toHaveCount(2);
   await expect(result.locator('li').first()).toContainText('ada (you)');
-  await expect(result.locator('li[aria-current="true"]')).toContainText(String(LEVELS[0]!.recommended.keys.length));
+  await expect(result.locator('li[aria-current="true"]')).toContainText(String(level.recommended.keys.length));
   await expect(result.locator('li').nth(1)).toContainText('zoe');
   await page.screenshot({ path: 'test-results/result-board.png', fullPage: true });
   // Finishing a level syncs, and the sync sends the play.
   await expect
-    .poll(async () => (await store.scores(2)).map((s) => [s.level, s.keys, s.verified]))
-    .toEqual([[LEVELS[0]!.id, LEVELS[0]!.recommended.keys.length, LEVELS[0]!.kind === 'move']]);
+    .poll(async () => (await store.scores(2)).filter((s) => s.level === level.id).map((s) => [s.level, s.keys, s.verified]))
+    .toEqual([[level.id, level.recommended.keys.length, level.kind === 'move']]);
 
-  await page.goto(`/leaderboard/${LEVELS[0]!.id}`);
+  await page.goto(`/leaderboard/${level.id}`);
   const keys = page.getByTestId('board-keys');
   await expect(keys.locator('tbody tr')).toHaveCount(2);
   await expect(keys.locator('tbody tr').first()).toContainText('ada');
@@ -223,7 +229,7 @@ test('each level shows its fewest keys, the new finish included; the map shows w
   await expect(page.getByTestId('board-progress').locator('tbody tr').first()).toContainText('zoe');
   await page.screenshot({ path: 'test-results/leaderboard.png', fullPage: true });
   // The board is next to the level while playing too.
-  await page.goto(`/levels/${LEVELS[0]!.id}`);
+  await page.goto(`/levels/${level.id}`);
   await expect(page.getByTestId('level-board').locator('li').first()).toContainText('ada (you)');
   await page.screenshot({ path: 'test-results/game-board.png', fullPage: true });
   await page.goto('/leaderboard');

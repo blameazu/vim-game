@@ -115,7 +115,8 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>
-          {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={5} testId="result-board" />}
+          {/* Not in the first chapter: five players with the same three keys tell a beginner nothing. */}
+          {hasBoard && (mode || level.chapter > 0) && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={5} testId="result-board" />}
           {asks && !askAccount && <StatsAsk onAnswer={onStats} />}
           <div className="result-end">
             <FeedbackForm cloud={cloud} level={level.id} />

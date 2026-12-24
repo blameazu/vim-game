@@ -16,7 +16,7 @@ import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
-import { strings } from './i18n';
+import { loc, strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
 const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
@@ -527,7 +527,7 @@ export function App() {
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
         hasNext={!!mode || !!next || !!nextTask}
-        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: nextReview.blind ? strings.review.nextMemory : strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : {})}
+        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: nextReview.blind ? strings.review.nextMemory : strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : next ? { nextLabel: strings.result.next(loc(next.title)) } : {})}
         reviewsLeft={queue.length}
         onStats={answerStats}
         onEndless={toEndless}

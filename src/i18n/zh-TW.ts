@@ -196,7 +196,7 @@ export const zhTW: Strings & PageStrings = {
     title: (ch: number, name: string) => `第 ${ch} 章完成：${name}`,
     next: '下一章：',
     newTasks: '新開的實際情境，馬上用得到：',
-    way: (done, total, half) => `已完成 ${done} 關，全部 ${total} 關${half ? '，過一半了' : ''}。`,
+    way: (done, total) => `已完成 ${done} 關，全部 ${total} 關，過一半了。`,
     invite: '它一開始用到的移動你都會了。目標一個接一個，中間不停，看看你能多快。',
     inviteGo: '試試看（E）',
     now: '現在你能：',
@@ -360,6 +360,7 @@ export const zhTW: Strings & PageStrings = {
     count: (got: number, total: number) => `已拿到 ${got} / ${total}`,
     groups: { path: '路徑教練', chapters: '章節', daily: '每日題與複習', dojo: '道場' } as Record<string, string>,
     newOne: '新成就！',
+    newOnes: '新成就！',
     locked: '未解鎖',
     list: {
       'first-level': ['第一步', '完成第一關。'],
@@ -962,7 +963,7 @@ export const zhTW: Strings & PageStrings = {
     replay: '重播（空白鍵）',
     pause: '暫停（空白鍵）',
     retry: '再玩一次（R）',
-    next: '下一關（Enter）',
+    next: (title) => `下一關：${title}（Enter）`,
     levels: '關卡（L）',
     allDone: '你完成所有關卡了！',
     home: '回首頁（Enter）',
@@ -974,7 +975,6 @@ export const zhTW: Strings & PageStrings = {
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
       `只用 ${kind === 'move' ? 'h j k l' : 'h j k l、x、i'} 要 ${naive} 鍵${you < naive ? `，你省了 ${naive - you} 鍵。` : '。'}`,
     naiveRow: (kind) => (kind === 'move' ? '只用 h j k l' : '只用 h j k l、x、i'),
-    sameWay: '你，和推薦解一樣',
     hintUsed: '你看了提示，所以這次最多 2 顆星。',
     nextStar: (stars: number, keys: number) => `用 ${keysText(keys)}以內，就能拿到 ${stars} 顆星。`,
     improved: (from: number, to: number) => `你在這關的新紀錄：${from} → ${keysText(to)}。`,

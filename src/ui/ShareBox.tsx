@@ -23,7 +23,7 @@ export function ShareBox({ text, note = t.note }: { text: string; note?: string 
         {text}
       </pre>
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => void copy()} data-testid="share-copy">
+        <button type="button" className="btn" onClick={() => void copy()} data-testid="share-copy">
           {t.copy}
         </button>
         <span role="status" className="dim small">

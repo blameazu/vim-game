@@ -1,5 +1,5 @@
 import { naiveKeys } from '../core/naive';
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
 import { coachWhy } from './coachText';
@@ -145,6 +145,9 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   const goal = record.stars === 1 && keysForStars(2, rec) === keysForStars(3, rec) ? 3 : record.stars + 1;
   const nextStar =
     record.stars < 3 && record.hintsUsed === 0 ? t.nextStar(goal, keysForStars(goal as 2 | 3, rec)) : null;
+  const shortest = Math.min(known.keys.length, tip.kind === 'beat' && tip.newBest ? record.totalKeys : Infinity);
+  const longest = Math.max(record.totalKeys, rec, shortest);
+  const bar = (n: number) => ({ '--part': n / longest }) as CSSProperties;
 
   return (
     <main className="result" data-testid="result">
@@ -153,20 +156,25 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       </h1>
 
       <div className="score-row">
-        <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
+        <div className="score-stars">
+          <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
+          {nextStar && <p className="next-star">{nextStar}</p>}
+          {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
+        </div>
+        {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
         <dl className="score-table">
-          <div>
+          <div className="score-you" style={bar(record.totalKeys)}>
             <dt>{t.you}</dt>
             <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
           </div>
-          <div>
+          <div style={bar(rec)}>
             <dt>{t.recommended}</dt>
             <dd>{t.keys(rec)}</dd>
           </div>
-          <div>
+          <div style={bar(shortest)}>
             <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
             <dd data-testid="best-known">
-              {t.keys(Math.min(known.keys.length, tip.kind === 'beat' && tip.newBest ? record.totalKeys : Infinity))}
+              {t.keys(shortest)}
               {(known.mine || (tip.kind === 'beat' && tip.newBest)) && <span className="dim small"> ({t.yours})</span>}
             </dd>
           </div>
@@ -182,8 +190,6 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           {t.naive(naive.kind, naive.keys, record.totalKeys)}
         </p>
       )}
-      {record.hintsUsed > 0 && <p className="dim">{t.hintUsed}</p>}
-      {nextStar && <p className="dim">{nextStar}</p>}
 
       {milestone}
 

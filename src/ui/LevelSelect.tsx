@@ -14,7 +14,9 @@ export interface LevelSelectProps {
   onPlay: (id: string) => void;
   /** Across the top: the Continue button and overall progress. */
   lead?: ReactNode;
-  /** The side column: today (daily puzzles, review, quests) and practice. */
+  /** Under the path on a wide screen, between today and the path on a narrow one: practice. */
+  practice?: ReactNode;
+  /** The side column: today (daily puzzles, review, quests). */
   side?: ReactNode;
   sideLabel?: string;
   /** Right after the chapters: the way to the list of all of them, given those not shown here yet. */
@@ -23,7 +25,7 @@ export interface LevelSelectProps {
   bottom?: ReactNode;
 }
 
-export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
   const allDone = levels.every((l) => save.best[l.id]);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
@@ -142,6 +144,7 @@ export function LevelSelect({ levels, save, onPlay, lead, side, sideLabel, chapt
       {bottom}
 
         </div>
+        {practice}
         {side && (
           <aside className="home-side" aria-label={sideLabel ?? t.sideLabel}>
             {side}

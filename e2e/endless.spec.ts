@@ -61,7 +61,7 @@ test('endless opens from home; shortest paths land in the real editor round afte
 test('a longer path shows the shortest one, and mastering the first moves opens the next', async ({ page }) => {
   await unlockLevels(page, 1);
   await page.goto('/endless');
-  await expect(page.getByTestId(`skill-${LADDER[6]}`)).toContainText('🔒');
+  await expect(page.getByTestId(`skill-${LADDER[6]}`)).toHaveClass(/skill-locked/);
   // Only the open moves and the next one have a row; the rest wait on one line (stage 56).
   await expect(page.getByTestId(`skill-${LADDER[7]}`)).toHaveCount(0);
   await expect(page.getByTestId('endless-later')).toContainText(LADDER[7]!);
@@ -87,7 +87,7 @@ test('a longer path shows the shortest one, and mastering the first moves opens 
     if (await page.getByTestId('endless-opened').isVisible()) break;
   }
   await expect(page.getByTestId('endless-opened')).toContainText(LADDER[6]!);
-  await expect(page.getByTestId(`skill-${LADDER[6]}`)).not.toContainText('🔒');
+  await expect(page.getByTestId(`skill-${LADDER[6]}`)).not.toHaveClass(/skill-locked/);
 });
 
 test('a sprint ends after 60 seconds with a score and a personal best', async ({ page }) => {
@@ -141,7 +141,7 @@ test('edit rounds open with x, dd and r; mastering them opens the next edit', as
   await unlockLevels(page, 1);
   await page.goto('/endless');
   await page.getByTestId('endless-track-edit').click();
-  await expect(page.getByTestId(`skill-${EDIT_LADDER[EDIT_START]}`)).toContainText('🔒');
+  await expect(page.getByTestId(`skill-${EDIT_LADDER[EDIT_START]}`)).toHaveClass(/skill-locked/);
   for (let i = 0; i < 80; i++) {
     await playRound(page);
     if (await page.getByTestId('endless-opened').isVisible()) break;

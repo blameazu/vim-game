@@ -19,6 +19,13 @@ export function StatsScreen({ save, today }: StatsScreenProps) {
   const practice = toPractice(save, levelById, 3);
   const finished = save.records.filter((r) => r.completed).length;
   const maxUses = Math.max(1, ...top.map((c) => c.uses));
+  const tiles: readonly [keyof typeof t.names, number, number?][] = [
+    ['levels', LEVELS.filter((l) => save.best[l.id]).length, LEVELS.length],
+    ['stars', LEVELS.reduce((n, l) => n + bestStars(l, save), 0), LEVELS.length * 3],
+    ['tasks', TASKS.filter((l) => save.best[l.id]).length, TASKS.length],
+    ['dailies', solvedDailies(save)],
+    ['finished', finished],
+  ];
   const phrases = pageStrings.coach.command as Record<string, string | undefined>;
 
   return (
@@ -27,13 +34,22 @@ export function StatsScreen({ save, today }: StatsScreenProps) {
         <h2 id="summary-h" className="block-title">
           {t.summary}
         </h2>
-        <ul className="plain-list">
-          <li>{t.levels(LEVELS.filter((l) => save.best[l.id]).length, LEVELS.length)}</li>
-          <li>{t.stars(LEVELS.reduce((n, l) => n + bestStars(l, save), 0), LEVELS.length * 3)}</li>
-          <li>{t.tasks(TASKS.filter((l) => save.best[l.id]).length, TASKS.length)}</li>
-          <li>{t.dailies(solvedDailies(save))}</li>
-          <li>{t.finished(finished)}</li>
-        </ul>
+        <dl className="stat-tiles">
+          {tiles.map(([name, n, of]) => (
+            <div key={name} data-testid={`stat-${name}`}>
+              <dt>{t.names[name]}</dt>
+              <dd>
+                <strong>{n}</strong>
+                {of !== undefined && <span className="dim small"> / {of}</span>}
+              </dd>
+              {of !== undefined && (
+                <span className="lead-track" aria-hidden="true">
+                  <span style={{ width: `${(n / of) * 100}%` }} />
+                </span>
+              )}
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section className="block" aria-labelledby="practice-h" data-testid="stats-practice">

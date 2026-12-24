@@ -217,7 +217,7 @@ test('stats show most used commands, the trend and what to practice', async ({ p
   await page.keyboard.press('l');
   await page.getByTestId('nav-profile').click();
   await page.getByTestId('profile-tab-records').click();
-  await expect(page.getByTestId('stats')).toContainText('Finished plays: 1');
+  await expect(page.getByTestId('stat-finished')).toHaveText('Finished plays1');
   await expect(page.getByTestId('stats-trend')).toContainText('12-07');
   await expect(page.getByTestId('stats-trend')).toContainText('100% · 1 play');
   await page.screenshot({ path: 'test-results/stats.png', fullPage: true });

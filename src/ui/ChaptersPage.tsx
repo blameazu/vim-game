@@ -69,20 +69,22 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
             </kbd>
           ))}
         </span>
-        {done === levels.length && drillable(levels) && (
-          <button type="button" className="btn btn-quiet small" onClick={() => go({ name: 'endless', chapter: ch })} data-testid={`route-drill-${ch}`} aria-label={`${say('Drill', '專練')}: ${chapterName(ch)}`}>
-            ∞ {say('Drill', '專練')}
-          </button>
-        )}
-        {open(goOn.id) ? (
-          <button type="button" className={here ? 'btn btn-primary small' : 'btn btn-quiet small'} onClick={() => onPlay(goOn.id)} data-testid={`route-play-${ch}`} aria-label={`${say('Play', '去玩')} ${chapterName(ch)}`}>
-            {say('Play', '去玩')}
-          </button>
-        ) : (
-          <button type="button" className="btn btn-quiet small" onClick={() => startHere(ch)} data-testid={`route-start-${ch}`} aria-label={`${say('Start here', '從這裡開始')}: ${chapterName(ch)}`}>
-            {say('Start here', '從這裡開始')}
-          </button>
-        )}
+        <span className="route-actions">
+          {done === levels.length && drillable(levels) && (
+            <button type="button" className="btn btn-quiet small" onClick={() => go({ name: 'endless', chapter: ch })} data-testid={`route-drill-${ch}`} aria-label={`${say('Drill', '專練')}: ${chapterName(ch)}`}>
+              ∞ {say('Drill', '專練')}
+            </button>
+          )}
+          {open(goOn.id) ? (
+            <button type="button" className={here ? 'btn btn-primary small' : 'btn btn-quiet small'} onClick={() => onPlay(goOn.id)} data-testid={`route-play-${ch}`} aria-label={`${say('Play', '去玩')} ${chapterName(ch)}`}>
+              {say('Play', '去玩')}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-quiet small" onClick={() => startHere(ch)} data-testid={`route-start-${ch}`} aria-label={`${say('Start here', '從這裡開始')}: ${chapterName(ch)}`}>
+              {say('Start here', '從這裡開始')}
+            </button>
+          )}
+        </span>
       </li>
     );
   };

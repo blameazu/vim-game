@@ -64,6 +64,9 @@
   column-gap: var(--space-2);
   align-items: center;
 }
+.skill-body {
+  padding: 3px;
+}
 .skill kbd {
   grid-row: 1 / span 2;
   text-align: center;
@@ -159,4 +162,22 @@
 }
 .endless .header-actions {
   flex-wrap: wrap;
+}
+
+/* Stage 76: while the player types, everything but the text and its count steps back (useTyping.ts).
+   Nothing moves or goes away, and a short rest or the mouse brings it back. */
+.app > .app-header,
+.endless > .game-header,
+.endless > .endless-stats,
+.endless > .panel {
+  transition: opacity 250ms;
+}
+.app:has(.endless[data-typing='true']):not(:has(.endless-sprint-end)) :is(.app-header, .endless > .game-header, .endless > .endless-stats, .endless > .panel) {
+  /* Still 3 to 1 against the page, the limit for what is not in use. */
+  opacity: 0.6;
+}
+@media (prefers-contrast: more) {
+  .app :is(.app-header, .game-header, .endless-stats, .panel) {
+    opacity: 1 !important;
+  }
 }

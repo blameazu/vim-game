@@ -131,6 +131,8 @@ test('endless practice, after a round, and the end of a sprint', async ({ page }
   const id = await main.getAttribute('data-round');
   await pressKeys(page, (await main.getAttribute('data-best'))!.split(' '));
   await expect(main).not.toHaveAttribute('data-round', id!);
+  // While typing, the rest of the page is dimmed for a moment (stage 76): check it as it is to read.
+  await expect(main).toHaveAttribute('data-typing', 'false');
   await check(page, 'endless');
   await page.getByTestId('endless-track-edit').click();
   await expect(page.getByTestId('endless-target')).toBeVisible();

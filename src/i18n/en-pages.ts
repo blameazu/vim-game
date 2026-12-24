@@ -7,12 +7,8 @@ import { k, keyName, keysText, name, plural } from './en';
  */
 export const enPages = {
   stats: {
-    finished: (n: number) => `Finished plays: ${n}`,
     summary: 'Progress',
-    levels: (done: number, total: number) => `Levels finished: ${done} of ${total}`,
-    stars: (got: number, total: number) => `Stars: ${got} of ${total}`,
-    tasks: (done: number, total: number) => `Real tasks finished: ${done} of ${total}`,
-    dailies: (n: number) => `Daily puzzles solved: ${n}`,
+    names: { levels: 'Levels finished', stars: 'Stars', tasks: 'Real tasks finished', dailies: 'Daily puzzles solved', finished: 'Finished plays' },
     top: 'Most used commands',
     topEmpty: 'No finished plays yet.',
     uses: (n: number) => plural(n, 'time', 'times'),

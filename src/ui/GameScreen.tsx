@@ -98,6 +98,20 @@ function silentKey(key: Key, waiting: string, mode: EngineMode, search: string |
   return missing ? ta.notFound(missing) : null;
 }
 
+/**
+ * The keys used so far on a bar that ends where 2 stars end, with a mark where 3 stars end.
+ * The status bar says the same in words, so this is only for the eye.
+ */
+function KeyBudget({ used, recommended, stars }: { used: number; recommended: number; stars: number }) {
+  const end = keysForStars(2, recommended);
+  return (
+    <div className="budget" data-testid="key-budget" data-stars={stars} aria-hidden="true">
+      <span className="budget-used" style={{ width: `${Math.min(100, (used / end) * 100)}%` }} />
+      {end > recommended && <span className="budget-mark" style={{ left: `${(recommended / end) * 100}%` }} />}
+    </div>
+  );
+}
+
 export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
@@ -393,6 +407,9 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   const complete = goalsDone >= goalTotal;
   // The stars this try still earns, and the key count that keeps them.
   const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
+  // What the text above already explains is not listed a second time.
+  const said = level.intro.map((line) => line.en).join(' ');
+  const unsaid = level.newCommands.filter((c) => !said.includes(`\`${c.keys}\``));
   const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
@@ -450,9 +467,9 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             <CodeText text={loc(line)} />
           </p>
         ))}
-        {level.newCommands.length > 0 && (
+        {unsaid.length > 0 && (
           <ul className="new-commands">
-            {level.newCommands.map((c) => (
+            {unsaid.map((c) => (
               <li key={c.keys}>
                 <kbd>{c.keys}</kbd> {loc(c.description)}
               </li>
@@ -544,6 +561,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
       {/* Stays in view under a long text: the mode, the keys used and what just went wrong. */}
       <div className="dock">
+      {!practice && <KeyBudget used={keys.length} recommended={level.recommended.keys.length} stars={starsNow} />}
       <div className="status-row">
       {monk && (
         // The monk follows the Vim mode: palms together in Normal, brush up in Insert, a cheer on the finish.

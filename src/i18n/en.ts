@@ -165,6 +165,7 @@ export const en = {
     nextOfToday: (name: string) => `Next: ${name} (Enter)`,
     leadLevels: (n: number) => `of ${n} levels`,
     leadStars: (n: number) => `of ${n} stars`,
+    leadChapter: (ch: number, name: string, left: number) => `Chapter ${ch}, ${name}: ${left === 1 ? 'the last level' : `${left} levels to go`}`,
     lockedShort: 'locked',
     start: 'Start:',
     tier: { beginner: 'Beginner', advanced: 'Advanced' } as Record<'beginner' | 'advanced', string>,

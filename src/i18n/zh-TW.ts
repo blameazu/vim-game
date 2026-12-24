@@ -161,6 +161,7 @@ export const zhTW: Strings & PageStrings = {
     nextOfToday: (name: string) => `接著做${name}（Enter）`,
     leadLevels: (n: number) => `/ ${n} 關`,
     leadStars: (n: number) => `/ ${n} 顆星`,
+    leadChapter: (ch: number, name: string, left: number) => `第 ${ch} 章「${name}」：${left === 1 ? '最後一關' : `還有 ${left} 關`}`,
     lockedShort: '未開放',
     start: '開始：',
     tier: { beginner: '初學', advanced: '進階' } as Record<'beginner' | 'advanced', string>,
@@ -212,12 +213,8 @@ export const zhTW: Strings & PageStrings = {
   },
 
   stats: {
-    finished: (n: number) => `過關次數：${n}`,
     summary: '進度',
-    levels: (done: number, total: number) => `完成的關卡：${done} / ${total}`,
-    stars: (got: number, total: number) => `星星：${got} / ${total}`,
-    tasks: (done: number, total: number) => `完成的實際情境：${done} / ${total}`,
-    dailies: (n: number) => `解開的每日題：${n}`,
+    names: { levels: '完成的關卡', stars: '星星', tasks: '完成的實際情境', dailies: '解開的每日題', finished: '過關次數' },
     top: '最常用的指令',
     topEmpty: '過關之後，這裡就會有內容。',
     uses: (n: number) => `${n} 次`,

@@ -60,6 +60,7 @@ import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 import { sfx } from './sound';
+import { useTyping } from './useTyping';
 import { ShareBox } from './ShareBox';
 import { ReportProblem } from './ReportProblem';
 import { siteUrl } from './useRouter';
@@ -149,6 +150,7 @@ interface Practice {
 const label = (c: string) => (c === 'count' ? '1-9' : c);
 
 export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd }: EndlessScreenProps) {
+  const typing = useTyping();
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   // `all` is this device's practice (`own`) and the player's other devices' together: what is shown and played on.
   const [atStart] = useState(() => loadEndless(store));
@@ -671,7 +673,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const focusUsed = playing.round.uses.includes(focusCmd);
 
   return (
-    <main className="game endless" data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
+    <main className="game endless" data-typing={typing} data-testid="endless" data-best={playing.round.best.join(' ')} data-start={`${playing.round.start.line},${playing.round.start.ch}`} data-goal={`${playing.round.goal.line},${playing.round.goal.ch}`} data-round={playing.id}>
       <header className="game-header">
         <button type="button" className="btn btn-quiet" onClick={onExit}>
           ← {t.back}
@@ -911,7 +913,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
                   <span style={{ width: `${isOpen ? (done ? 100 : pct) : 0}%` }} />
                 </span>
                 <span className="skill-state">
-                  {!isOpen ? '🔒 ' : done ? '✓ ' : ''}
+                  {done ? '✓ ' : ''}
                   {state}
                   {pinned === c && ` · ${t.pinned}`}
                 </span>
@@ -945,7 +947,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         </ul>
         {ladder.length > open.length + 1 && (
           <p className="dim small" data-testid="endless-later">
-            🔒 <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
+            <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
           </p>
         )}
       </section>

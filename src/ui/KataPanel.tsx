@@ -19,10 +19,11 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
   const openSets = KATA_SETS.filter((set) => isPast(LEVELS, set.after, save));
   const locked = KATA_SETS.filter((set) => !isPast(LEVELS, set.after, save)).map((set) => ({ after: set.after, name: `${t.heading}: ${t.sets[set.id]}` }));
   return (
-    <section className="side-panel" aria-labelledby="practice-h">
+    <section className="side-panel practice" aria-labelledby="practice-h">
       <h2 id="practice-h" className="side-title">
         {strings.home.practiceHeading}
       </h2>
+      <div className="practice-list">
       <div className="side-part" data-testid="endless-entry">
         <button type="button" className="row-btn row-btn-lead" onClick={onEndless} data-testid="endless-open">
           <span>∞ {strings.endless.entry}</span>
@@ -76,6 +77,7 @@ export function PracticePanel({ save, today, onPlay, onSandbox, onEndless, onWin
           </button>
         </div>
       )}
+      </div>
     </section>
   );
 }

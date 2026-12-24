@@ -107,21 +107,23 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
         </h2>
         <p className="dim small">{t.mapHelp}</p>
         <div className="area-grid">
-          {AREAS.map((area) => (
+          {AREAS.map((area) => {
+            const met = (c: string) => known.has(c) || masteryOf(save, c).uses > 0;
+            const later = area.commands.filter((c) => !met(c));
+            return (
             <section key={area.id} className="area" aria-labelledby={`area-${area.id}`} data-testid={`area-${area.id}`}>
               <h3 id={`area-${area.id}`} className="area-title">
                 {t.areas[area.id]} <span className="dim small">{t.areaDone(areaPercent(areaProgress(save, area)))}</span>
               </h3>
               <ul className="skill-list">
-                {area.commands.map((c) => {
+                {area.commands.filter(met).map((c) => {
                   const m = masteryOf(save, c);
-                  const met = known.has(c) || m.uses > 0;
-                  const detail = !met ? t.notLearned : m.next === null ? t.mastered : t.nextUse(m.uses, m.next);
+                  const detail = m.next === null ? t.mastered : t.nextUse(m.uses, m.next);
                   return (
-                    <li key={c} className={met ? undefined : 'dim'} data-testid={`skill-${c}`}>
+                    <li key={c} data-testid={`skill-${c}`}>
                       <code className="skill-key">{c === 'count' ? '3w' : c}</code>{' '}
                       <span aria-label={t.mastery(m.level)} className="skill-dots">
-                        {met ? dots(m.level) : '·····'}
+                        {dots(m.level)}
                       </span>{' '}
                       <span className="small dim">{detail}</span>
                       {review.has(c) && <span className="tag small"> {t.review}</span>}
@@ -129,8 +131,18 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
                   );
                 })}
               </ul>
+              {later.length > 0 && (
+                // One line for all of them: a row each made the page long and said nothing.
+                <p className="skill-later" data-testid={`later-${area.id}`}>
+                  <span className="dim small">{t.notLearned}</span>{' '}
+                  {later.map((c) => (
+                    <code key={c}>{c === 'count' ? '3w' : c}</code>
+                  ))}
+                </p>
+              )}
             </section>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -208,6 +220,13 @@ function areaPercent(p: number): number {
 export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
   const r = rankOf(xpOf(save, LEVELS, TASKS).total);
   const belt = t.belts[r.belt] ?? r.belt;
+  // Nothing gained: one line, not a panel with a picture.
+  if (change.xp === 0 && change.rankAfter === change.rankBefore && !quests.length && !earned.length && !change.mastery.length)
+    return (
+      <p className="dim small" data-testid="growth-note">
+        {t.noXp}
+      </p>
+    );
   return (
     <section className="panel growth-note" aria-label={t.heading} data-testid="growth-note">
       {!terminal && (

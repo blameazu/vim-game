@@ -299,6 +299,9 @@
   border: none;
   background: transparent;
 }
+.result .naive-keys {
+  margin-top: var(--space-3);
+}
 .improved {
   color: var(--accent);
   margin: var(--space-1) 0 0;
@@ -432,4 +435,32 @@
 .dock > .hint {
   margin-bottom: 0;
   padding-bottom: var(--space-2);
+}
+
+/* Stage 76: the keys used, on a bar that ends with the last key for 2 stars. The mark is the last key for 3. */
+.budget {
+  position: relative;
+  height: 5px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.budget-used {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--anim) ease-out;
+}
+.budget[data-stars='2'] .budget-used {
+  background: var(--warn);
+}
+.budget[data-stars='1'] .budget-used {
+  background: var(--text-dim);
+}
+.budget-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--text);
 }

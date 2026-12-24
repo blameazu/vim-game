@@ -346,11 +346,9 @@ export function App() {
           />
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
-          <>
             <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
-            <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
-          </>
         }
+        practice={<PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />}
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
         chaptersLink={(later) => <ChaptersLink go={go} later={later} />}
         bottom={

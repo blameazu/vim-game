@@ -12,7 +12,7 @@ export function StatsAsk({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
       <p className="small">{t.what}</p>
       <p className="small dim">{t.change}</p>
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => onAnswer(true)} data-testid="stats-yes">
+        <button type="button" className="btn" onClick={() => onAnswer(true)} data-testid="stats-yes">
           {t.yes}
         </button>
         <button type="button" className="btn" onClick={() => onAnswer(false)} data-testid="stats-no">

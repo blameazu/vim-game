@@ -6,7 +6,7 @@
 }
 .route-row {
   display: grid;
-  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 21rem) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-1) var(--space-4);
   padding: var(--space-2) var(--space-3);
@@ -18,6 +18,11 @@
 .route-keys {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.route-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: var(--space-1);
 }
 .chapters-page kbd {

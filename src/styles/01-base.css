@@ -208,9 +208,21 @@ kbd.kbd-new {
   background-color: var(--bg-editor);
   border-color: var(--accent);
 }
+/* The one thing to do next is filled, and nothing else is: chosen options only get a border. */
 .btn-primary {
   border-color: var(--accent);
-  color: var(--accent-strong);
+  background: var(--accent);
+  color: var(--bg-editor);
+  font-weight: 700;
+}
+.btn-primary:hover:not(:disabled),
+.btn-primary:active:not(:disabled) {
+  border-color: var(--accent-strong);
+  background-color: var(--accent-strong);
+}
+.btn-primary .dim {
+  color: inherit;
+  font-weight: 400;
 }
 .btn-quiet {
   background: transparent;
@@ -365,20 +377,47 @@ kbd.kbd-new {
   gap: var(--space-6);
   flex-wrap: wrap;
 }
+.score-stars p {
+  margin: var(--space-1) 0 0;
+}
+.next-star {
+  color: var(--warn);
+}
 .score-table {
-  display: flex;
-  gap: var(--space-5);
+  flex: 1 1 22rem;
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
+}
+.score-table > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) minmax(5em, max-content);
+  align-items: center;
+  gap: var(--space-3);
+}
+.score-table > div::after {
+  content: '';
+  grid-column: 2;
+  grid-row: 1;
+  height: 12px;
+  width: calc(var(--part) * 100%);
+  background: var(--text-dim);
+  border-radius: 2px;
+}
+.score-table > .score-you::after {
+  background: var(--accent);
 }
 .score-table dt {
   color: var(--text-dim);
-  font-size: 0.8rem;
-  text-transform: uppercase;
+  font-size: var(--fs-small);
 }
 .score-table dd {
+  grid-column: 3;
   margin: 0;
-  font-size: 1.2rem;
   font-weight: 700;
+}
+.score-you dd {
+  font-size: 1.2rem;
 }
 .coach {
   border-left: 3px solid var(--accent);
@@ -619,13 +658,24 @@ kbd.kbd-new {
   --font-size-editor: 24px;
   --max-width: 1080px;
 }
+/* One frame around options that belong together, so two groups side by side read as two questions. */
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: 2px;
   align-items: center;
+  justify-self: start;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.segmented .btn {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 4px;
 }
 .segmented .btn[aria-pressed='true'] {
+  background: var(--bg-hover);
   border-color: var(--accent);
   color: var(--accent-strong);
   font-weight: 700;

@@ -127,6 +127,9 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
   const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   const isNew = isNewcomer(save);
   const warm = comeback ? warmUp : undefined;
+  // The chapter the next level is in: how close its end is.
+  const chapter = next && !allDone ? LEVELS.filter((l) => l.chapter === next.chapter) : [];
+  const left = chapter.filter((l) => !save.best[l.id]).length;
   const label = !started ? t.start : allDone ? t.moreStars : t.continue;
   const wayOn = (
     <button type="button" className={warm ? 'btn' : 'btn btn-primary btn-big'} onClick={() => (task ? onPlay(task.id, { kind: 'task' }) : next ? onPlay(next.id) : onEndless())} data-testid="continue" autoFocus={!warm}>
@@ -134,7 +137,7 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
     </button>
   );
   return (
-    <div className="home-lead">
+    <div className={isNew ? 'home-lead home-lead-new' : 'home-lead'}>
       {monk && <div className="lead-monk">{monk}</div>}
       {isNew && (
         <div className="lead-intro">
@@ -155,19 +158,34 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
           </button>
         )}{' '}
         {wayOn}
+        {!isNew && !comeback && chapter.length > 0 && (
+          <p className="lead-chapter" data-testid="lead-chapter">
+            <span className="lead-pips" aria-hidden="true">
+              {chapter.map((l) => (
+                <span key={l.id} className={save.best[l.id] ? 'pip pip-done' : l === next ? 'pip pip-next' : 'pip'} />
+              ))}
+            </span>
+            {t.leadChapter(next!.chapter, strings.chapters[next!.chapter] ?? '', left)}
+          </p>
+        )}
         {comeback && <CheatSheet entries={cheatSheet(LEVELS, save)} />}
       </div>
       {/* Zero of everything says nothing to someone who just arrived. */}
-      {!isNew && <p className="lead-stats" data-testid="lead-stats">
-        <span>
-          <strong>{done}</strong>
-          {t.leadLevels(LEVELS.length)}
-        </span>
-        <span>
-          <strong>{stars}</strong>
-          {t.leadStars(LEVELS.length * 3)}
-        </span>
-      </p>}
+      {!isNew && (
+        <div className="lead-way">
+          <p className="lead-stats" data-testid="lead-stats">
+            <span>
+              <strong>{done}</strong> {t.leadLevels(LEVELS.length)}
+            </span>
+            <span>
+              <strong>{stars}</strong> {t.leadStars(LEVELS.length * 3)}
+            </span>
+          </p>
+          <span className="lead-track" aria-hidden="true">
+            <span style={{ width: `${(done / LEVELS.length) * 100}%` }} />
+          </span>
+        </div>
+      )}
     </div>
   );
 }

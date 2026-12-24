@@ -31,10 +31,59 @@
   font-size: var(--fs-small);
 }
 .lead-stats strong {
-  display: block;
   color: var(--text);
   font-size: var(--fs-title);
   line-height: var(--lh-tight);
+}
+.lead-way {
+  flex: 0 1 20rem;
+}
+.lead-way .lead-stats {
+  justify-content: space-between;
+}
+.lead-track {
+  display: block;
+  height: 6px;
+  margin-top: var(--space-2);
+  background: var(--rule);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.lead-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+/* The chapter under the button: a block per level, filled, next, still empty. */
+.lead-chapter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.lead-pips {
+  display: flex;
+  gap: 3px;
+}
+.pip {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--text-dim);
+  border-radius: 2px;
+}
+.pip-done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.pip-next {
+  border: 2px solid var(--warn);
+}
+/* First visit: the button follows the sentence it answers. */
+.home-lead-new .continue {
+  flex-basis: 100%;
 }
 .home-grid {
   display: grid;
@@ -46,11 +95,49 @@
     grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
     gap: var(--space-6) 48px;
     align-items: start;
+    grid-template-rows: auto 1fr;
   }
+  .home-grid > * {
+    grid-column: 1;
+  }
+  .home-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+/* Practice: cards of the same size. */
+.practice .practice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+}
+.practice .side-part {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+.practice .row-btn-lead {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.practice .side-fold > summary,
+.practice .side-part > p {
+  margin: 0;
+  padding: var(--space-3);
+}
+.practice .side-fold .rows {
+  border-width: 1px 0 0;
+}
+.practice .side-part > .row-btn {
+  padding: var(--space-3);
+  border-radius: var(--radius);
 }
 /* On one column, today's blocks come first, then the path. */
 @media (max-width: 1039px) {
   .home-side {
+    order: -2;
+  }
+  .practice {
     order: -1;
   }
 }
@@ -75,6 +162,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
   background: var(--bg-panel);
+}
+.rows:empty {
+  display: none;
 }
 .rows > li + li {
   border-top: 1px solid var(--rule);

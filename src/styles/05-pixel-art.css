@@ -82,7 +82,7 @@ html[data-terminal='true'] .ach .ach-mark {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(8rem, 25% - var(--space-3)), 1fr));
   gap: var(--space-3) var(--space-4);
 }
 .belt-step {

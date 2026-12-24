@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import { ALL_LEVELS, LEVELS, levelById } from '../levels';
+import { splitCommands } from './commands';
+import { addDays } from './daily';
+import { fromMemory } from './fromMemory';
+import { FADE_DAYS, REVIEWS_A_DAY, applyReview, reviewMode, reviewOutcome, reviewQueue } from './review';
+import { starsFor } from './scoring';
+import { addRecord, emptySave, migrate, type SaveData } from './storage';
+import type { Level, PlayMode, PlayRecord } from './types';
+
+const at = (day: string, time = '10:00:00.000') => `${day}T${time}Z`;
+
+function record(level: Level, day: string, opts: { keys?: readonly string[]; hintsUsed?: number; mode?: PlayMode; completed?: boolean } = {}): PlayRecord {
+  const keys = opts.keys ?? level.recommended.keys;
+  const completed = opts.completed ?? true;
+  const hintsUsed = opts.hintsUsed ?? 0;
+  return {
+    levelId: level.id,
+    levelVersion: level.version,
+    startedAt: at(day),
+    keys: keys.map((key, i) => ({ key, t: i })),
+    totalKeys: keys.length,
+    stars: starsFor(completed, keys.length, level.recommended.keys.length, hintsUsed),
+    completed,
+    hintsUsed,
+    ...(opts.mode ? { mode: opts.mode } : {}),
+  };
+}
+
+const level = (id: string) => levelById(id)!;
+/** Every level up to and including one, played perfectly on a day. */
+function playedTo(id: string, day: string): SaveData {
+  let save = emptySave();
+  for (const l of LEVELS.slice(0, LEVELS.indexOf(level(id)) + 1)) save = addRecord(save, record(l, day));
+  return save;
+}
+const open = (save: SaveData) => LEVELS.filter((l, i) => save.best[l.id] || i === 0 || save.best[LEVELS[i - 1]!.id]);
+const queue = (save: SaveData, today: string, endlessLast?: Record<string, string>) => reviewQueue(save, open(save), levelById, today, null, undefined, endlessLast);
+const review = (save: SaveData, item: ReturnType<typeof queue>[number], day: string, keys?: readonly string[]) => {
+  const r = record(level(item.levelId), day, { mode: reviewMode(item), ...(keys ? { keys } : {}) });
+  return applyReview(addRecord(save, r), r, new Date(at(day, '10:01:00.000')), levelById);
+};
+
+describe('commands that nobody asks for', () => {
+  it('come back after a week, even to a player with three stars everywhere', () => {
+    const save = playedTo('repeat-find', '2026-12-01');
+    expect(queue(save, addDays('2026-12-01', FADE_DAYS - 1))).toEqual([]);
+    const items = queue(save, addDays('2026-12-01', FADE_DAYS));
+    expect(items).toHaveLength(REVIEWS_A_DAY);
+    expect(items.every((i) => i.reason.kind === 'rusty' && !i.blind)).toBe(true);
+  });
+
+  it('stay away while endless practice asks for them', () => {
+    const save = playedTo('repeat-find', '2026-12-01');
+    const all = (last?: Record<string, string>) => reviewQueue(save, open(save), levelById, '2026-12-10', null, 99, last).map((i) => i.command);
+    // t and T are taught on one level, which is one review.
+    const till = (list: string[]) => list.filter((c) => c === 't' || c === 'T');
+    expect(till(all())).toHaveLength(1);
+    expect(till(all({ t: '2026-12-08', T: '2026-12-08' }))).toEqual([]);
+    expect(all({ t: '2026-12-08', T: '2026-12-08' })).toContain('f');
+  });
+
+  it('wait longer when they are still known, and start over when they are not', () => {
+    const save = playedTo('repeat-find', '2026-12-01');
+    const item = queue(save, '2026-12-10')[0]!;
+    expect(review(save, item, '2026-12-10').review[item.command]).toMatchObject({ box: 2, due: '2026-12-17' });
+    const slow = [...level(item.levelId).recommended.keys, 'h', 'l', 'h', 'l'];
+    expect(review(save, item, '2026-12-10', slow).review[item.command]).toMatchObject({ box: 0, due: '2026-12-11' });
+  });
+
+  it('are all asked for again within weeks of a perfect run through the path', () => {
+    let save = emptySave();
+    const day = (n: number) => addDays('2026-12-01', n);
+    const last = new Map<string, number>();
+    const finished = new Map<string, number>();
+    const DAYS = 120;
+    let next = 0;
+    for (let n = 0; n < DAYS; n++) {
+      const seen = (l: Level) => splitCommands(l.recommended.keys).forEach((c) => c.parts.forEach((p) => last.set(p, n)));
+      for (;;) {
+        const item = queue(save, day(n))[0];
+        if (!item) break;
+        save = review(save, item, day(n));
+        seen(level(item.levelId));
+      }
+      for (let k = 0; k < 5 && next < LEVELS.length; k++, next++) {
+        const l = LEVELS[next]!;
+        save = addRecord(save, record(l, day(n)));
+        seen(l);
+        for (const c of l.newCommands.flatMap((x) => x.keys.split(' '))) if (!finished.has(c)) finished.set(c, n);
+      }
+    }
+    // u, Esc and :wq are part of every session; the rest needs asking for.
+    const forgotten = [...finished.keys()].filter((c) => !['u', '<Esc>', ':wq', '1-9', 'h', 'j', 'k', 'l', 'i'].includes(c) && (last.get(c) ?? -1) <= finished.get(c)!);
+    // Taught beside a twin, and in no suggested path: nothing to practice them on.
+    const twins = LEVELS.flatMap((l) => l.newCommands.flatMap((x) => x.keys.split(' '))).filter((c) => c !== '1-9' && !LEVELS.some((l) => splitCommands(l.recommended.keys).some((u) => u.parts.includes(c))));
+    expect(forgotten.filter((c) => !twins.includes(c))).toEqual([]);
+  });
+});
+
+describe('levels done with the full hint', () => {
+  it('come back on a later day, also when they were done again at once with three stars', () => {
+    const l = level('repeat-find');
+    let save = playedTo('till-t', '2026-12-01');
+    save = addRecord(save, record(l, '2026-12-01', { hintsUsed: 2, completed: false, keys: [] }));
+    save = addRecord(save, record(l, '2026-12-01'));
+    expect(queue(save, '2026-12-01')).toEqual([]);
+    expect(queue(save, '2026-12-02').map((i) => [i.command, i.reason])).toEqual([
+      // ; and , are one level, so one review.
+      [',', { kind: 'hinted', levelId: 'repeat-find' }],
+    ]);
+  });
+
+  it('do not come back once the command was used without a hint on a later day, or for the first hint only', () => {
+    const l = level('repeat-find');
+    const base = playedTo('till-t', '2026-12-01');
+    const hint = (hintsUsed: number) => addRecord(base, record(l, '2026-12-01', { hintsUsed }));
+    expect(queue(addRecord(hint(2), record(l, '2026-12-02')), '2026-12-03')).toEqual([]);
+    expect(queue(hint(1), '2026-12-02')).toEqual([]);
+  });
+});
+
+describe('reviews from memory', () => {
+  const due = (box: number): SaveData => ({ ...playedTo('sub-challenge', '2026-12-01'), review: { ';': { box, due: '2026-12-05', last: at('2026-12-02') }, f: { box, due: '2026-12-05', last: at('2026-12-02') } } });
+
+  it('start after a review went well, and later move to a level that does not teach the command', () => {
+    expect(queue(due(0), '2026-12-05').some((i) => i.blind)).toBe(false);
+    const seen = (box: number) => queue(due(box), '2026-12-05').map((i) => [i.command, i.blind, level(i.levelId).newCommands.length > 0]);
+    expect(seen(1)).toEqual([
+      [';', true, true],
+      ['f', true, true],
+    ]);
+    expect(seen(2)).toEqual([
+      [';', true, true], // the only other level with ; is a long one
+      ['f', true, false],
+    ]);
+  });
+
+  it('show nothing that names the command before a hint', () => {
+    for (const l of LEVELS) {
+      for (const c of new Set(splitCommands(l.recommended.keys).flatMap((u) => u.parts))) {
+        const shown = fromMemory(l, c, { en: 'From memory' }, { en: 'Which one?' });
+        expect(shown.newCommands, l.id).toEqual([]);
+        expect(shown.id).toBe(l.id);
+        expect(shown.intro.filter((line) => line.en.includes('`' + c + '`')), `${l.id} ${c}`).toEqual([]);
+      }
+    }
+  });
+
+  it('move on only when the command was used', () => {
+    const l = level('repeat-find');
+    const mode: PlayMode = { kind: 'review', command: ';', blind: true };
+    const other = { ...record(l, '2026-12-05', { mode }), keys: ['f', ','].map((key, t) => ({ key, t })), stars: 3 };
+    expect(reviewOutcome(record(l, '2026-12-05', { mode }))).toBe('good');
+    expect(reviewOutcome(other)).toBe('otherWay');
+    expect(reviewOutcome(record(l, '2026-12-05', { mode, hintsUsed: 1 }))).toBe('again');
+    const after = (r: PlayRecord) => applyReview(due(1), r, new Date(at('2026-12-05'))).review[';'];
+    expect(after(record(l, '2026-12-05', { mode }))).toMatchObject({ box: 2, due: '2026-12-12' });
+    expect(after(other)).toMatchObject({ box: 1, due: '2026-12-08' });
+  });
+
+  it('keep their mark in the save', () => {
+    const save = addRecord(emptySave(), record(level('repeat-find'), '2026-12-05', { mode: { kind: 'review', command: ';', blind: true } }));
+    expect(migrate(JSON.parse(JSON.stringify(save))).records[0]!.mode).toEqual({ kind: 'review', command: ';', blind: true });
+  });
+});
+
+describe('what a command is for after its own level', () => {
+  /**
+   * Commands that no later level or real task needs without naming them in its text. Reviews and endless
+   * practice bring them back; the rest are twins of a command that is needed (cc and S, N and n).
+   */
+  const ONLY_REVIEWS = "<Esc> u T aw # i[ >> < gu guu gUU m ' S cc ? N ge gE - _ | <C-r> <C-d> <C-u> <C-i> == <C-r>+";
+
+  it('is known for every command, so a new chapter does not add one that is never needed again by accident', () => {
+    const names = (l: Level, c: string) => JSON.stringify([l.title, l.intro]).includes('`' + JSON.stringify(c).slice(1, -1));
+    const needs = (l: Level, c: string) => splitCommands(l.recommended.keys).some((u) => u.parts.includes(c));
+    const list: string[] = [];
+    for (const l of LEVELS) {
+      for (const raw of l.newCommands.flatMap((x) => x.keys.split(' '))) {
+        const c = raw === '1-9' ? 'count' : raw;
+        if (list.includes(c)) continue;
+        const later = ALL_LEVELS.filter((m) => m !== l && !(LEVELS.includes(m) && LEVELS.indexOf(m) < LEVELS.indexOf(l)));
+        if (!later.some((m) => needs(m, c) && !names(m, c))) list.push(c);
+      }
+    }
+    expect(list.join(' ')).toBe(ONLY_REVIEWS);
+  });
+});

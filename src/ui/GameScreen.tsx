@@ -212,7 +212,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         window.clearTimeout(finishing.current.timer);
         abandonRef.current(finishing.current.record);
         finishing.current = null;
-      } else if (!finished.current && keysRef.current.length > 0 && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
+      } else if (!finished.current && (keysRef.current.length > 0 || hintsRef.current > 1) && !(level.kind === 'edit' && level.practice)) abandonRef.current(makeRecord(false));
     },
     [makeRecord, level],
   );

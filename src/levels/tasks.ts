@@ -12,6 +12,8 @@ interface Task {
   title: string;
   story: string;
   after: keyof typeof SETS;
+  /** Instead of what its chapter's challenge allows. */
+  allowed?: readonly string[];
   text: string[];
   target: string[];
   rec: string;
@@ -34,13 +36,16 @@ const challenge = (chapter: readonly EditLevel[] | readonly { chapter: number; a
 };
 
 /**
- * From chapter 24 on a task opens everything taught so far: choosing the right command is the task.
- * Each list adds what its chapter teaches.
+ * Where choosing the right command is the task, it opens everything taught so far: always from chapter 24 on,
+ * and in the tasks of stage 77. Each list adds what its chapters teach.
  */
-const TOOLS = [
-  ...ALL, 'I', 'D', 'C', 's', 'S', 'cc', 'J', 'X', '~', 'Y', 'W', 'B', 'E', '?', 'N', '*', '#', 'gn', '>', '<', '>>', '<<', 'gu', 'gU',
-  'i{', 'i[', "i'", 'a"', 'ap', 'v', 'V', '"', 'q', '@', '@@', ':s', ':%s', ':g', ':v', ':norm', ':sort', '<C-r>', '<C-a>', '<C-x>', '<C-v>',
-];
+const LINES = [...ALL, 'W', 'B', 'E', 'I', 'D', 'C', 'J', '~'];
+const CASES = [...LINES, ':s', ':%s', 'q', '@', '@@', '*', '#', 'i{', 'i[', '>', '<', '>>', '<<', 'gu', 'gU', 'guu', 'gUU'];
+const STORED = [...CASES, 'm', "'", '"', ':g', ':v'];
+const AROUND = [...STORED, 'S', 'cc', '?', 'N', 'gn', 'a"', "i'", 'ap', 'i<'];
+const EVERY = [...AROUND, ':norm', ':sort'];
+const SMALL = [...EVERY, 'ge', 'gE', '+', '-', '_', '|', 'X', 's', 'Y', 'g~', 'g~~'];
+const TOOLS = [...SMALL, '@:', 'v', 'V', '<C-r>', '<C-d>', '<C-u>', '<C-a>', '<C-x>', '<C-v>'];
 const BACK = [...TOOLS, '<C-o>', '<C-i>', 'gd'];
 const TAGS = [...BACK, 'it', 'at'];
 const PASTE = [...TAGS, '<C-r>0', '<C-r>"'];
@@ -52,11 +57,15 @@ const SETS = {
   'op-challenge': { chapter: 6, allowed: OPS },
   'obj-challenge': { chapter: 7, allowed: OBJECTS },
   'dot-challenge': { chapter: 8, allowed: ALL },
+  'line-challenge': { chapter: 10, allowed: LINES },
   'sub-challenge': challenge(CH11),
   'macro-challenge': challenge(CH12),
   'indent-case-challenge': challenge(CH15),
+  'log-challenge': { chapter: 16, allowed: STORED },
   'search-challenge': challenge(CH18),
+  'obj-more-challenge': { chapter: 19, allowed: AROUND },
   'ex-challenge': challenge(CH20),
+  'tool-challenge': { chapter: 22, allowed: SMALL },
   'ctrl-challenge': { chapter: 24, allowed: TOOLS },
   'back-challenge': { chapter: 25, allowed: BACK },
   'tag-challenge': { chapter: 26, allowed: TAGS },
@@ -79,7 +88,7 @@ const task = (t: Task): EditLevel => ({
   text: t.text,
   start: t.start ?? { line: 0, ch: 0 },
   target: t.target,
-  allowed: [...SETS[t.after].allowed],
+  allowed: [...(t.allowed ?? SETS[t.after].allowed)],
   recommended: { keys: keys(t.rec), reason: L(t.reason), ...(t.whyLonger ? { whyLonger: L(t.whyLonger) } : {}) },
   best: known(t.best ?? t.rec),
   hints: [L(t.hints[0]), L(t.hints[1])],
@@ -131,6 +140,14 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['The i and the e are in the wrong order.', 'On the i, press `x` then `p`.'],
   }),
   task({
+    id: 'task-no-checks', title: 'Drop the checks', after: 'op-challenge',
+    story: 'Both calls should always run. Take the if and its whole condition away, and keep the call.',
+    text: ['if (ready(user) && !busy(user)) start(user);', 'if (old(item, day(1), 0)) drop(item);'],
+    target: ['start(user);', 'drop(item);'],
+    rec: 'd%xjd%x', reason: '% finds the bracket that closes the condition, however many brackets are inside. So d% takes the if and the condition in one go.',
+    hints: ['Each condition ends at the ) that belongs to its first (.', '`d%` on the i of if, then `x` for the space.'],
+  }),
+  task({
     id: 'task-config', title: 'Change the config', after: 'obj-challenge',
     story: 'Point the app at the real server: host "example.com", port 443.',
     text: ['config = {', '    "host": "localhost",', '    "port": 8000,', '}'],
@@ -171,6 +188,14 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Change "log" three times.', '`ciw`, type `print`, Esc. Then `jj0.`.'],
   }),
   task({
+    id: 'task-release-notes', title: 'Clean up the notes', after: 'line-challenge',
+    story: 'These notes go out today. The title needs a capital letter, one sentence was broken in two, and what comes after // or a comma was only for the team.',
+    text: ['release notes', '- fix login', '  page', '- faster start // TODO: measure', '- icons drawn by hand, thanks Bo'],
+    target: ['Release notes', '- fix login page', '- faster start ', '- icons drawn by hand'],
+    rec: '~jJjf/Djf,D', reason: 'Four small commands, one for each kind of mistake: the case of a letter, a broken line, and twice the rest of a line.',
+    hints: ['From top to bottom: one letter, one line break, two line ends.', '`~`, then `jJ`, then `jf/D`.'],
+  }),
+  task({
     id: 'task-log-level', title: 'Quieter logs', after: 'sub-challenge',
     story: 'Too much DEBUG output. Change every DEBUG to INFO.',
     text: ['log("DEBUG", "start")', 'if ok: log("DEBUG", "ok")', 'log("DEBUG", "done")', 'retry(log("DEBUG", "fail"))', 'log("DEBUG", "end")'],
@@ -195,6 +220,23 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Lines 2, 3 and 4 move right.', '`j`, then `>` and a motion that covers three lines.'],
   }),
   task({
+    id: 'task-constants', title: 'Name the constants', after: 'indent-case-challenge', allowed: CASES,
+    story: 'Constants are written in capitals in this project. Also, the second one is indented too far.',
+    text: ['const max_size = 10;', '    const max_wait = 5;', 'run(max_size, max_wait);'],
+    target: ['const MAX_SIZE = 10;', 'const MAX_WAIT = 5;', 'run(MAX_SIZE, MAX_WAIT);'],
+    rec: 'wgUiwjw.<<.jf(gU$', reason: 'gU works with any motion: iw for one name, $ for everything up to the end. It leaves brackets and commas alone.',
+    hints: ['Four names in capitals, and one line four spaces to the left.', '`w`, `gUiw`, then `jw.` and `<<`.'],
+  }),
+  task({
+    id: 'task-settings', title: 'One server for all', after: 'log-challenge',
+    story: 'The backup and the mirror should use the same address as main. And no debug line may stay.',
+    text: ['main = "eu-1.example.com"', 'debug = on', 'backup = "localhost"', 'debug_file = out.txt', 'mirror = "localhost"', 'debug_level = 3', 'port = 80', 'debug_color = off', 'retry = 3', 'debug_time = on', 'wait = 5'],
+    target: ['main = "eu-1.example.com"', 'backup = "eu-1.example.com"', 'mirror = "eu-1.example.com"', 'port = 80', 'retry = 3', 'wait = 5'],
+    rec: 'yi":g/debug/d<CR>kkkvi""0pkvi""0p', best: 'yi":g/g/d<CR>kkkvi""0pkvi""0p', whyLonger: 'Only the debug lines have a g, so one letter is enough here. In a real file, write the whole word.',
+    reason: 'Every delete fills the normal register, but not register 0. So the address you copied first is still there after :g and after each paste.',
+    hints: ['Copy the address first. Then the debug lines, then the two old addresses.', '`yi"`, `:g/debug/d`, then `vi"` and `"0p` on each address.'],
+  }),
+  task({
     id: 'task-rename-all', title: 'Rename everywhere', after: 'search-challenge',
     story: 'tmp is a bad name. Rename every tmp to total. The cursor is on the first one.',
     text: ['tmp = load()', 'tmp = clean(tmp)', 'save(tmp)'],
@@ -203,12 +245,37 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Four tmp, two on the same line.', '`*`, then `cgn`, then `.`.'],
   }),
   task({
+    id: 'task-functions', title: 'Start before stop', after: 'obj-more-challenge',
+    story: 'start() should be above stop(). On the way: stop() halts later, not right now, and there is a gate now where the door was.',
+    text: ['function stop() {', "  halt('right now');", '}', '', 'function start() {', '  open<Oak, Door>("front");', '}', '', 'start();'],
+    target: ['function start() {', '  open<Gate>("front");', '}', '', 'function stop() {', "  halt('later');", '}', '', 'start();'],
+    start: { line: 1, ch: 9 },
+    rec: "ci'later<Esc>dap}pkkkf<ci<Gate<Esc>", reason: "Each change is one piece of text with a name: i' the text in quotes, ap a block with its empty line, i< the text in < >.",
+    hints: ['Change the text in the quotes first: you are standing in it. Then the block, then the < >.', "`ci'`, type later, Esc. Then `dap}p`, and `ci<` at the < >."],
+  }),
+  task({
     id: 'task-sort-deps', title: 'Sort the dependencies', after: 'ex-challenge',
     story: 'Keep this dependency list in alphabetical order, so a reviewer can find a name.',
     text: ['react', 'vite', 'codemirror', 'zod', 'axios', 'lodash'],
     target: ['axios', 'codemirror', 'lodash', 'react', 'vite', 'zod'],
     rec: ':sort<CR>', reason: ':sort orders every line of the file at once.',
     hints: ['Six names, a to z.', 'One `:` command does it.'],
+  }),
+  task({
+    id: 'task-messages', title: 'Only the messages', after: 'ex-challenge', allowed: EVERY,
+    story: 'You only need what the log says, not when or how bad. Drop the time and the level from every line, end it with a full stop, and put the messages in order from a to z.',
+    text: ['9:58 INFO start server', '10:02 WARN low memory', '10:07 ERROR lost database', '10:07 INFO retry database', '10:31 INFO back online', '11:00 WARN slow disk', '12:45 INFO stop server'],
+    target: ['back online.', 'lost database.', 'low memory.', 'retry database.', 'slow disk.', 'start server.', 'stop server.'],
+    rec: ':%norm<Space>d2WA.<CR>:sort<CR>', reason: 'You know how to do it on one line: d2W, then A and the full stop. :%norm presses the same keys on every line, however long the words are.',
+    hints: ['What would you press on one line? Do that on every line at once.', '`:%norm d2WA.`, Enter, then `:sort`.'],
+  }),
+  task({
+    id: 'task-caps', title: 'Fix the invitation', after: 'tool-challenge',
+    story: 'Someone wrote this in a hurry: Caps Lock was on, one letter is there twice, and the meeting is in room 12, not 4.',
+    text: ['tHE TEAM MEETS ON mONDAY.', 'Bring yourr laptop.', 'We are in room 4 upstairs.'],
+    target: ['The team meets on Monday.', 'Bring your laptop.', 'We are in room 12 upstairs.'],
+    rec: 'g~~jfr;xjf4s12<Esc>', reason: 'g~~ turns every letter of the line around, ; goes on to the next r, and s puts two characters in the place of one.',
+    hints: ['The first line is right, only every letter has the wrong case.', '`g~~`. Then `jfr;x`. On the last line, `f4` and `s`.'],
   }),
   task({
     id: 'task-servers', title: 'More servers', after: 'ctrl-challenge',
@@ -251,6 +318,15 @@ export const TASKS: readonly EditLevel[] = [
     target: ['<html>', '<title>Spring sale</title>', '<h1>Spring sale</h1>', '<p>Open <b>every day</b></p>', '</html>'],
     rec: 'jyitjvitpjdatfMcitevery<Space>day<Esc>', reason: 'it and at know where a tag begins and ends, on one line or on four.',
     hints: ['Copy the title into the h1, delete the whole div, then change the text in the b tag.', '`yit` and `vitp`, then `dat`, then `cit`.'],
+  }),
+  task({
+    id: 'task-translate', title: 'Ready to translate', after: 'insert-challenge',
+    story: 'The page will be translated. Every text goes inside t( ). Only the language code stays as it is.',
+    text: ['lang="en";', 'home="Start";', 'cart="Your cart";', 'help="Any questions?";', 'exit="Sign out";'],
+    target: ['lang="en";', 'home=t("Start");', 'cart=t("Your cart");', 'help=t("Any questions?");', 'exit=t("Sign out");'],
+    start: { line: 1, ch: 0 },
+    rec: 'qaca"t(<C-r>")<Esc>+q3@a', reason: 'ca" takes any text out, whatever it says, and Ctrl-r " puts it back while you type. Recorded once, it works on every line.',
+    hints: ['The same change on four lines, and the text in the middle is different each time.', 'Record it with `qa`. `ca"` takes the text out, and `<C-r>"` puts it back between t( and ).'],
   }),
   task({
     id: 'task-export', title: 'Export a function', after: 'insert-challenge',

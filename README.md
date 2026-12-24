@@ -15,7 +15,7 @@ shows which keys you wasted, a better path, and why.
 - **141 levels in 32 chapters**, from `h j k l` to text objects, macros, Visual mode, registers and the Ctrl commands. Already know some? Start from any chapter.
 - **Real keys in a real editor.** You press the same keys as in Vim, and `:wq` and `Ctrl-v` are typed for real.
 - **Endless practice.** One target after another, picked for your weakest moves. The daily set gives everyone the same 25 rounds, with a link to race a friend.
-- **27 real tasks**: fix JSON, rename a variable, sort imports, quiet the logs.
+- **35 real tasks**: fix JSON, rename a variable, sort imports, quiet the logs.
 - **Two daily puzzles and a daily shortest path**, the same for everyone.
 - **A way over to real Vim**: how to open and leave it, what is different, and a cheat sheet of what you learned.
 - English and Traditional Chinese. Works offline and can be installed. Progress stays in your browser; an account is optional and only syncs devices.

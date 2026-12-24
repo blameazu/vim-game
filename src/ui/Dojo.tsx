@@ -61,7 +61,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
   const xp = xpOf(save, LEVELS, TASKS);
   const r = rankOf(xp.total);
   const known = useMemo(() => learnedSoFar(LEVELS, save), [save]);
-  const review = useMemo(() => new Set(reviewQueue(save, openLevels(save), levelById, today).map((i) => i.command)), [save, today]);
+  const review = useMemo(() => new Set(reviewQueue(save, openLevels(save), levelById, today).filter((i) => !i.blind).map((i) => i.command)), [save, today]);
 
   // Vim keys on the dojo page: i for the Insert stance, Esc back to Normal, then home.
   // Listens as soon as the screen is drawn (layout effect): an ordinary effect runs later and loses a quick key.

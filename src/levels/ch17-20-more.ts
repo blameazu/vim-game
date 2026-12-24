@@ -211,7 +211,8 @@ export const CH19: EditLevel[] = [
     text: oa1,
     start: at(oa1, 0, 'old'),
     target: ['call();', "name = 'Grace';"],
-    allowed: [...FIND, ...OBJ],
+    // Not i(: here `di(` takes the same text away.
+    allowed: [...FIND, ...OBJ.filter((c) => c !== 'i(')],
     recommended: {
       keys: keys("da\"jfAci'Grace<Esc>"),
       reason: L("From the middle of a string you do not have to find where it starts. da\" takes the quotes too; ci' keeps them and changes what is inside."),

@@ -268,7 +268,8 @@ export const CH7: EditLevel[] = [
     text: pp,
     start: at(pp, 5, 'r'),
     target: ['function a() {', '  return 1;', '}', '', 'function b() {', '  return 2;', '}'],
-    allowed: [...OPS, 'iw', 'aw', 'i"', 'i(', 'ip'],
+    // No counts and no moves by paragraph: `d3k` and `d{` would do it without the text object.
+    allowed: [...OPS.filter((c) => !['count', '{', '}'].includes(c)), 'iw', 'aw', 'i"', 'i(', 'ip'],
     recommended: { keys: keys('dipdd'), reason: L('dip takes the whole block. dd then removes the empty line left behind.') },
     best: known('dipdd'),
     hints: [L('Remove the old function and one empty line.'), L('`dip`, then `dd`.')],

@@ -1,7 +1,7 @@
 import type { DailyTier, Level, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
-import { REVIEWS_A_DAY, reviewedToday, type ReviewItem } from '../core/review';
+import { REVIEWS_A_DAY, reviewMode, reviewedToday, type ReviewItem } from '../core/review';
 import { lastLearned } from '../core/comeback';
 import { XP } from '../core/growth';
 import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked } from '../core/progress';
@@ -44,7 +44,7 @@ export interface TodayStep {
  */
 export function nextOfToday(save: SaveData, today: string, queue: readonly ReviewItem[]): TodayStep | null {
   const review = queue[0];
-  if (review) return { row: `review-${review.command}`, label: r.next(review.command), levelId: review.levelId, mode: { kind: 'review', command: review.command } };
+  if (review) return { row: `review-${review.command}`, label: review.blind ? r.nextMemory : r.next(review.command), levelId: review.levelId, mode: reviewMode(review) };
   for (const tier of ['beginner', 'advanced'] as const) {
     const level = dailyPuzzle(POOLS[tier], tier, today);
     if (extraOpen(level, save) && !dailyResult(save, today, tier))
@@ -153,7 +153,7 @@ export function ContinueBar({ save, onPlay, monk, onEndless, comeback, warmUp, w
           </p>
         )}
         {warm && (
-          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(warm.levelId, { kind: 'review', command: warm.command })} data-testid="warm-up" autoFocus>
+          <button type="button" className="btn btn-primary btn-big" onClick={() => onPlay(warm.levelId, reviewMode(warm))} data-testid="warm-up" autoFocus>
             {r.warmUp(warmUps)}
           </button>
         )}{' '}
@@ -349,24 +349,27 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
                   ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
                   : item.reason.kind === 'rusty'
                     ? r.rusty(item.reason.daysSince)
-                    : t.reviewDue(item.reason.daysSince);
-              const what = commandText(item.command);
-              const sameLevel = item.reason.kind === 'missed' && item.reason.levelId === item.levelId;
+                    : item.reason.kind === 'hinted'
+                      ? r.hinted(loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                      : t.reviewDue(item.reason.daysSince);
+              // From memory: the row must not say what the player is asked to remember.
+              const what = item.blind ? r.memoryWhat : commandText(item.command);
+              const noLevel = item.blind || ((item.reason.kind === 'missed' || item.reason.kind === 'hinted') && item.reason.levelId === item.levelId);
               return (
                 <li key={item.command}>
                   <button
                     type="button"
                     className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
-                    onClick={() => onPlay(level.id, { kind: 'review', command: item.command })}
+                    onClick={() => onPlay(level.id, reviewMode(item))}
                     data-testid={`review-${item.command}`}
                   >
                     <span>
-                      <CodeText text={t.reviewItem(item.command)} />
+                      <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
                       {suggest === `review-${item.command}` && <Suggested />}
                     </span>
                     {what && <span className="row-sub review-what">{what}</span>}
                     <span className="row-sub review-why" data-testid="review-why">
-                      <CodeText text={why} />{sameLevel ? '' : ` ${t.reviewIn(loc(level.title))}`}
+                      <CodeText text={why} />{noLevel ? '' : ` ${t.reviewIn(loc(level.title))}`}
                     </span>
                   </button>
                 </li>

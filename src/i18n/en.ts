@@ -206,6 +206,12 @@ export const en = {
     warmUp: (n: number) => (n === 1 ? 'Warm up first: 1 short level' : `Warm up first: ${n} short levels`),
     count: (done: number, total: number, xp: number) => `${done}/${total} · +${xp} XP for 3 stars`,
     rusty: (days: number) => `Not used for ${days} days.`,
+    hinted: (title: string) => `You used the full hint in “${title}”.`,
+    memoryTitle: 'From memory',
+    memoryLevel: 'Which command?',
+    memoryWhat: 'A command you have practiced. Which one? You choose.',
+    memoryMission: 'You have practiced the command for this. Which one was it? A hint is there if you need it.',
+    nextMemory: 'Next review: from memory (Enter)',
     allDone: "Today's reviews are done.",
     next: (cmd: string) => `Next review: ${name(cmd)} (Enter)`,
     reminder: (cmd: string, what: string) => `Review ${k(name(cmd))}${what ? `: ${what}` : ''}`,
@@ -214,6 +220,7 @@ export const en = {
   modeLabel: {
     daily: (tier: string, replayOf: string | null) => `Daily · ${tier} ·${replayOf ? ` replay ${replayOf} ·` : ''}`,
     review: (cmd: string) => `Review ${name(cmd)} ·`,
+    fromMemory: 'Review from memory ·',
     task: 'Task ·',
   },
 
@@ -762,6 +769,8 @@ export const en = {
     nextTask: 'Next task (Enter)',
     practiceDone: 'Practice done. It comes back later, to see if you still know it.',
     practiceAgain: 'Practice saved. This one comes back tomorrow.',
+    practiceOtherWay: (cmd: string) => `Your way is just as short. This review was about ${k(name(cmd))}, so it comes back later.`,
+    practiceWas: (cmd: string) => `It was about ${k(name(cmd))}.`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
       `With only ${kind === 'move' ? 'h j k l' : 'h j k l, x and i'} this takes ${naive} keys${you < naive ? `. You saved ${naive - you}.` : '.'}`,
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',

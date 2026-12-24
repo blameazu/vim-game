@@ -13,15 +13,17 @@ export interface PlayPageProps extends Omit<GameScreenProps, 'sidePanel' | 'ghos
   go: Go;
   save: SaveData;
   hasBoard: boolean;
+  /** A review from memory: no ghost, which would show the way. */
+  fromMemory: boolean;
 }
 
 /** The game with your best run as its ghost, and beside it the level's board and the commands learned so far. */
-export function PlayPage({ cloud, go, save, hasBoard, ...game }: PlayPageProps) {
+export function PlayPage({ cloud, go, save, hasBoard, fromMemory, ...game }: PlayPageProps) {
   const { level } = game;
   return (
     <GameScreen
       {...game}
-      ghost={ghostFor(save, level)}
+      ghost={fromMemory ? null : ghostFor(save, level)}
       sidePanel={
         <>
           {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={3} testId="level-board" />}

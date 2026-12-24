@@ -109,7 +109,7 @@ describe('review', () => {
     const q = reviewQueue(save, LV, byId, '2026-12-07');
     expect(q).toEqual([
       { command: 'f', levelId: 'uses-f-long', reason: { kind: 'missed', misses: 1, levelId: 'uses-f' } },
-      { command: 'w', levelId: 'uses-w', reason: { kind: 'due', daysSince: 5, box: 1 } },
+      { command: 'w', levelId: 'uses-w', reason: { kind: 'due', daysSince: 5, box: 1 }, blind: true },
     ]);
     // Not due yet on 12-04; b is never due before 12-20.
     expect(reviewQueue(save, LV, byId, '2026-12-04').map((i) => i.command)).toEqual(['f']);

@@ -115,7 +115,8 @@ export interface PlayRecord {
 /** Ways to play a level besides the level list. */
 export type PlayMode =
   | { kind: 'daily'; date: string; tier: DailyTier }
-  | { kind: 'review'; command: string }
+  /** `blind`: from memory, so the screen does not say which command it is about. */
+  | { kind: 'review'; command: string; blind?: true }
   | { kind: 'task' }
   | { kind: 'kata'; set: string }
   /** The daily shortest puzzle of a UTC date. */

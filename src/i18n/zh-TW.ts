@@ -201,6 +201,12 @@ export const zhTW: Strings & PageStrings = {
     warmUp: (n: number) => `先暖身：${n} 個短關`,
     count: (done: number, total: number, xp: number) => `${done}/${total} · 三星 +${xp} XP`,
     rusty: (days: number) => `已經 ${days} 天沒用到了。`,
+    hinted: (title: string) => `在「${title}」看了完整的提示。`,
+    memoryTitle: '憑記憶',
+    memoryLevel: '用哪個指令？',
+    memoryWhat: '練過的一個指令。是哪一個？你自己選。',
+    memoryMission: '這裡要用的指令你練過。是哪一個？想不起來可以看提示。',
+    nextMemory: '下一個複習：憑記憶（Enter）',
     allDone: '今天的複習都做完了。',
     next: (cmd: string) => `下一個複習：${name(cmd)}（Enter）`,
     reminder: (cmd: string, what: string) => `複習 ${k(name(cmd))}${what ? `：${what}` : ''}`,
@@ -209,6 +215,7 @@ export const zhTW: Strings & PageStrings = {
   modeLabel: {
     daily: (tier: string, replayOf: string | null) => `每日題 · ${tier} ·${replayOf ? ` 補玩 ${replayOf} ·` : ''}`,
     review: (cmd: string) => `複習 ${name(cmd)} ·`,
+    fromMemory: '憑記憶複習 ·',
     task: '實際情境 ·',
   },
 
@@ -844,6 +851,8 @@ export const zhTW: Strings & PageStrings = {
     nextTask: '下一個情境（Enter）',
     practiceDone: '練習完成。過一陣子會再出現，看你還記不記得。',
     practiceAgain: '練習已記錄。這題明天會再出現。',
+    practiceOtherWay: (cmd: string) => `你的走法一樣短。這次想複習的是 ${k(name(cmd))}，過一陣子會再出現。`,
+    practiceWas: (cmd: string) => `這次複習的是 ${k(name(cmd))}。`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
       `只用 ${kind === 'move' ? 'h j k l' : 'h j k l、x、i'} 要 ${naive} 鍵${you < naive ? `，你省了 ${naive - you} 鍵。` : '。'}`,
     hintUsed: '你看了提示，所以這次最多 2 顆星。',

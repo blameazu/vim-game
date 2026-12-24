@@ -310,6 +310,16 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
     ],
   },
   {
+    name: 'Ctrl-r in a macro pastes what the register holds by then, and . types the same text again',
+    cases: [
+      [['"a"', '"bb"', '"c"'], [0, 0], 'qaca"t(<C-r>")<Esc>+q2@a', ['t("a")', 't("bb")', 't("c")'], [2, 5]],
+      [['x="a";', 'x="bb";'], [0, 0], 'qaca"t(<C-r>")<Esc>+q@a', ['x=t("a");', 'x=t("bb");']],
+      [['aa', 'bb', 'cc'], [0, 0], 'qacw<<C-r>"><Esc>jq@a', ['<aa>', 'b<b>', 'cc'], [2, 1]],
+      [['aa', 'bb', 'cc'], [0, 0], 'qacw<<C-r>"><Esc>j0q@a.', ['<aa>', '<bb>', '<bb>'], [2, 3]],
+      [['aa', 'bb', 'cc'], [0, 0], 'yiwjqaciw<C-r>0!<Esc>jq@a', ['aa', 'aa!', 'aa!'], [2, 2]],
+    ],
+  },
+  {
     name: 'D, C, X and J on a Visual block',
     cases: [
       [['abcd', 'efgh'], [0, 1], '<C-v>jD', ['a', 'e'], [0, 0]],

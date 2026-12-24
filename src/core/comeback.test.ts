@@ -50,8 +50,8 @@ describe('coming back after a break', () => {
     const save = perfect(60, '2026-10-01');
     const open = LEVELS.slice(0, 61);
     const next = LEVELS[60]!;
-    expect(reviewQueue(save, open, levelById, '2026-12-01')).toEqual([]);
-    expect(reviewQueue(save, open, levelById, '2026-12-01', { daysAway: 4, next })).toEqual([]);
+    expect(reviewQueue(save, open, levelById, '2026-10-05')).toEqual([]);
+    expect(reviewQueue(save, open, levelById, '2026-10-05', { daysAway: 4, next })).toEqual([]);
     const queue = reviewQueue(save, open, levelById, '2026-12-01', { daysAway: 61, next });
     expect(queue).toHaveLength(REVIEWS_A_DAY);
     const needed = splitCommands(next.recommended.keys).flatMap((c) => c.parts);

@@ -10,7 +10,8 @@ import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, le
 import { addDays, utcDate } from './core/daily';
 import { isTouchOnly } from './core/device';
 import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
-import { applyReview, reviewQueue, teaches } from './core/review';
+import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
+import { fromMemory } from './core/fromMemory';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
@@ -74,7 +75,7 @@ function coachSet(level: Level): Set<string> {
 function modeLabel(level: Level, mode: PlayMode | undefined, today: string): string {
   const m = strings.modeLabel;
   if (mode?.kind === 'daily') return m.daily(strings.home.tier[mode.tier] ?? mode.tier, mode.date === today ? null : mode.date);
-  if (mode?.kind === 'review') return m.review(mode.command);
+  if (mode?.kind === 'review') return mode.blind ? m.fromMemory : m.review(mode.command);
   if (mode?.kind === 'task') return m.task;
   // The title already names the set; the label gives the round number.
   if (mode?.kind === 'kata') return strings.kata.label(kataFromId(level.id)?.seed ?? 0);
@@ -268,7 +269,10 @@ export function App() {
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
   }, [badAddress, noBoard, go]);
   const level = badAddress ? undefined : found;
-  const title = pageTitle(screen, level);
+  // Reviews from memory do not say which command they are about. Built once: a new level object is a new level.
+  const memoryOf = screen.name === 'play' && screen.mode?.kind === 'review' && screen.mode.blind ? screen.mode.command : null;
+  const shown = useMemo(() => (level && memoryOf ? fromMemory(level, memoryOf, { en: strings.review.memoryLevel }, { en: strings.review.memoryMission }) : level), [level, memoryOf]);
+  const title = pageTitle(screen, shown);
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -377,7 +381,8 @@ export function App() {
     body = (
       <PlayPage
         key={`${level.id}:${screen.attempt}`}
-        level={level}
+        level={shown ?? level}
+        fromMemory={memoryOf !== null}
         levelLabel={practiceIndex === null ? modeLabel(level, mode, today) : ''}
         {...(practiceIndex === null ? {} : { onAnotherText: () => play(sandboxId(practiceIndex + 1)) })}
         onComplete={(raw) => {
@@ -410,7 +415,7 @@ export function App() {
         {...(settings.terminal ? {} : { monk: { gi: look.gi, belt: rankInfo.belt, label: strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt) } })}
         ghostOn={settings.ghost}
         onGhost={(ghost) => updateSettings({ ghost })}
-        {...(mode?.kind === 'review' && !teaches(level, mode.command) ? { reminder: strings.review.reminder(mode.command, commandText(mode.command)) } : {})}
+        {...(mode?.kind === 'review' && !mode.blind && !teaches(level, mode.command) ? { reminder: strings.review.reminder(mode.command, commandText(mode.command)) } : {})}
       />
     );
   } else if (screen.name === 'result') {
@@ -439,14 +444,14 @@ export function App() {
         learned={coachSet(level)}
         topic={topicCommands(LEVELS, level)}
         hasNext={!!mode || !!next || !!nextTask}
-        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : {})}
+        {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: nextReview.blind ? strings.review.nextMemory : strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : {})}
         reviewsLeft={queue.length}
         onStats={answerStats}
         onEndless={toEndless}
         onTask={(id) => play(id, { kind: 'task' })}
         onDrill={(chapter) => go({ name: 'endless', chapter }, 'push')}
         onRetry={() => play(level.id, mode)}
-        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, { kind: 'review', command: nextReview.command }) : nextToday ? play(nextToday.levelId, nextToday.mode) : mode ? toSelect() : next && play(next.id))}
+        onNext={() => (nextKata ? nextKata() : nextTask ? play(nextTask.id, { kind: 'task' }) : nextReview ? play(nextReview.levelId, reviewMode(nextReview)) : nextToday ? play(nextToday.levelId, nextToday.mode) : mode ? toSelect() : next && play(next.id))}
         onLevels={toSelect}
       />
     );

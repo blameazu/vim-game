@@ -1,4 +1,5 @@
 import { dailyResult, shareText } from '../core/daily';
+import { reviewOutcome } from '../core/review';
 import { finishedLevels } from '../core/scores';
 import { LEVELS } from '../levels';
 import { AccountAsk, accountAskOff } from './AccountAsk';
@@ -9,6 +10,7 @@ import { strings } from '../i18n';
 import { GrowthNote } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { LevelBoardPanel } from './LevelBoardPanel';
+import { CodeText } from './CodeText';
 import { ChapterCard, EndlessInvite } from './Milestone';
 import type { Go } from './NavBar';
 import { ReportProblem } from './ReportProblem';
@@ -54,10 +56,11 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
     const keys = best?.totalKeys ?? record.totalKeys;
     extra = <ShareBox text={golfShareText({ date: mode.date, keys, shortest: level.best.keys.length, tries: Math.max(1, tries), url: siteUrl() })} />;
   } else if (mode?.kind === 'review') {
-    const good = record.stars === 3 && record.hintsUsed === 0;
+    const outcome = reviewOutcome(record);
     extra = (
       <p className="dim" data-testid="review-note">
-        {good ? strings.result.practiceDone : strings.result.practiceAgain}
+        <CodeText text={outcome === 'good' ? strings.result.practiceDone : outcome === 'otherWay' ? strings.result.practiceOtherWay(mode.command) : strings.result.practiceAgain} />
+        {mode.blind && outcome !== 'otherWay' && <> <CodeText text={strings.result.practiceWas(mode.command)} /></>}
         {reviewsLeft === 0 && ` ${strings.review.allDone}`}
       </p>
     );

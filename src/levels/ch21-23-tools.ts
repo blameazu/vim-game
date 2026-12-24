@@ -139,7 +139,8 @@ export const CH22: EditLevel[] = [
     text: y1,
     start: { line: 0, ch: 0 },
     target: ['import os', 'import os', 'import sys', 'import sys', '', 'print(os.name)'],
-    allowed: [...LINE, 'gg', 'G', 'i', 'x', 'u', 'y', 'yy', 'Y', 'p', 'P', 'dd'],
+    // Not y: `yjp` copies both lines at once, without Y.
+    allowed: [...LINE, 'gg', 'G', 'i', 'x', 'u', 'Y', 'p', 'P', 'dd'],
     recommended: { keys: keys('YpjYp'), reason: L('Y is yy in one key. Copy, paste below, and the cursor is ready for the next line.') },
     best: known('YpjYp'),
     hints: [L('Each import line should appear twice.'), L('`Yp`, then `j` and `Yp`.')],

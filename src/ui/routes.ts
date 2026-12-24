@@ -40,8 +40,10 @@ function modeQuery(mode: PlayMode | undefined): string {
   if (mode.kind === 'daily') {
     q.set('daily', mode.date);
     q.set('tier', mode.tier);
-  } else if (mode.kind === 'review') q.set('review', mode.command);
-  else if (mode.kind === 'task') q.set('task', '1');
+  } else if (mode.kind === 'review') {
+    q.set('review', mode.command);
+    if (mode.blind) q.set('memory', '1');
+  } else if (mode.kind === 'task') q.set('task', '1');
   else if (mode.kind === 'kata') q.set('kata', mode.set);
   else return '';
   return `?${q.toString()}`;
@@ -53,7 +55,7 @@ function modeFrom(search: string): PlayMode | undefined {
   const tier = q.get('tier');
   if (daily && isDate(daily) && (tier === 'beginner' || tier === 'advanced')) return { kind: 'daily', date: daily, tier };
   const review = q.get('review');
-  if (review) return { kind: 'review', command: review };
+  if (review) return { kind: 'review', command: review, ...(q.has('memory') ? { blind: true } : {}) };
   if (q.has('task')) return { kind: 'task' };
   const kata = q.get('kata');
   if (kata) return { kind: 'kata', set: kata };

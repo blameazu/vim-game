@@ -417,6 +417,38 @@ export function patchVim(): void {
 
   // codemirror-vim files Ctrl-r 0 as a change of its own, and `.` then forgot the command it was typed in.
   V.mapCommand('<C-r><register>', 'action', 'insertRegister', {}, { context: 'insert' });
+  // A macro types the text again that it was recorded with. After Ctrl-r it has to paste what the register
+  // holds by then, as in Vim. `.` types the same text again, also in Vim.
+  let macroTypes = false;
+  let pasted: { name: string; text: string; after: number } | null = null;
+  const readRegister = (name: string) => String(V.getRegisterController().getRegister(name) ?? '');
+  V.defineAction('insertRegister', (cm: any, args: any) => {
+    const name = args.selectedCharacter;
+    const text = readRegister(name);
+    if (!text) return;
+    const macro = V.getVimGlobalState_().macroModeState;
+    if (macro.isRecording && !macro.isPlaying) pasted = { name, text, after: macro.lastInsertModeChanges.changes.length };
+    cm.replaceSelection(text);
+  });
+  /** codemirror-vim writes the pasted text down after the key was handled: turn it into a paste at the next command key (Esc at the latest). */
+  const recordPaste = () => {
+    if (!pasted) return;
+    const { name, after } = pasted;
+    let { text } = pasted;
+    pasted = null;
+    const { changes } = V.getVimGlobalState_().macroModeState.lastInsertModeChanges;
+    // One change: the text, or the text and how much of it lies past the cursor. Letters typed since come after it.
+    if (changes[after] !== text && changes[after]?.[0] !== text) return;
+    changes[after] = {
+      get 0() {
+        if (macroTypes) text = readRegister(name);
+        return text;
+      },
+      // Nothing lies past the cursor. It must not be a plain 0: that would type over the letters that follow.
+      1: '0',
+      toString: () => text,
+    };
+  };
   const tagAt = (cm: any, head: { line: number; ch: number }) =>
     tagAround(cm.getValue(), cm.indexFromPos(new Pos(head.line, tagOffset(cm.getLine(head.line), head.ch))));
   (CodeMirror as any).findMatchingTag = (cm: any, head: { line: number; ch: number }) => {
@@ -742,6 +774,8 @@ export function patchVim(): void {
       macroFailed = false;
     } else if (macroFailed) return true;
     handling++;
+    macroTypes = false;
+    recordPaste();
     const from = cm.getCursor();
     const docBefore = viewOf(cm).state.doc;
     const jumps = jumpsOf(cm);
@@ -798,6 +832,8 @@ export function patchVim(): void {
       return handled;
     } finally {
       handling--;
+      // Right after a key of a macro that opened Insert mode, codemirror-vim types the recorded text.
+      macroTypes = origin === 'macro';
     }
   };
 

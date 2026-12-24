@@ -154,7 +154,7 @@ function readMode(x: unknown): PlayMode | null {
   if (!m) return null;
   if (m.kind === 'daily' && typeof m.date === 'string' && DATE.test(m.date) && (m.tier === 'beginner' || m.tier === 'advanced'))
     return { kind: 'daily', date: m.date, tier: m.tier as DailyTier };
-  if (m.kind === 'review' && typeof m.command === 'string') return { kind: 'review', command: m.command };
+  if (m.kind === 'review' && typeof m.command === 'string') return { kind: 'review', command: m.command, ...(m.blind === true ? { blind: true } : {}) };
   if (m.kind === 'task') return { kind: 'task' };
   if (m.kind === 'kata' && typeof m.set === 'string') return { kind: 'kata', set: m.set };
   if (m.kind === 'golf' && typeof m.date === 'string' && DATE.test(m.date)) return { kind: 'golf', date: m.date };

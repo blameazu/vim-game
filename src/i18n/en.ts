@@ -480,6 +480,7 @@ export const en = {
     ask: {
       title: 'Keep your progress safe?',
       why: (n: number) => `Your ${n} finished levels are only in this browser. An account keeps a copy: a name and a password, no email.`,
+      safari: 'Safari may delete it when you stay away for more than a week.',
       yes: 'Create an account',
       no: 'No thanks',
     },

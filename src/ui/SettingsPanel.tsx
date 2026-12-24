@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { LanguagePref, SoundPref, TextSize } from '../core/settings';
 import { pageStrings } from '../i18n/pages';
+import { useInstall } from './install';
 
 const t = pageStrings.settings;
 
@@ -44,6 +45,7 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
   const [done, setDone] = useState(false);
   // The question replaces the button, so the focus goes back to it afterwards.
   const [asked, setAsked] = useState(false);
+  const install = useInstall();
   return (
     <div className="settings" data-testid="settings">
       {account}
@@ -68,6 +70,19 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
               <input type="checkbox" checked={stats === true} onChange={(e) => onStats(e.target.checked)} data-testid="stats-setting" /> {pageStrings.anonStats.what}
             </span>
           </label>
+        )}
+        {navigator.serviceWorker?.controller && (
+          <div className="setting" data-testid="offline-ready">
+            <span className="setting-name">{t.offline}</span>
+            <span>
+              {t.offlineReady}{' '}
+              {install && (
+                <button type="button" className="btn" onClick={install} data-testid="install">
+                  {t.install}
+                </button>
+              )}
+            </span>
+          </div>
         )}
       </section>
 

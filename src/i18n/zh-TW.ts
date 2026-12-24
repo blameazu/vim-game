@@ -120,6 +120,9 @@ export const zhTW: Strings & PageStrings = {
     terminalHelp: '不顯示角色美術。',
     sound: '音效',
     sounds: { off: '關', effects: '只有效果音', all: '效果音和按鍵聲' },
+    offline: '離線',
+    offlineReady: '所有關卡都存在這個瀏覽器，沒有網路也能玩。',
+    install: '安裝成應用程式',
     reset: '重設進度',
     resetHelp: '刪除這個瀏覽器裡的所有關卡、星星和紀錄；登入時也會刪除帳號裡的進度。',
     resetConfirm: '要刪除所有進度嗎？刪除後無法復原。',
@@ -670,6 +673,7 @@ export const zhTW: Strings & PageStrings = {
     ask: {
       title: '要把進度存好嗎？',
       why: (n: number) => `你完成的 ${n} 關只存在這個瀏覽器。有帳號會多存一份，只要名稱和密碼，不用 email。`,
+      safari: '超過一週沒來，Safari 可能會把它刪掉。',
       yes: '註冊帳號',
       no: '不用了',
     },

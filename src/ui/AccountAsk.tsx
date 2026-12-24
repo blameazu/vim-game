@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { strings } from '../i18n';
+import { forgetsAfterAWeek } from './install';
 import { ACCOUNT_SCREEN, PageLink, type Go } from './NavBar';
 
 const t = strings.account.ask;
@@ -23,7 +24,10 @@ export function AccountAsk({ done, go }: { done: number; go: Go }) {
       <h2 id="account-ask-h" className="panel-title">
         {t.title}
       </h2>
-      <p className="small">{t.why(done)}</p>
+      <p className="small">
+        {t.why(done)}
+        {forgetsAfterAWeek() && ` ${t.safari}`}
+      </p>
       <div className="actions">
         <PageLink to={ACCOUNT_SCREEN} go={go} current={false} testId="account-ask-yes" className="btn">
           {t.yes}

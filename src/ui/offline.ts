@@ -1,3 +1,6 @@
+import { keepProgress } from './install';
+import { watchForUpdate } from './update';
+
 let asked = false;
 
 /**
@@ -7,7 +10,8 @@ let asked = false;
 export function storeForOffline() {
   if (asked || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   asked = true;
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+  keepProgress();
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(watchForUpdate, () => {
     // Offline mode is optional; the game still works online.
   });
 }

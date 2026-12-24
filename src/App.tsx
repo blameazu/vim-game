@@ -41,6 +41,7 @@ import { emptySave } from './core/storage';
 import { WINDOWS_KEY, emptyWindows } from './core/windowsSave';
 import { lazyScreen } from './ui/lazyScreen';
 import { storeForOffline } from './ui/offline';
+import { useUpdate } from './ui/update';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { SWAP_KEY } from './core/whoPlayed';
@@ -171,6 +172,8 @@ export function App() {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  useUpdate(screen, storageOk);
 
   const saveRef = useRef(save);
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { ladderOf, openCommands, openEdits, settled, skillView, type EndlessData, type Track } from '../../core/endless';
 import { EDIT_NEEDS, editLearned, type EditSkill } from '../../core/endlessData';
 import { chapterOf } from '../chapterOf';
-import { keepFocus, label, t } from './shared';
+import { keepFocus, label, secs, t } from './shared';
 
 export interface SkillsProps {
   data: EndlessData;
@@ -35,7 +35,9 @@ export function Skills({ data, track, pinned, focus, onPin, learned }: SkillsPro
           const done = isOpen && settled(data, c);
           // The next edit may wait for the main path to teach it (stage 87): say which chapter does.
           const waits = !isOpen && i === open.length && track === 'edit' && learned && !editLearned(c, learned) ? Math.max(...(EDIT_NEEDS[c as EditSkill] ?? []).filter((k) => !learned.has(k)).map((k) => chapterOf(k) ?? 0)) : null;
-          const state = !isOpen ? (waits !== null ? t.afterChapter(waits) : i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
+          // Each open move's time per key (stage 114): it keeps falling after mastery, and that is the progress a quick player sees.
+          const speed = isOpen && v.msPerKey !== null ? t.seconds(secs(v.msPerKey)) : null;
+          const state = !isOpen ? (waits !== null ? t.afterChapter(waits) : i === open.length ? t.next : t.locked) : done ? (speed ?? t.mastered) : speed ? `${pct}% · ${speed}` : `${pct}%`;
           const detail = v.efficiency !== null && v.msPerKey !== null ? t.skillDetail(Math.round(v.efficiency * 100), (v.msPerKey / 1000).toFixed(1)) : '';
           const body = (
             <>
@@ -45,6 +47,7 @@ export function Skills({ data, track, pinned, focus, onPin, learned }: SkillsPro
               </span>
               <span className="skill-state">
                 {done ? '✓ ' : ''}
+                {done && speed && <span className="visually-hidden">{t.mastered} </span>}
                 {state}
                 {pinned === c && ` · ${t.pinned}`}
               </span>

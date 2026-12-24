@@ -487,6 +487,7 @@ export const zhTW: Strings & PageStrings = {
     perfect: (n: number) => `✓ 完美：${n} 鍵，就是最短。`,
     pace: (kpm: number, goal: number) => `今天 ${kpm}／目標 ${goal}`,
     paceNoGoal: (kpm: number) => `今天 ${kpm} 鍵/分`,
+    lastTime: (kpm: number) => `上次：${kpm} 鍵/分`,
     paceHelp: '每天的速度目標來自你最近幾天的速度（有 3 天各玩 10 回合以上才會有）。',
     paceBeat: (goal: number) => `達成今天的速度目標：${goal} 鍵/分。明天的目標會跟著今天往上。`,
     daysHeading: '進度',
@@ -537,6 +538,11 @@ export const zhTW: Strings & PageStrings = {
     setRecord: (before: number) => `最快的一組！（之前：${before} 鍵/分）`,
     setFirst: '第一組。下一組會和這組比。',
     setBest: (best: number) => `最快的一組：${best} 鍵/分。`,
+    setUsual: (kpm: number, usual: number) => {
+      const by = kpm - usual;
+      return Math.abs(by) <= Math.max(2, usual * 0.03) ? `和你平常差不多（${usual} 鍵/分）。` : by > 0 ? `比你平常快 ${by}（平常 ${usual} 鍵/分）。` : `比你平常慢 ${-by}（平常 ${usual} 鍵/分）。`;
+    },
+    setFaster: (cmd: string, from: string, to: string) => `變快最多：\`${cmd}\` 每鍵 ${from} → ${to} 秒。`,
     setImproved: (cmd: string, from: number, to: number) => `進步最多：\`${cmd}\` ${from}% → ${to}%。`,
     setNext: (cmd: string) => `你現在最弱的招式：\`${cmd}\`，之後會比較常考它。`,
     setAgain: '下一組（Enter）',
@@ -568,6 +574,7 @@ export const zhTW: Strings & PageStrings = {
     skillsHeading: '招式',
     skillsHelp: '開放的全部練熟，就開下一招：省鍵率 90%、速度跟上你平常的速度（每鍵 0.9 秒內一定算）。',
     mastered: '已熟練',
+    seconds: (s: string) => `${s} 秒`,
     locked: '未開放',
     next: '下一招',
     afterChapter: (n: number) => `學完第 ${n} 章後`,

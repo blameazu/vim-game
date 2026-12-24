@@ -1,4 +1,4 @@
-import { DAILY_GOAL, accuracyOf, dayStreak, kpmOf, paceToday, type EndlessData, type SessionStats, type Track } from '../../core/endless';
+import { DAILY_GOAL, accuracyOf, dayStreak, kpmOf, lastPlayed, paceToday, type EndlessData, type SessionStats, type Track } from '../../core/endless';
 import { t, type Mode } from './shared';
 
 export interface StatsBarProps {
@@ -21,6 +21,9 @@ export function StatsBar({ mode, track, data, today, session: s, sprintStart, no
   const bestSprint = track === 'edit' ? data.bestEditSprint : data.bestSprint;
   // Before the first round of a visit there is nothing to show yet: 0 keys/min and 100% would only puzzle (stage 90).
   const none = s.rounds === 0 && sprintStart === null;
+  // Coming back on another day: the pace they left off at, on the line today's pace takes later (stage 114).
+  // Not how long they were away: since stage 98 the game never says that.
+  const last = pace.rounds === 0 ? lastPlayed(data, today, track) : null;
   return (
     <section className="endless-stats" aria-label={t.title} data-testid="endless-stats">
       <div className="stat" title={t.kpmHelp}>
@@ -53,6 +56,10 @@ export function StatsBar({ mode, track, data, today, session: s, sprintStart, no
             {pace.rounds > 0 ? (
               <span className="endless-pace" data-testid="endless-pace" title={t.paceHelp}>
                 {pace.goal === null ? t.paceNoGoal(pace.kpm) : `${pace.beaten ? '✓ ' : ''}${t.pace(pace.kpm, pace.goal)}`}
+              </span>
+            ) : last ? (
+              <span className="endless-pace" data-testid="endless-last-time">
+                {t.lastTime(last.kpm)}
               </span>
             ) : (
               // Its line is kept free, so the editor does not move after the first round.

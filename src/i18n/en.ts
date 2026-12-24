@@ -297,6 +297,7 @@ export const en = {
     perfect: (n: number) => `✓ Perfect: ${n} ${n === 1 ? 'key' : 'keys'}, the shortest.`,
     pace: (kpm: number, goal: number) => `today ${kpm} / goal ${goal}`,
     paceNoGoal: (kpm: number) => `today ${kpm} keys/min`,
+    lastTime: (kpm: number) => `last time: ${kpm} keys/min`,
     paceHelp: 'The daily speed goal comes from your last few days (after 3 days of 10+ rounds).',
     paceBeat: (goal: number) => `You beat today's pace goal: ${goal} keys/min. Tomorrow's goal builds on today.`,
     daysHeading: 'Progress',
@@ -347,6 +348,11 @@ export const en = {
     setRecord: (before: number) => `Your best set yet (before: ${before} keys/min).`,
     setFirst: 'Your first set. The next one races this one.',
     setBest: (best: number) => `Best set: ${best} keys/min.`,
+    setUsual: (kpm: number, usual: number) => {
+      const by = kpm - usual;
+      return Math.abs(by) <= Math.max(2, usual * 0.03) ? `About your usual pace (${usual} keys/min).` : by > 0 ? `${by} faster than your usual pace (${usual} keys/min).` : `${-by} slower than your usual pace (${usual} keys/min).`;
+    },
+    setFaster: (cmd: string, from: string, to: string) => `\`${cmd}\` got faster most: ${from} → ${to} s a key.`,
     setImproved: (cmd: string, from: number, to: number) => `\`${cmd}\` improved most: ${from}% → ${to}%.`,
     setNext: (cmd: string) => `Your weakest move now: \`${cmd}\`. Rounds ask for it more often.`,
     setAgain: 'Next set (Enter)',
@@ -378,6 +384,7 @@ export const en = {
     skillsHeading: 'Moves',
     skillsHelp: 'Master every open move to open the next: 90% of the shortest keys at your usual speed (under 0.9 s a key always counts).',
     mastered: 'mastered',
+    seconds: (s: string) => `${s} s`,
     locked: 'locked',
     next: 'next',
     afterChapter: (n: number) => `after chapter ${n}`,

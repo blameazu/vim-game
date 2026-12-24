@@ -226,10 +226,10 @@ const resultOf = (r: PlayRecord): BestResult => ({ levelVersion: r.levelVersion,
 
 /**
  * The best results, no worse than the plays that are still there. Versions before stage 91 put a play of an older
- * level version in place of a better result: that happens when a release is taken back.
+ * level version in place of a better result: that happens when a release is taken back. Adds no results of its own.
  */
 function withRecords(best: Record<string, BestResult>, records: readonly PlayRecord[]): Record<string, BestResult> {
-  for (const r of records) if (countsAsBest(r)) best[r.levelId] = best[r.levelId] ? betterBest(best[r.levelId]!, resultOf(r)) : resultOf(r);
+  for (const r of records) if (countsAsBest(r) && best[r.levelId]) best[r.levelId] = betterBest(best[r.levelId]!, resultOf(r));
   return best;
 }
 

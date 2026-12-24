@@ -68,6 +68,7 @@ describe('storage', () => {
     const save = { ...emptySave(), records: [rec({ levelVersion: 2, stars: 3, totalKeys: 5 }), rec({ levelVersion: 1, stars: 2, totalKeys: 9 })] };
     const id = save.records[0]!.levelId;
     expect(migrate({ ...save, best: { [id]: { levelVersion: 1, stars: 2, keys: 9 } } }).best).toEqual({ [id]: { levelVersion: 2, stars: 3, keys: 5 } });
+    expect(migrate({ ...save, best: {} }).best, 'adds none').toEqual({});
   });
   it('ignores corrupt or unknown data', () => {
     const store = new MemStore();

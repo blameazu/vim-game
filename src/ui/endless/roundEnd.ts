@@ -50,7 +50,7 @@ export interface Before {
   /** The move this round asked for again. */
   retried: string | null;
   /** Where the set began, and the speed of its rounds so far. */
-  set: { stats: SessionStats; mastery: Record<string, number> };
+  set: { stats: SessionStats; mastery: Record<string, number>; speeds?: Record<string, number> };
   timings: readonly RoundTiming[];
   /** Commands the main path has taught so far (stage 87). */
   learned?: ReadonlySet<string>;
@@ -127,7 +127,7 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
   if (mode === 'endless') {
     const set = setStats(before.set.stats, session);
     if (set.rounds >= SET_ROUNDS) {
-      const { data: kept, summary } = finishSet(data, track, set, before.set.mastery);
+      const { data: kept, summary } = finishSet(data, track, set, before.set.mastery, { ...(before.set.speeds ? { speeds: before.set.speeds } : {}), today });
       data = kept;
       setEnd = { ...summary, advice: setAdvice(summary.accuracy, summary.weakest, timings, track) };
       sounds.push(summary.record && summary.best > 0 ? { kind: 'fanfare' } : { kind: 'clear', stars: starsOf(summary.accuracy / 100) });

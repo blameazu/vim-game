@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseKeys } from './keys';
 import { hasBigCount } from './endlessEdit';
 import {
+  lastPlayed,
+  speedsOf,
   DAILY_GOAL,
   LADDER,
   MAX_MISSES,
@@ -337,5 +339,34 @@ describe('endless practice', () => {
     expect(second.data.bestSet.m).toBe(40);
     expect(parseEndless(JSON.stringify(first.data)).bestSet).toEqual({ m: 40 });
     expect(parseEndless(JSON.stringify({ ...first.data, bestSet: { m: 'x', e: -1 } })).bestSet).toEqual({});
+  });
+});
+
+describe('what a set and a return show (stage 114)', () => {
+  it('a set of mastered moves names the move that got faster, and reads the set against the usual pace', () => {
+    let d: EndlessData = emptyEndless();
+    for (let i = 0; i < 12; i++) d = addRound(d, round(['w']), { used: 2, ms: 1200 }, 'd').data;
+    const speeds = speedsOf(d, 'move');
+    expect(Math.round(speeds.w!)).toBe(600);
+    const mastered = { w: 1 };
+    let after = d;
+    for (let i = 0; i < 12; i++) after = addRound(after, round(['w']), { used: 2, ms: 800 }, 'd').data;
+    const set = { rounds: 12, bestKeys: 24, usedKeys: 24, ms: 9600, streak: 12, maxStreak: 12, perfect: 12 };
+    const { summary } = finishSet(after, 'move', set, mastered, { speeds, today: 'd' });
+    expect(summary.improved).toBeNull();
+    expect(summary.faster).toEqual({ command: 'w', from: 600, to: 400 });
+    // No earlier days: no usual pace yet.
+    expect(summary.usual).toBeNull();
+    // A tenth slower or less is no news.
+    expect(finishSet(after, 'move', set, mastered, { speeds: { w: 420 } }).summary.faster).toBeNull();
+  });
+
+  it('a return names the last day played and its pace', () => {
+    const log = { m: { r: 25, k: 100, u: 110, ms: 60_000 } };
+    const d: EndlessData = { ...emptyEndless(), log: { '2027-01-02': log, '2027-01-05': log, '2027-01-12': { m: { r: 3, k: 10, u: 10, ms: 6000 } } } };
+    expect(lastPlayed(d, '2027-01-12', 'move')).toEqual({ date: '2027-01-05', days: 7, kpm: 100 });
+    expect(lastPlayed(d, '2027-01-06', 'move')).toEqual({ date: '2027-01-05', days: 1, kpm: 100 });
+    expect(lastPlayed(d, '2027-01-12', 'edit')).toBeNull();
+    expect(lastPlayed(d, '2027-01-02', 'move')).toBeNull();
   });
 });

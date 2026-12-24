@@ -417,6 +417,24 @@ export function paceGoal(d: EndlessData, today: string, track: Track): number | 
   return Math.round(mid);
 }
 
+/**
+ * The last day before today this track was played, and its keys per minute (stage 114): what a player who
+ * comes back sees first, so the new day starts from where they left off.
+ */
+export function lastPlayed(d: EndlessData, today: string, track: Track): { date: string; days: number; kpm: number } | null {
+  const t = trackKey(track);
+  const date = Object.keys(d.log)
+    .filter((x) => x < today && (d.log[x]?.[t]?.r ?? 0) > 0)
+    .sort()
+    .at(-1);
+  return date ? { date, days: daysBetween(date, today), kpm: logKpm(d.log[date]![t]) } : null;
+}
+
+/** Each open move's average time per shortest key (ms), for moves with rounds: how fast it goes now. */
+export function speedsOf(d: EndlessData, track: Track): Record<string, number> {
+  return Object.fromEntries(openOf(d, track).flatMap((c) => (d.skills[c]?.length ? [[c, d.skills[c]!.reduce((a, s) => a + s.t, 0) / d.skills[c]!.length]] : [])));
+}
+
 /** Today's pace so far, its goal, and whether the goal is beaten (enough rounds at or above it). */
 export function paceToday(d: EndlessData, today: string, track: Track): { kpm: number; rounds: number; goal: number | null; beaten: boolean } {
   const log = d.log[today]?.[trackKey(track)];
@@ -505,6 +523,13 @@ export interface SetSummary {
   record: boolean;
   /** The open move whose mastery rose most in the set, if any rose. */
   improved: { command: string; from: number; to: number } | null;
+  /**
+   * When no mastery rose (all mastered, stage 114): the move whose time per key fell most, in ms, if one fell
+   * by a tenth or more. Speed keeps going up after mastery, as on keybr; this is where it shows.
+   */
+  faster: { command: string; from: number; to: number } | null;
+  /** The player's usual pace (the daily goal, from earlier days), to read the set against; null without one. */
+  usual: number | null;
   /** The weakest open move now: what the next set works on. */
   weakest: string | null;
 }
@@ -528,7 +553,7 @@ export function setStats(start: SessionStats, now: SessionStats): SessionStats {
 }
 
 /** The set's summary, and the data with the best set updated. */
-export function finishSet(d: EndlessData, track: Track, set: SessionStats, before: Record<string, number>): { data: EndlessData; summary: SetSummary } {
+export function finishSet(d: EndlessData, track: Track, set: SessionStats, before: Record<string, number>, opts: { speeds?: Record<string, number>; today?: string } = {}): { data: EndlessData; summary: SetSummary } {
   const t = track === 'edit' ? 'e' : 'm';
   const kpm = kpmOf(set);
   const best = d.bestSet[t] ?? 0;
@@ -537,6 +562,15 @@ export function finishSet(d: EndlessData, track: Track, set: SessionStats, befor
   for (const [c, to] of Object.entries(now)) {
     const from = before[c] ?? 0;
     if (to - from >= 0.05 && (!improved || to - from > improved.to - improved.from)) improved = { command: c, from, to };
+  }
+  let faster: SetSummary['faster'] = null;
+  if (!improved && opts.speeds) {
+    const after = speedsOf(d, track);
+    for (const [c, from] of Object.entries(opts.speeds)) {
+      const to = after[c];
+      if (to === undefined || (d.skills[c]?.length ?? 0) < MIN_SAMPLES || to > from * 0.9) continue;
+      if (!faster || from - to > faster.from - faster.to) faster = { command: c, from: Math.round(from), to: Math.round(to) };
+    }
   }
   const weakest = Object.entries(now).sort((a, b) => a[1] - b[1])[0];
   const summary: SetSummary = {
@@ -547,6 +581,8 @@ export function finishSet(d: EndlessData, track: Track, set: SessionStats, befor
     best,
     record: kpm > best,
     improved,
+    faster,
+    usual: opts.today ? paceGoal(d, opts.today, track) : null,
     weakest: weakest && weakest[1] < 1 ? weakest[0] : null,
   };
   return { data: kpm > best ? { ...d, bestSet: { ...d.bestSet, [t]: kpm } } : d, summary };

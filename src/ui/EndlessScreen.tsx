@@ -7,6 +7,7 @@ import {
   emptySession,
   kpmOf,
   masteryOf,
+  speedsOf,
   setStats,
   startDifficulty,
   summarize,
@@ -167,10 +168,10 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const [now, setNow] = useState(() => performance.now());
   const [sprintEnd, setSprintEnd] = useState<SprintResult | null>(null);
   // Sets in endless mode: where the set began, and its summary once it ends.
-  const setStartRef = useRef<{ stats: SessionStats; mastery: Record<string, number> }>({ stats: emptySession(), mastery: masteryOf(dataRef.current, 'move') });
+  const setStartRef = useRef<{ stats: SessionStats; mastery: Record<string, number>; speeds: Record<string, number> }>({ stats: emptySession(), mastery: masteryOf(dataRef.current, 'move'), speeds: speedsOf(dataRef.current, 'move') });
   const [setEnd, setSetEnd] = useState<SetResult | null>(null);
   const beginSet = useCallback((t: Track) => {
-    setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t) };
+    setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t), speeds: speedsOf(dataRef.current, t) };
     setTimingsRef.current = [];
   }, []);
   const ended = sprintEnd !== null || setEnd !== null || dailyEnd !== null;

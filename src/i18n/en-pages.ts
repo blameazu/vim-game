@@ -22,6 +22,9 @@ const DEEDS: Record<Deed, string> = {
  * English text that only the pages beside home show. It is apart from `en` so that home does not
  * download it. Screens read it through `pageStrings` (./pages).
  */
+/** What each kind of selection takes. */
+const SELECTIONS: Record<string, string> = { VISUAL: 'it selects letter by letter', 'VISUAL LINE': 'it selects whole lines', 'VISUAL BLOCK': 'it selects a block' };
+
 export const enPages = {
   share: {
     heading: 'Share your result',
@@ -184,9 +187,16 @@ export const enPages = {
     confirmKey: 'Vim is asking about the marked text: `y` replace, `n` skip, `a` replace all the rest, `l` replace this one and stop, `q` stop.',
     insertKey: 'That key does not work here. Press Esc to go back to Normal mode.',
     blockInsert: 'To type in front of a block, press capital `I`: the text goes on every line. Press Esc and select the block again.',
+    selectionTypes: (key: string) => `While text is selected, ${k(key)} does not start typing. Press Esc to end the selection, then ${k(key)}.`,
     noPercent: "Leave out the `%`. Vim already wrote `'<,'>`, which means the selected lines.",
     selectFirst: 'That command is for selected lines here. Select them with `V` first, then press `:`.',
     stillRecording: (reg: string) => `Still recording. Press ${k('q')} to stop, then ${k(`@${reg}`)} plays it.`,
+    recordingAgain: (reg: string) => `That ${k('q')} began a new recording, and ${k(reg)} only named it. ${k('q')} ends it: “recording @${reg}” goes away.`,
+    cannotGoOn: (cmd: string, follow: readonly string[]) => `${k(cmd)} is not used in this level. Vim is still waiting: finish with ${follow.map(k).join(' ')}, or press Esc to cancel.`,
+    otherLines: (word: string, all: boolean) => `${k(word)} is not on the cursor's line, and ${k(':s')} changes only that line. ${all ? `${k(':%s')} works on every line.` : 'Move to the right line first.'}`,
+    /** `used`: the mode's name on the bar. */
+    otherSelection: (used: string, wanted: string) =>
+      `The bar said ${used}: ${SELECTIONS[used] ?? ''}. ${k(wanted)} ${wanted === 'V' ? 'selects whole lines (VISUAL LINE)' : wanted === 'v' ? 'selects from letter to letter (VISUAL)' : 'selects a block (VISUAL BLOCK)'}.`,
     nothingChanged: 'Nothing changed. Check the word to look for, and that the command is complete.',
     firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
     typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
@@ -283,7 +293,7 @@ export const enPages = {
           return `${k(a.press)} does not leave the level. Use “← Levels” at the top.${a.prompt ? ` Esc closes this line.` : ''}`;
       }
     },
-    nothingToUndo: 'Nothing left to undo: this is the text you started with.',
+    nothingToUndo: (redo: boolean) => `Nothing left to undo: this is the text you started with.${redo ? ` Too far? ${k('<C-r>')} brings the changes back one by one.` : ''}`,
     nothingToRedo: 'Nothing to redo: you are at the last change.',
     /** `keys`: what this level offers for it. */
     needsFirst: (needs: Needs, keys: readonly string[]) =>

@@ -870,9 +870,15 @@ export const zhTW: Strings & PageStrings = {
     confirmKey: 'Vim 在問標出來的這一個：`y` 取代、`n` 跳過、`a` 後面全部取代、`l` 取代這個就停、`q` 停止。',
     insertKey: '這個鍵在這裡沒有作用。按 Esc 回到 Normal 模式。',
     blockInsert: '要在矩形前面打字，按大寫的 `I`，每一行都會加上。先按 Esc，再重新選一次矩形。',
+    selectionTypes: (key) => `選取的時候，${k(key)} 不會開始打字。先按 Esc 結束選取，再按 ${k(key)}。`,
     noPercent: "不用打 `%`。Vim 已經寫好 `'<,'>`，意思就是選取的那幾行。",
     selectFirst: '這裡的這個指令要用在選取的行上。先用 `V` 選好，再按 `:`。',
     stillRecording: (reg) => `還在錄。先按 ${k('q')} 停止，再按 ${k(`@${reg}`)} 播放。`,
+    recordingAgain: (reg) => `剛剛的 ${k('q')} 又開始錄了，${k(reg)} 只是它的名字。再按 ${k('q')} 停止，「recording @${reg}」就會消失。`,
+    cannotGoOn: (cmd, follow) => `這一關不用 ${k(cmd)}。Vim 還在等：接著按成 ${follow.map(k).join(' ')}，或按 Esc 取消。`,
+    otherLines: (word, all) => `游標這一行沒有 ${k(word)}，而 ${k(':s')} 只改這一行。${all ? `${k(':%s')} 會改每一行。` : '先移到要改的那一行。'}`,
+    otherSelection: (used, wanted) =>
+      `剛剛狀態列寫 ${used}，選的是${({ VISUAL: '一個字一個字', 'VISUAL LINE': '整行', 'VISUAL BLOCK': '一塊' } as Record<string, string>)[used] ?? ''}。${k(wanted)} ${wanted === 'V' ? '會選整行（VISUAL LINE）' : wanted === 'v' ? '會從一個字母選到另一個字母（VISUAL）' : '會選一塊（VISUAL BLOCK）'}。`,
     nothingChanged: '沒有任何改變。檢查要找的字有沒有打對，還有指令是不是完整。',
     firstUse: (cmd: string, what: string) => `✓ 用到 ${k(cmd)} 了：${what}`,
     typeInNormal: (key: string, insert: string) => `這一關不用 ${k(key)}。想打字嗎？Normal 模式裡字母是指令，先按 ${k(insert)}。`,
@@ -942,7 +948,7 @@ export const zhTW: Strings & PageStrings = {
           return `${k(a.press)} 不會離開這一關。要離開，請按上面的「← 關卡」。${a.prompt ? `按 Esc 關掉這一行。` : ''}`;
       }
     },
-    nothingToUndo: '沒有東西可以復原了，這就是一開始的文字。',
+    nothingToUndo: (redo) => `沒有東西可以復原了，這就是一開始的文字。${redo ? `退太多了嗎？${k('<C-r>')} 會一步一步做回來。` : ''}`,
     nothingToRedo: '沒有東西可以重做了，這已經是最後一次修改。',
     needsFirst: (needs, keys) =>
       ({

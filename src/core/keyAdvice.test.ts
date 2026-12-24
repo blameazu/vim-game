@@ -5,7 +5,7 @@ import { zhTW } from '../i18n/zh-TW';
 import { chapterOf } from '../ui/chapterOf';
 import { CommandGate, type GateMode } from './commands';
 import { classifyKeyEvent, parseKeys } from './keys';
-import { adviseForeign, adviseLeaving, adviseRefused, ledAway, movesCaret, notFound, startsLeaving, typedPast, type AdviceContext, type PressedKey } from './keyAdvice';
+import { adviseForeign, adviseLeaving, adviseRefused, ledAway, movesCaret, notFound, onOtherLines, otherSelection, startsLeaving, typedPast, type AdviceContext, type PressedKey } from './keyAdvice';
 
 const press = (key: string, mods: Partial<PressedKey> = {}): PressedKey => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
 const ctrl = (key: string) => press(key, { ctrlKey: true });
@@ -142,5 +142,37 @@ describe('typing that leads away from the target', () => {
     // Letters that the target has somewhere else do not make it right.
     expect(ledAway(['Keep'], ['m isKeep'], ['Keep this line safe.'])).toBe(true);
     expect(ledAway(['I like .'], ['I like Vi.'], ['I like Vim.'])).toBe(false);
+  });
+});
+
+describe('otherSelection', () => {
+  const lines = ['V', 'j', 'j', 'y', 'G', 'p'];
+  it('names the key for the kind of selection the level is about', () => {
+    expect(otherSelection('y', 'visual', lines)).toBe('V');
+    expect(otherSelection('d', 'visual', ['<C-v>', '4', 'j', 'd'])).toBe('<C-v>');
+  });
+  it('says nothing about the right kind, a move, or a command that takes whole lines anyway', () => {
+    expect(otherSelection('y', 'visual line', lines)).toBeNull();
+    expect(otherSelection('j', 'visual', lines)).toBeNull();
+    expect(otherSelection(':', 'visual', lines)).toBeNull();
+    expect(otherSelection('y', 'normal', lines)).toBeNull();
+  });
+  it('says nothing where the level selects nothing, or in more than one way; typed letters are no commands', () => {
+    expect(otherSelection('d', 'visual', ['d', 'w'])).toBeNull();
+    expect(otherSelection('d', 'visual', ['v', 'j', 'd', 'V', 'y'])).toBeNull();
+    expect(otherSelection('d', 'visual', ['i', 'V', '<Esc>'])).toBeNull();
+  });
+});
+
+describe('onOtherLines', () => {
+  const text = ['function sum(arr) {', '  let tot = 0;'];
+  it('finds the word that :s missed because it stands on another line', () => {
+    expect(onOtherLines('s/tot/total/g', text, 0)).toBe('tot');
+  });
+  it('is quiet when the word is here, nowhere, a pattern, or looked for in more lines', () => {
+    expect(onOtherLines('s/tot/tot/', text, 1)).toBeNull();
+    expect(onOtherLines('s/tto/total/', text, 0)).toBeNull();
+    expect(onOtherLines('s/t.t/total/', text, 0)).toBeNull();
+    expect(onOtherLines('%s/tot/total/', text, 0)).toBeNull();
   });
 });

@@ -21,12 +21,20 @@ export function refusedKey(pressed: RefusedKey, ctx: AdviceContext, level: Level
     if (level.allowed.includes('x')) return t.backspaceX;
     if (insert) return t.backspaceInsert(insert);
   }
+  // i on a selection waits for a text object. Where none is taught, the player wants to type.
+  if ((mode === 'visual' || mode === 'visual line') && (waiting === 'i' || waiting === 'a') && !level.allowed.some((a) => a.length === 2 && a[0] === waiting)) return t.selectionTypes(waiting);
   // A small i in a block waits for a text object like iw, so the text that follows is refused.
   if (mode === 'visual block' && waiting === 'i' && level.allowed.includes('I')) return t.blockInsert;
   if (r.reason === 'notAllowed' && r.command === ':' && mode === 'normal' && level.allowed.some((a) => a.startsWith(":'<,'>"))) return t.selectFirst;
   if (advice) return ta.key(advice);
   if (r.reason === 'exNotAllowed' && level.allowed.includes(exName(`'<,'>${r.command.slice(1)}`))) return t.selectFirst;
   if (r.reason === 'exNotAllowed' && r.command.startsWith(":'<,'>%")) return t.noPercent;
+  if (r.reason === 'notAllowed' && waiting) {
+    // `>j` where only `>>` is taught, `@j`, `vit`: Vim took the first key and still waits, so name what may follow.
+    const first = waiting.at(-1)!;
+    const follow = level.allowed.filter((a) => a.length === 2 && a[0] === first);
+    if (r.command[0] === first && follow.length > 0) return t.cannotGoOn(r.command === first ? first + key : r.command, follow);
+  }
   if (r.reason === 'notAllowed') return t.blocked(r.command, allowedText);
   if (r.reason === 'exNotAllowed') return t.exBlocked(r.command, level.allowed.filter((a) => a.startsWith(':')));
   if (r.reason === 'insertKey') return t.insertKey;

@@ -6,7 +6,7 @@ import { nextStreak, recommendedLegs } from '../core/feel';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { copied, textEquals } from '../core/goals';
 import type { Belt } from '../core/growth';
-import { INSERT_KEYS, adviseLeaving, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
+import { INSERT_KEYS, adviseLeaving, otherSelection, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
 import { classifyInLevel } from '../core/keys';
 import { parOf, starsFor } from '../core/scoring';
 import type { KeyStroke, Level, PlayRecord } from '../core/types';
@@ -134,6 +134,10 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
   /** The key refused just before, and the text typed after a refused `:` (see startsLeaving). */
   const refusedBefore = useRef<string | null>(null);
   const leaving = useRef<{ text: string; at: number } | null>(null);
+  /** A recording was ended in this try, so a q that begins another one may have been meant to end it. */
+  const recordedOnce = useRef(false);
+  /** What to say about a selection of the wrong kind; said again when it is pasted. */
+  const wrongSelection = useRef<string | null>(null);
   /** The lines as last seen, and the right line that is being typed on (see typedPast). */
   const linesRef = useRef<readonly string[]>(level.text);
   const past = useRef<TypedPast | null>(null);
@@ -318,7 +322,19 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
           // Let Vim handle the key, then refresh the mode (the : and / prompt opens without an update).
           const recording = engine.recording();
           // @a while a is being recorded plays nothing new: the q that ends the recording was forgotten.
-          if (recording && waitingBefore === '@' && m === 'normal' && (c.key === recording || c.key === '@')) setHint(t.stillRecording(recording));
+          if (recording && /^\d*@$/.test(waitingBefore) && m === 'normal' && (c.key === recording || c.key === '@')) setHint(t.stillRecording(recording));
+          if (recording && c.key === 'q' && !waitingBefore && m !== 'insert' && m !== 'prompt') recordedOnce.current = true;
+          else if (!recording && waitingBefore === 'q' && recordedOnce.current && /^[b-z]$/.test(c.key)) setHint(t.recordingAgain(c.key));
+          if (m === 'normal' && c.key === 'u' && !waitingBefore) {
+            // The change that was praised is gone.
+            setFirstUse(null);
+            wrongSelection.current = null;
+          }
+          if (m !== 'insert' && m !== 'prompt' && m !== 'confirm' && m !== 'normal' && !waitingBefore) {
+            const wanted = practice ? null : otherSelection(c.key, m, level.recommended.keys);
+            if (wanted || /^[dcyxs]$/.test(c.key)) wrongSelection.current = wanted && t.otherSelection(m.toUpperCase(), wanted);
+            if (wanted) setHint(wrongSelection.current);
+          } else if (m === 'normal' && /^p$/i.test(c.key) && !waitingBefore && wrongSelection.current) setHint(wrongSelection.current);
           const sent = beforeKey(engine, c.key, waitingBefore, m, prompt);
           window.setTimeout(() => {
             setMode(engine.mode());
@@ -339,7 +355,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
           return 'block';
       }
     },
-    [gate, level, usesCtrl, onRestart, showHint, allowedText, watchTyping],
+    [gate, level, practice, usesCtrl, onRestart, showHint, allowedText, watchTyping],
   );
 
   const onGoalsDone = useCallback(

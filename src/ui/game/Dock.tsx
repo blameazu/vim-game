@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { keysForStars, parOf } from '../../core/scoring';
 import { textEquals } from '../../core/goals';
 import { pairLines } from '../../core/diff';
@@ -62,9 +63,23 @@ export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, stars
   const practice = level.kind === 'edit' && !!level.practice;
   const complete = goalsDone >= goalTotal;
   const modeText = mode === 'prompt' ? '-- COMMAND --' : `-- ${mode.toUpperCase()} --`;
+  const dock = useRef<HTMLDivElement>(null);
+  // Vim's own last line (E486, recording @a) sticks above this one: it needs to know how high this is.
+  useLayoutEffect(() => {
+    const el = dock.current!;
+    const tell = () => el.parentElement?.style.setProperty('--dock-height', getComputedStyle(el).position === 'sticky' ? `${el.offsetHeight}px` : '0px');
+    tell();
+    const watch = new ResizeObserver(tell);
+    watch.observe(el);
+    window.addEventListener('resize', tell);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', tell);
+    };
+  }, []);
   const progress = practice ? strings.sandbox.status : complete ? t.done : level.kind === 'move' ? t.goalProgress(goalsDone, goalTotal) + (level.scroll ? ` · ${t.onLine(level.goals[goalsDone]!.line + 1)}` : '') : editStatus(level, lines, mode);
   return (
-    <div className="dock">
+    <div className="dock" ref={dock}>
       <Spoken text={`${modeText} ${progress}`} />
       {!practice && <KeyBudget used={keyCount} recommended={parOf(level)} stars={starsNow} />}
       <div className="status-row">

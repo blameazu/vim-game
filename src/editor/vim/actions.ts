@@ -1,8 +1,9 @@
+import { addToNumber } from '../../core/numbers';
 import { Pos, V, viewOf } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** gv, p, J, o and O. */
+/** gv, p, Ctrl-a, Ctrl-x, J, o and O. */
 export function patchActions(): void {
   // gv keeps the columns and follows the lines, as Vim's '< and '> marks do. codemirror-vim lost the selection
   // once its text was replaced (:sort), and moved it with changes inside a line.
@@ -36,6 +37,15 @@ export function patchActions(): void {
     if (visual || args.after || !text || register.linewise || register.blockwise || text.includes('\n')) return;
     const at = cm.getCursor();
     cm.setCursor(new Pos(at.line, at.ch - 1));
+  });
+
+  // Ctrl-a and Ctrl-x. codemirror-vim read 09 as octal: an error, or NaN in the text.
+  V.defineAction('incrementNumberToken', (cm: any, args: any) => {
+    const { line, ch } = cm.getCursor();
+    const r = addToNumber(cm.getLine(line), ch, (args.increase ? 1 : -1) * args.repeat);
+    if (!r) return;
+    cm.replaceRange(r.text, new Pos(line, r.from), new Pos(line, r.to));
+    cm.setCursor(new Pos(line, r.from + r.text.length - 1));
   });
 
   // Joining: no space next to an empty line or before a ), nothing on the last line, and one selected line

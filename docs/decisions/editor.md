@@ -35,3 +35,4 @@
 - 階段 84：需要先做別的事才有用的指令（`n` `gn` `;` `.` `p` `@a` `'a` `gv` `@:` `@@` `Ctrl-o` `Ctrl-i`），什麼都沒發生時說要先做什麼｜真的 Vim 只會叫一聲，網頁上什麼都看不到。
 - 階段 88：在關卡進行中開看不見的編輯器時，要包在 `keepingVimGlobals` 裡｜codemirror-vim 的暫存器、搜尋和巨集是全域的，新開一個編輯器會清掉玩家的。
 - 階段 88：`u` 和 `Ctrl-r` 每一步都算一次跳，`Ctrl-o` 會回到按 `u` 的地方｜和 Vim 9.1 一樣；沒有東西可以復原時不算。
+- 階段 85：Ctrl-a、Ctrl-x 照 `nrformats=bin,hex`：`09` 是十進位，補零的寬度留著｜defaults.vim 和 Neovim 都這樣。codemirror-vim 把 `09` 當八進位，會出錯。

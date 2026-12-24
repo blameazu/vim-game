@@ -109,31 +109,34 @@ const HOME_JS_BUDGET = 540_000;
 const HOME_CSS_BUDGET = 36_000;
 
 test('the home screen loads within its size budget and without the editor', async ({ page }) => {
-  const scripts: { url: string; size: number }[] = [];
-  const code: string[] = [];
-  const styles: number[] = [];
+  const scripts: { url: string; size: number; code: string }[] = [];
+  const styles: { url: string; size: number }[] = [];
   page.on('response', async (res) => {
     if (res.request().serviceWorker()) return;
     const type = res.request().resourceType();
     if (type !== 'script' && type !== 'stylesheet') return;
     const body = await res.body();
     const size = body.length;
-    if (type === 'script') {
-      scripts.push({ url: res.url(), size });
-      code.push(body.toString());
-    }
-    else styles.push(size);
+    if (type === 'script') scripts.push({ url: res.url(), size, code: body.toString() });
+    else styles.push({ url: res.url(), size });
   });
   await page.goto('/');
   await expect(page.getByTestId('continue')).toBeVisible();
   await page.waitForLoadState('networkidle');
+  // A level's files load ahead, but only after the home screen shows (stage 100): they are not what a player waits for.
+  const early = await page.evaluate(() => {
+    const shown = performance.getEntriesByName('home-shows')[0]!.startTime;
+    return performance.getEntriesByType('resource').filter((e) => e.startTime < shown).map((e) => e.name);
+  });
+  expect(scripts.some((s) => /PlayPage/.test(s.url)), 'the level screen loads ahead').toBe(true);
+  scripts.splice(0, scripts.length, ...scripts.filter((s) => early.includes(s.url)));
   const js = scripts.reduce((n, s) => n + s.size, 0);
-  const css = styles.reduce((n, s) => n + s, 0);
+  const css = styles.filter((s) => early.includes(s.url)).reduce((n, s) => n + s.size, 0);
   console.log(`home: ${scripts.length} scripts, ${js} bytes of JS, ${css} bytes of CSS`);
   expect(scripts.map((s) => s.url).filter((u) => /editor|engine|solver|(Play|Result|Profile)Page|(Endless|Leaderboard)Screen|\/pages-|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
   // Home knows the levels by name only (src/levels/outline.ts), but for the first few, which the intro takes one from.
   // One import of src/levels brings all their texts back.
-  expect(LEVELS.filter((l) => !STAGE1_LEVELS.includes(l) && code.some((c) => c.includes(l.hints[1].en))).map((l) => l.id), 'levels loaded whole').toEqual([]);
+  expect(LEVELS.filter((l) => !STAGE1_LEVELS.includes(l) && scripts.some((s) => s.code.includes(l.hints[1].en))).map((l) => l.id), 'levels loaded whole').toEqual([]);
   expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });
@@ -148,14 +151,57 @@ for (const locale of ['en-US', 'zh-TW']) {
     });
     await page.goto('/');
     await expect(page.getByTestId('continue')).toBeVisible();
-    const named = await page.evaluate(() =>
-      [...document.querySelectorAll('script[src], link[rel="modulepreload"]')].map((e) => new URL(e.getAttribute('src') ?? e.getAttribute('href')!, location.href).pathname),
-    );
-    expect([...new Set(loaded)].sort()).toEqual([...new Set(named)].sort());
+    // What loads ahead for the next screen, after this one shows, is not part of it.
+    await page.waitForFunction(() => performance.getEntriesByName('home-shows').length > 0);
+    const { named, early } = await page.evaluate(() => {
+      const shown = performance.getEntriesByName('home-shows')[0]!.startTime;
+      const pathname = (address: string) => new URL(address, location.href).pathname;
+      return {
+        named: [...document.querySelectorAll('script[src], link[rel="modulepreload"]')].map((e) => pathname(e.getAttribute('src') ?? e.getAttribute('href')!)),
+        early: performance.getEntriesByType('resource').filter((e) => e.startTime < shown).map((e) => pathname(e.name)),
+      };
+    });
+    const start = (files: string[]) => [...new Set(files)].filter((f) => early.includes(f)).sort();
+    expect(start(loaded)).toEqual(start(named));
     expect(named.some((f) => f.includes('zh-TW')), 'Chinese text only for a Chinese browser').toBe(locale === 'zh-TW');
     await context.close();
   });
 }
+
+for (const path of [`/levels/${LEVELS[0]!.id}`, '/endless']) {
+  test(`${path} names the files of its screen, so they download with the first one`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ locale: 'en-US', baseURL, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    // The app never arrives: what loads anyway is what the page itself names.
+    await page.route(/\/assets\/App-/, () => {});
+    const loaded: string[] = [];
+    page.on('request', (req) => loaded.push(new URL(req.url()).pathname));
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect.poll(() => loaded.filter((f) => /\/editor-/.test(f)).length).toBe(1);
+    await page.unroute(/\/assets\/App-/);
+    const early = [...loaded];
+    await page.reload();
+    await expect(page.locator('.cm-content')).toBeFocused();
+    // Not waited for: the endless helper, and the result page with its parts, which loads in idle time.
+    const files = (list: string[]) =>
+      [...new Set(list)].filter((f) => /\.(js|css)$/.test(f) && !/\/(App|endlessWorker|ResultPage|FeedbackForm|ShareBox|solver)-/.test(f)).sort();
+    expect(files(loaded)).toEqual(files(early));
+    await context.close();
+  });
+}
+
+test('a link to a later level goes home for a new player, and does not load the editor first', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.route(/\/assets\/App-/, () => {});
+  const loaded: string[] = [];
+  page.on('request', (req) => loaded.push(req.url()));
+  await page.goto(`/levels/${LEVELS[20]!.id}`, { waitUntil: 'commit' });
+  await expect.poll(() => loaded.filter((u) => /\/App-/.test(u)).length).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  expect(loaded.filter((u) => /editor|PlayPage/.test(u))).toEqual([]);
+  await context.close();
+});
 
 test('shared links have a real page with its own preview, and players never download the pictures', async ({ page, request, baseURL }) => {
   const read = async (path: string) => {

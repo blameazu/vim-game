@@ -38,6 +38,7 @@ import { clearStats } from './core/anonStats';
 import { emptySave } from './core/storage';
 import { WINDOWS_KEY, emptyWindows } from './core/windowsSave';
 import { lazyScreen } from './ui/lazyScreen';
+import { storeForOffline } from './ui/offline';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useCloud } from './ui/useCloud';
 import { SWAP_KEY } from './core/whoPlayed';
@@ -135,6 +136,16 @@ export function App() {
     const id = window.setTimeout(load, 1500);
     return () => window.clearTimeout(id);
   }, [playing]);
+  // Once the home screen shows, a level's files load: on a slow line they took a second after the press (stage 100).
+  const atHome = screen.name === 'select';
+  useEffect(() => {
+    if (!atHome) return;
+    const id = window.setTimeout(() => {
+      performance.mark('home-shows'); // The load size tests count what came before this.
+      void import('./ui/PlayPage').catch(() => {}).then(storeForOffline);
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [atHome]);
   // Screens read their text when they load, so a new language needs a reload (progress is already saved).
   const setLanguage = useCallback(
     (language: LanguagePref) => {

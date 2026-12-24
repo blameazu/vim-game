@@ -4,7 +4,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { outlineModule } from './src/levels/outlineOf';
+import { STORAGE_KEY } from './src/core/storage';
+import { outlineModule, outlines } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
@@ -91,6 +92,8 @@ function levelOutlines(): Plugin {
  * main.tsx loads the language and then the app, so the browser would find those files one after another.
  * Naming them in the page lets them download together with the first one; they still run in the same order.
  * The Chinese text is named only for a Chinese browser. It is a guess: the saved setting still decides.
+ * An address that opens a level or endless practice names those files too (stage 100). A new player's link to
+ * a later level goes home, so it names nothing: those files would only make home wait.
  */
 function preloadStart(): Plugin {
   let base = '/';
@@ -108,12 +111,35 @@ function preloadStart(): Plugin {
           if (!chunk) throw new Error(`No built file has ${module}.`);
           return base + chunk.fileName;
         };
+        /** The files of a screen that are not the start's own, with what they import and their styles. */
+        const start = new Set(['/src/main.tsx', '/src/App.tsx'].map(fileOf));
+        const filesOf = (module: string) => {
+          const found = new Set<string>();
+          const add = (name: string) => {
+            if (found.has(base + name) || start.has(base + name)) return;
+            found.add(base + name);
+            const chunk = bundle?.[name];
+            if (chunk?.type !== 'chunk') return;
+            chunk.imports.forEach(add);
+            chunk.viteMetadata?.importedCss.forEach(add);
+          };
+          add(fileOf(module).slice(base.length));
+          return [...found];
+        };
+        const first = JSON.stringify(outlines().LEVELS[0]!.id);
         const chinese = ['/src/i18n/zh-TW.ts', '/src/i18n/zh-TW-levels.ts'].map(fileOf);
         return [
           { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: fileOf('/src/App.tsx') }, injectTo: 'head' },
           {
             tag: 'script',
-            children: `if (/^zh/i.test(navigator.language)) for (const href of ${JSON.stringify(chinese)}) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', crossOrigin: '', href }));`,
+            children: `(() => {
+      const path = location.pathname.slice(${base.length});
+      const name = (files) => files.forEach((href) => document.head.append(Object.assign(document.createElement('link'), /css$/.test(href) ? { rel: 'preload', as: 'style', crossOrigin: '', href } : { rel: 'modulepreload', crossOrigin: '', href })));
+      const played = () => { try { return localStorage.getItem(${JSON.stringify(STORAGE_KEY)}); } catch { return null; } };
+      if (/^zh/i.test(navigator.language)) name(${JSON.stringify(chinese)});
+      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${first} || played()))) name(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
+      if (/^endless(\\/|$)/.test(path)) name(${JSON.stringify(filesOf('/src/ui/EndlessScreen.tsx'))});
+    })();`,
             injectTo: 'head',
           },
         ];

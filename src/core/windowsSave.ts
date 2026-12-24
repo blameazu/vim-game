@@ -1,3 +1,4 @@
+import { isNewer } from './isNewer';
 import { starsFor } from './scoring';
 
 /** Best results of the split window levels. Apart from the main save: optional, and only on this device. */
@@ -19,7 +20,7 @@ export const emptyWindows = (): WindowSave => ({ v: 1, best: {} });
 export function parseWindows(text: string | null): WindowSave {
   try {
     const raw = JSON.parse(text ?? 'null') as Partial<WindowSave> | null;
-    if (!raw || raw.v !== 1 || !raw.best || typeof raw.best !== 'object') return emptyWindows();
+    if (!raw || (raw.v !== 1 && !isNewer(raw.v, 1)) || !raw.best || typeof raw.best !== 'object') return emptyWindows();
     const best: WindowSave['best'] = {};
     for (const [id, b] of Object.entries(raw.best))
       if (b && [b.version, b.keys, b.stars].every((n) => typeof n === 'number' && Number.isFinite(n))) best[id] = { version: b.version, keys: b.keys, stars: Math.min(3, Math.max(1, Math.round(b.stars))) };

@@ -64,12 +64,12 @@ test('endless practice goes quiet while typing, and comes back with the mouse or
   const stats = page.getByTestId('endless-stats');
   await expect(stats).toHaveCSS('opacity', '1');
   await page.keyboard.press('l');
-  await expect(stats).toHaveCSS('opacity', '0.6');
+  await expect(stats).toHaveCSS('opacity', '0.65');
   await page.mouse.move(40, 40);
   await page.mouse.move(60, 60);
   await expect(stats).toHaveCSS('opacity', '1');
   await page.keyboard.press('l');
-  await expect(stats).toHaveCSS('opacity', '0.6');
+  await expect(stats).toHaveCSS('opacity', '0.65');
   await expect(stats).toHaveCSS('opacity', '1');
 });
 

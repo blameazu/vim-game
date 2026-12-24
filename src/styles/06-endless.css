@@ -174,10 +174,19 @@
 }
 .app:has(.endless[data-typing='true']):not(:has(.endless-sprint-end)) :is(.app-header, .endless > .game-header, .endless > .endless-stats, .endless > .panel) {
   /* Still 3 to 1 against the page, the limit for what is not in use. */
-  opacity: 0.6;
+  opacity: 0.65;
 }
 @media (prefers-contrast: more) {
   .app :is(.app-header, .game-header, .endless-stats, .panel) {
     opacity: 1 !important;
+  }
+}
+@media (forced-colors: active) {
+  .meter {
+    border: 1px solid CanvasText;
+  }
+  .meter > span {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }

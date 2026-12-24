@@ -13,6 +13,7 @@ import { Stars } from './Stars';
 import { CodeText } from './CodeText';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { sfx } from './sound';
+import { stillTyping } from './stillTyping';
 import '../styles/07-feel.css';
 
 const t = strings.result;
@@ -115,6 +116,8 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
       // Enter and Space belong to a focused button, link or fold.
       const onButton = !!(e.target as HTMLElement | null)?.closest?.('button, a, summary');
+      // The last keys of the level, still coming: they are not an answer to this screen.
+      if (stillTyping(e)) return;
       if (e.key === 'Enter' && !onButton) {
         e.preventDefault();
         if (hasNext) onNext();

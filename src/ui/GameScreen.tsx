@@ -20,6 +20,8 @@ import { Monk } from './Monk';
 import { Emblem } from './Emblem';
 import { ReportProblem } from './ReportProblem';
 import { sfx } from './sound';
+import { followRun } from './stillTyping';
+import { refused } from '../editor/effects';
 import type { Belt } from '../core/growth';
 
 const t = strings.game;
@@ -177,6 +179,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
+    followRun();
     setGoalsDone(goalTotal);
     const record = makeRecord(true);
     sfx.clear(record.stars);
@@ -239,6 +242,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           setHint(message);
           setBump((n) => n + 1);
           sfx.blocked();
+          refused(e.target);
         }
         return 'block';
       };
@@ -479,13 +483,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         {clipboard !== undefined && (
           <div className="clipboard" data-testid="clipboard">
             <span className="dim">{t.clipboard}</span>
-            <pre>{clipboard || <span className="dim">{t.clipboardEmpty}</span>}</pre>
+            <pre style={{ minHeight: `calc(${(level.kind === 'edit' && level.copyTarget?.split('\n').length) || 1}lh + 1rem + 2px)` }}>{clipboard || <span className="dim">{t.clipboardEmpty}</span>}</pre>
           </div>
-        )}
-        {!practice && hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
-          <p className="dim small" role="status" data-testid="stuck">
-            {t.stuck}
-          </p>
         )}
         {hintsShown > 0 && (
           <div className="hints" data-testid="hints">
@@ -506,6 +505,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             {t.target}
             {level.requireWq && <span className="dim"> · {t.thenWq}</span>}
             {level.copyTarget !== undefined && <span className="dim"> · {t.thenCopy}</span>}
+            {/* In the title, not a line of its own: the editor below must not move when it goes. */}
+            {lines.length > level.target.length && <span className="target-extra"> · ✗ {t.extraLines(lines.length - level.target.length)}</span>}
           </h2>
           <pre className="target-text">
             {level.target.map((line, i) => {
@@ -527,12 +528,6 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
                 </div>
               );
             })}
-            {lines.length > level.target.length && (
-              <div className="target-line target-line-diff">
-                <span className="target-mark">✗</span>
-                <span className="dim">{t.extraLines(lines.length - level.target.length)}</span>
-              </div>
-            )}
           </pre>
         </section>
       )}
@@ -624,6 +619,13 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         )}
       </p>
       </div>
+
+      {/* Under the editor: a line that appears above it would move the text while the player types. */}
+      {!practice && hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
+        <p className="dim small" role="status" data-testid="stuck">
+          {t.stuck}
+        </p>
+      )}
 
       <section className="panel" aria-labelledby="log-h">
         <h2 id="log-h" className="panel-title">

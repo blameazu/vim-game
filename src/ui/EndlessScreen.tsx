@@ -60,6 +60,7 @@ import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
 import { sfx } from './sound';
+import { refused } from '../editor/effects';
 import { useTyping } from './useTyping';
 import { ShareBox } from './ShareBox';
 import { ReportProblem } from './ReportProblem';
@@ -76,6 +77,8 @@ const ta = strings.advice;
 const MAX_ROUND_MS = 20_000;
 /** After a sprint, keys do nothing for this long. */
 const SCORE_PAUSE_MS = 800;
+/** How full the closing sound of a set is, like the stars of a level. */
+const starsOf = (accuracy: number): number => (accuracy >= 0.95 ? 3 : accuracy >= 0.75 ? 2 : 1);
 
 /** Short texts: the kata texts and more (stage 51), so a long session rarely sees one again. */
 const TEXTS = [...KATA_TEXTS, ...MORE_TEXTS];
@@ -420,6 +423,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const best = s.rounds > 0 && kpm > (trackRef.current === 'edit' ? dataRef.current.bestEditSprint : dataRef.current.bestSprint);
     setSprintEnd({ kpm, rounds: s.rounds, acc: Math.round(accuracyOf(s) * 100), streak: s.maxStreak, best });
     if (best) sfx.fanfare();
+    else sfx.clear(starsOf(accuracyOf(s)));
     endSession('sprint', SPRINT_SECONDS * 1000);
   }, [mode, sprintStart, sprintEnd, sprintLeft, endSession]);
 
@@ -531,6 +535,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     const nextSession = addToSession(sessionRef.current, round, result);
     setSession(nextSession);
     difficultyRef.current = adjustDifficulty(difficultyRef.current, result.used <= round.best.length);
+    // The end of a set has its own sound, longer than a target's.
+    let over = false;
     // The daily set: the round is marked; after the last one, its result is kept.
     const daily = dailyRef.current;
     if (daily) {
@@ -542,6 +548,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         next = rec.data;
         setDailyEnd({ date: daily.date, result: r, marks, before: rec.before, better: rec.better, ...(daily.vs ? { vs: daily.vs } : {}) });
         if ((daily.vs && r.kpm > daily.vs) || (rec.before && rec.better)) sfx.fanfare();
+        else sfx.clear(starsOf(accuracyOf(nextSession)));
+        over = true;
       }
     }
     // A set ends in endless mode: a summary, and a new best set is kept.
@@ -553,11 +561,13 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         next = done.data;
         setSetEnd({ ...done.summary, advice: setAdvice(done.summary.accuracy, done.summary.weakest, setTimingsRef.current, t) });
         if (done.summary.record && done.summary.best > 0) sfx.fanfare();
+        else sfx.clear(starsOf(done.summary.accuracy / 100));
+        over = true;
       }
     }
     setData(next);
     // The note rises with the perfect streak.
-    sfx.hit(Math.max(0, nextSession.streak - 1));
+    if (!over) sfx.hit(Math.max(0, nextSession.streak - 1));
     if (newCmd) sfx.fanfare();
     // Not when a move is pinned: the next round asks for that one anyway.
     const retry = pinnedRef.current || dailyRef.current ? null : retryFocus(round, keys, round.target ? editsOf(next) : movesOf(next), retriedRef.current);
@@ -595,6 +605,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           setHint(message);
           setBump((n) => n + 1);
           sfx.blocked();
+          refused(e.target);
         }
         return 'block';
       };
@@ -727,27 +738,19 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               <span className="meter" aria-hidden="true">
                 <span style={{ width: `${Math.min(100, (todayRounds / DAILY_GOAL) * 100)}%` }} />
               </span>
-              {streakDays > 0 ? t.days(streakDays) : ' '}
-              {pace.rounds > 0 && (
+              {streakDays > 0 ? t.days(streakDays) : '\u00a0'}
+              {pace.rounds > 0 ? (
                 <span className="endless-pace" data-testid="endless-pace" title={t.paceHelp}>
                   {pace.goal === null ? t.paceNoGoal(pace.kpm) : `${pace.beaten ? '✓ ' : ''}${t.pace(pace.kpm, pace.goal)}`}
                 </span>
+              ) : (
+                // Its line is kept free, so the editor does not move after the first round.
+                <span className="endless-pace">{'\u00a0'}</span>
               )}
             </span>
           </div>
         )}
       </section>
-
-      {paceBeat !== null && (
-        <p className="notice" role="status" data-testid="endless-pace-beat">
-          ★ {t.paceBeat(paceBeat)}
-        </p>
-      )}
-      {opened && (
-        <p className="notice" role="status" data-testid="endless-opened">
-          ★ <CodeText text={t.opened(label(opened), describe(opened))} />
-        </p>
-      )}
 
       {dailyEnd ? (
         <DailyEndPanel end={dailyEnd} onAgain={again} onBack={() => switchMode('endless')} againRef={againButton} />
@@ -890,6 +893,18 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           </span>
         )}
       </p>
+
+      {/* Under the editor: above it, they would push the next target away from the eye. */}
+      {paceBeat !== null && (
+        <p className="notice" role="status" data-testid="endless-pace-beat">
+          ★ {t.paceBeat(paceBeat)}
+        </p>
+      )}
+      {opened && (
+        <p className="notice" role="status" data-testid="endless-opened">
+          ★ <CodeText text={t.opened(label(opened), describe(opened))} />
+        </p>
+      )}
 
       <section className="panel" aria-labelledby="skills-h" data-testid="endless-skills">
         <h2 id="skills-h" className="panel-title">
@@ -1082,6 +1097,7 @@ function Target({ target, lines }: { target: readonly string[]; lines: readonly 
     <section className="panel target" aria-labelledby="endless-target-h" data-testid="endless-target">
       <h2 id="endless-target-h" className="panel-title">
         {tg.target}
+        {lines.length > target.length && <span className="target-extra"> · ✗ {tg.extraLines(lines.length - target.length)}</span>}
       </h2>
       <pre className="target-text">
         {target.map((line, i) => {
@@ -1103,12 +1119,6 @@ function Target({ target, lines }: { target: readonly string[]; lines: readonly 
             </div>
           );
         })}
-        {lines.length > target.length && (
-          <div className="target-line target-line-diff">
-            <span className="target-mark">✗</span>
-            <span className="dim">{tg.extraLines(lines.length - target.length)}</span>
-          </div>
-        )}
       </pre>
     </section>
   );

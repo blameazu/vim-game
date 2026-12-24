@@ -105,3 +105,19 @@ html[data-terminal='true'] .companion,
 html[data-terminal='true'] .lead-monk {
   display: none;
 }
+
+/* Windows high contrast drops background colors: progress drawn with them is drawn anyway. */
+@media (forced-colors: active) {
+  .lead-track,
+  .bar-cell {
+    border: 1px solid CanvasText;
+  }
+  .lead-track > span,
+  .pip-done,
+  .bar,
+  .xp-bar span,
+  .score-table > div::after {
+    forced-color-adjust: none;
+    background: CanvasText !important;
+  }
+}

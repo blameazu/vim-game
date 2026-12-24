@@ -74,3 +74,24 @@ export function lineGlow(view: EditorView, line: number): void {
   el.style.height = `${at.bottom - at.top}px`;
   add(el);
 }
+
+/**
+ * A key that does nothing here: the editor's frame turns dashed for a moment, where the player is looking.
+ * It does not move, so it also shows with reduced motion.
+ */
+export function refused(target: EventTarget | null): void {
+  const editor = (target as HTMLElement | null)?.closest?.('.cm-editor');
+  if (!editor) return;
+  const box = editor.getBoundingClientRect();
+  let el = document.getElementById('fx-refused');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fx-refused';
+    layer().appendChild(el);
+  }
+  el.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+  window.clearTimeout(refusedTimer);
+  refusedTimer = window.setTimeout(() => el.remove(), REFUSED_MS);
+}
+const REFUSED_MS = 220;
+let refusedTimer = 0;

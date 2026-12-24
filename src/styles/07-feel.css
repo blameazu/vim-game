@@ -199,6 +199,15 @@
   background: var(--accent);
 }
 
+/* A refused key: the frame turns dashed (effects.ts). */
+#fx-refused {
+  position: absolute;
+  border: 3px dashed var(--warn);
+  border-radius: var(--radius);
+}
+.target-extra {
+  color: var(--warn);
+}
 .streak {
   color: var(--accent);
   font-weight: 700;
@@ -450,8 +459,9 @@
   background: var(--accent);
   transition: width var(--anim) ease-out;
 }
+/* Stripes, not only another color: green and amber look alike to some players. */
 .budget[data-stars='2'] .budget-used {
-  background: var(--warn);
+  background: repeating-linear-gradient(90deg, var(--warn) 0 8px, var(--bg-editor) 8px 11px);
 }
 .budget[data-stars='1'] .budget-used {
   background: var(--text-dim);
@@ -463,4 +473,42 @@
   width: 3px;
   margin-left: -1px;
   background: var(--text);
+}
+
+/* Windows high contrast: the browser drops background colors, and with them the cursor. These are drawn anyway. */
+@media (forced-colors: active) {
+  .editor-host .cm-fat-cursor,
+  .r-cursor,
+  .chip-current {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  .editor-host .cm-selectionBackground {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    opacity: 0.5;
+  }
+  .r-cursor-insert {
+    border-left: 2px solid Highlight;
+  }
+  .editor-host .cm-line-diff {
+    border-left: 3px double CanvasText;
+  }
+  .cm-ghost {
+    text-decoration: underline 3px;
+  }
+  .budget {
+    border-bottom: 1px solid CanvasText;
+  }
+  .budget-used,
+  .budget-mark,
+  .xp-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .budget-mark {
+    width: 4px;
+    background: Highlight;
+  }
 }

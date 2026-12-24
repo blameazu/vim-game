@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { simulate, samePos } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { solveLevel } from '../core/solver';
+import { wayTaken } from '../core/ways';
 import { gateAccepts } from '../core/verify';
 export { gateAccepts };
 import type { Level } from '../core/types';
@@ -47,6 +48,11 @@ export function checkLevel(level: Level) {
       expect(level.best.keys, 'best').not.toContain(' ');
       expect(gateAccepts(level, level.recommended.keys)).toBeNull();
       expect(gateAccepts(level, level.best.keys)).toBeNull();
+      for (const way of (level.kind === 'edit' && level.ways) || []) {
+        expect(gateAccepts(level, way.keys), way.name.en).toBeNull();
+        expect(way.keys.length, `${way.name.en} is no shorter than the recommended path`).toBeGreaterThanOrEqual(level.recommended.keys.length);
+        expect(wayTaken(level, way.keys), 'recognized').toBe(way);
+      }
     });
 
     it('a recommended path longer than the best known one says why', () => {

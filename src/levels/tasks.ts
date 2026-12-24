@@ -4,10 +4,11 @@ import { CH11, CH12 } from './ch9-12-more';
 import { CH15 } from './ch15-16-new';
 import { CH18, CH20 } from './ch17-20-more';
 import { CH28 } from './ch28-replace';
+import { LONG_TASKS } from './long-tasks';
 
 /** Real tasks: everyday edits, unlocked as the needed chapters are done. */
 
-interface Task {
+export interface Task {
   id: string;
   title: string;
   story: string;
@@ -27,6 +28,10 @@ interface Task {
   /** A known shorter way, and why the recommended one is still the one to learn. */
   best?: string;
   whyLonger?: string;
+  /** Other sensible ways. As many keys as the longest of them still earn 3 stars. */
+  ways?: readonly { name: string; keys: string; when: string }[];
+  /** Longer than the window: see LevelBase.scroll. */
+  scroll?: boolean;
 }
 
 /** What a chapter's challenge allows: tasks opened by it allow the same. */
@@ -91,6 +96,8 @@ const task = (t: Task): EditLevel => ({
   allowed: [...(t.allowed ?? SETS[t.after].allowed)],
   recommended: { keys: keys(t.rec), reason: L(t.reason), ...(t.whyLonger ? { whyLonger: L(t.whyLonger) } : {}) },
   best: known(t.best ?? t.rec),
+  ...(t.ways ? { ways: t.ways.map((w) => ({ name: L(w.name), keys: keys(w.keys), when: L(w.when) })), par: Math.max(...[t.rec, ...t.ways.map((w) => w.keys)].map((k) => keys(k).length)) } : {}),
+  ...(t.scroll ? { scroll: true } : {}),
   hints: [L(t.hints[0]), L(t.hints[1])],
   unlockAfter: t.after,
   ...(t.clipboard !== undefined ? { clipboard: t.clipboard } : {}),
@@ -186,6 +193,9 @@ export const TASKS: readonly EditLevel[] = [
     target: ['print("start")', 'run()', 'print("middle")', 'run()', 'print("end")'],
     rec: 'ciwprint<Esc>jj0.jj0.', reason: 'ciw changes the name; 0 goes back to the line start so . can do it again.',
     hints: ['Change the first "log". The other two need the same change, so go there and repeat it.', '`ciw`, type `print`, Esc. Then `jj0.`.'],
+    ways: [
+      { name: 'Search instead of walking', keys: '/log<CR>cwprint<Esc>n.n.', when: 'Good when the lines to change are far apart.' },
+    ],
   }),
   task({
     id: 'task-release-notes', title: 'Clean up the notes', after: 'line-challenge',
@@ -218,6 +228,10 @@ export const TASKS: readonly EditLevel[] = [
     target: ['def greet(name):', '  msg = "hi " + name', '  print(msg)', '  return msg', '', 'greet("Ann")'],
     rec: 'j>2j', reason: '> works with a motion like d does: >2j indents this line and the two below.',
     hints: ['Lines 2, 3 and 4 move right.', '`j`, then `>` and a motion that covers three lines.'],
+    ways: [
+      { name: 'One line at a time', keys: 'j>>j.j.', when: 'Good when you do not want to count the lines.' },
+      { name: 'Select, then indent', keys: 'jVjj>', when: 'Good when you want to see which lines it will be.' },
+    ],
   }),
   task({
     id: 'task-constants', title: 'Name the constants', after: 'indent-case-challenge', allowed: CASES,
@@ -235,14 +249,20 @@ export const TASKS: readonly EditLevel[] = [
     rec: 'yi":g/debug/d<CR>kkkvi""0pkvi""0p', best: 'yi":g/g/d<CR>kkkvi""0pkvi""0p', whyLonger: 'Only the debug lines have a g, so one letter is enough here. In a real file, write the whole word.',
     reason: 'Every delete fills the normal register, but not register 0. So the address you copied first is still there after :g and after each paste.',
     hints: ['Copy the address first. Then the debug lines, then the two old addresses.', '`yi"`, `:g/debug/d`, then `vi"` and `"0p` on each address.'],
+    ways: [
+      { name: 'One debug line at a time', keys: 'yi"/debug<CR>ddn.n.n.n.kkkvi""0pkvi""0p', when: 'Good when you want to look at each line before it goes.' },
+    ],
   }),
   task({
-    id: 'task-rename-all', title: 'Rename everywhere', after: 'search-challenge',
+    id: 'task-rename-all', title: 'Rename everywhere', after: 'search-challenge', allowed: [...challenge(CH18).allowed, ':%s'],
     story: 'tmp is a bad name. Rename every tmp to total. The cursor is on the first one.',
     text: ['tmp = load()', 'tmp = clean(tmp)', 'save(tmp)'],
     target: ['total = load()', 'total = clean(total)', 'save(total)'],
     rec: '*cgntotal<Esc>...', reason: '* searches for the word, cgn changes the next match, and each . changes the next one after that.',
     hints: ['Four tmp, two on the same line. Search for the word first, then change one match and repeat.', '`*`, then `cgn`, then `.`.'],
+    ways: [
+      { name: 'Replace in the whole file', keys: ':%s/tmp/total/g<CR>', when: 'Good when every place has to change. With `*` and `.` you look at each one first.' },
+    ],
   }),
   task({
     id: 'task-functions', title: 'Start before stop', after: 'obj-more-challenge',
@@ -284,6 +304,9 @@ export const TASKS: readonly EditLevel[] = [
     target: ['web1: 8081', 'web2: 8082', 'web3: 8083', 'web4: 8084'],
     rec: 'qaYp<C-a>$<C-a>q2@a', reason: 'Copy the line and raise both numbers once, in a macro. Every replay starts from the newest line.',
     hints: ['Copy the line, then raise each number by 1.', '`qa`, `Yp`, `<C-a>$<C-a>`, `q`. Then `2@a`.'],
+    ways: [
+      { name: 'Without recording', keys: 'Yp<C-a>$<C-a>Yp<C-a>$<C-a>Yp<C-a>$<C-a>', when: 'Good for one or two copies. From three on, a macro is less work.' },
+    ],
   }),
   task({
     id: 'task-compose', title: 'Tune the services', after: 'ctrl-challenge',
@@ -301,6 +324,9 @@ export const TASKS: readonly EditLevel[] = [
     rec: ':v/ERROR/d<CR><C-v>gg5ld:sort<CR>', reason: ':v picks the lines, a block picks the columns and :sort the order. The same keys work on a log of any length.',
     best: ':v/R/d<CR><C-v>gg5ld:sort<CR>', whyLonger: 'Only these lines have a capital R, so :v/R/d is enough here. With ERROR you do not have to check that first.',
     hints: ['First the lines, then the columns, then the order.', '`:v/ERROR/d`. Then a block over the times, `d`, and `:sort`.'],
+    ways: [
+      { name: 'Words instead of a block', keys: ':v/ERROR/d<CR>:%norm<Space>dW<CR>:sort<CR>', when: 'Good when the first part is not equally long on every line.' },
+    ],
   }),
   task({
     id: 'task-inline', title: 'Inline a constant', after: 'back-challenge',
@@ -352,6 +378,9 @@ export const TASKS: readonly EditLevel[] = [
     target: ['function save(file) {', '  if (file.changed) {', '    file.write();', '    file.close();', '  }', '  done(file);', '}'],
     rec: 'jdd5jdd=ip', reason: 'Delete the two lines and let = work out every indent. No line has to be moved by hand.',
     hints: ['The second line goes, and so does the brace that closes it, the last but one.', '`jdd`, `5jdd`, then `=ip`.'],
+    ways: [
+      { name: 'Indent the whole file', keys: 'jdd5jddgg=G', when: 'Good when you have changed several places: `gg=G` needs no thinking.' },
+    ],
   }),
   task({
     id: 'task-key', title: 'A new API key', after: 'clip-challenge',
@@ -369,6 +398,9 @@ export const TASKS: readonly EditLevel[] = [
     target: ['Release 2.4', '===========', '', '- add: dark mode', '- add: export', '- fix: login on phones', '- fix: slow search', '- fix: typo in help', '', 'Thanks to everyone!'],
     rec: 'YpVr=jjV4j:sort<CR><C-v>4jI-<Space><Esc>', reason: 'Three selections, three tools: a line for r, five lines for :sort, and a block for I.',
     hints: ['The title first, then the order, then the dashes.', '`YpVr=`, `jjV4j:sort`, then `<C-v>4j` and `I`.'],
+    ways: [
+      { name: 'Repeat the dash line by line', keys: 'YpVr=jjV4j:sort<CR>I-<Space><Esc>j.j.j.j.', when: 'Good for a few lines: `.` needs no selection.' },
+    ],
   }),
   task({
     id: 'task-to-array', title: 'Paste a list into code', after: 'select-challenge',
@@ -377,6 +409,9 @@ export const TASKS: readonly EditLevel[] = [
     target: ['const CITIES = [', "  'cairo',", "  'lima',", "  'oslo',", "  'quito',", "  'rome',", "  'tokyo',", '];'],
     rec: "jV5j:sort<CR><C-v>5jI<Space><Space>'<Esc>gv$A',<Esc>", reason: 'gv brings the block back, and $ lets it follow every line end, so both ends are typed only once.',
     hints: ['Six lines: sort them, type the front of all of them, then the end of all of them.', '`V5j:sort`, then `<C-v>5j` and `I`. After that `gv$` and `A`.'],
+    ways: [
+      { name: 'Record one line', keys: "jV5j:sort<CR>qaI<Space><Space>'<Esc>A',<Esc>+q5@a", when: 'Good when a line needs more than a start and an end: a macro can hold any change.' },
+    ],
   }),
   task({
     id: 'task-rename-local', title: 'Rename in one function', after: 'select-challenge',
@@ -386,4 +421,5 @@ export const TASKS: readonly EditLevel[] = [
     rec: 'jjV}:s/el/item/g<CR>', reason: 'Twelve changes in one command, and the selection keeps it away from the other el.',
     hints: ['Select the function, then replace only there.', '`jj`, `V}`, `:`, then `s/el/item/g`.'],
   }),
+  ...LONG_TASKS.map(task),
 ];

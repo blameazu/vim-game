@@ -15,7 +15,9 @@ const fitsBeside = (l: Level, low: boolean): boolean =>
   l.kind === 'edit' && !l.practice && (low || Math.max(l.text.length, l.target.length) >= BESIDE_LINES) && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
 
 /** The class of the box around the target and the editor. */
-export const workClass = (level: Level, low: boolean): string => (fitsBeside(level, low) ? 'work work-beside' : level.text.length >= TALL_LINES && !level.scroll ? 'work work-tall' : 'work');
+export const workClass = (level: Level, low: boolean): string =>
+  // A long file: the target is small and folded, always beside the editor.
+  level.kind === 'edit' && level.scroll ? 'work work-beside work-long' : fitsBeside(level, low) ? 'work work-beside' : level.text.length >= TALL_LINES && !level.scroll ? 'work work-tall' : 'work';
 
 export const isLowWindow = () => matchMedia(LOW_WINDOW).matches;
 export const isTinyWindow = () => matchMedia(TINY_WINDOW).matches;

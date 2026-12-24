@@ -600,6 +600,29 @@
   }
 }
 
+/* A long file (a real task): the target is a list of what changes, small enough to stand beside the editor. */
+.work-long .editor-host[data-scroll] {
+  --line-height-editor: 1.5;
+}
+.work-long .editor-host,
+.work-long .cm-editor {
+  height: auto;
+}
+.game .work-long .cm-content {
+  padding-top: 0.2em;
+}
+.work-long .target-line {
+  white-space: pre-wrap;
+}
+.work-long .target-fold,
+.work-long .target-fold .target-mark {
+  color: var(--text-dim);
+}
+.game .work-long .target-text {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
 .work-tall {
   --line-height-editor: 1.6;
 }

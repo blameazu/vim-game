@@ -2,7 +2,7 @@ import type { Level, LevelInfo } from '../core/types';
 import * as whole from './index';
 
 /** A level without its text, target, mission and hints. */
-export const outlineOf = ({ id, version, chapter, kind, title, newCommands, allowed, unlockAfter, stop, recommended }: Level): LevelInfo => ({
+export const outlineOf = ({ id, version, chapter, kind, title, newCommands, allowed, unlockAfter, stop, par, recommended }: Level): LevelInfo => ({
   id,
   version,
   chapter,
@@ -12,6 +12,7 @@ export const outlineOf = ({ id, version, chapter, kind, title, newCommands, allo
   allowed,
   ...(unlockAfter === undefined ? {} : { unlockAfter }),
   ...(stop === undefined ? {} : { stop }),
+  ...(par === undefined ? {} : { par }),
   recommended: { keys: recommended.keys },
 });
 

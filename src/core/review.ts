@@ -5,6 +5,7 @@ import { COMEBACK_DAYS } from './comeback';
 import { addDays, dayNumber, utcDate } from './daily';
 import { drillOf } from './endlessData';
 import { freshId, hasFresh } from './fresh';
+import { parOf } from './scoring';
 
 /** Days to wait after a good practice, per Leitner box. */
 export const INTERVALS = [1, 3, 7, 14, 30] as const;
@@ -44,7 +45,8 @@ export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo 
     if (!r.completed || (since && r.startedAt <= since)) continue;
     const level = levelById(r.levelId);
     if (!level || level.version !== r.levelVersion) continue;
-    if (r.totalKeys <= level.recommended.keys.length) continue;
+    // Another sensible way leaves commands out on purpose.
+    if (r.totalKeys <= parOf(level)) continue;
     for (const c of missedCommands(
       r.keys.map((k) => k.key),
       level.recommended.keys,

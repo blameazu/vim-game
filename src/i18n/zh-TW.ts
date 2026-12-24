@@ -795,6 +795,8 @@ export const zhTW: Strings & PageStrings = {
     lineMatches: '這行一樣',
     lineDiffers: '這行不一樣',
     extraLines: (n: number) => `多了 ${n} 行`,
+    sameLines: (n: number) => `${n} 行不用改`,
+    goneLines: (n: number) => `這裡刪掉 ${n} 行`,
     linesRight: (n: number, total: number) => `${total} 行對了 ${n} 行`,
     nowEsc: '文字對了，按 Esc',
     thenCopy: '然後複製到剪貼簿',
@@ -963,6 +965,9 @@ export const zhTW: Strings & PageStrings = {
   },
 
   coach: {
+    ways: '其他好走法',
+    yourWay: '你的走法',
+    tookWay: (name: string, keys: number, recommended: number) => `你的走法：${name}，${keysText(keys)}。推薦解是 ${recommended} 鍵，兩種都是好方法。`,
     tip(tip) {
       switch (tip.kind) {
         case 'beat':

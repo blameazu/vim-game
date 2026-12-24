@@ -142,6 +142,8 @@ export const enPages = {
     lineMatches: 'line matches',
     lineDiffers: 'line is different',
     extraLines: (n: number) => `${plural(n, 'line', 'lines')} too many`,
+    sameLines: (n: number) => plural(n, 'line stays as it is', 'lines stay as they are'),
+    goneLines: (n: number) => plural(n, 'line goes away here', 'lines go away here'),
     linesRight: (n: number, total: number) => `${n} of ${plural(total, 'line', 'lines')} right`,
     nowEsc: 'Text matches. Press Esc.',
     thenCopy: 'then copy it to the clipboard',
@@ -406,6 +408,9 @@ export const enPages = {
     } as Record<string, string>,
   },
   coach: {
+    ways: 'Other sensible ways',
+    yourWay: 'your way',
+    tookWay: (name: string, keys: number, recommended: number) => `Your way: ${name}, ${keysText(keys)}. The recommended path takes ${recommended}, and both are good ways to do this.`,
     tip(tip: CoachTip): string {
       switch (tip.kind) {
         case 'beat':

@@ -111,16 +111,17 @@ describe('ranks and rewards', () => {
     expect(effectiveLook({ gi: 'crimson', dojo: 'night', cursor: 'ember' }, 3)).toEqual({ gi: 'crimson', dojo: 'night', cursor: 'classic' });
   });
 
-  it('can reach every belt with the real game: main levels and tasks alone reach blue or above, but not black', () => {
+  it('can reach every belt with the real game: 3 stars on every level and task just reach black, 2 stars do not', () => {
     let s = emptySave();
     for (const l of [...LEVELS, ...TASKS]) s = addRecord(s, { ...play(l.id, ''), keys: l.recommended.keys.map((key, t) => ({ key, t })), totalKeys: l.recommended.keys.length, levelVersion: l.version });
     s = syncGrowth(s, levelById);
     const xp = xpOf(s, LEVELS, TASKS);
     expect(xp.levels).toBe(LEVELS.length * 25);
     expect(xp.tasks).toBe(TASKS.length * 35);
-    const belt = BELTS.indexOf(rankOf(xp.total).belt);
-    expect(belt).toBeGreaterThanOrEqual(BELTS.indexOf('blue'));
-    expect(belt).toBeLessThan(BELTS.indexOf('black'));
+    expect(rankOf(xp.total)).toMatchObject({ rank: 15, belt: 'black' });
+    const twoStars = BELTS.indexOf(rankOf(LEVELS.length * 20 + TASKS.length * 30).belt);
+    expect(twoStars).toBeGreaterThanOrEqual(BELTS.indexOf('blue'));
+    expect(twoStars).toBeLessThan(BELTS.indexOf('black'));
     // Every dojo command appears in some recommended path, so every area can grow.
     for (const area of AREAS) expect(areaProgress(s, area), area.id).toBeGreaterThan(0);
   });

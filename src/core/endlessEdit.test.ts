@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, commentMark, editAllowed, hasBigCount, makeEditRound, makeTwoPlaceRound, ONE_LINE_EDITS, renamed, routeAllowed } from './endlessEdit';
+import { editLearned } from './endlessData';
 import { MORE_TEXTS } from '../levels/endlessTexts';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
@@ -191,5 +192,35 @@ describe('two fixes in one round (stage 116)', () => {
     for (const focus of ['o', 'dd', 'J', '.', 'cgn', 'q', '<C-v>'] as const) expect(makeTwoPlaceRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, random), focus).toBeNull();
     expect(makeTwoPlaceRound(KATA_TEXTS, 'x', EDIT_LADDER, LADDER.filter((m) => m !== '0'), random)).toBeNull();
     expect(makeTwoPlaceRound(KATA_TEXTS, 'x', ['x', 'o'], LADDER, random)).toBeNull();
+  });
+});
+
+describe('everyday edits (stage 120)', () => {
+  it('open only after the path has taught what they need', () => {
+    expect(editLearned('yyp', new Set(['yy']))).toBe(false);
+    expect(editLearned('yyp', new Set(['yy', 'p']))).toBe(true);
+    expect(editLearned('ddp', new Set(['dd', 'x']))).toBe(false);
+    expect(editLearned('da"', new Set(['d', 'i"']))).toBe(false);
+    expect(editLearned('S', new Set(['S', 'cc']))).toBe(true);
+  });
+
+  it('swapped lines at the end are fixed from the last line without k', () => {
+    const random = rng(4);
+    for (let i = 0; i < 40; i++) {
+      const r = makeEditRound([['one line', 'two line', 'three line']], 'ddp', EDIT_LADDER, LADDER, random)!;
+      const swapped = r.text.findIndex((l, j) => l !== r.target[j]);
+      if (r.at.line === r.text.length - 1) expect(r.edit).toEqual(['d', 'd', 'P']);
+      else if (r.at.line === swapped + 1) expect(r.edit).toEqual(['d', 'd', 'k', 'P']);
+      else expect(r.edit).toEqual(['d', 'd', 'p']);
+    }
+  });
+
+  it('a quoted note holds two words, so dW from its first quote is not shorter than da"', () => {
+    const random = rng(8);
+    for (let i = 0; i < 20; i++) {
+      const r = makeEditRound(KATA_TEXTS, 'da"', EDIT_LADDER, LADDER, random)!;
+      const added = r.text.find((l, j) => l !== r.target[j])!;
+      expect(added).toMatch(/"[a-z]+ [a-z]+" /);
+    }
   });
 });

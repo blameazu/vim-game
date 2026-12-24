@@ -45,6 +45,12 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
   'n.': ['/', 'n', 'c', '.'],
   q: ['q', '@', '@@', 'I', 'A', 'count'],
   cgn: ['*', '/', 'c', 'gn', '.'],
+  // Stage 120: everyday edits. P stands with p: on the other line of the two, it puts above.
+  xp: ['x', 'p'],
+  ddp: ['dd', 'p', 'P'],
+  yyp: ['yy', 'p', 'P'],
+  S: ['S', 'cc'],
+  'da"': ['d', 'a"'],
 };
 
 /** Edits whose fix changes several places: the fix may start right where the cursor is. */
@@ -383,6 +389,68 @@ const MAKERS: Record<EditSkill, Maker> = {
     const end = f.from + wrong.length;
     return { text, target: [...clean], fixes: [{ skill: 'ci"', at: (q) => (q.line === f.i && q.ch >= f.from && q.ch < end ? ['c', 'i', '"', ...typed(inside), '<Esc>'] : null) }] };
   },
+  // Two letters in the wrong order (teh): x takes the first, p puts it back after the second (stage 120).
+  xp: (clean, random) => {
+    const w = pick(words(clean), random);
+    if (!w) return null;
+    const p = w.start + Math.floor(random() * (w.word.length - 1));
+    const line = clean[w.line]!;
+    const a = line[p]!;
+    const b = line[p + 1]!;
+    if (a.toLowerCase() === b.toLowerCase()) return null;
+    const text = replaceLine(clean, w.line, line.slice(0, p) + b + a + line.slice(p + 2));
+    return { text, target: [...clean], fixes: [{ skill: 'xp', at: (q) => (q.line === w.line && q.ch === p ? ['x', 'p'] : null) }] };
+  },
+  // Two lines in the wrong order: dd the first, p puts it under the second; or from the second, dd and P above (stage 120).
+  ddp: (clean, random) => {
+    const pairs = clean.flatMap((l, i) => (i + 1 < clean.length && l.trim().length > 0 && clean[i + 1]!.trim().length > 0 && l !== clean[i + 1] ? [i] : []));
+    const i = pick(pairs, random);
+    if (i === undefined) return null;
+    const text = clean.map((l, j) => (j === i ? clean[i + 1]! : j === i + 1 ? clean[i]! : l));
+    return {
+      text,
+      target: [...clean],
+      fixes: [
+        { skill: 'ddp', at: (q) => (q.line === i ? ['d', 'd', 'p'] : null) },
+        // After dd on the last line the cursor is already on the line above: no k then.
+        { skill: 'ddp', at: (q) => (q.line === i + 1 ? (i + 2 === clean.length ? ['d', 'd', 'P'] : ['d', 'd', 'k', 'P']) : null) },
+      ],
+    };
+  },
+  // A line written twice, as when the second is about to be changed: yy and p (or P) on it (stage 120).
+  yyp: (clean, random) => {
+    // A line that does something, not a lone bracket; and not one already next to a copy of itself.
+    const lines = clean.map((_, i) => i).filter((i) => clean[i]!.trim().length >= 4 && !/^[\]})]+[;,]?$/.test(clean[i]!.trim()) && clean[i - 1] !== clean[i] && clean[i + 1] !== clean[i]);
+    const i = pick(lines, random);
+    if (i === undefined) return null;
+    const target = [...clean.slice(0, i + 1), clean[i]!, ...clean.slice(i + 1)];
+    return { text: [...clean], target, fixes: [{ skill: 'yyp', at: (q) => (q.line === i ? ['y', 'y', 'p'] : null) }] };
+  },
+  // A whole line is wrong: S (or cc) from anywhere on it, and type it again (stage 120).
+  // Only lines without indent: Vim keeps it only with autoindent on, the game's editor always.
+  S: (clean, random) => {
+    const lines = clean.map((_, i) => i).filter((i) => indentOf(clean[i]!) === 0 && clean[i]!.length >= 6 && clean[i]!.length <= 22 && /\w/.test(clean[i]!));
+    const i = pick(lines, random);
+    if (i === undefined) return null;
+    const junk = pick(JUNK_LINES.filter((j) => j !== clean[i] && !clean.includes(j)), random)!;
+    const text = replaceLine(clean, i, junk);
+    return { text, target: [...clean], fixes: [{ skill: 'S', at: (q) => (q.line === i ? ['S', ...typed(clean[i]!), '<Esc>'] : null) }] };
+  },
+  // A quoted note that should not be there, with the space after it: da" takes both, from anywhere in it (stage 120).
+  'da"': (clean, random) => {
+    // On a line without quotes of its own, before a word that follows a space (or starts the line).
+    const spots = words(clean).filter((w) => !clean[w.line]!.includes('"') && (w.start === 0 || clean[w.line]![w.start - 1] === ' '));
+    const w = pick(spots, random);
+    if (!w) return null;
+    // Two words inside: with one, dW from the first quote would take it all in fewer keys.
+    const first = unlike(w.word, random) ?? 'zap';
+    const second = pick(FILLER.filter((f) => f !== first && f.length <= 5), random)!;
+    const line = clean[w.line]!;
+    const quoted = `"${first} ${second}"`;
+    const text = replaceLine(clean, w.line, line.slice(0, w.start) + quoted + ' ' + line.slice(w.start));
+    const end = w.start + quoted.length;
+    return { text, target: [...clean], fixes: [{ skill: 'da"', at: (q) => (q.line === w.line && q.ch >= w.start && q.ch < end ? ['d', 'a', '"'] : null) }] };
+  },
 };
 
 /** Numbers as Ctrl-a sees them (codemirror-vim and Vim use the same rule): the first match that ends after the cursor. */
@@ -649,7 +717,7 @@ export function routeAllowed(openEdits: readonly EditSkill[], motions: readonly 
  * after the first the cursor's line is known. Not o O dd J (they add or take lines), not the ones that bring
  * their own texts, not a block or a macro.
  */
-export const ONE_LINE_EDITS: ReadonlySet<EditSkill> = new Set(['x', 'r', 'A', 'dw', 'cw', 'D', 'I', 'ciw', 'daw', 'ci"', '<C-a>', '~', '>>', 'C', 'gU', 'ci(']);
+export const ONE_LINE_EDITS: ReadonlySet<EditSkill> = new Set(['x', 'r', 'A', 'dw', 'cw', 'D', 'I', 'ciw', 'daw', 'ci"', '<C-a>', '~', '>>', 'C', 'gU', 'ci(', 'xp', 'S', 'da"']);
 /** Each search of a two-place round stops here: they come after a round ends, and must not keep the player waiting. */
 const TWO_PLACE_STATES = 15_000;
 /** Moves that land the same wherever on the line the cursor is: after an edit, the walk on can start with one. */

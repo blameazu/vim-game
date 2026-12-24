@@ -3,7 +3,8 @@ import type { MoveLevel } from '../core/types';
 import type { Frame } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { ENDLESS_READY, raceFrames, stepByStep } from '../core/newcomer';
-import { LEVELS, levelById } from '../levels/outline';
+import { LEVELS } from '../levels/outline';
+import { STAGE1_LEVELS } from '../levels/stage1';
 import { strings } from '../i18n';
 import { Replay } from './Replay';
 import { CodeText } from './CodeText';
@@ -11,13 +12,15 @@ import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 const t = strings.intro;
 const KEY_MS = 110;
+/** The one level that home needs whole, so it does not come from the outline. */
+const RACE = STAGE1_LEVELS.find((l) => l.id === ENDLESS_READY) as MoveLevel;
 
 /**
  * First visit only, in the side column: the same trip walked letter by letter and with w and b.
  * It runs once (a moving picture that never stops would need a pause button) and can be run again.
  */
 export function Intro({ onEndless, onChapters, onSignIn }: { onEndless: () => void; onChapters: () => void; onSignIn?: () => void }) {
-  const level = levelById(ENDLESS_READY) as MoveLevel;
+  const level = RACE;
   const [slow, fast] = useMemo<[Run, Run]>(
     () => {
       const { slow, fast } = raceFrames(level);
@@ -42,7 +45,7 @@ export function Intro({ onEndless, onChapters, onSignIn }: { onEndless: () => vo
         {t.raceTitle}
       </h2>
       <p className="dim small">
-        <CodeText text={t.race(slow.keys.length, fast.keys.length, LEVELS.indexOf(level) + 1)} />
+        <CodeText text={t.race(slow.keys.length, fast.keys.length, LEVELS.findIndex((l) => l.id === level.id) + 1)} />
       </p>
       {/* The sentence above says the same in words. */}
       <div aria-hidden="true">

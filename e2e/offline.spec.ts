@@ -1,6 +1,7 @@
 import { test, expect, clickLevel, pressKeys, readSave } from './fixtures';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { LEVELS } from '../src/levels';
+import { STAGE1_LEVELS } from '../src/levels/stage1';
 
 // The update test rewrites dist/sw.js, so these tests must not overlap.
 test.describe.configure({ mode: 'serial' });
@@ -130,8 +131,9 @@ test('the home screen loads within its size budget and without the editor', asyn
   const css = styles.reduce((n, s) => n + s, 0);
   console.log(`home: ${scripts.length} scripts, ${js} bytes of JS, ${css} bytes of CSS`);
   expect(scripts.map((s) => s.url).filter((u) => /editor|engine|solver|(Play|Result|Profile)Page|(Endless|Leaderboard)Screen|\/pages-|zh-TW/.test(u)), 'loaded only when needed').toEqual([]);
-  // Home knows the levels by name only (src/levels/outline.ts). One import of src/levels brings all their texts back.
-  expect(LEVELS.filter((l) => code.some((c) => c.includes(l.hints[1].en))).map((l) => l.id), 'levels loaded whole').toEqual([]);
+  // Home knows the levels by name only (src/levels/outline.ts), but for the first few, which the intro takes one from.
+  // One import of src/levels brings all their texts back.
+  expect(LEVELS.filter((l) => !STAGE1_LEVELS.includes(l) && code.some((c) => c.includes(l.hints[1].en))).map((l) => l.id), 'levels loaded whole').toEqual([]);
   expect(js).toBeLessThanOrEqual(HOME_JS_BUDGET);
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });

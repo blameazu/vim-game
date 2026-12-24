@@ -4,6 +4,7 @@ import path from 'node:path';
 import { LEVELS } from '../src/levels';
 import { ACCOUNT_KEY } from '../src/core/cloud';
 import { STORAGE_KEY } from '../src/core/storage';
+import { OWNER_KEY } from '../src/core/whoPlayed';
 import { SYNC_KEY, loadEndless } from '../src/core/endlessSync';
 import { STORAGE_KEY as ENDLESS_KEY, readEndless } from '../src/core/endlessData';
 import { starsFor } from '../src/core/scoring';
@@ -87,6 +88,8 @@ interface Player {
   resetFrom: Device | null;
   /** Played without this account, and brought to it at this step: earlier resets of it are not about that. */
   joined: Map<Play | Round, number>;
+  /** Reset on a device without a connection: by its time it also takes what joins the account before the server hears of it. */
+  resetUnsent: boolean;
 }
 
 interface Device {
@@ -140,7 +143,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     log(line);
   };
   const net = { flaky: false };
-  const players: Player[] = ['ada', 'bob', 'cleo'].map((name) => ({ name, password: `${name} correct horse`, exists: false, ever: nothing(), resetAt: '', resetStep: -1, resetAtStep: -1, resetFrom: null, joined: new Map() }));
+  const players: Player[] = ['ada', 'bob', 'cleo'].map((name) => ({ name, password: `${name} correct horse`, exists: false, ever: nothing(), resetAt: '', resetStep: -1, resetAtStep: -1, resetFrom: null, resetUnsent: false, joined: new Map() }));
   const devices: Device[] = [];
   let step = 0;
 
@@ -319,6 +322,12 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     await go(page, '/');
     await go(page, `/levels/${level.id}`);
     const game = page.locator('.cm-content:focus');
+    const heardBefore = (await resetOn(d))?.at;
+    /** This play may turn up or not: it was never seen in the save. */
+    const maybeThis = () => {
+      const keys = level.recommended.keys.length;
+      for (const n of new Set([keys, keys + 2 * extra])) maybe(d, { id: `tab ${step} ${n}`, level: level.id, stars: starsFor(true, n, keys), keys: n, at: '', step });
+    };
     if (!(await game.waitFor({ timeout: 2500 }).then(() => true, () => false))) {
       // Locked: the player says they know the earlier chapters.
       await go(page, '/chapters');
@@ -338,6 +347,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       // A reset made on another device arrived just now, and the level is locked again.
       if (new URL(page.url()).pathname !== '/') throw new Error(`no result for ${level.id} at ${page.url()}`);
       say('  = the level was closed');
+      maybeThis();
       return;
     }
     const save = JSON.parse((await stored(d)).save!);
@@ -347,8 +357,13 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       // No room at all, and the page says so: this tab still has it, and may save it later.
       say('  = only in this tab');
       for (const x of d.here.plays) x.recordMayGo = true;
-      const keys = level.recommended.keys.length;
-      for (const n of new Set([keys, keys + 2 * extra])) maybe(d, { id: `tab ${step} ${n}`, level: level.id, stars: starsFor(true, n, keys), keys: n, at: '', step });
+      maybeThis();
+      return;
+    }
+    if (!r && save.reset && save.reset.at !== heardBefore) {
+      // It began before this device heard of a reset, on a clock behind the one that made it.
+      say('  = a reset arrived during it');
+      maybeThis();
       return;
     }
     if (!r) return fail(`${d.name}: ${level.id} is finished, but not in the save`);
@@ -426,7 +441,8 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       }
     } else say(`  signed in as ${p.name}`);
     // What was played here before is new to this account.
-    if (d.owner !== p) for (const x of [...d.here.plays, ...d.here.rounds]) p.joined.set(x, step);
+    // Versions before stage 74 let an earlier reset take it.
+    if (d.owner !== p && !d.old && !p.resetUnsent) for (const x of [...d.here.plays, ...d.here.rounds]) p.joined.set(x, step);
     d.account = p;
     d.owner = p;
     const back = d.aside.get(p);
@@ -447,7 +463,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     await page.getByTestId('account-tab-in').waitFor();
     d.account = null;
     // Versions before stage 64 did not remember whose progress is here.
-    if (d.old) d.owner = null;
+    if (d.old && !(await page.evaluate((k) => localStorage.getItem(k), OWNER_KEY))) d.owner = null;
   }
 
   async function reset(d: Device, page: Page) {
@@ -464,6 +480,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
         d.account.resetFrom = d.old ? null : d;
       }
       d.account.resetStep = step;
+      if (d.offline) d.account.resetUnsent = true;
       d.knows.add(step);
       for (const e of devices) if (e.account === d.account) applyReset(e.here, d.account);
     } else d.may = nothing();
@@ -545,7 +562,11 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     net.flaky = false;
     for (const d of devices) {
       if (d.tabs.length === 0) await openTab(d);
-      if (d.full) await free(d, d.tabs[0]!);
+      if (d.full) {
+        await free(d, d.tabs[0]!);
+        // A tab may know more old plays than the full browser could keep. It stores them at its next start.
+        for (const t of d.tabs) await home(t);
+      }
       d.offline = false;
       if (d.old) {
         d.old = false;
@@ -581,6 +602,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
         if ((await resetOn(d))?.at === p.resetAt) d.knows.add(p.resetAtStep);
       }
     }
+    for (const p of players) p.resetUnsent = false;
     for (const d of devices) await check(d, 'settled');
   }
 

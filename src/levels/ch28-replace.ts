@@ -35,7 +35,7 @@ export const CH28: EditLevel[] = [
       whyLonger: L('`\\>` in the search means the end of a word, so it skips planet by itself. With c you do not have to think of such a rule first.'),
     },
     best: known(':%s/plan\\>/trip/g<CR>'),
-    hints: [L('Every plan becomes a trip, but a planet stays a planet.'), L('`:%s/plan/trip/gc`, Enter, then `y` or `n` for the marked match.')],
+    hints: [L('Replacing everything would change planet too. Let Vim ask at every match, and say no to the planets.'), L('`:%s/plan/trip/gc`, Enter, then `y` or `n` for the marked match.')],
   },
   {
     kind: 'edit',
@@ -54,7 +54,7 @@ export const CH28: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'count', 'v', 'V', ":'<,'>s"],
     recommended: { keys: keys('Vjj:s/,/;/g<CR>'), reason: L('You see which lines are meant before anything changes, and the last line keeps its commas.') },
     best: known('Vjj:s/,/;/g<CR>'),
-    hints: [L('The three shops get semicolons. The last line stays as it is.'), L('`Vjj`, `:`, then `s/,/;/g` and Enter.')],
+    hints: [L('Select the three shops first: `V` selects whole lines. Then the replacement stays inside the selection.'), L('`Vjj`, `:`, then `s/,/;/g` and Enter.')],
   },
   {
     kind: 'edit',
@@ -73,7 +73,7 @@ export const CH28: EditLevel[] = [
     allowed: [...FIND, ...EDITS, ASK],
     recommended: { keys: keys(':%s/Old/New/gc<CR>na'), reason: L('n skips the title. Everything after it changes, so a does the rest in one key.') },
     best: known(':%s/Old/New/gc<CR>na'),
-    hints: [L('Only the title keeps its Old.'), L('`:%s/Old/New/gc`, Enter, `n`, then `a`.')],
+    hints: [L('Say no to the title, the first match. After that, everything changes, so you need only one more answer.'), L('`:%s/Old/New/gc`, Enter, `n`, then `a`.')],
   },
   {
     kind: 'edit',
@@ -89,7 +89,7 @@ export const CH28: EditLevel[] = [
     allowed: [...FIND, ...EDITS, 'count', 'dd', 'p', 'P', 'v', 'V', 'ip', ":'<,'>s", ":'<,'>sort"],
     recommended: { keys: keys('V4j:sort<CR>'), reason: L('The imports are sorted and the steps below keep their order.') },
     best: known('V4j:sort<CR>'),
-    hints: [L('Only the imports change places.'), L('`V4j`, `:`, then `sort` and Enter.')],
+    hints: [L('Select only the imports. The sort command then leaves the other lines alone.'), L('`V4j`, `:`, then `sort` and Enter.')],
   },
   {
     kind: 'edit',

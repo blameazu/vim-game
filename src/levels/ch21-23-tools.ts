@@ -55,7 +55,7 @@ export const CH21: MoveLevel[] = [
     allowed: [...LINE, '+', '-', '_'],
     recommended: { keys: keys('++--'), reason: L('Every target is the first letter of a line. + and - land there directly, whatever the indent.') },
     best: proven('++--'),
-    hints: [L('Every target is the first letter of its line.'), L('`+` twice, then `-` twice.')],
+    hints: [L('Every target is the first letter of a line. Go down two lines, then up two, always landing on that letter.'), L('`+` twice, then `-` twice.')],
   },
   {
     kind: 'move',
@@ -227,7 +227,7 @@ export const CH23: EditLevel[] = [
     allowed: [...LINE, 'f', 'F', ';', ',', '+', '-', 'count', 'c', 'x', 'u', 'i', '.'],
     recommended: { keys: keys('cwnone<Esc>+f13.'), reason: L('The word none is typed once. 3. changes the next three words to it.') },
     best: known('cwnone<Esc>+f13.'),
-    hints: [L('Both values should be none.'), L('`cw`, none and Esc. Then `+f1` and `3.`.')],
+    hints: [L('Change one word on the first line. On the next line, the same change has to cover three words.'), L('`cw`, none and Esc. Then `+f1` and `3.`.')],
   },
   {
     kind: 'edit',

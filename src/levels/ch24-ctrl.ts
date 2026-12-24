@@ -110,7 +110,7 @@ export const CH24: Level[] = [
     allowed: [...FIND, 'count', 'i', 'a', 'x', 'r', 's', 'c', 'u', '<C-a>', '<C-x>'],
     recommended: { keys: keys('<C-a>j10<C-a>j<C-x>'), reason: L('Ctrl-a and Ctrl-x find the number themselves, so you never move to the digits or type them.') },
     best: known('<C-a>j10<C-a>j<C-x>'),
-    hints: [L('One more, ten more, one less.'), L('`<C-a>`, then `j` and `10<C-a>`, then `j` and `<C-x>`.')],
+    hints: [L('Add 1 on the first line, add 10 on the second, take away 1 on the third. Leave the cursor where it is in the line.'), L('`<C-a>`, then `j` and `10<C-a>`, then `j` and `<C-x>`.')],
   },
   {
     kind: 'edit',
@@ -129,7 +129,7 @@ export const CH24: Level[] = [
     allowed: [...LINE, 'count', 'i', 'x', 'd', 'u', '.', '<C-v>'],
     recommended: { keys: keys('<C-v>4jld'), reason: L('The quote marks form a rectangle, 5 lines high and 2 wide. One selection takes them all.') },
     best: known('<C-v>4jld'),
-    hints: [L('The first two columns of all five lines should go.'), L('`<C-v>`, `4j`, `l`, then `d`.')],
+    hints: [L('The two columns stand straight below each other. Select them as one rectangle, then delete it.'), L('`<C-v>`, `4j`, `l`, then `d`.')],
   },
   {
     kind: 'move',
@@ -168,7 +168,7 @@ export const CH24: Level[] = [
     allowed: [...LINE, 'count', 'i', 'a', 'I', 'x', 'u', '.', '<C-v>'],
     recommended: { keys: keys('<C-v>3jI//<Space><Esc>'), reason: L('One column, four lines high, and the text is typed once.') },
     best: known('<C-v>3jI//<Space><Esc>'),
-    hints: [L('All four calls get the same start.'), L('`<C-v>`, `3j` and `I`. Type the two slashes and a space, then Esc.')],
+    hints: [L('All four calls start in the same column. Select that column on four lines, then type in front of it.'), L('`<C-v>`, `3j` and `I`. Type the two slashes and a space, then Esc.')],
   },
   {
     kind: 'edit',
@@ -187,7 +187,7 @@ export const CH24: Level[] = [
     allowed: [...LINE, 'count', 'i', 'a', 'x', 'r', 'u', 'yy', 'Y', 'p', 'P', 'q', '@', '@@', '<C-a>', '<C-x>'],
     recommended: { keys: keys('qaYp<C-a>q4@a'), reason: L('The macro makes one new line with the next number. 4@a makes the other four.') },
     best: known('qaYp<C-a>q4@a'),
-    hints: [L('Record how to make Step 2 from Step 1. Then play it four times.'), L('`qa`, `Yp`, `<C-a>`, `q`. Then `4@a`.')],
+    hints: [L('Record how to make Step 2 from Step 1: `qa` starts recording and `q` stops. Then play it four times.'), L('`qa`, `Yp`, `<C-a>`, `q`. Then `4@a`.')],
   },
   {
     kind: 'edit',
@@ -206,7 +206,7 @@ export const CH24: Level[] = [
     allowed: [...LINE, 'count', 'i', 'a', 'A', 'x', 'u', '.', '<C-v>'],
     recommended: { keys: keys('<C-v>4j$A,<Esc>'), reason: L('$ makes the block follow every line end, so one A adds all five commas.') },
     best: known('<C-v>4j$A,<Esc>'),
-    hints: [L('Five lines need a comma at the end.'), L('`<C-v>`, `4j`, `$`, `A`. Type the comma, then Esc.')],
+    hints: [L('The lines end in different places. Start a block on all five, then stretch it to the end of every line.'), L('`<C-v>`, `4j`, `$`, `A`. Type the comma, then Esc.')],
   },
   {
     kind: 'edit',

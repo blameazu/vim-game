@@ -125,13 +125,12 @@ test('the game still works when localStorage is blocked', async ({ page }) => {
   await expect(page.getByTestId('result')).toBeVisible();
 });
 
-test('hints come in two steps and cap the stars at 2', async ({ page }) => {
+test('hints come step by step and cap the stars at 2', async ({ page }) => {
   await openHjkl(page);
   await page.keyboard.press('F4');
   await expect(page.getByTestId('hints')).toContainText(hjkl.hints[0].en.replace(/`/g, ''));
   await page.getByTestId('hint-button').click();
   await expect(page.getByTestId('hints').locator('p')).toHaveCount(3);
-  await expect(page.getByTestId('hint-button')).toBeDisabled();
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.getByTestId('key-count')).toHaveText('0');
   await pressKeys(page, hjkl.recommended.keys);

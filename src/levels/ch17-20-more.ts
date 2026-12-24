@@ -49,7 +49,7 @@ export const CH17: EditLevel[] = [
       reason: L('Moving a line is cutting it and putting it back one line lower. No retyping.'),
     },
     best: known('jddp'),
-    hints: [L('Step 3 should be below step 2.'), L('`j`, then `ddp`.')],
+    hints: [L('Go to step 3 and move that line one down: cut it, then paste it below.'), L('`j`, then `ddp`.')],
   },
   {
     kind: 'edit',
@@ -93,7 +93,7 @@ export const CH17: EditLevel[] = [
       reason: L('Nothing on the line is worth keeping. S clears it from anywhere and keeps the 4 spaces, so you type only the new code.'),
     },
     best: known('Sreturn<Space>None<Esc>'),
-    hints: [L('Replace the whole second line.'), L('`S`, type return None, then Esc.')],
+    hints: [L('Nothing on line 2 stays, only its indent. One key empties the line and lets you type.'), L('`S`, type return None, then Esc.')],
   },
   {
     kind: 'edit',
@@ -309,7 +309,7 @@ export const CH20: EditLevel[] = [
       reason: L('Seven lines need the same ending. One :norm line does all of them, and the cost stays the same for 70 lines.'),
     },
     best: known(':%norm<Space>A;<CR>'),
-    hints: [L('Add ; to the end of every line at once.'), L('`:%norm A;` and Enter.')],
+    hints: [L('On one line you would press `A;`. Let Vim press the same keys on every line.'), L('`:%norm A;` and Enter.')],
   },
   {
     kind: 'edit',
@@ -328,7 +328,7 @@ export const CH20: EditLevel[] = [
       reason: L('Moving lines one by one takes many dd and p. :sort puts all six in order at once.'),
     },
     best: known(':sort<CR>'),
-    hints: [L('Let Vim put the imports in order.'), L('`:sort` and Enter.')],
+    hints: [L('You do not have to move any line yourself. One `:` command puts them in order.'), L('`:sort` and Enter.')],
   },
   {
     kind: 'edit',

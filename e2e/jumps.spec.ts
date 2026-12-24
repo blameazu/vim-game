@@ -45,6 +45,30 @@ test('the jump list follows lines that move, like Vim', async ({ page }) => {
   }
 });
 
+test('u and Ctrl-r leave a place to go back to, like Vim', async ({ page }) => {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+  const text = ['one a', 'two b', 'three c', 'four d', 'five e', 'six f'];
+  // Each case was run in Vim 9.1.
+  for (const [keys, line, ch] of [
+    ['xu<C-o>', 0, 2],
+    ['Gxu<C-o>', 5, 0],
+    ['Gxu<C-o><C-o>', 0, 2],
+    ['Gxgguj<C-o>', 0, 0],
+    ['Gxu<C-r><C-o>', 5, 0],
+    ['Gx3Gu<C-o>', 2, 0],
+    ['Gx3Gu<C-o><C-o>', 0, 2],
+    ['jxjxkku<C-o>', 0, 2],
+    ['jxjxkkuu<C-o>', 2, 2],
+    ['jxjxkku<C-r><C-o>', 2, 2],
+    // Nothing to undo: no jump.
+    ['jjGu<C-o>', 2, 2],
+  ] as const) {
+    const frames = await record(page, text, { line: 0, ch: 2 }, keys);
+    expect(frames.at(-1).cursor, keys).toEqual({ line, ch });
+  }
+});
+
 test('the coach names Ctrl-o when the way back was walked', async ({ page }) => {
   await open(page, 'jump-back');
   await pressKeys(page, parseKeys('gg' + 'j'.repeat(19) + 'wwwwwwG<C-o>'));

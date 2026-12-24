@@ -38,7 +38,7 @@ export const STAGE1_LEVELS: Level[] = [
       reason: { en: 'Go straight to each target. Never step past it and come back.' },
     },
     best: proven('lllljjhhk'),
-    hints: [L('Target 2 is on the last line, below target 1.'), L('From target 1, press `jj`.')],
+    hints: [L('Go right first, until you are on target 1. Target 2 is straight below it, on the last line.'), L('Press `l` until you are on target 1, then `jj`.')],
   },
   {
     kind: 'move',
@@ -68,7 +68,7 @@ export const STAGE1_LEVELS: Level[] = [
       reason: { en: 'Each word is one key with w or b, no matter how long the word is.' },
     },
     best: proven('wwwjwwbb'),
-    hints: [L('Every target is the start of a word.'), L('Press `w` three times.')],
+    hints: [L('Every target is the start of a word, so go word by word, not letter by letter.'), L('Press `w` three times.')],
   },
   {
     kind: 'move',
@@ -95,7 +95,7 @@ export const STAGE1_LEVELS: Level[] = [
       reason: { en: 'Every target is the end of a word, so e reaches each one in a single jump.' },
     },
     best: proven('wleeeeje'),
-    hints: [L('Every target is the last letter of a word.'), L('Press `e` until you land on it.')],
+    hints: [L('Every target is the last letter of a word. Which key stops there?'), L('Press `e` until you land on it.')],
   },
   {
     kind: 'move',
@@ -125,7 +125,7 @@ export const STAGE1_LEVELS: Level[] = [
       reason: { en: 'Line ends are one key away with $ and 0, however long the line is.' },
     },
     best: proven('$j0j$'),
-    hints: [L('Target 1 is the end of the line.'), L('Press `$`.')],
+    hints: [L('Every target is at one end of a line. You do not have to walk there.'), L('Press `$`.')],
   },
   {
     kind: 'move',
@@ -159,6 +159,6 @@ export const STAGE1_LEVELS: Level[] = [
       },
     },
     best: proven('j$bbj$w$b'),
-    hints: [L('Target 1 is near the end of line 2.'), L('`j`, then `$`, then `bb`.')],
+    hints: [L('Target 1 is near the end of line 2: go to the end of that line first, then come back.'), L('`j`, then `$`, then `bb`.')],
   },
 ];

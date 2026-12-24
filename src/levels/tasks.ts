@@ -121,7 +121,7 @@ export const TASKS: readonly EditLevel[] = [
     target: ['def greet(name, punct):', '    print("Hello, " + name + punct)', '', 'greet("Ada", "!")'],
     rec: 'f)i,<Space>punct<Esc>j$i<Space>+<Space>punct<Esc>G$i,<Space>"!"<Esc>',
     reason: 'f) and $ put you right on the closing parenthesis, and i types before it.',
-    hints: ['Each line gets new text just before its last ).', '`f)` then `i`.'],
+    hints: ['Each line gets new text just before its last ). Go to that bracket and type in front of it.', '`f)` then `i`.'],
   }),
   task({
     id: 'task-imports', title: 'Sort imports', after: 'op-challenge',
@@ -129,7 +129,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['import sys', 'import os', 'import json'],
     target: ['import json', 'import os', 'import sys'],
     rec: 'ddGpggddp', reason: 'dd cuts a line and p puts it below the cursor. Two moves sort three lines.',
-    hints: ['Move "sys" to the bottom first.', '`dd`, `G`, `p`.'],
+    hints: ['"sys" goes to the bottom: cut that line and paste it below the last one. Then look at the two that are left.', '`dd`, `G`, `p`.'],
   }),
   task({
     id: 'task-typo', title: 'Fix a typo', after: 'op-challenge',
@@ -153,7 +153,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['config = {', '    "host": "localhost",', '    "port": 8000,', '}'],
     target: ['config = {', '    "host": "example.com",', '    "port": 443,', '}'],
     rec: 'jflci"example.com<Esc>jbciw443<Esc>', reason: 'ci" replaces a whole string, and ciw a whole number, from anywhere inside.',
-    hints: ['Change the text inside the quotes, then the number.', 'On "localhost", press `ci"`.'],
+    hints: ['The host is text inside quotes, the port is a word. You can change each one without going to its start.', 'On "localhost", press `ci"`.'],
   }),
   task({
     id: 'task-function', title: 'Remove a function', after: 'obj-challenge',
@@ -169,7 +169,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['{', '  "name": "app",', '  "version": "1.2.3",', '  "private": true', '}'],
     target: ['{', '  "name": "app",', '  "version": "2.0.0",', '  "private": false', '}'],
     rec: '/1<CR>ci"2.0.0<Esc>j$ciwfalse<Esc>', reason: 'Search jumps into the string, and ci" replaces it from inside.',
-    hints: ['Change "1.2.3", then true.', 'Search for `1`, then `ci"`.'],
+    hints: ['"1.2.3" is a text in quotes, true is a word. Get anywhere inside each one and change it.', 'Search for `1`, then `ci"`.'],
   }),
   task({
     id: 'task-rename', title: 'Rename a variable', after: 'dot-challenge',
@@ -177,7 +177,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['def total(items):', '    s = 0', '    for x in items:', '        s += x', '    return s'],
     target: ['def total(items):', '    sum = 0', '    for x in items:', '        sum += x', '    return sum'],
     rec: 'jwciwsum<Esc>jjw.j$.', reason: 'Change the name once with ciw, then . repeats the same change on each other s.',
-    hints: ['Three s become sum.', '`ciw` once, then `.` on the others.'],
+    hints: ['Change the first s to sum. The other two need the same change, so go there and repeat it.', '`ciw` once, then `.` on the others.'],
   }),
   task({
     id: 'task-calls', title: 'Swap a function', after: 'dot-challenge',
@@ -185,7 +185,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['log("start")', 'run()', 'log("middle")', 'run()', 'log("end")'],
     target: ['print("start")', 'run()', 'print("middle")', 'run()', 'print("end")'],
     rec: 'ciwprint<Esc>jj0.jj0.', reason: 'ciw changes the name; 0 goes back to the line start so . can do it again.',
-    hints: ['Change "log" three times.', '`ciw`, type `print`, Esc. Then `jj0.`.'],
+    hints: ['Change the first "log". The other two need the same change, so go there and repeat it.', '`ciw`, type `print`, Esc. Then `jj0.`.'],
   }),
   task({
     id: 'task-release-notes', title: 'Clean up the notes', after: 'line-challenge',
@@ -201,7 +201,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['log("DEBUG", "start")', 'if ok: log("DEBUG", "ok")', 'log("DEBUG", "done")', 'retry(log("DEBUG", "fail"))', 'log("DEBUG", "end")'],
     target: ['log("INFO", "start")', 'if ok: log("INFO", "ok")', 'log("INFO", "done")', 'retry(log("INFO", "fail"))', 'log("INFO", "end")'],
     rec: ':%s/DEBUG/INFO<CR>', reason: ':%s changes it on every line at once, wherever it is on the line.',
-    hints: ['Five lines, one DEBUG each, all in different places.', 'One `:%s` command does all five.'],
+    hints: ['Five lines, one DEBUG each, all in different places. Do not go there: one replacement can cover the whole file.', 'One `:%s` command does all five.'],
   }),
   task({
     id: 'task-html-list', title: 'Make a web list', after: 'macro-challenge',
@@ -242,7 +242,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['tmp = load()', 'tmp = clean(tmp)', 'save(tmp)'],
     target: ['total = load()', 'total = clean(total)', 'save(total)'],
     rec: '*cgntotal<Esc>...', reason: '* searches for the word, cgn changes the next match, and each . changes the next one after that.',
-    hints: ['Four tmp, two on the same line.', '`*`, then `cgn`, then `.`.'],
+    hints: ['Four tmp, two on the same line. Search for the word first, then change one match and repeat.', '`*`, then `cgn`, then `.`.'],
   }),
   task({
     id: 'task-functions', title: 'Start before stop', after: 'obj-more-challenge',
@@ -259,7 +259,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['react', 'vite', 'codemirror', 'zod', 'axios', 'lodash'],
     target: ['axios', 'codemirror', 'lodash', 'react', 'vite', 'zod'],
     rec: ':sort<CR>', reason: ':sort orders every line of the file at once.',
-    hints: ['Six names, a to z.', 'One `:` command does it.'],
+    hints: ['Do not move the names one by one. Vim can put all the lines in order.', 'One `:` command does it.'],
   }),
   task({
     id: 'task-messages', title: 'Only the messages', after: 'ex-challenge', allowed: EVERY,

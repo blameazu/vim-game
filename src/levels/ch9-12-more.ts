@@ -123,7 +123,7 @@ export const CH10: EditLevel[] = [
     allowed: [...ALL, 'I'],
     recommended: { keys: keys('I#<Space><Esc>j.j.'), reason: L('I gets to the line start and into Insert mode in one key, and . repeats it on the next lines.') },
     best: known('I#<Space><Esc>j.j.'),
-    hints: [L('Every line needs "# " in front.'), L('`I`, type `# `, Esc. Then `j.`.')],
+    hints: [L('All three lines get "# " at the start. Type it once and repeat it on the others.'), L('`I`, type `# `, Esc. Then `j.`.')],
   },
   {
     kind: 'edit',
@@ -155,7 +155,7 @@ export const CH10: EditLevel[] = [
     allowed: [...ALL, 'I', 'D', 'C', 'J'],
     recommended: { keys: keys('JJjjJ'), reason: L('Each J removes a line break and adds the space for you.') },
     best: known('JJjjJ'),
-    hints: [L('Make one sentence per paragraph.'), L('Press `J` twice, then go to "It is".')],
+    hints: [L('Bring the lines below up to this one until the sentence is whole. Then do it again for the second one.'), L('Press `J` twice, then go to "It is".')],
   },
   {
     kind: 'edit',
@@ -224,7 +224,7 @@ export const CH11: EditLevel[] = [
       whyLonger: L('The last / is optional, but with it you can see where "off" ends, and you need it before a flag like g.'),
     },
     best: known(':s/true/off<CR>'),
-    hints: [L('Change "true" to "off" without moving.'), L('Type `:s/true/off/` and press Enter.')],
+    hints: [L('Stay where you are. Give Vim the old text and the new text: "true" and "off".'), L('Type `:s/true/off/` and press Enter.')],
   },
   {
     kind: 'edit',
@@ -240,7 +240,7 @@ export const CH11: EditLevel[] = [
     allowed: SUB_BASIC,
     recommended: { keys: keys(':s/w/width/g<CR>'), reason: L('Four w on one line: with g, one :s renames them all.') },
     best: known(':s/w/width/g<CR>'),
-    hints: [L('Rename every w to width.'), L('`:s/w/width/g` and Enter.')],
+    hints: [L('One `:s` is enough, if it does not stop after the first w.'), L('`:s/w/width/g` and Enter.')],
   },
   {
     kind: 'edit',
@@ -256,7 +256,7 @@ export const CH11: EditLevel[] = [
     allowed: [...SUB_BASIC, ':%s'],
     recommended: { keys: keys(':%s/tot/total/g<CR>'), reason: L('tot is on three lines, twice on one of them. :%s with g renames all four at once.') },
     best: known(':%s/tot/total/g<CR>'),
-    hints: [L('Rename tot to total everywhere.'), L('`:%s/tot/total/g` and Enter.')],
+    hints: [L('"tot" is on several lines. One command can go through all of them.'), L('`:%s/tot/total/g` and Enter.')],
   },
   {
     kind: 'edit',
@@ -327,7 +327,7 @@ export const CH12: EditLevel[] = [
       reason: L('Record the first line, then 5@a does the other five in three keys.'),
     },
     best: known('qa0f=r:a<Space>"<Esc>A",<Esc>jq5@a'),
-    hints: [L('Record line 1: `0`, `f=`, `r:`, add the quotes, `j`, `q`.'), L('Then `5@a`.')],
+    hints: [L('Record line 1: `0`, `f=`, `r:`, add the quotes, `j`, `q`.'), L('`qa0f=r:a<Space>"<Esc>A",<Esc>jq`, then `5@a`.')],
   },
   {
     kind: 'edit',

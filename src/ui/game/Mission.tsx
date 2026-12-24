@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Level } from '../../core/types';
+import type { WayOn } from '../../core/wayOn';
 import { loc } from '../../i18n';
 import { pageStrings } from '../../i18n/pages';
 import { CodeText } from '../CodeText';
+import { KeyChips } from '../KeyChips';
 
 const t = pageStrings.game;
 
@@ -13,18 +15,32 @@ export interface MissionProps {
   /** What the game's clipboard holds, in levels that use it. */
   clipboard: string | undefined;
   hintsShown: number;
+  /** The number of the last hint, which is `way`: the keys from where the player is. */
+  lastHint: number;
+  way: WayOn | null;
   /** The new command acted out, beside the mission. Told when the player has begun. */
   demo?: (playing: boolean) => ReactNode;
   playing: boolean;
 }
 
 /** What to do in this level, its new commands and the hints asked for. */
-export function Mission({ level, reminder, clipboard, hintsShown, demo, playing }: MissionProps) {
+export function Mission({ level, reminder, clipboard, hintsShown, lastHint, way, demo, playing }: MissionProps) {
   // What the text above already explains is not listed a second time.
   const said = level.intro.map((line) => line.en).join(' ');
   const missing = level.newCommands.filter((c) => !said.includes(`\`${c.keys}\``));
   // The demonstration says one command's words itself.
   const unsaid = demo && missing.length === 1 ? [] : missing;
+
+  // A hint opens above the editor. On a small screen that pushes the text under the bar: scroll it back, but keep the hint.
+  useLayoutEffect(() => {
+    if (hintsShown === 0) return;
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    const editor = box('.game .cm-editor');
+    const hints = box('.game .hints');
+    if (!editor || !hints) return;
+    const hidden = editor.bottom - (window.innerHeight - (box('.game .dock')?.height ?? 0));
+    if (hidden > 0) window.scrollBy(0, Math.max(0, Math.min(hidden, hints.top - 8)));
+  }, [hintsShown, way]);
 
   return (
     <section className={demo ? 'panel mission mission-demo' : 'panel mission'} aria-labelledby="mission-h">
@@ -59,12 +75,19 @@ export function Mission({ level, reminder, clipboard, hintsShown, demo, playing 
         )}
         {hintsShown > 0 && (
           <div className="hints" data-testid="hints">
-            {level.hints.slice(0, hintsShown).map((h, i) => (
+            {/* The keys from here say it all: without the first two hints the editor stays on a small screen. */}
+            {(way ? [] : level.hints.slice(0, hintsShown)).map((h, i) => (
               <p key={i}>
                 <span className="dim">{t.hintLabel(i + 1)}</span> <CodeText text={loc(h)} />
               </p>
             ))}
-            <p className="dim small">{t.hintCap}</p>
+            {way && (
+              <div data-testid="way-on">
+                <span className="dim">{way.restart ? t.hintRestart : t.hintFromHere}</span>
+                <KeyChips keys={way.keys} testId="way-on-keys" />
+              </div>
+            )}
+            <p className="dim small">{t.hintCap}{hintsShown < lastHint ? '' : ` ${t.hintAgain}`}</p>
           </div>
         )}
       </div>

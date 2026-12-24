@@ -11,6 +11,7 @@ import type { KeyStroke, Level, PlayRecord } from '../core/types';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import { refused } from '../editor/effects';
 import type { Engine, EngineMode } from '../editor/engine';
+import type { WayOn } from '../core/wayOn';
 import { loc, strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 import { Emblem } from './Emblem';
@@ -68,6 +69,11 @@ const IDLE_MS = 40_000;
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
 
+/** Two written hints, then the keys from where the player is. */
+const LAST_HINT = 3;
+/** The level whose hints stay open over a restart, because the last one said to start over. */
+let keepHints: string | null = null;
+
 /** How soon the rest of `:wq` has to follow a refused `:` to belong to it. */
 const LEAVING_MS = 1200;
 
@@ -95,14 +101,20 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   // Stage 14: the first time this try uses a command the level teaches, say what it did.
   const [firstUse, setFirstUse] = useState<{ text: string; typing: boolean } | null>(null);
   const usedNew = useRef(new Set<string>());
-  const [hintsShown, setHintsShown] = useState(0);
+  // After "start over, then press these keys", the hints stay open.
+  const [kept] = useState(() => keepHints === level.id);
+  const [hintsShown, setHintsShown] = useState(kept ? LAST_HINT : 0);
+  const [way, setWay] = useState<WayOn | null>(kept ? { restart: false, keys: level.recommended.keys } : null);
   const [focused, setFocused] = useState(true);
 
   const usesCtrl = useMemo(() => level.allowed.some((a) => a.startsWith('<C-')), [level]);
   const gate = useMemo(() => new CommandGate(level.allowed), [level]);
   const startedAt = useRef({ wall: new Date().toISOString(), perf: performance.now() });
   const keysRef = useRef<KeyStroke[]>([]);
-  const hintsRef = useRef(0);
+  const hintsRef = useRef(kept ? LAST_HINT : 0);
+  useEffect(() => {
+    keepHints = null;
+  }, []);
   const finished = useRef(false);
   /** Opens the result now; set while the finish is being shown. */
   const finishNow = useRef<(() => void) | null>(null);
@@ -176,9 +188,22 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
   const showHint = useCallback(() => {
     if (finished.current || (level.kind === 'edit' && level.practice)) return;
-    const n = Math.min(2, hintsRef.current + 1);
+    const n = Math.min(LAST_HINT, hintsRef.current + 1);
     hintsRef.current = n;
     setHintsShown(n);
+    // The last hint counts from where the player is, so pressing F4 again works it out again.
+    if (n === LAST_HINT) {
+      const played = keysRef.current;
+      void import('./lastHint').then(
+        (m) => {
+          if (finished.current || keysRef.current !== played) return;
+          const way = m.lastHint(level, played.map((s) => s.key));
+          keepHints = way.restart ? level.id : null;
+          setWay(way);
+        },
+        () => setHint(t.hintFailed),
+      );
+    }
   }, [level]);
 
   // F2 restarts and F4 shows a hint even when the editor does not have focus. Holding the key does it once.
@@ -375,7 +400,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
               </button>
             )
           ) : (
-            <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} disabled={hintsShown >= 2} data-testid="hint-button">
+            <button type="button" className="btn" onMouseDown={keepFocus} onClick={showHint} data-testid="hint-button">
               {t.hint}
             </button>
           )}
@@ -385,7 +410,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         </span>
       </header>
 
-      <Mission level={level} reminder={reminder} clipboard={clipboard} hintsShown={hintsShown} demo={demo} playing={keys.length > 0} />
+      <Mission level={level} reminder={reminder} clipboard={clipboard} hintsShown={hintsShown} lastHint={LAST_HINT} way={way} demo={demo} playing={keys.length > 0} />
 
       <div className={workClass(level, low)}>
         {level.kind === 'edit' && !practice && (
@@ -442,7 +467,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
       />
 
       {/* Under the editor: a line that appears above it would move the text while the player types. */}
-      {!practice && !complete && ((idle && hintsShown < level.hints.length) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
+      {!practice && !complete && ((idle && hintsShown < LAST_HINT) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
         <p className="dim small" role="status" data-testid="stuck">
           {t.stuck}
         </p>

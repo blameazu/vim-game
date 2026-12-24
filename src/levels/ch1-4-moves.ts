@@ -57,7 +57,7 @@ export const CH1: MoveLevel[] = [
     allowed: HJKL,
     recommended: { keys: keys('lllllljhhhjhhhllllll'), reason: L('Every key moves you closer to the next letter.') },
     best: proven('llllllhhhjhhhjllllll'),
-    hints: [L('c is one line down and halfway back.'), L('From b: `j` then `hhh`.')],
+    hints: [L('b is at the end of the first row of letters. For each letter, count the columns and the rows before you go.'), L('Press `l` until you are on b. From there, c is `j` and `hhh`.')],
   },
 ];
 
@@ -119,7 +119,7 @@ export const CH3: MoveLevel[] = [
     allowed: [...LINE, 'f', 'F'],
     recommended: { keys: keys('fyfmFa'), reason: L('Look at the target letter and jump right to it: two keys each time.') },
     best: proven('fyfmFa'),
-    hints: [L('Each target is a letter that does not appear before it.'), L('`fy`, then `fm`, then `Fa` to go back.')],
+    hints: [L('Look at the letter under each target. You can jump to a letter by its name.'), L('`fy`, then `fm`, then `Fa` to go back.')],
   },
   {
     kind: 'move',
@@ -151,7 +151,7 @@ export const CH3: MoveLevel[] = [
     allowed: FIND,
     recommended: { keys: keys('f,;;,'), reason: L('After f, each ; or , is one key per jump.') },
     best: proven('f,;;,'),
-    hints: [L('All targets are commas.'), L('`f,` once, then `;` to go on and `,` to come back.')],
+    hints: [L('All targets are commas. Find the first one, then repeat that search.'), L('`f,` once, then `;` to go on and `,` to come back.')],
   },
   {
     kind: 'move',
@@ -250,7 +250,7 @@ export const CH4: MoveLevel[] = [
     allowed: [...FIND, 'count', 'gg', 'G'],
     recommended: { keys: keys('GggG$'), reason: L('G and gg cross the whole file in one jump.') },
     best: proven('GggG$'),
-    hints: [L('Target 1 is on the last line.'), L('`G`, then `gg`.')],
+    hints: [L('Target 1 is on the last line, target 2 on the first. One command goes to each.'), L('`G`, then `gg`.')],
   },
   {
     kind: 'move',
@@ -266,7 +266,7 @@ export const CH4: MoveLevel[] = [
     allowed: [...FIND, 'count', 'gg', 'G', '{', '}'],
     recommended: { keys: keys('}}{}}'), reason: L('Each { or } skips a block, however many lines it has.') },
     best: proven('5j{6j'),
-    hints: [L('The targets are empty lines.'), L('Press `}` twice for target 1.')],
+    hints: [L('The targets are empty lines. There is a key that goes from one empty line to the next.'), L('Press `}` twice for target 1.')],
   },
   {
     kind: 'move',
@@ -306,7 +306,7 @@ export const CH4: MoveLevel[] = [
       whyLonger: L('Counting 30 words for 30w is hard to do by eye. Search finds the place without counting.'),
     },
     best: known('30w19w'),
-    hints: [L('The targets are words far down the file.'), L('Type `/fi` and press Enter.')],
+    hints: [L('The targets are words far down the file. Type the first letters of the word instead of walking there.'), L('Type `/fi` and press Enter.')],
   },
   {
     kind: 'move',

@@ -31,7 +31,7 @@ export const CH30: EditLevel[] = [
     allowed: [...MOVES, ...EDITS],
     recommended: { keys: keys('jf\'"+p'), reason: L('" names a register, + is the clipboard, and p pastes it after the cursor.') },
     best: known('jf\'"+p'),
-    hints: [L('The address belongs between the two quotes.'), L("`j`, `f'`, then `\"+p`.")],
+    hints: [L('Go to the first of the two quotes. The address is in the clipboard, so paste from that register.'), L("`j`, `f'`, then `\"+p`.")],
   },
   {
     kind: 'edit',

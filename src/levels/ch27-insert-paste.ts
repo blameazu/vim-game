@@ -48,7 +48,7 @@ export const CH27: EditLevel[] = [
     allowed: [...FIND, ...EDITS, '<C-r>0'],
     recommended: { keys: keys('yi"jci"<C-r>0<Esc>j.j.'), reason: L('One change that empties the quotes and fills them with the copy. Then . does it again on every line.') },
     best: known('yi"jci"<C-r>0<Esc>j.j.'),
-    hints: [L('Every address should be the one in the first line.'), L('`yi"`, `j`, `ci"`, `<C-r>0`, Esc. Then `j.` twice.')],
+    hints: [L('Copy the address with `yi"`: `i"` is the text inside the quotes. On the next line, empty the quotes and paste while you are still typing.'), L('`yi"`, `j`, `ci"`, `<C-r>0`, Esc. Then `j.` twice.')],
   },
   {
     kind: 'edit',
@@ -68,7 +68,7 @@ export const CH27: EditLevel[] = [
     allowed: [...FIND, 'i', 'a', 'x', 'u', 'c', 'd', 'iw', 'aw', 'i"', 'i(', '<C-r>"'],
     recommended: { keys: keys('ci(round(<C-r>")<Esc>jci(round(<C-r>")<Esc>'), reason: L('You never look for the start or the end: ci( takes the text from anywhere inside, and Ctrl-r puts it back.') },
     best: known('ci(round(<C-r>")<Esc>jci(round(<C-r>")<Esc>'),
-    hints: [L('Both sums go inside round( ).'), L('`ci(`, type `round(`, press `<C-r>"`, type `)`, Esc. The same on the next line.')],
+    hints: [L('Take the sum out of the brackets, type the new part, and put the sum back in the middle.'), L('`ci(`, type `round(`, press `<C-r>"`, type `)`, Esc. The same on the next line.')],
   },
   {
     kind: 'edit',

@@ -13,6 +13,16 @@ export function leaveMark(cm: any, from: { line: number; ch: number }): void {
   jumpLists.set(viewOf(cm), pushJump(jumpsOf(cm), from));
 }
 
+/** Each `u` or Ctrl-r that changes the text is a jump in Vim: Ctrl-o returns to where it was pressed. */
+export function stepping(cm: any, step: () => void): void {
+  const view = viewOf(cm);
+  const list = jumpsOf(cm);
+  const { doc } = view.state;
+  leaveMark(cm, cm.getCursor());
+  step();
+  if (view.state.doc === doc) jumpLists.set(view, list);
+}
+
 /** Whether Ctrl-o has a place to go back to. */
 export const hasJumped = (view: EditorView): boolean => (jumpLists.get(view)?.marks.length ?? 0) > 0;
 

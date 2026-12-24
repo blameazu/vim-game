@@ -2,7 +2,7 @@ import { CodeMirror } from '@replit/codemirror-vim';
 import type { EditorView } from '@codemirror/view';
 import { patchActions } from './vim/actions';
 import { patchInsertMode } from './vim/insertMode';
-import { leaveMark, patchJumps } from './vim/jumpList';
+import { leaveMark, patchJumps, stepping } from './vim/jumpList';
 import { patchKeys } from './vim/keys';
 import { mapMotions, patchMotions } from './vim/motions';
 import { patchOperators } from './vim/operators';
@@ -75,8 +75,8 @@ export function patchVim(): void {
   patchOperators();
 
   const commands = (CodeMirror as any).commands;
-  commands.undo = (cm: any) => hooks.get(viewOf(cm))?.undo();
-  commands.redo = (cm: any) => hooks.get(viewOf(cm))?.redo();
+  commands.undo = (cm: any) => stepping(cm, () => hooks.get(viewOf(cm))?.undo());
+  commands.redo = (cm: any) => stepping(cm, () => hooks.get(viewOf(cm))?.redo());
   // After p over a selection made backwards at the end of the text, codemirror-vim asks for a place past the end.
   const posFromIndex = proto.posFromIndex;
   proto.posFromIndex = function (this: any, offset: number) {
@@ -107,6 +107,18 @@ export function resetVimGlobals(clipboard = ''): void {
   registers.getRegister('+').setText(clipboard, clipboard.endsWith('\n'));
   // codemirror-vim tells its jump list about every search; the other jumps report themselves.
   Object.assign(V.getVimGlobalState_().jumpList, { add: (cm: any, from: { line: number; ch: number }) => leaveMark(cm, from), find: () => undefined });
+}
+
+/** Run something that resets Vim's global state, such as a hidden editor, and give the open editor its state back. */
+export function keepingVimGlobals<T>(run: () => T): T {
+  const kept = { ...V.getVimGlobalState_() };
+  try {
+    return run();
+  } finally {
+    const now = V.getVimGlobalState_();
+    for (const name of Object.keys(now)) if (!(name in kept)) delete now[name];
+    Object.assign(now, kept);
+  }
 }
 
 export const clipboardText = (): string => V.getRegisterController().getRegister('+').toString();

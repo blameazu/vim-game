@@ -140,7 +140,24 @@ function findWord(lines: readonly string[], cur: Pos, forward: boolean, emptyLin
   }
 }
 
+// Word moves on a text the solver froze (stage 72): it asks the same ones from the same places many times.
+// Only frozen texts, because a text that can change under the cache would give old answers.
+const wordCache = new WeakMap<readonly string[], Map<number, Pos | null>>();
+
 function moveToWord(lines: readonly string[], start: Pos, repeatIn: number, forward: boolean, wordEnd: boolean, big = false): Pos | null {
+  if (!Object.isFrozen(lines) || repeatIn > 255 || start.ch >= 4096) return moveToWordNow(lines, start, repeatIn, forward, wordEnd, big);
+  let cache = wordCache.get(lines);
+  if (!cache) wordCache.set(lines, (cache = new Map()));
+  const key = ((start.line * 4096 + start.ch) * 256 + repeatIn) * 8 + (forward ? 4 : 0) + (wordEnd ? 2 : 0) + (big ? 1 : 0);
+  let r = cache.get(key);
+  if (r === undefined) {
+    r = moveToWordNow(lines, start, repeatIn, forward, wordEnd, big);
+    cache.set(key, r);
+  }
+  return r && { line: r.line, ch: r.ch };
+}
+
+function moveToWordNow(lines: readonly string[], start: Pos, repeatIn: number, forward: boolean, wordEnd: boolean, big = false): Pos | null {
   let repeat = repeatIn;
   if ((forward && !wordEnd) || (!forward && wordEnd)) repeat++;
   const emptyLineIsWord = !(forward && wordEnd);
@@ -298,7 +315,26 @@ export function wordUnderCursor(text: string, ch: number): { start: number; word
 const escapeRegex = (s: string) => s.replace(/[.?*+$[\]/\\(){}|]/g, '\\$&');
 
 /** codemirror-vim's findNext backward: the last match starting before the cursor, wrapping to the end. */
+// Searches on a text the solver froze, remembered (stage 72): each one scans the whole text.
+const searchCache = new WeakMap<readonly string[], Map<string, Pos | null>>();
+function cachedSearch(lines: readonly string[], dir: string, head: Pos, pattern: string, repeat: number, ignoreCase: boolean, now: () => Pos | null): Pos | null {
+  if (!Object.isFrozen(lines)) return now();
+  let cache = searchCache.get(lines);
+  if (!cache) searchCache.set(lines, (cache = new Map()));
+  const key = `${dir}${ignoreCase ? 1 : 0}${head.line},${head.ch},${repeat} ${pattern}`;
+  let r = cache.get(key);
+  if (r === undefined) {
+    r = now();
+    cache.set(key, r);
+  }
+  return r && { line: r.line, ch: r.ch };
+}
+
 function searchBackward(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase: boolean): Pos | null {
+  return cachedSearch(lines, 'B', head, pattern, repeat, ignoreCase, () => searchBackwardNow(lines, head, pattern, repeat, ignoreCase));
+}
+
+function searchBackwardNow(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase: boolean): Pos | null {
   const re = makeRegExp(pattern, ignoreCase);
   if (!re) return null;
   const doc = lines.join('\n');
@@ -326,6 +362,10 @@ function searchBackward(lines: readonly string[], head: Pos, pattern: string, re
 
 /** codemirror-vim's findNext, forward. */
 function searchForward(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase = false): Pos | null {
+  return cachedSearch(lines, 'F', head, pattern, repeat, ignoreCase, () => searchForwardNow(lines, head, pattern, repeat, ignoreCase));
+}
+
+function searchForwardNow(lines: readonly string[], head: Pos, pattern: string, repeat: number, ignoreCase = false): Pos | null {
   const re = makeRegExp(pattern, ignoreCase);
   if (!re) return null;
   const doc = lines.join('\n');

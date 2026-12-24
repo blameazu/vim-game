@@ -4,10 +4,10 @@
  */
 
 /** Commands in the order they open. The first `START` are open from the beginning. */
-export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>', '+', '-', 'gE'] as const;
+export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>', '+', '-', 'gE', '*', '#'] as const;
 // Half screens come last (stage 36): appended, so saved progress keeps the moves it had open.
-// Stage 65: line starts (+ -) and gE from chapter 21, appended too. Not * and #: rarely the shortest way to one
-// place, and they make the search for rounds about ten times slower.
+// Stage 65: line starts (+ -) and gE from chapter 21, appended too. Stage 72: * and #, once the solver was fast
+// enough (before, they made the search for rounds about ten times slower).
 // Left out: `;` `,` and `%` are almost never on a shortest path to one target, so rounds cannot ask for them.
 export const START = 6;
 

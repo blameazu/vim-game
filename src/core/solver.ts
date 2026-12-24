@@ -24,6 +24,22 @@ export function motionKeys(cmd: MotionCommand): Key[] {
   return [...count, ...body];
 }
 
+// The same text is searched many times (every round on it, every try): one frozen copy each.
+const frozen = new WeakMap<readonly string[], readonly string[]>();
+function frozenText(lines: readonly string[]): readonly string[] {
+  let f = frozen.get(lines);
+  if (!f || f.length !== lines.length || f.some((l, i) => l !== lines[i])) frozen.set(lines, (f = Object.freeze([...lines])));
+  return f;
+}
+
+/** motionKeys(cmd).length, without building the keys. */
+function keyCount(cmd: MotionCommand): number {
+  const count = cmd.count !== undefined ? String(cmd.count).length : 0;
+  if (cmd.motion === '/') return count + 2 + [...(cmd.pattern ?? '')].length;
+  if (cmd.char !== undefined) return count + 2;
+  return count + (cmd.motion === 'gg' || cmd.motion === 'ge' || cmd.motion === 'gE' || cmd.motion === 'gd' ? 2 : 1);
+}
+
 interface Options {
   /** Extra `/` patterns to try (search is never proven shortest). */
   searchPatterns?: readonly string[];
@@ -80,6 +96,8 @@ export function solveShortest(
   opts: Options = {},
 ): Solution | null {
   if (goals.length === 0 && !opts.visit) return { keys: [], length: 0, proven: true };
+  // A frozen copy lets the motions cache what they work out about this text (stage 72).
+  if (!Object.isFrozen(lines)) lines = frozenText(lines);
   const A = new Set(allowed);
   const counts = A.has('count');
   const useFind = A.has(';') || A.has(',');
@@ -95,34 +113,75 @@ export function solveShortest(
   const maxStates = opts.maxStates ?? 400_000;
   const docChars = [...new Set(lines.join(''))];
 
-  const keyOf = (s: CursorState, goal: number) =>
-    `${s.line},${s.ch},${isSticky(s) ? s.lastHPos : '-'},${useFind ? `${s.lastFind.forward ? 1 : 0}${s.lastFind.increment}${s.lastFind.char}` : ''},${searchKey(s)},${jumpKey(s)},${goal}`;
+  // A state's key is a number (stage 72: string keys were a third of the time). The parts kept only
+  // with some commands (last f/t, last search, jumps) become a small id: the find as a number, the rest
+  // by a table, so a state is the same key exactly when the old string key was the same.
+  const findChars = new Map(docChars.map((c, i) => [c, i + 1]));
+  const findPart = (s: CursorState) => {
+    if (!useFind) return 0;
+    const f = s.lastFind;
+    let c = findChars.get(f.char);
+    if (c === undefined) {
+      c = findChars.size + 1;
+      findChars.set(f.char, c);
+    }
+    return ((f.forward ? 1 : 0) * 3 + f.increment + 1) * 1024 + c;
+  };
+  const useText = useSearch || useJumps;
+  const texts = new Map<string, number>();
+  const maxLen = Math.max(1, ...lines.map((l) => l.length));
+  // lastHPos: '-' when not kept, Infinity after $, else the column (at least -1; | with a count goes to 199).
+  const HB = Math.max(maxLen, 200) + 4;
+  const PB = (maxLen + 1) * HB * lines.length * (goals.length + 1);
+  const hpOf = (s: CursorState) => (!isSticky(s) ? 0 : s.lastHPos === Infinity ? 1 : s.lastHPos + 3);
+  /** The key, or -1 for a state never seen (its text part has no id yet). */
+  const keyOf = (s: CursorState, goal: number, add = false): number => {
+    let extra = findPart(s);
+    if (useText) {
+      const t = `${extra},${searchKey(s)},${jumpKey(s)}`;
+      let id = texts.get(t);
+      if (id === undefined) {
+        if (!add) return -1;
+        id = texts.size;
+        texts.set(t, id);
+      }
+      extra = id;
+    }
+    return extra * PB + ((goal * lines.length + s.line) * (maxLen + 1) + s.ch) * HB + hpOf(s);
+  };
 
+  // Worked out once per search, in the same order as before (the order decides which of two equal paths is kept).
+  const moves = MOTIONS.filter((m) => A.has(m));
+  const finds = FINDS.filter((f) => A.has(f));
+  const lineChars: string[][] = [];
   // Each edge carries the state it leads to, so no motion is computed twice.
   type Edge = { cmd: MotionCommand; ns: CursorState };
   const edges = (s: CursorState, budget: number): Edge[] => {
     const out: Edge[] = [];
     const line = lines[s.line]!;
-    for (const m of MOTIONS) {
-      if (!A.has(m)) continue;
+    for (const m of moves) {
       let prev = applyMotion(lines, s, { motion: m });
       out.push({ cmd: { motion: m }, ns: prev });
       if (!counts || m === '0' || m === '%' || m === '<C-d>' || m === '<C-u>' || m === 'gd') continue;
       const limit = m === 'j' || m === 'k' || m === 'gg' || m === 'G' || m === '$' || m === '+' || m === '-' || m === '_' ? lines.length : 200;
       const step = REPEATABLE.has(m);
+      // Searches wrap around: once a count lands where one search did, every larger count repeats an
+      // earlier place for at least as many keys, so none of them can be on a shortest path (stage 72).
+      const wraps = m === 'n' || m === '*' || m === '#';
+      const once = prev;
       for (let k = m === 'G' ? 1 : 2; k <= limit; k++) {
         // Longer counts cost more digits: past the budget none of them can be used.
         if (String(k).length + m.length > budget) break;
         // A count on these motions is the same as pressing them k times (checked in tests).
         const r = step ? applyMotion(lines, prev, { motion: m }) : applyMotion(lines, s, { motion: m, count: k });
         if (m !== 'G' && m !== 'gg' && samePos(r, prev)) break;
+        if (wraps && samePos(r, once)) break;
         out.push({ cmd: { motion: m, count: k }, ns: r });
         prev = r;
       }
     }
-    for (const f of FINDS) {
-      if (!A.has(f)) continue;
-      const chars = useFind ? docChars : [...new Set(line)];
+    for (const f of finds) {
+      const chars = useFind ? docChars : (lineChars[s.line] ??= [...new Set(line)]);
       for (const c of chars) {
         // A find that does not move only resets ; and , which is never cheaper than finding later.
         let prev = applyMotion(lines, s, { motion: f, char: c });
@@ -148,12 +207,12 @@ export function solveShortest(
   };
 
   // Bucket queue: costs are small integers.
-  const buckets: { s: CursorState; goal: number; key: string }[][] = [];
-  const dist = new Map<string, number>();
-  const parent = new Map<string, { prev: string; cmd: MotionCommand } | null>();
+  const buckets: { s: CursorState; goal: number; key: number }[][] = [];
+  const dist = new Map<number, number>();
+  const parent = new Map<number, { prev: number; cmd: MotionCommand } | null>();
   const s0 = opts.first ? applyMotion(lines, initialCursor(start), opts.first) : initialCursor(start);
   const firstKeys = opts.first ? motionKeys(opts.first) : [];
-  const k0 = keyOf(s0, 0);
+  const k0 = keyOf(s0, 0, true);
   dist.set(k0, firstKeys.length);
   parent.set(k0, null);
   buckets[firstKeys.length] = [{ s: s0, goal: 0, key: k0 }];
@@ -168,7 +227,7 @@ export function solveShortest(
       if (dist.get(key) !== cost) continue;
       const pathTo = () => {
         const cmds: MotionCommand[] = [];
-        let at: string | undefined = key;
+        let at: number | undefined = key;
         for (;;) {
           const p = parent.get(at!);
           if (!p) break;
@@ -186,15 +245,16 @@ export function solveShortest(
       }
       for (const { cmd, ns } of edges(s, maxCost - cost)) {
         const ng = goal < goals.length && samePos(ns, goals[goal]!) ? goal + 1 : goal;
-        const nk = keyOf(ns, ng);
-        const nc = cost + motionKeys(cmd).length;
+        let nk = keyOf(ns, ng);
+        const nc = cost + keyCount(cmd);
         if (nc > maxCost) continue;
-        const old = dist.get(nk);
+        const old = nk < 0 ? undefined : dist.get(nk);
         if (old !== undefined && old <= nc) continue;
         if (dist.size > maxStates) {
           exceeded = true;
           continue;
         }
+        if (nk < 0) nk = keyOf(ns, ng, true);
         dist.set(nk, nc);
         parent.set(nk, { prev: key, cmd });
         (buckets[nc] ??= []).push({ s: ns, goal: ng, key: nk });

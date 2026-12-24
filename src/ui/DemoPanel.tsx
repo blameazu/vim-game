@@ -1,9 +1,11 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { CommandIntro } from '../core/types';
+import { SCREEN_ROWS } from '../core/motions';
 import { demoCommands, demoSteps, type DemoFrame, type DemoStep } from '../core/demo';
 import type { Demo } from '../levels/demos';
 import { recordFrames } from '../editor/engine';
-import { loc, say } from '../i18n';
+import { loc, say, strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { CodeText } from './CodeText';
 import { commandText } from './commandText';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
@@ -22,11 +24,19 @@ function record(demo: Demo): DemoFrame[] {
   return frames.map((f, i) => ({ ...f, selected: selected[i]! }));
 }
 
-function DemoText({ step, rows }: { step: DemoStep; rows: number }) {
-  const { frame, marks } = step;
+/** From this many lines on, the keys stand beside the text, if it is no wider than this. */
+const SIDE_ROWS = 3;
+const SIDE_CHARS = 16;
+
+/** After this many demonstrations in a row were cut short, the rest of the visit waits for the button. */
+const ENOUGH = 3;
+let cutShort = 0;
+
+function DemoText({ step, rows, cols, small }: { step: DemoStep; rows: number; cols: number; small: boolean }) {
+  const { frame, marks, top } = step;
   return (
-    <pre className="demo-text" style={{ minHeight: `calc(${rows}lh + 2 * var(--space-2))` }}>
-      {frame.text.map((line, ln) => (
+    <pre className={small ? 'demo-text demo-small' : 'demo-text'} style={{ minHeight: `calc(${rows}lh + 2 * var(--space-2) + 2px)`, minWidth: `calc(${cols}ch + 2 * var(--space-3) + 2px)` }}>
+      {frame.text.map((line, ln) => small && (ln < top || ln >= top + SCREEN_ROWS) ? null : (
         <div key={ln}>
           {[...line, ' '].map((c, ch) => {
             const cursor = ln === frame.cursor.line && ch === frame.cursor.ch && frame.mode !== 'prompt' && frame.mode !== 'confirm';
@@ -42,6 +52,7 @@ function DemoText({ step, rows }: { step: DemoStep; rows: number }) {
           {line === '' && ' '}
         </div>
       ))}
+      {frame.wq && <div className="replay-prompt">{say('✓ saved and closed', '✓ 存好、關閉了')}</div>}
       {frame.prompt !== undefined && <div className="replay-prompt">{frame.prompt}{frame.mode === 'prompt' && '▏'}</div>}
     </pre>
   );
@@ -64,20 +75,25 @@ export interface DemoPanelProps {
 export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, auto, playing }: DemoPanelProps) {
   const reduced = usePrefersReducedMotion();
   // Recorded while drawing, before the level's own editor exists: Vim's registers and last search are shared.
-  const [{ steps, captions, main, rows }] = useState(() => {
-    const steps = demoSteps(demo.groups, record(demo));
+  const [{ steps, captions, main, rows, cols }] = useState(() => {
+    const frames = record(demo);
+    const steps = demoSteps(demo.groups, frames);
+    const commands = demoCommands(demo.groups, frames);
     const own = new Map(newCommands.map((c) => [c.keys === '1-9' ? 'count' : c.keys, loc(c.description)]));
-    const captions = demoCommands(demo.groups).map((parts) => {
-      const part = parts.find((p) => own.has(p)) ?? [...parts].reverse().find((p) => commandText(p) !== '');
+    const captions = commands.map((parts) => {
+      const part = parts.find((p) => own.has(p)) ?? parts.find((p) => p !== 'count' && commandText(p) !== '');
       return part ? (own.get(part) ?? commandText(part)) : '';
     });
     // What to say while nothing moves: the command this level is about.
-    const main = Math.max(0, demoCommands(demo.groups).findIndex((parts) => parts.some((p) => own.has(p))));
-    return { steps, captions, main, rows: Math.max(...steps.map((s) => s.frame.text.length + (s.frame.prompt === undefined ? 0 : 1))) };
+    const main = Math.max(0, commands.findIndex((parts) => parts.some((p) => own.has(p))));
+    // The widest and the tallest moment decide the room, from the start.
+    const rows = demo.scroll ? SCREEN_ROWS : Math.max(...steps.map((s) => s.frame.text.length + (s.frame.prompt === undefined && !s.frame.wq ? 0 : 1)));
+    const cols = 1 + Math.max(...steps.flatMap((s) => [...s.frame.text, s.frame.prompt ?? ''].map((line) => line.length)));
+    return { steps, captions, main, rows, cols };
   });
   const end = steps.length - 1;
   const [at, setAt] = useState(0);
-  const [running, setRunning] = useState(() => auto && !reduced && !played.has(levelId));
+  const [running, setRunning] = useState(() => auto && !reduced && !played.has(levelId) && cutShort < ENOUGH);
   const [seen, setSeen] = useState(running);
 
   useEffect(() => {
@@ -87,13 +103,19 @@ export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, a
       setRunning(false);
       return;
     }
-    const id = window.setTimeout(() => setAt(at + 1), steps[at]!.ms);
+    const id = window.setTimeout(() => {
+      if (at + 1 === end) cutShort = 0;
+      setAt(at + 1);
+    }, steps[at]!.ms);
     return () => window.clearTimeout(id);
   }, [running, at, end, steps, levelId]);
 
-  const skip = () => setAt(end);
+  const skip = () => {
+    if (at < end) cutShort++;
+    setAt(end);
+  };
   useEffect(() => {
-    if (playing && running) setAt(end);
+    if (playing && running) skip();
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = steps[at]!;
@@ -104,19 +126,23 @@ export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, a
       `原本：${line(steps[0]!)}。按鍵：${demo.groups.map((g) => g.join('')).join(' ')}。結果：${line(steps[end]!)}。`,
     );
   }, [demo, steps, end]);
-  // While the player's text is typed, the last command's words stay.
-  const caption = running && step.group >= 0 ? captions.reduce((last, c, i) => (c !== '' && i <= step.group ? i : last), main) : main;
+  // While text is typed, the last command's words stay.
+  const caption = step.group >= 0 ? captions.reduce((last, c, i) => (c !== '' && i <= step.group ? i : last), main) : main;
 
   return (
     <figure className="demo" data-testid="demo" data-state={running ? 'running' : at === end ? 'end' : 'start'} aria-label={say('Demo', '示範')}>
       <figcaption className="demo-head">
-        <span className="panel-title">{say('Demo', '示範')}</span>
+        <span className="panel-title">
+          {say('Demo', '示範')}
+          {demo.clipboard !== undefined && ` · ${pageStrings.game.clipboard}${strings.colon}${demo.clipboard.trim()}`}
+        </span>
         <button
           type="button"
           className="btn btn-quiet small"
           onMouseDown={keepFocus}
           onClick={() => {
             if (running) return skip();
+            cutShort = 0;
             setSeen(true);
             setAt(0);
             setRunning(true);
@@ -127,22 +153,24 @@ export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, a
         </button>
       </figcaption>
       <p className="visually-hidden">{describe}</p>
-      <div aria-hidden="true">
-        <DemoText step={step} rows={rows} />
-        <div className="demo-keys">
-          {demo.groups.map((g, i) => (
-            <kbd key={i} className={i === step.group ? 'demo-now' : i > step.group ? 'demo-later' : undefined}>
-              {g.join('')}
-            </kbd>
-          ))}
-        </div>
-        {/* Every caption keeps its room, so the tallest one decides the height from the start. */}
-        <div className="demo-captions">
-          {captions.map((c, i) => (
-            <p key={i} className={i === caption ? 'small' : 'small demo-off'}>
-              <CodeText text={c} />
-            </p>
-          ))}
+      <div aria-hidden="true" className={rows >= SIDE_ROWS && cols <= SIDE_CHARS ? 'demo-body demo-side' : 'demo-body'}>
+        <DemoText step={step} rows={rows} cols={cols} small={!!demo.scroll} />
+        <div>
+          <div className="demo-keys">
+            {demo.groups.map((g, i) => (
+              <kbd key={i} className={i === step.group ? 'demo-now' : i > step.group ? 'demo-later' : undefined}>
+                {g.join('')}
+              </kbd>
+            ))}
+          </div>
+          {/* Every caption keeps its room, so the tallest one decides the height from the start. */}
+          <div className="demo-captions">
+            {captions.map((c, i) => (
+              <p key={i} className={i === caption ? 'small' : 'small demo-off'}>
+                <CodeText text={c} />
+              </p>
+            ))}
+          </div>
         </div>
       </div>
     </figure>

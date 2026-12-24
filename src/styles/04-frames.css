@@ -173,57 +173,45 @@ summary.chapter-head .chapter-title::before {
   color: var(--text-dim);
 }
 
-/* Growth tab: XP sources as a compact list beside the monk. */
-.monk-block {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4) var(--space-6);
-}
-.monk-block > p {
-  flex-basis: 100%;
+/* Growth tab: where the XP came from, in a row under the bar it filled. */
+.monk-block .first-step {
+  margin-top: var(--space-4);
 }
 .xp-from {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 2px var(--space-4);
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: var(--space-3) 0;
   font-size: var(--fs-small);
 }
 .xp-from div {
-  display: contents;
+  display: flex;
+  gap: var(--space-2);
 }
 .xp-from dt {
   color: var(--text-dim);
 }
 .xp-from dd {
   margin: 0;
-  text-align: right;
 }
 
-/* Leaderboard: the progress table beside the route of chapters. */
-.board-progress {
+/* Leaderboard: where you stand and today's shortest, beside the route of chapters. */
+.board-columns {
   display: grid;
   gap: var(--space-4) var(--space-6);
 }
 @media (min-width: 53.75em) {
-  .board-progress {
+  .board-columns {
     grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 1fr);
     align-items: start;
   }
 }
-.board-progress .board-table {
+.board-columns .board-table {
   margin-top: 0;
 }
 .board-table .board-gap td {
   color: var(--text-dim);
   text-align: center;
-}
-.board-progress .btn {
-  margin-top: var(--space-3);
-}
-.app:has(.board) {
-  max-width: var(--max-width-home);
 }
 .route {
   list-style: none;
@@ -464,6 +452,10 @@ details.side-fold > summary .side-note {
   .text-link,
   summary {
     min-height: 44px;
+  }
+  /* As high as the sound button, which only some pages have. */
+  .app-title {
+    line-height: 44px;
   }
   .nav-link,
   .text-link,

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SaveData } from '../core/storage';
 import type { Look } from '../core/settings';
 import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, rankOf, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
@@ -21,7 +21,7 @@ const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY -
 
 
 /** Rank, belt and XP toward the next rank, with the monk unless pure terminal mode is on. */
-export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5 }: { save: SaveData; look: Look; terminal: boolean; pose?: 'normal' | 'insert'; scale?: number }) {
+export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5, children }: { save: SaveData; look: Look; terminal: boolean; pose?: 'normal' | 'insert'; scale?: number; children?: ReactNode }) {
   const xp = xpOf(save, LEVELS, TASKS);
   const r = rankOf(xp.total);
   const belt = t.belts[r.belt] ?? r.belt;
@@ -42,6 +42,7 @@ export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5 }
         <p className="dim small" data-testid="xp">
           {t.toNext(r.into, r.span)} · {t.total(xp.total)}
         </p>
+        {children}
       </div>
     </div>
   );
@@ -89,24 +90,25 @@ export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canS
   return (
     <div className="dojo" data-testid="dojo">
       <section className="block monk-block" aria-label={t.rank(r.rank)}>
-        <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6} />
-        {xp.total === 0 ? (
-          <FirstStep what={say('Finish a level to earn your first XP. Every rank and belt starts there.', '過一關就有第一筆 XP，等級和腰帶都從這裡開始。')} onPlay={onPlay} canSignIn={canSignIn} />
-        ) : (
-          <dl className="xp-from" data-testid="xp-from">
-            {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
-              <div key={k}>
-                <dt>{t.from[k]}</dt>
-                <dd>{xp[k]}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {!terminal && (
-          <p className="dim small">
-            {t.stances[pose]}{strings.stop}{t.stance}
-          </p>
-        )}
+        <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6}>
+          {xp.total === 0 ? (
+            <FirstStep what={say('Finish a level to earn your first XP. Every rank and belt starts there.', '過一關就有第一筆 XP，等級和腰帶都從這裡開始。')} onPlay={onPlay} canSignIn={canSignIn} />
+          ) : (
+            <dl className="xp-from" data-testid="xp-from">
+              {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
+                <div key={k}>
+                  <dt>{t.from[k]}</dt>
+                  <dd>{xp[k]} XP</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {!terminal && (
+            <p className="dim small">
+              {t.stances[pose]}{strings.stop}{t.stance}
+            </p>
+          )}
+        </MonkSummary>
       </section>
 
       <section className="block" aria-labelledby="map-h" data-testid="dojo-map">

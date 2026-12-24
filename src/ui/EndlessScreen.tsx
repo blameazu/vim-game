@@ -579,12 +579,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           </button>
           <h1 className="game-title">{t.title}</h1>
         </header>
-        <OwnTextForm initial={ownRawRef.current} onStart={startOwn} />
-        <p>
-          <button type="button" className="btn btn-quiet small" onClick={onOwnEnd} data-testid="endless-own-stop">
-            {t.ownStop}
-          </button>
-        </p>
+        <OwnTextForm initial={ownRawRef.current} onStart={startOwn} onStop={onOwnEnd} />
       </main>
     );
 

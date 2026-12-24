@@ -6,7 +6,7 @@ import { t } from './shared';
  * Where the player pastes a text of their own (stage 104). The text is kept only in this page's memory:
  * never in storage, a link, a synced save or a problem report.
  */
-export function OwnTextForm({ initial, onStart }: { initial: string; onStart: (own: OwnText, raw: string) => void }) {
+export function OwnTextForm({ initial, onStart, onStop }: { initial: string; onStart: (own: OwnText, raw: string) => void; onStop: (() => void) | undefined }) {
   const [raw, setRaw] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -21,10 +21,10 @@ export function OwnTextForm({ initial, onStart }: { initial: string; onStart: (o
   };
   return (
     <section className="panel own-text" data-testid="endless-own-form">
-      <h2>{t.ownTitle}</h2>
+      <h2 className="block-title">{t.ownTitle}</h2>
       <p>{t.ownHelp}</p>
       <p className="dim small" data-testid="endless-own-private">
-        🔒 {t.ownPrivate}
+        {t.ownPrivate}
       </p>
       <label htmlFor="own-text-input">{t.ownLabel}</label>
       <textarea
@@ -53,11 +53,14 @@ export function OwnTextForm({ initial, onStart }: { initial: string; onStart: (o
           {problem}
         </p>
       )}
-      <p>
+      <div className="actions">
         <button type="button" className="btn btn-primary" onClick={start} data-testid="endless-own-start">
           {t.ownStart}
         </button>
-      </p>
+        <button type="button" className="btn btn-quiet" onClick={onStop} data-testid="endless-own-stop">
+          {t.ownStop}
+        </button>
+      </div>
     </section>
   );
 }

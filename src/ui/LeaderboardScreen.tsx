@@ -149,9 +149,11 @@ function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoar
         </table>
       )}
       {s.short.includes('gap') && (
-        <button type="button" className="btn" onClick={() => setAll(!all)} aria-expanded={all} data-testid="board-all">
-          {all ? t.showLess : t.showAll}
-        </button>
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setAll(!all)} aria-expanded={all} data-testid="board-all">
+            {all ? t.showLess : t.showAll}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -185,7 +187,6 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save, onGolf }: 
         })
       : [];
 
-  // Until the daily shortest is open to this player, their own place on the way comes first.
   const golfOpen = isPast(levels, GOLF_AFTER, save);
   const golfSection = (
     <section className="block" aria-labelledby="board-golf-h" data-testid="board-golf-section">
@@ -208,10 +209,14 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save, onGolf }: 
       <h2 id="board-progress-h" className="block-title">
         {t.furthest}
       </h2>
-      <div className="board-progress">
-        {progress?.state === 'ok' && <ProgressTable data={progress.data} me={me} save={save} levels={levels} titleOf={titleOf} />}
-        <RouteMap levels={levels} save={save} others={others} me={me} />
-      </div>
+      {progress?.state === 'ok' && <ProgressTable data={progress.data} me={me} save={save} levels={levels} titleOf={titleOf} />}
+      {!me && (
+        <p>
+          <PageLink to={ACCOUNT_SCREEN} go={go} current={false} testId="board-join" className="text-link">
+            {t.signInToJoin}
+          </PageLink>
+        </p>
+      )}
     </section>
   );
 
@@ -222,19 +227,16 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save, onGolf }: 
         <p className="dim">{strings.profile.noServer}</p>
       ) : (
         <>
-          {!me && (
-            <p>
-              <PageLink to={ACCOUNT_SCREEN} go={go} current={false} testId="board-join" className="text-link">
-                {t.signInToJoin}
-              </PageLink>
-            </p>
-          )}
-
           <Status loads={[golfBoard, progress, board]} onRetry={retry} />
 
-          {golfOpen && golfSection}
-          {progressSection}
-          {!golfOpen && golfSection}
+          <div className="board-columns">
+            {/* Your own place first: it is there for everyone, on every day. */}
+            <div>
+              {progressSection}
+              {golfSection}
+            </div>
+            <RouteMap levels={levels} save={save} others={others} me={me} />
+          </div>
 
           {level && (
             <section className="block" aria-labelledby="board-level-h">

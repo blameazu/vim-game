@@ -71,10 +71,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The header has one place on every page, so the menu never jumps. Pages to read or play in are narrower under it. */
 .app {
-  max-width: var(--max-width);
+  max-width: var(--max-width-home);
   margin: 0 auto;
   padding: var(--space-4);
+}
+.app > :not(.app-header, .home, .board, .profile) {
+  max-width: var(--max-width);
+  margin-inline: auto;
 }
 
 .app-header {

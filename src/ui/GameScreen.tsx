@@ -154,9 +154,18 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   /** The key refused just before, and the text typed after a refused `:` (see startsLeaving). */
   const refusedBefore = useRef<string | null>(null);
   const leaving = useRef<{ text: string; at: number } | null>(null);
-  /** The lines as last reported, and the right line that is being typed on (see typedPast). */
+  /** The lines as last seen, and the right line that is being typed on (see typedPast). */
   const linesRef = useRef<readonly string[]>(level.text);
   const past = useRef<TypedPast | null>(null);
+  const watchTyping = useCallback(
+    (now: readonly string[], m: EngineMode) => {
+      if (level.kind === 'edit' && !level.practice) {
+        past.current = m === 'insert' && keysRef.current.at(-1)?.key !== '<CR>' ? typedPast(past.current, linesRef.current, now, level.target) : null;
+      }
+      linesRef.current = now;
+    },
+    [level],
+  );
   const goalTotal = level.kind === 'move' ? level.goals.length : 1;
 
   const makeRecord = useCallback(
@@ -326,6 +335,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             return block(t.unknown(c.key));
           }
           refusedBefore.current = null;
+          // The text is reported a moment later, so two quick keys can arrive as one report: look before each key.
+          watchTyping(engine.lines(), m);
           const commanding = m !== 'insert' && m !== 'prompt' && m !== 'confirm';
           if (commanding) engine.beforeNormalKey(c.key);
           const stroke = { key: c.key, t: Math.round(performance.now() - startedAt.current.perf) };
@@ -366,7 +377,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         }
       }
     },
-    [gate, level, usesCtrl, onRestart, showHint, allowedText],
+    [gate, level, usesCtrl, onRestart, showHint, allowedText, watchTyping],
   );
 
   const onGoalsDone = useCallback(
@@ -385,16 +396,13 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
 
   const onState = useCallback(
     (current: string[], m: EngineMode) => {
-      if (level.kind === 'edit' && !level.practice) {
-        past.current = m === 'insert' && keysRef.current.at(-1)?.key !== '<CR>' ? typedPast(past.current, linesRef.current, current, level.target) : null;
-        if (past.current) setHint(ta.typedPast);
-      }
-      linesRef.current = current;
+      watchTyping(current, m);
+      if (past.current) setHint(ta.typedPast);
       setLines(current);
       setMode(m);
       if (level.kind === 'edit' && !level.practice && !level.requireWq && m === 'normal' && textEquals(current, level.target) && copied(level, clipboardRef.current)) finish();
     },
-    [level, finish],
+    [level, finish, watchTyping],
   );
 
   onStateRef.current = onState;

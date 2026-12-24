@@ -39,6 +39,8 @@ test('after a long break: welcome, a warm-up of three, then on with the next lev
 
   await page.getByTestId('warm-up').click();
   for (let i = 0; i < 3; i++) {
+    // Each play ends at its own time: cards with the same time are one review.
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:0${i + 1}:00Z`));
     await expect(page.locator('.cm-content')).toBeFocused();
     const level = levelById((await page.getByTestId('game').getAttribute('data-level'))!)!;
     await pressKeys(page, level.recommended.keys);

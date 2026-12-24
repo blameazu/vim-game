@@ -3,6 +3,7 @@ import { splitCommands } from '../core/commands';
 import { enPages } from '../i18n/en-pages';
 import { zhTW } from '../i18n/zh-TW';
 import { ALL_LEVELS } from '../levels';
+import { FRESH } from '../levels/fresh';
 import { parseKeys } from '../core/keys';
 import { coachNext } from './coachText';
 
@@ -11,7 +12,7 @@ describe('when to use a command', () => {
   const plain = new Set(['h', 'j', 'k', 'l', 'i', 'x', 'u', ':', ':wq', 'count', '_']);
 
   it('is known for every command a recommended path uses', () => {
-    const used = new Set(ALL_LEVELS.flatMap((l) => splitCommands(l.recommended.keys).flatMap((c) => c.parts)));
+    const used = new Set([...ALL_LEVELS, ...FRESH].flatMap((l) => splitCommands(l.recommended.keys).flatMap((c) => c.parts)));
     expect([...used].filter((c) => enPages.coach.command[c] && !plain.has(c) && !enPages.coach.when[c])).toEqual([]);
   });
 

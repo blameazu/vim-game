@@ -294,6 +294,14 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
     ],
   },
   {
+    name: 'u after dd on the last line comes back to its first letter',
+    cases: [
+      [['one', '  two three'], [1, 7], 'ddu', ['one', '  two three'], [1, 2]],
+      [['one two', 'three four'], [1, 6], 'dGu', ['one two', 'three four'], [1, 0]],
+      [['one two', 'three four'], [0, 4], 'ddu', ['one two', 'three four'], [0, 0]],
+    ],
+  },
+  {
     name: 'u after Ctrl-a comes back to where it was pressed',
     cases: [
       [['port 8080'], [0, 7], '<C-a>u', ['port 8080'], [0, 7]],

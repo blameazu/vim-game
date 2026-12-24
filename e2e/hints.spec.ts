@@ -2,6 +2,8 @@ import { appendFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { clickLevel, expect, openLevel, pressKeys, test, unlockLevels } from './fixtures';
 import { LEVELS, TASKS } from '../src/levels';
+import { FRESH } from '../src/levels/fresh';
+import { freshOf } from '../src/core/fresh';
 import { parseKeys } from '../src/core/keys';
 import type { Level } from '../src/core/types';
 
@@ -12,7 +14,7 @@ import type { Level } from '../src/core/types';
 const ALL = process.env.HINTS_ALL === '1';
 /** Every way it pressed, for `scripts/compare-vim.ts hints`. */
 const LOG = 'test-results-hints.jsonl';
-const every = [...LEVELS, ...TASKS];
+const every = [...LEVELS, ...TASKS, ...FRESH];
 const chosen = every.filter((_, i) => ALL || i % 11 === 3);
 
 const hints = async (page: Page, n = 3) => {
@@ -49,8 +51,12 @@ for (const level of chosen)
     const tries: [string, readonly string[]][] = cuts.map((n) => [`after ${n} keys`, path.slice(0, n)]);
     for (const w of wrong.slice(0, 2)) for (const n of new Set([0, path.length >> 1])) tries.push([`${w} after ${n} keys`, [...path.slice(0, n), ...parseKeys(w)]]);
     const went: string[] = [];
-    await page.goto('/');
-    await clickLevel(page, `level-${level.id}`);
+    const teaching = freshOf(level.id);
+    if (teaching) await page.goto(`/levels/${level.id}?review=${encodeURIComponent(LEVELS.find((l) => l.id === teaching)!.newCommands[0]!.keys)}&memory=1`);
+    else {
+      await page.goto('/');
+      await clickLevel(page, `level-${level.id}`);
+    }
     for (const [name, keys] of tries) {
       await expect(page.locator('.cm-content')).toBeFocused();
       await pressKeys(page, keys);

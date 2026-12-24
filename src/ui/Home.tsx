@@ -347,7 +347,7 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
           {queue.length === 0 && <p className="small dim">✓ {r.allDone}</p>}
           <ul className="rows review-list">
             {queue.map((item) => {
-              const level = levelById(item.levelId)!;
+              const level = levelById(item.levelId);
               const why =
                 item.reason.kind === 'missed'
                   ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
@@ -358,13 +358,13 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
                       : t.reviewDue(item.reason.daysSince);
               // From memory: the row must not say what the player is asked to remember.
               const what = item.blind ? r.memoryWhat : commandText(item.command);
-              const noLevel = item.blind || ((item.reason.kind === 'missed' || item.reason.kind === 'hinted') && item.reason.levelId === item.levelId);
+              const noLevel = !level || item.blind || ((item.reason.kind === 'missed' || item.reason.kind === 'hinted') && item.reason.levelId === item.levelId);
               return (
                 <li key={item.command}>
                   <button
                     type="button"
                     className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
-                    onClick={() => onPlay(level.id, reviewMode(item))}
+                    onClick={() => onPlay(item.levelId, reviewMode(item))}
                     data-testid={`review-${item.command}`}
                   >
                     <span>

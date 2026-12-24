@@ -213,11 +213,19 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     await page.locator('main').first().waitFor();
   }
   /** Move inside the open page, so what the tab has in memory counts. */
-  const go = (page: Page, to: string) =>
-    page.evaluate((p) => {
-      history.pushState(null, '', p);
-      dispatchEvent(new PopStateEvent('popstate'));
-    }, to);
+  async function go(page: Page, to: string) {
+    for (let i = 0; ; i++)
+      try {
+        return await page.evaluate((p) => {
+          history.pushState(null, '', p);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, to);
+      } catch (e) {
+        // A reset in another tab: this one is loading again.
+        if (i > 20 || !String(e).includes('context was destroyed')) throw e;
+        await page.locator('main').first().waitFor();
+      }
+  }
 
   async function stored(d: Device, page = d.tabs[0]!): Promise<{ save: string | null; endless: string | null; sync: string | null; account: string | null }> {
     for (let i = 0; ; i++)

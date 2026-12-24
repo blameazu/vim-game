@@ -55,6 +55,7 @@ describe('endless practice', () => {
     expect(parseEndless('not json')).toEqual(emptyEndless());
     expect(parseEndless(JSON.stringify({ v: 2 }))).toEqual(emptyEndless());
     const kept = parseEndless(JSON.stringify({ ...emptyEndless(), open: 999, totalRounds: 7 }));
+    expect(parseEndless(JSON.stringify({ ...emptyEndless(), v: 2, totalRounds: 7 })).totalRounds, 'from a newer version that was taken back').toBe(7);
     expect(kept.open).toBe(LADDER.length);
     expect(kept.totalRounds).toBe(7);
   });

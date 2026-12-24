@@ -59,6 +59,16 @@ describe('storage', () => {
     expect(writeSave(throwing, emptySave())).toBe(false);
     expect(loadSave(null)).toEqual(emptySave());
   });
+  it('reads a save from a newer version that was taken back, as far as it understands it', () => {
+    const now = addRecord(emptySave(), rec());
+    expect(migrate({ ...now, version: 5, somethingNew: { a: 1 } })).toEqual(now);
+    for (const version of ['5', null, 4.5, -1]) expect(migrate({ ...now, version })).toEqual(emptySave());
+  });
+  it('a worse play of an older level version, stored by an older game in place of the better one, takes no stars away', () => {
+    const save = { ...emptySave(), records: [rec({ levelVersion: 2, stars: 3, totalKeys: 5 }), rec({ levelVersion: 1, stars: 2, totalKeys: 9 })] };
+    const id = save.records[0]!.levelId;
+    expect(migrate({ ...save, best: { [id]: { levelVersion: 1, stars: 2, keys: 9 } } }).best).toEqual({ [id]: { levelVersion: 2, stars: 3, keys: 5 } });
+  });
   it('ignores corrupt or unknown data', () => {
     const store = new MemStore();
     store.setItem(STORAGE_KEY, '{not json');

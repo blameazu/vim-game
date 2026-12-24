@@ -1,3 +1,4 @@
+import { isNewer } from './isNewer';
 import type { KeyValueStore } from './storage';
 
 /** Display settings, kept apart from progress so a bad value never touches the save. */
@@ -39,7 +40,7 @@ export function loadSettings(store: KeyValueStore | null): Settings {
   try {
     const raw = JSON.parse(store?.getItem(SETTINGS_KEY) ?? 'null') as Partial<Settings> | null;
     // Each field falls back on its own, so an older file (no language) keeps its text size.
-    if (raw && raw.version === 1) {
+    if (raw && (raw.version === 1 || isNewer(raw.version, 1))) {
       const d = defaultSettings();
       const look = (raw.look ?? {}) as Partial<Look>;
       const word = (v: unknown, fallback: string) => (typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback);

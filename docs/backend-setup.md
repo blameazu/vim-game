@@ -93,6 +93,8 @@ token 只放在 GitHub 的 Secrets，不要放進 repo 或聊天。token 過期�
 
 資料表有變動時，兩種情況都要先手動執行第 3 步的 `d1 execute`（`schema.sql` 只會建立還不存在的表），再 push 或部署。
 
+更新後出錯，要退回上一版時，看 `docs/going-back.md`。
+
 ## 看錯誤
 
 玩家遇到「伺服器錯誤」時，在 `server/` 執行 `npx wrangler tail`，會即時印出哪個功能出錯和錯誤訊息。裡面沒有密碼、token、IP 或使用者名稱。

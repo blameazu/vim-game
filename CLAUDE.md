@@ -83,6 +83,8 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 照 CI 的方式跑瀏覽器測試：`CI=1 npm run test:e2e`
 - 量伺服器每種請求的資料庫用量（在本機，先在 `server/` 執行 `npm ci --ignore-scripts`）：`npx vite-node scripts/server-load.ts [人數]`
 - 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`
+- 新版出錯，退回舊版：見 `docs/going-back.md`（`node scripts/go-back.mjs <commit>`，只做 commit，不 push）
+- 像新玩家一樣檢查一個網站（CI 部署前後會自動跑）：`npx vite-node scripts/live-check.ts <網址> [伺服器網址]`
 
 ## 決策紀錄
 

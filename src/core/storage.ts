@@ -1,4 +1,5 @@
 import { freshOf } from './fresh';
+import { isNewer } from './isNewer';
 import type { DailyTier, Key, PlayMode, PlayRecord } from './types';
 
 export const SAVE_VERSION = 4;
@@ -219,6 +220,19 @@ function readGrowth(x: unknown): Growth {
   return out;
 }
 
+/** Kata rounds, daily shortest puzzles and second texts for reviews keep no best result: they are not levels of the path. */
+const countsAsBest = (r: PlayRecord) => r.completed && !freshOf(r.levelId) && r.mode?.kind !== 'kata' && r.mode?.kind !== 'golf';
+const resultOf = (r: PlayRecord): BestResult => ({ levelVersion: r.levelVersion, stars: r.stars, keys: r.totalKeys });
+
+/**
+ * The best results, no worse than the plays that are still there. Versions before stage 91 put a play of an older
+ * level version in place of a better result: that happens when a release is taken back.
+ */
+function withRecords(best: Record<string, BestResult>, records: readonly PlayRecord[]): Record<string, BestResult> {
+  for (const r of records) if (countsAsBest(r)) best[r.levelId] = best[r.levelId] ? betterBest(best[r.levelId]!, resultOf(r)) : resultOf(r);
+  return best;
+}
+
 /**
  * Turn any stored value into the current format. Each old version is upgraded
  * step by step. Unknown or broken data never throws: it becomes an empty save.
@@ -227,12 +241,15 @@ function readGrowth(x: unknown): Growth {
  * v2 (stage 2): hintsUsed on records, personalBest.
  * v3 (stage 3): mode on records (daily, review, task), review cards.
  * v4 (stage 4): growth evidence. Older saves start empty and are filled from their records.
+ *
+ * A number above that comes from a newer game that was taken back (docs/going-back.md). What this one
+ * understands is read: an empty save would be written over the player's progress.
  */
 export function migrate(raw: unknown): SaveData {
   const data = obj(raw);
   if (!data) return emptySave();
   const records = keepRecords((Array.isArray(data.records) ? data.records : []).map(readRecord).filter((r): r is PlayRecord => !!r));
-  switch (data.version) {
+  switch (isNewer(data.version, SAVE_VERSION) ? SAVE_VERSION : data.version) {
     case 1:
       return { version: SAVE_VERSION, records, best: readBest(data.best), personalBest: {}, review: {}, growth: emptyGrowth() };
     case 2:
@@ -242,10 +259,10 @@ export function migrate(raw: unknown): SaveData {
       return {
         version: SAVE_VERSION,
         records,
-        best: readBest(data.best),
+        best: withRecords(readBest(data.best), records),
         personalBest: readPersonal(data.personalBest),
         review: readReview(data.review),
-        growth: data.version === 4 ? readGrowth(data.growth) : emptyGrowth(),
+        growth: data.version === 3 ? emptyGrowth() : readGrowth(data.growth),
         ...readReset(data.reset),
         ...readStart(data.start),
       };
@@ -326,10 +343,9 @@ export function addRecord(data: SaveData, record: PlayRecord): SaveData {
   const kept = record.completed || record.keys.length <= MAX_UNFINISHED_KEYS ? record : { ...record, keys: record.keys.slice(0, MAX_UNFINISHED_KEYS) };
   const records = keepRecords([...data.records, kept]);
   const best = { ...data.best };
-  // Kata rounds, daily shortest puzzles and second texts for reviews keep no best result: they are not levels of the path.
-  if (record.completed && !freshOf(record.levelId) && record.mode?.kind !== 'kata' && record.mode?.kind !== 'golf') {
+  if (countsAsBest(record)) {
     const prev = best[record.levelId];
-    const now: BestResult = { levelVersion: record.levelVersion, stars: record.stars, keys: record.totalKeys };
+    const now = resultOf(record);
     best[record.levelId] = prev ? betterBest(prev, now) : now;
   }
   return { ...data, records, best };

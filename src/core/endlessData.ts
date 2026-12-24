@@ -3,6 +3,8 @@
  * rest (endless.ts), because the home screen shows today's rounds without loading the practice.
  */
 
+import { isNewer } from './isNewer';
+
 /** Commands in the order they open. The first `START` are open from the beginning. */
 export const LADDER = ['h', 'j', 'k', 'l', 'w', 'b', 'e', '0', '$', '^', 'f', 'F', 't', 'T', 'gg', 'G', '}', '{', 'count', 'W', 'B', 'E', 'ge', '<C-d>', '<C-u>', '+', '-', 'gE', '*', '#'] as const;
 // Half screens come last (stage 36): appended, so saved progress keeps the moves it had open.
@@ -193,7 +195,7 @@ export function parseEndless(text: string | null): EndlessData {
 export function readEndless(data: unknown): EndlessData {
   try {
     const raw = data as Partial<EndlessData> | null;
-    if (!raw || raw.v !== 1) return emptyEndless();
+    if (!raw || (raw.v !== 1 && !isNewer(raw.v, 1))) return emptyEndless();
     const skills: Record<string, Sample[]> = {};
     for (const [k, list] of Object.entries(raw.skills ?? {}))
       if (Array.isArray(list)) skills[k] = list.filter((s) => s && typeof s.e === 'number' && typeof s.t === 'number').slice(-SAMPLES);

@@ -49,7 +49,7 @@ import { keepFocus, label, t, type Daily, type DailyEnd, type Feedback, type Mod
 import { useEndlessData } from './endless/useEndlessData';
 import { prefetch } from './prefetch';
 import { sfx } from './sound';
-import { strangeKey, unseenKey } from './strangeKey';
+import { mouseKeys, strangeKey, unseenKey } from './strangeKey';
 import { useTyping } from './useTyping';
 import '../styles/06-endless.css';
 
@@ -687,7 +687,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               onState={onState}
               onWq={() => {}}
               onFocusChange={setFocused}
-              onMouse={() => setHint(tg.mouse)}
+              onMouse={(m) => setHint(tg.mouse(mouseKeys(level, m)))}
               onComposition={() => setHint(unseenKey())}
             />
             {!focused && (

@@ -1,5 +1,5 @@
 import { textEquals } from '../../core/goals';
-import { notFound, startersOf, type Needs } from '../../core/keyAdvice';
+import { ledAway, notFound, startersOf, type Needs } from '../../core/keyAdvice';
 import type { Key, Level, Pos } from '../../core/types';
 import type { Engine, EngineMode } from '../../editor/engine';
 import { pageStrings } from '../../i18n/pages';
@@ -55,12 +55,19 @@ export const beforeKey = (engine: Engine, key: Key, waiting: string, mode: Engin
   needs: mode === 'prompt' ? null : engine.missing(waiting + key),
 });
 
-/** The message for a key that did nothing (the last one that fits), and whether it still lacks something first. */
-export function afterKey(sent: KeySent, engine: Engine, level: Level, finished: boolean): { message: string | null; lacks: boolean } {
+/**
+ * The message for a key that did nothing (the last one that fits), and whether it still lacks something first.
+ * `typedFrom`: the text before the typing that this key may end.
+ */
+export function afterKey(sent: KeySent, engine: Engine, level: Level, finished: boolean, typedFrom: readonly string[]): { message: string | null; lacks: boolean } {
   const { key, waiting, mode, prompt, lines, at, needs } = sent;
   const nothing = finished ? null : silentKey(key, waiting, mode, prompt?.kind === '/' ? prompt.text : null, lines, at, engine, needs, level.allowed);
   let message = nothing;
-  if (mode === 'insert' && key === '<Esc>' && level.kind === 'edit' && !level.practice && !level.allowed.some((a) => REPAIRS.test(a)) && !textEquals(engine.lines(), level.target)) message = ta.cannotDelete;
+  if (mode === 'insert' && key === '<Esc>' && level.kind === 'edit' && !level.practice && !textEquals(engine.lines(), level.target)) {
+    if (!level.allowed.some((a) => REPAIRS.test(a))) message = ta.cannotDelete;
+    // Later on a player knows u, and a step away can be part of a plan.
+    else if (level.chapter === 0 && ledAway(typedFrom, engine.lines(), level.target)) message = ta.ledAway(level.allowed.includes('u'));
+  }
   if (key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) && engine.mode() === 'normal' && textEquals(engine.lines(), lines)) message = t.nothingChanged;
   return { message, lacks: !!nothing && !!needs };
 }

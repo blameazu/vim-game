@@ -5,7 +5,7 @@ import { zhTW } from '../i18n/zh-TW';
 import { chapterOf } from '../ui/chapterOf';
 import { CommandGate, type GateMode } from './commands';
 import { classifyKeyEvent, parseKeys } from './keys';
-import { adviseForeign, adviseLeaving, adviseRefused, movesCaret, notFound, startsLeaving, typedPast, type AdviceContext, type PressedKey } from './keyAdvice';
+import { adviseForeign, adviseLeaving, adviseRefused, ledAway, movesCaret, notFound, startsLeaving, typedPast, type AdviceContext, type PressedKey } from './keyAdvice';
 
 const press = (key: string, mods: Partial<PressedKey> = {}): PressedKey => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
 const ctrl = (key: string) => press(key, { ctrlKey: true });
@@ -131,4 +131,16 @@ it('f that finds nothing: says so, and points at the other case', () => {
   expect(notFound('F', 'a', 'a Name', 3)).toBeNull();
   expect(notFound('t', '<Space>', 'ab', 0)).toEqual({ letter: '<Space>', right: true, turn: null, other: null });
   expect(notFound('F', 'b', 'ab', 0)).toMatchObject({ turn: 'f' });
+});
+
+describe('typing that leads away from the target', () => {
+  it('is a word typed as if in another editor, not a part of the way', () => {
+    const target = ['Vim is fun!'];
+    expect(ledAway(['Vim is fun!!!!'], ['Vim is fun!m is!!!'], target)).toBe(true);
+    expect(ledAway(['Vim is fun!!!!'], ['Vim is fun!ab', '!!!'], target)).toBe(true);
+    expect(ledAway(['Vim is fun!!!!'], ['Vim is fun!!!!'], target)).toBe(false);
+    // Letters that the target has somewhere else do not make it right.
+    expect(ledAway(['Keep'], ['m isKeep'], ['Keep this line safe.'])).toBe(true);
+    expect(ledAway(['I like .'], ['I like Vi.'], ['I like Vim.'])).toBe(false);
+  });
 });

@@ -877,7 +877,8 @@ export const zhTW: Strings & PageStrings = {
     tabKey: '這裡用不到 Tab。要到上面的按鈕，請按 Shift+Tab 離開編輯器。',
     imeTouch: '你的鍵盤在其他輸入法。請切換成英文輸入再玩。',
     screenKeys: '螢幕上的鍵盤不會告訴遊戲你按了哪個鍵。請接上實體鍵盤，或用電腦玩。',
-    mouse: '這裡不能用滑鼠移動游標，請用鍵盤。',
+    mouse: (keys: readonly string[] | null) =>
+      `這裡不能用滑鼠移動游標，${keys === null ? '這一關也不用移動。' : keys.length > 0 ? `請用 ${keys.map(k).join(' ')}。` : '請用鍵盤。'}`,
     done: '過關！',
     ghost: '影子',
     ghostHelp: (n: number) => `顯示你最佳紀錄（${keysText(n)}）在按了同樣鍵數時的位置。`,
@@ -948,6 +949,7 @@ export const zhTW: Strings & PageStrings = {
     searchNotFound: (text) => `這段文字裡沒有 ${k(text)}。按 ${k('/')} 再找一次，看看有沒有打錯。`,
     typedPast: `這一行本來已經對了，而且你還在 Insert 模式。用 Backspace 刪掉剛剛打的，再按 Esc。`,
     cannotDelete: `文字還不一樣，這一關也沒有刪除的指令。按 F2 重來。下次打錯字，在按 Esc 之前用 Backspace 就能改。`,
+    ledAway: (undo: boolean) => `目標裡沒有剛剛打的這些字。按 ${undo ? `${k('u')} 拿掉` : 'F2 重來'}。`,
     capsOn: 'Caps Lock 開著。Normal 模式裡大寫字母是不同的指令，請把它關掉。',
   },
 

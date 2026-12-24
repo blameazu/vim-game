@@ -26,6 +26,10 @@ export function answerOf(record: PlayRecord, best: BestResult | undefined, recor
   return { atLast: tries.length >= TRIES, again: false };
 }
 
+/** Several tries and no finish yet: help is offered from the start of the next one. */
+export const strugglesWith = (levelId: string, best: BestResult | undefined, records: readonly PlayRecord[]): boolean =>
+  !best && records.filter((r) => r.levelId === levelId).length >= TRIES;
+
 /** The middle time between two keys, in ms: the pace of a run, whatever one long thought in it took. */
 export function paceOf(record: PlayRecord): number {
   const gaps = record.keys.slice(1).map((k, i) => k.t - record.keys[i]!.t).sort((a, b) => a - b);

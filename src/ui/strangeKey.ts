@@ -21,6 +21,9 @@ interface StrangeOptions {
 /** An input method or a keyboard on the screen: the game cannot see which key was pressed. */
 export const unseenKey = () => (needsKeyboard() ? t.screenKeys : isTouchOnly() ? t.imeTouch : t.ime);
 
+/** What to use instead of the mouse. While typing, h j k l would only type letters. */
+export const mouseKeys = (level: AdviceContext['level'], mode: AdviceContext['mode']): string[] => (mode === 'normal' ? ['h', 'j', 'k', 'l'].filter((key) => level.allowed.includes(key)) : []);
+
 /**
  * Keys that never reach Vim, in levels and in endless practice alike: input methods, arrows, browser shortcuts,
  * Tab, F1 to F12, and Ctrl where no Ctrl command is open. Null: a key for Vim, or one the screen itself uses.

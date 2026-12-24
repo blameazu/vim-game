@@ -190,16 +190,18 @@ test('stage 1 progress (save version 1) is read and keeps levels unlocked', asyn
 test('beating the best known path is congratulated and saved as a personal best', async ({ page }) => {
   const i = idx('open-o');
   const level = LEVELS[i]!;
-  // Serve the level data (its own file, or in the bundle of CI) with an older, longer "best known" path, so the real best one beats it.
-  await page.route(/\/src\/levels\/ch5-8-edits\.ts|\/assets\/App-[^/]*\.js/, async (route) => {
+  let replaced = false;
+  // Serve the level data (its own file, or whichever file of CI's bundle holds it) with an older, longer "best known" path, so the real best one beats it.
+  await page.route(/\/src\/levels\/ch5-8-edits\.ts|\/assets\/[^/]*\.js/, async (route) => {
     const res = await route.fetch();
     const src = await res.text();
     const body = src.replace(/best: known\(['"]Oeggs<Esc>Goapples<Esc>['"]\)/, 'best: known("Oeggs<Esc>jjoapples<Esc>")');
-    expect(body).not.toBe(src);
+    replaced ||= body !== src;
     await route.fulfill({ response: res, body });
   });
   await unlockLevels(page, i);
   await openLevel(page, level.id);
+  expect(replaced).toBe(true);
   await pressKeys(page, level.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('coach-tip')).toContainText('New best known');

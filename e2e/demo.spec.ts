@@ -1,7 +1,7 @@
 import { DEMOS } from '../src/levels/demos';
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
-import { expect, test } from './fixtures';
+import { expect, pressKeys, test } from './fixtures';
 
 /** A save where every level before this one is finished. */
 const upTo = (id: string, also = false) => {
@@ -24,7 +24,7 @@ test('every demonstration does something in the real editor and ends in Normal m
     const look = (f: any) => JSON.stringify([f.text, f.cursor, f.mode, f.prompt]);
     expect.soft(frames.at(-1).mode, id).toBe('normal');
     expect.soft(new Set(frames.map(look)).size, id).toBeGreaterThan(1);
-    expect.soft(Math.max(...frames.map((f: any) => f.text.length)), id).toBeLessThanOrEqual(4);
+    expect.soft(Math.max(...frames.map((f: any) => f.text.length)), id).toBeLessThanOrEqual(d.scroll ? 24 : 4);
   }
 });
 
@@ -91,4 +91,49 @@ test('a line that has to go does not make the lines under it look wrong', async 
   await open(page, 'delete-dd');
   await expect(page.locator('.target-line-diff')).toHaveCount(0);
   await expect(page.locator('.cm-line-diff')).toHaveText(['- DELETE ME', '- DELETE ME too']);
+});
+
+test('after three demonstrations cut short, the next one waits for the button', async ({ page }) => {
+  const from = LEVELS.findIndex((l) => l.id === 'move-w-b');
+  await open(page, 'move-w-b');
+  const demo = page.getByTestId('demo');
+  let cut = 0;
+  for (const l of LEVELS.slice(from)) {
+    await expect(page.getByTestId('game')).toHaveAttribute('data-level', l.id);
+    if (l.id in DEMOS) {
+      await expect(demo).toHaveAttribute('data-state', cut < 3 ? 'running' : 'start');
+      if (cut === 3) break;
+      cut++;
+    }
+    await pressKeys(page, l.recommended.keys);
+    await page.getByTestId('next').click();
+    await expect(page.locator('.cm-content')).toBeFocused();
+  }
+  expect(cut).toBe(3);
+  await page.getByTestId('demo-button').click();
+  await expect(demo).toHaveAttribute('data-state', 'running');
+});
+
+test('half a screen: the window on the text moves', async ({ page }) => {
+  await open(page, 'ctrl-half-screen');
+  const demo = page.getByTestId('demo');
+  await expect(demo).toHaveAttribute('data-state', 'running');
+  const first = demo.locator('.demo-text > div').first();
+  await expect(first).toHaveText('line 1');
+  await expect(first).toHaveText('line 7');
+  await expect(first).toHaveText('line 13');
+  await expect(demo).toHaveAttribute('data-state', 'end', { timeout: 15_000 });
+});
+
+test('in a low window the editor shows whole before the first key, and keys scroll nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  for (const id of ['survive-insert', 'open-o', 'op-delete', 'cgn-dot', 'ctrl-number', 'insert-paste']) {
+    await open(page, id, true);
+    const room = () => page.evaluate(() => document.querySelector('.dock')!.getBoundingClientRect().top - document.querySelector('.cm-editor')!.getBoundingClientRect().bottom);
+    await expect.poll(room, id).toBeGreaterThanOrEqual(-1);
+    const top = await page.evaluate(() => scrollY);
+    await pressKeys(page, LEVELS.find((l) => l.id === id)!.recommended.keys.slice(0, 1));
+    await expect(page.getByTestId('key-count')).toHaveText('1');
+    expect(await page.evaluate(() => scrollY), id).toBe(top);
+  }
 });

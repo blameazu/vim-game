@@ -12,6 +12,8 @@ export interface Demo {
   /** The keys as shown: one group per command, or per stretch of typing. */
   groups: readonly (readonly Key[])[];
   clipboard?: string;
+  /** Longer than the window: drawn small, SCREEN_ROWS lines at a time. */
+  scroll?: boolean;
 }
 
 const demo = (text: string | readonly string[], start: number | [line: number, ch: number], groups: string, clipboard?: string): Demo => ({
@@ -90,6 +92,7 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
   'again-at-colon': demo(['red cat', 'old cat'], 0, ':s/cat/dog/<CR> j @:'),
   'again-count-dot': demo('one two three four', 0, 'dw 2.'),
   'ctrl-redo': demo('Helllo', 2, 'x u <C-r>'),
+  'ctrl-half-screen': { ...demo(Array.from({ length: 24 }, (_, i) => `line ${i + 1}`), 0, '<C-d> <C-d> <C-u>'), scroll: true },
   'ctrl-number': demo('x = 3', 0, '<C-a> 5<C-a> <C-x>'),
   'ctrl-block': demo(['- tea', '- milk', '- eggs'], 0, '<C-v> 2j l d'),
   'jump-back': demo(['one', 'two', 'three'], [1, 0], 'G <C-o>'),
@@ -108,6 +111,3 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
   'clip-typing': demo('see', 0, 'A <Space><C-r>+<Esc>', 'cat.jpg'),
   'select-again': demo('tea milk', 0, 'v e <Esc> gv d'),
 };
-
-/** Levels whose new command a few short lines cannot show: half a screen needs a screen. */
-export const WITHOUT_DEMO: readonly string[] = ['ctrl-half-screen'];

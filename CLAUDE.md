@@ -75,6 +75,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 全部：`npm run test:all`；build：`npm run build`
 - 列出所有移動關的求解結果：`npx vite-node scripts/solve.ts [關卡 id]`
 - 改求解器或移動時，新舊答案要完全一樣：改之前和之後各跑 `npx vite-node scripts/solver-check.ts <檔名> [每招回合數]`，再用 `--diff 舊 新` 比對
+- 只搬程式時，證明玩家看到的都沒變：改之前和之後各跑 `npx vite-node scripts/same-check.ts <檔名>`，再用 `--diff 舊 新` 比對
 - 重拍 README 和分享預覽的圖：`npx vite-node scripts/shots.ts`（先 build 再開 preview，見檔案開頭）
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
 - 和真正的 Vim 9.1 比對（電腦要有 `vim`）：`npx vite-node scripts/compare-vim.ts`、`npx vite-node scripts/windows-vim.ts`

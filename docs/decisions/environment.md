@@ -9,3 +9,5 @@
 - Firefox 的測試（階段 73）：CI 只跑 `typing` 和 `leaving`；改到按鍵、網址或載入時，用 `FIREFOX_ALL=1 npx playwright test --project=firefox` 跑大部分的測試。雲端連不到 Playwright 的下載網址時，用 `scripts/get-firefox.sh <專案> <瀏覽器資料夾>` 從微軟的 Playwright 映像檔取得同一版，再設定 `PLAYWRIGHT_BROWSERS_PATH`｜CI 全跑會多一倍時間。Playwright 的「離線」在 Firefox 連 service worker 的頁面也擋，離線要把伺服器關掉來試。
 - 階段 74：改存檔、同步、登入或重設以後，跑一次長的隨機測試（`docs/stages/74.md`）｜固定的測試只測想得到的順序，這四個錯都是隨機測試找到的。
 - 階段 85：改畫面、換頁或按鍵處理以後，跑一次長的亂用測試（`docs/stages/85.md`）｜固定的測試只測想得到的操作。
+- 只搬程式、不改行為的整理，改之前和之後各跑一次 `scripts/same-check.ts` 再用 `--diff` 比對（階段 94）｜測試只看想得到的地方，這個每按一鍵就比對整個畫面、聲音和存檔。舊版和自己比，關卡結束那一刻的焦點也會不同（時間先後），那種差別可以不管。
+- 階段 94 也漏掉一個錯：新玩家的首頁打不開。比對腳本當時只玩有編輯器的頁面，所以後來加上沒有編輯器的頁面，四種進度各看一次｜整理程式時，全新的玩家也要看。

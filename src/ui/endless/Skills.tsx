@@ -1,7 +1,6 @@
 import { ladderOf, openCommands, openEdits, settled, skillView, type EndlessData, type Track } from '../../core/endless';
 import { EDIT_NEEDS, editLearned, type EditSkill } from '../../core/endlessData';
 import { chapterOf } from '../chapterOf';
-import { CodeText } from '../CodeText';
 import { keepFocus, label, t } from './shared';
 
 export interface SkillsProps {
@@ -73,7 +72,7 @@ export function Skills({ data, track, pinned, focus, onPin, learned }: SkillsPro
       </ul>
       {ladder.length > open.length + 1 && (
         <p className="dim small" data-testid="endless-later">
-          <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
+          {t.later(ladder.length - open.length - 1)}
         </p>
       )}
     </section>

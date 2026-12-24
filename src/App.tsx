@@ -30,7 +30,7 @@ import { ContinueBar, Home, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo
 import { Intro } from './ui/Intro';
 import { commandText, endlessText } from './ui/commandText';
 import { COMEBACK_DAYS, daysAway, settledIn } from './core/comeback';
-import { chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
+import { DAILY_SET_AFTER, chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
 import { useAnonStats } from './ui/useAnonStats';
@@ -347,7 +347,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'chapters') {

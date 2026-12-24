@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { SetSummary } from '../../core/endless';
 import { PRACTICE_ROUNDS, type PaceKind, type SetAdvice } from '../../core/endlessPace';
 import { CodeText } from '../CodeText';
@@ -12,10 +12,12 @@ export interface SetEndProps {
   onStop: () => void;
   onPractice: (kind: PaceKind, before: number) => void;
   againRef: RefObject<HTMLButtonElement | null>;
+  /** What the set's last round brought (a beaten pace goal, a new move): told here, not in more boxes under it (stage 90). */
+  children?: ReactNode;
 }
 
 /** A finished set: speed, accuracy, what got better, and one thing to work on. */
-export function SetEnd({ end, onAgain, onStop, onPractice, againRef }: SetEndProps) {
+export function SetEnd({ end, onAgain, onStop, onPractice, againRef, children }: SetEndProps) {
   return (
     <section className="panel endless-sprint-end" data-testid="endless-set-end">
       <h2 className="panel-title">{t.setDone(end.rounds)}</h2>
@@ -39,6 +41,7 @@ export function SetEnd({ end, onAgain, onStop, onPractice, againRef }: SetEndPro
           </button>
         </p>
       ) : null}
+      {children}
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="endless-again" ref={againRef}>
           {t.setAgain}

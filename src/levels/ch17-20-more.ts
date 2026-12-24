@@ -286,7 +286,7 @@ export const CH19: EditLevel[] = [
 
 const en1 = ['const a = 1', 'const b = 2', 'let c = a + b', 'c += 1', 'print(c)', 'save(c)', 'done()'];
 const es1 = ["import zod from 'zod';", "import axios from 'axios';", "import react from 'react';", "import lodash from 'lodash';", "import dayjs from 'dayjs';", "import vite from 'vite';"];
-const ech = ['  "zod"', '  "axios"', '  "react"', '  "lodash"', '  "dayjs"', '  "vite"'];
+const ech = ['  "zod"', '  "request" old', '  "axios"', '  "grunt" old', '  "react"', '  "lodash"', '  "bower" old', '  "dayjs"', '  "webpack" old', '  "vite"'];
 
 export const CH20: EditLevel[] = [
   {
@@ -333,20 +333,21 @@ export const CH20: EditLevel[] = [
   {
     kind: 'edit',
     id: 'ex-challenge',
-    version: 1,
+    version: 2,
     chapter: 20,
     title: L('Tidy the list'),
-    intro: [L('Challenge: sort the packages and end every line with a comma.')],
+    intro: [L('Challenge: the packages marked old can go. Sort the others and end every line with a comma.')],
     newCommands: [],
     text: ech,
     start: { line: 0, ch: 0 },
-    target: [...ech].sort().map((l) => l + ','),
-    allowed: [...JUMP, 'i', 'a', 'A', 'x', 'u', 'dd', 'p', 'P', '.', ':sort', ':norm'],
+    target: ech.filter((l) => !l.endsWith('old')).sort().map((l) => l + ','),
+    allowed: [...JUMP, 'i', 'a', 'A', 'x', 'u', 'dd', 'p', 'P', '.', ':g', ':v', ':sort', ':norm'],
     recommended: {
-      keys: keys(':sort<CR>:%norm<Space>A,<CR>'),
-      reason: L('Two `:` commands: one sorts, one adds the commas. A longer list takes no more keys.'),
+      keys: keys(':g/old/d<CR>:sort<CR>:%norm<Space>A,<CR>'),
+      reason: L('Three `:` commands: one deletes, one sorts, one adds the commas. A longer list takes no more keys.'),
+      whyLonger: L('Here only old has ld in it, so `:g/ld/d` would do. The whole word is easier to check.'),
     },
-    best: known(':sort<CR>:%norm<Space>A,<CR>'),
-    hints: [L('Sort first, then add the commas to every line.'), L('`:sort` and Enter. Then `:%norm A,` and Enter.')],
+    best: known(':g/ld/d<CR>:sort<CR>:%norm<Space>A,<CR>'),
+    hints: [L('The old ones first: `:g` deletes every line with a word in it. Then sort, then the commas.'), L('`:g/old/d` and Enter. Then `:sort` and Enter. Then `:%norm A,` and Enter.')],
   },
 ];

@@ -276,6 +276,26 @@ export function reviewQueue(
   return once.slice(0, max).map(({ rank: _rank, late: _late, ...i }) => i);
 }
 
+/**
+ * After the day's reviews, one more for a player who asks (stage 113): what is late the longest, and what was
+ * left out lately only when nothing else is due. Never a command or a level already reviewed today.
+ */
+export function oneMore(
+  save: SaveData,
+  levels: readonly LevelInfo[],
+  levelById: (id: string) => LevelInfo | undefined,
+  today: string,
+  back?: Comeback | null,
+  elsewhere: Readonly<Record<string, string>> = {},
+): ReviewItem | null {
+  if (reviewedToday(save, today) < REVIEWS_A_DAY) return null;
+  const played = new Set(save.records.filter((r) => r.mode?.kind === 'review' && r.startedAt.slice(0, 10) === today).map((r) => r.levelId));
+  const due = reviewQueue(save, levels, levelById, today, back, Infinity, elsewhere).filter(
+    (i) => save.review[i.command]?.last.slice(0, 10) !== today && !played.has(i.levelId),
+  );
+  return due.find((i) => i.reason.kind !== 'missed') ?? due[0] ?? null;
+}
+
 /** The day's missed commands first, as many as are left of MISSED_A_DAY, then the others by how late they are, then the rest of the missed. */
 function shareOut<T extends ReviewItem & { late: number }>(items: readonly T[], missedDone: number): T[] {
   const missed = items.filter((i) => i.reason.kind === 'missed');

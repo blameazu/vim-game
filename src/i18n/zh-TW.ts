@@ -307,6 +307,7 @@ export const zhTW: Strings & PageStrings = {
     memoryMission: '這裡要用的指令你練過。是哪一個？想不起來可以看提示。',
     nextMemory: '下一個複習：憑記憶（Enter）',
     allDone: '今天的複習都做完了。',
+    oneMore: '再複習一題',
     next: (cmd: string) => `下一個複習：${name(cmd)}（Enter）`,
     reminder: (cmd: string, what: string) => `複習 ${k(name(cmd))}${what ? `：${what}` : ''}`,
   },

@@ -58,6 +58,37 @@ test('after a long break: welcome, a warm-up of three, then on with the next lev
   await expect(page.getByTestId('continue')).toContainText(`${AFTER_V + 1}.`);
 });
 
+test('after the reviews of the day: one more by choice, from home and from the result', async ({ page }) => {
+  await open(page, finished(AFTER_V, '2026-12-01'));
+  let minute = 1;
+  const play = async () => {
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:${String(minute++).padStart(2, '0')}:00Z`));
+    await expect(page.locator('.cm-content')).toBeFocused();
+    const id = (await page.getByTestId('game').getAttribute('data-level'))!;
+    await pressKeys(page, levelById(id)!.recommended.keys);
+    await expect(page.getByTestId('review-note')).toBeVisible();
+    return id;
+  };
+  const played: string[] = [];
+  await page.getByTestId('warm-up').click();
+  for (let i = 0; i < 3; i++) {
+    played.push(await play());
+    await expect(page.getByTestId('more-review')).toHaveCount(i < 2 ? 0 : 1);
+    // Enter still leads home: more is a choice, not the next step.
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByTestId('continue')).toBeFocused();
+  await expect(page.getByTestId('review-why')).toHaveCount(0);
+  await page.getByTestId('more-review').click();
+  played.push(await play());
+  await expect(page.getByTestId('next')).toContainText('Back to home');
+  await page.getByTestId('more-review').click();
+  played.push(await play());
+  expect(new Set(played).size).toBe(5);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('review-count')).toContainText('3/3');
+});
+
 test('the next day there is no welcome, only Continue', async ({ page }) => {
   await open(page, finished(10, '2026-12-19'));
   await expect(page.getByTestId('continue')).toBeFocused();

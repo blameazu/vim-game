@@ -178,6 +178,7 @@ export const en = {
     memoryMission: 'You have practiced the command for this. Which one was it? A hint is there if you need it.',
     nextMemory: 'Next review: from memory (Enter)',
     allDone: "Today's reviews are done.",
+    oneMore: 'One more review',
     next: (cmd: string) => `Next review: ${name(cmd)} (Enter)`,
     reminder: (cmd: string, what: string) => `Review ${k(name(cmd))}${what ? `: ${what}` : ''}`,
   },

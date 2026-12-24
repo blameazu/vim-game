@@ -6,7 +6,7 @@ const TEACHING = new Set(
   (
     'move-caret till-t append-a open-o obj-word obj-paren line-D-C line-J line-tilde sub-all inner-brackets shift-lines shift-motion ' +
     'case-word case-line mark-delete register-zero global-delete quick-cc search-back obj-around obj-ap obj-angle ex-norm ex-sort tool-x-s ' +
-    'tool-g-tilde again-at-colon jump-forward insert-wrap replace-ask select-sort indent-line clip-typing select-again'
+    'tool-g-tilde ctrl-number again-at-colon jump-forward insert-wrap replace-ask select-sort indent-line clip-typing select-again'
   ).split(' '),
 );
 

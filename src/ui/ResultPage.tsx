@@ -37,6 +37,8 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'reco
   hasBoard: boolean;
   /** Reviews still open today, after this play. */
   reviewsLeft: number;
+  /** Today's reviews are done and more are due: one more, for a player who wants it. */
+  onMoreReview?: () => void;
   onStats: (on: boolean) => void;
   onEndless: () => void;
   onTask: (id: string) => void;
@@ -65,7 +67,7 @@ function keysSaved(chapter: number, save: SaveData): KeysSaved | null {
 }
 
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
-export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, level: info, ...result }: ResultPageProps) {
+export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onMoreReview, onStats, onEndless, onTask, onDrill, level: info, ...result }: ResultPageProps) {
   const level = wholeLevel(info);
   const { mode, record } = screen;
   // After the first level, then at the end of two chapters far apart. No answer after that is an answer; the settings have it too.
@@ -86,7 +88,12 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
       <p className="dim" data-testid="review-note">
         <CodeText text={outcome === 'good' ? strings.result.practiceDone : outcome === 'otherWay' ? strings.result.practiceOtherWay(mode.command) : strings.result.practiceAgain} />
         {mode.blind && outcome !== 'otherWay' && <> <CodeText text={strings.result.practiceWas(mode.command)} /></>}
-        {reviewsLeft === 0 && ` ${strings.review.allDone}`}
+        {reviewsLeft === 0 && ` ${strings.review.allDone} `}
+        {reviewsLeft === 0 && onMoreReview && (
+          <button type="button" className="btn" onClick={onMoreReview} data-testid="more-review">
+            {strings.review.oneMore}
+          </button>
+        )}
       </p>
     );
   }

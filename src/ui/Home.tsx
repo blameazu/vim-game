@@ -95,6 +95,8 @@ export interface HomeProps {
   now: number;
   /** Today's reviews still to do. */
   queue: readonly ReviewItem[];
+  /** One more review, offered quietly once today's are done. */
+  more?: ReviewItem | null;
   onPlay: (id: string, mode?: PlayMode) => void;
   /** Today's endless set, the same for everyone (stage 54): the best speed so far, or null. */
   dailySet?: { kpm: number | null; onPlay: () => void };
@@ -250,7 +252,7 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
 }
 
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
-export function Home({ save, today, now, queue, onPlay, dailySet, comeback = false }: HomeProps) {
+export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback = false }: HomeProps) {
   const reviewed = Math.min(REVIEWS_A_DAY, reviewedToday(save, today));
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
@@ -362,7 +364,16 @@ export function Home({ save, today, now, queue, onPlay, dailySet, comeback = fal
             {t.review}
             <span className="side-note" data-testid="review-count">{r.count(reviewed, queue.length + reviewed, XP.review)}</span>
           </h3>
-          {queue.length === 0 && <p className="small dim">✓ {r.allDone}</p>}
+          {queue.length === 0 && (
+            <p className="small dim">
+              ✓ {r.allDone}{' '}
+              {more && (
+                <button type="button" className="btn" onClick={() => onPlay(more.levelId, reviewMode(more))} data-testid="more-review">
+                  {r.oneMore}
+                </button>
+              )}
+            </p>
+          )}
           {!comeback && (
             <ul className="rows review-list">
               {queue.map((item) => {

@@ -25,21 +25,24 @@ const screenKey = (page: Page) =>
   page.locator('.cm-content').evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', code: '', keyCode: 229, bubbles: true, cancelable: true })));
 
 for (const [name, viewport] of [['upright', { width: 360, height: 740 }], ['on its side', { width: 740, height: 360 }]] as const) {
-  test(`a phone ${name}: nothing is cut off or too small to tap`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    for (const path of PAGES) {
-      await page.goto(`/${path}`);
-      await expect(page.locator('h1').first()).toBeAttached();
-      const bad = await page.evaluate(() => {
-        const small = [...document.querySelectorAll('button, .nav-link, summary, select')].filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.width > 0 && r.height < 43.5;
+  test.describe(name, () => {
+    // Set before the page opens: with a phone's settings, Playwright's Firefox hangs when it is resized later.
+    test.use({ viewport });
+    test(`a phone ${name}: nothing is cut off or too small to tap`, async ({ page }) => {
+      for (const path of PAGES) {
+        await page.goto(`/${path}`);
+        await expect(page.locator('h1').first()).toBeAttached();
+        const bad = await page.evaluate(() => {
+          const small = [...document.querySelectorAll('button, .nav-link, summary, select')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height < 43.5;
+          });
+          const cut = [...document.querySelectorAll('.level-title')].filter((e) => e.scrollWidth > e.clientWidth + 1);
+          return { wider: document.documentElement.scrollWidth - innerWidth, small: small.map((e) => e.textContent), cut: cut.map((e) => e.textContent) };
         });
-        const cut = [...document.querySelectorAll('.level-title')].filter((e) => e.scrollWidth > e.clientWidth + 1);
-        return { wider: document.documentElement.scrollWidth - innerWidth, small: small.map((e) => e.textContent), cut: cut.map((e) => e.textContent) };
-      });
-      expect(bad, path).toEqual({ wider: 0, small: [], cut: [] });
-    }
+        expect(bad, path).toEqual({ wider: 0, small: [], cut: [] });
+      }
+    });
   });
 }
 
@@ -61,8 +64,9 @@ test('the first visit says what the game is, why it needs a computer, and sends 
   await expect(page.getByTestId('keyboard-note')).toHaveCount(0);
 });
 
-test('a link to the daily set names the friend, and the same link goes to the computer', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('a link to the daily set names the friend, and the same link goes to the computer', async ({ page, context, browserName }) => {
+  // Playwright's Firefox knows no clipboard permission and does not need one.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }));
   await page.goto('/endless/daily?date=2026-12-20&vs=80');
   await expect(page.getByTestId('keyboard-note')).toContainText('A friend did this set at 80 keys/min');
@@ -86,20 +90,22 @@ test('the on-screen keyboard is told apart from a wrong input language', async (
   await expect(page.getByTestId('keyboard-note-send')).toBeVisible();
 });
 
-test('a tablet with a real keyboard: the first key counts, nothing moves, and the note is gone from then on', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto(`/${FIRST}`);
-  const editor = page.locator('.cm-editor');
-  await expect(editor).toBeVisible();
-  const top = async () => (await editor.boundingBox())!.y;
-  const before = await top();
-  await page.keyboard.press('i');
-  await expect(page.locator('.mode')).toContainText('INSERT');
-  await expect(page.getByTestId('keyboard-note')).toHaveText('✓ Keyboard found. You can play.', { useInnerText: true });
-  expect(await top()).toBe(before);
-  await page.goto('/');
-  await expect(page.getByTestId('continue')).toHaveClass(/btn-primary/);
-  await expect(page.getByTestId('keyboard-note')).toHaveCount(0);
+test.describe('a tablet', () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+  test('a tablet with a real keyboard: the first key counts, nothing moves, and the note is gone from then on', async ({ page }) => {
+    await page.goto(`/${FIRST}`);
+    const editor = page.locator('.cm-editor');
+    await expect(editor).toBeVisible();
+    const top = async () => (await editor.boundingBox())!.y;
+    const before = await top();
+    await page.keyboard.press('i');
+    await expect(page.locator('.mode')).toContainText('INSERT');
+    await expect(page.getByTestId('keyboard-note')).toHaveText('✓ Keyboard found. You can play.', { useInnerText: true });
+    expect(await top()).toBe(before);
+    await page.goto('/');
+    await expect(page.getByTestId('continue')).toHaveClass(/btn-primary/);
+    await expect(page.getByTestId('keyboard-note')).toHaveCount(0);
+  });
 });
 
 test('a key pressed while the page loads counts too', async ({ page }) => {

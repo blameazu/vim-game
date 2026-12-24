@@ -21,6 +21,8 @@ export const test = base.extend<{ errors: string[] }>({
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
       }
       page.on('console', (m) => {
+        // Playwright's own Firefox code logs a page load that the next one cuts off. That is not the game's.
+        if (m.location().url.startsWith('chrome://juggler/')) return;
         if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
       });
       page.on('pageerror', (e) => errors.push(String(e)));

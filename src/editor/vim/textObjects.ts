@@ -21,6 +21,14 @@ export function withTag<T>(tag: TagPair, key: () => T): T {
   }
 }
 
+/** iw, i( and i" turn V into v, as in Vim. */
+function leaveLines(cm: any): void {
+  const { vim } = cm.state;
+  if (!vim.visualMode || !vim.visualLine) return;
+  vim.visualLine = false;
+  (CodeMirror as any).signal(cm, 'vim-mode-change', { mode: 'visual', subMode: '' });
+}
+
 /** ip, i( and the other brackets, quotes, and HTML tags. */
 export function patchTextObjects(): void {
   // di{ on a block of lines takes the lines between the brackets and leaves the closing one where it is.
@@ -32,7 +40,17 @@ export function patchTextObjects(): void {
       takeLines(true, motionArgs, input);
       return [new Pos(lines[0], 0), new Pos(lines[1], 0)];
     }
-    const range = this.textObjectManipulation(cm, head, motionArgs, vim);
+    const { anchor } = vim.sel;
+    const inLinesMode = vim.visualMode && vim.visualLine && motionArgs.selectedCharacter !== 'p';
+    const [selected] = inLinesMode ? cm.listSelections() : [];
+    // codemirror-vim looks for the word at the end of what is drawn as selected, which for V is another place.
+    if (inLinesMode) cm.setSelection(head, head);
+    const found = this.textObjectManipulation(cm, head, motionArgs, vim);
+    if (inLinesMode && !found) cm.setSelection(selected.anchor, selected.head);
+    if (inLinesMode && found) leaveLines(cm);
+    // A selection that has grown already keeps its start.
+    const grown = anchor.line < head.line || (anchor.line === head.line && anchor.ch < head.ch);
+    const range = inLinesMode && grown && /[wW]/.test(motionArgs.selectedCharacter) && Array.isArray(found) ? [anchor, found[1]] : found;
     if (!Array.isArray(range) || !/^[(){}[\]<>bB]$/.test(motionArgs.selectedCharacter)) return range;
     if (vim.visualMode) {
       // vi{ selects those lines up to their line break. The } is one after the end of the selection.
@@ -63,6 +81,7 @@ export function patchTextObjects(): void {
         if (!span) return null;
         const { vim } = cm.state;
         if (!vim.visualMode) return [new Pos(head.line, span[0]), new Pos(head.line, span[1])];
+        leaveLines(cm);
         // A selection includes its last letter. One that was only just started begins with the string.
         const { anchor } = vim.sel;
         const fresh = anchor.line === head.line && anchor.ch === head.ch;

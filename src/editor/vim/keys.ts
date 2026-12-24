@@ -3,6 +3,8 @@ import { wordUnderCursor } from '../../core/motions';
 import { recordPaste } from './insertMode';
 import { jumpsOf, searchedInPlace } from './jumpList';
 import { registerText } from './macros';
+import { upToMatch } from './motions';
+import { repeatEx } from './prompts';
 import { Pos, V, live, viewOf } from './shared';
 import { tagAt, withTag } from './textObjects';
 
@@ -70,6 +72,7 @@ export function patchKeys(): void {
     }
     const waiting = (cm.state.vim?.inputState?.keyBuffer ?? []).at(-1);
     const register = (name: string) => V.getRegisterController().getRegister(name);
+    if (waiting === '@' && (key === ':' || (key === '@' && macro.latestRegister === ':'))) return repeatEx(cm, () => handleKey.call(this, cm, key, origin));
     if (waiting === 'q' && !macro.isRecording && /^[a-z]$/.test(key)) {
       const { keyBuffer, insertModeChanges, searchQueries } = register(key);
       recordedBefore = { keyBuffer: [...keyBuffer], insertModeChanges: [...insertModeChanges], searchQueries: [...searchQueries] };
@@ -161,6 +164,9 @@ export function patchKeys(): void {
         delete cm.setSelection;
       }
     }
+    const again = key === '.' && !state?.visualMode && !state?.insertMode ? state?.lastEditInputState : null;
+    const toMatch = key === 'n' && !/\D/.test(state?.inputState.keyBuffer.join('') ?? '') ? state?.inputState.operator : again?.motion === 'findNext' && again.motionArgs?.forward ? again.operator : null;
+    if (toMatch) return upToMatch(cm, toMatch, () => handleKey.call(this, cm, key, origin));
     if (key === '/' || key === '?') live.wasReversed = !!V.getVimGlobalState_().isReversed;
     const typed: string[] = cm.state.vim?.inputState?.keyBuffer ?? [];
     if ((key !== '*' && key !== '#') || !/^\d*$/.test(typed.join(''))) return handleKey.call(this, cm, key, origin);

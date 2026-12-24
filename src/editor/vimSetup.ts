@@ -20,6 +20,8 @@ export { ASK_LABEL } from './vim/prompts';
 
 let patched = false;
 
+/** The command being run ends in a text object. */
+export const textObjectRuns = (): boolean => live.textObject;
 /** True while Vim itself handles a key, so a text change now is Vim's own, not typed text. */
 export const vimHandling = (): boolean => live.handling > 0;
 

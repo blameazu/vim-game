@@ -73,7 +73,20 @@ export const LIMITS = {
 } as const;
 
 /** Only the main path is ranked: everyone plays the same levels in the same order. */
-const MAIN = new Map<string, { level: Level; index: number }>(LEVELS.map((level, index) => [level.id, { level, index }]));
+const MAIN = new Map<string, { level: Level; index: number; place: number }>();
+/**
+ * How far a player is, is stored as a place in this list. It leaves out the stops: those are added between
+ * other levels, and every stored place after them would suddenly mean an earlier level. New levels go to the end.
+ */
+const PLACES = LEVELS.filter((l) => !l.stop);
+{
+  let place = -1;
+  LEVELS.forEach((level, index) => {
+    if (!level.stop) place++;
+    // A stop counts as the level before it.
+    MAIN.set(level.id, { level, index, place });
+  });
+}
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
@@ -485,7 +498,7 @@ class Api {
     await this.store.putScores(userId, ranked);
     // Progress counts every finished main level, whatever its version: ranked plays plus the game's own list.
     const finished = new Set([...(await this.store.scores(userId)).map((s) => s.level), ...claimed].filter((id) => MAIN.has(id)));
-    const furthest = Math.max(-1, ...[...finished].map((id) => MAIN.get(id)!.index));
+    const furthest = Math.max(-1, ...[...finished].map((id) => MAIN.get(id)!.place));
     await this.store.setProgress(userId, finished.size, furthest, this.now);
     for (const s of ranked) this.config.boards?.forget(s.level);
     this.config.boards?.forget('');
@@ -532,7 +545,7 @@ class Api {
     const user = userId === null ? null : await this.store.userById(userId);
     return {
       total: LEVELS.length,
-      rows: rows.map((r) => ({ username: r.username, done: r.done, furthest: LEVELS[r.furthest]?.id ?? null })),
+      rows: rows.map((r) => ({ username: r.username, done: r.done, furthest: PLACES[r.furthest]?.id ?? null })),
       me: user?.username ?? null,
     };
   }

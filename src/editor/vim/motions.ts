@@ -1,6 +1,6 @@
 import { HALF_SCREEN, findCharacter } from '../../core/motions';
 import { leaveMark } from './jumpList';
-import { Pos, V, takeLines } from './shared';
+import { Pos, V, takeLines, type At } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -117,6 +117,22 @@ export function patchMotions(): void {
     if (to) leaveMark(cm, head);
     return to;
   });
+}
+
+/**
+ * Run an operator that goes to a match. codemirror-vim drops a line break and the indent after it from the end of
+ * every forward motion, but only w does that in Vim: d/word on the first word of a line takes the indent too.
+ */
+export function upToMatch<T>(cm: any, operator: string, run: () => T): T {
+  cm.getRange = (from: At, to: At) => {
+    delete cm.getRange;
+    return to.ch > 0 || operator === 'delete' ? '' : cm.getRange(from, to);
+  };
+  try {
+    return run();
+  } finally {
+    delete cm.getRange;
+  }
 }
 
 /** Maps that belong to them. */

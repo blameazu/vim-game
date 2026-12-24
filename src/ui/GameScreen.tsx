@@ -5,7 +5,7 @@ import { isTouchOnly, needsKeyboard } from '../core/device';
 import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { copied, textEquals } from '../core/goals';
-import { INSERT_KEYS, adviseForeign, adviseLeaving, adviseRefused, movesCaret, notFound, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
+import { INSERT_KEYS, adviseForeign, adviseLeaving, adviseRefused, movesCaret, notFound, startersOf, startsLeaving, typedPast, type AdviceContext, type Needs, type TypedPast } from '../core/keyAdvice';
 import { lineDiff } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { nextStreak, recommendedLegs } from '../core/feel';
@@ -88,7 +88,7 @@ const fitsBeside = (l: Level): boolean =>
   l.kind === 'edit' && !l.practice && Math.max(l.text.length, l.target.length) >= BESIDE_LINES && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
 
 /** What to say when Vim took a key and nothing happened: it only beeps, which a page cannot show. */
-function silentKey(key: Key, waiting: string, mode: EngineMode, search: string | null, lines: readonly string[], at: Pos, engine: Engine): string | null {
+function silentKey(key: Key, waiting: string, mode: EngineMode, search: string | null, lines: readonly string[], at: Pos, engine: Engine, needs: Needs | null, allowed: readonly string[]): string | null {
   if (engine.mode() !== 'normal' && mode === 'normal') return null;
   const now = engine.cursor();
   if (!textEquals(engine.lines(), lines) || now.line !== at.line || now.ch !== at.ch) return null;
@@ -99,6 +99,7 @@ function silentKey(key: Key, waiting: string, mode: EngineMode, search: string |
   if (mode === 'insert' || mode === 'confirm') return null;
   if (!waiting && mode === 'normal' && key === 'u') return ta.nothingToUndo;
   if (!waiting && key === '<C-r>') return ta.nothingToRedo;
+  if (needs) return ta.needsFirst(needs, startersOf(needs, allowed));
   const find = /[fFtT]$/.exec(waiting)?.[0];
   const missing = find && key !== '<Esc>' && notFound(find, key, lines[at.line]!, at.ch);
   return missing ? ta.notFound(missing) : null;
@@ -363,11 +364,14 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
           if (recording && waitingBefore === '@' && m === 'normal' && (c.key === recording || c.key === '@')) setHint(t.stillRecording(recording));
           const linesBefore = engine.lines();
           const at = engine.cursor();
+          const needs = m === 'prompt' ? null : engine.missing(waitingBefore + c.key);
           const replacing = c.key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) ? linesBefore : null;
           window.setTimeout(() => {
             setMode(engine.mode());
-            const silent = !finished.current && silentKey(c.key, waitingBefore, m, prompt?.kind === '/' ? prompt.text : null, linesBefore, at, engine);
+            const silent = !finished.current && silentKey(c.key, waitingBefore, m, prompt?.kind === '/' ? prompt.text : null, linesBefore, at, engine, needs, level.allowed);
             if (silent) setHint(silent);
+            // Pressed, but it did nothing: no praise for a first use.
+            if (silent && needs) setFirstUse(null);
             if (m === 'insert' && c.key === '<Esc>' && level.kind === 'edit' && !level.practice && !level.allowed.some((a) => REPAIRS.test(a)) && !textEquals(engine.lines(), level.target)) setHint(ta.cannotDelete);
             if (replacing && engine.mode() === 'normal' && textEquals(engine.lines(), replacing)) setHint(t.nothingChanged);
             const now = engine.clipboard();

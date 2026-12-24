@@ -3,7 +3,8 @@ import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { EditHistory, Key, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
-import { ASK_LABEL, clipboardText, deleteBefore, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
+import type { Needs } from '../core/keyAdvice';
+import { ASK_LABEL, clipboardText, deleteBefore, hasJumped, moveJumps, patchVim, registerHooks, resetVimGlobals, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -173,6 +174,8 @@ export interface Engine {
   prompt(): { kind: ':' | '/'; text: string } | null;
   /** The register a macro is being recorded into, or null. */
   recording(): string | null;
+  /** What a command needs that has not happened yet, like the search before `gn`, or null. */
+  missing(command: string): Needs | null;
   cursor(): Pos;
   lines(): string[];
   /** The clipboard, in levels that use it. */
@@ -323,6 +326,23 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
     recording: () => {
       const macro = (Vim as any).getVimGlobalState_().macroModeState;
       return macro.isRecording ? macro.latestRegister : null;
+    },
+    missing: (command) => {
+      const global = (Vim as any).getVimGlobalState_();
+      const vim = cm.state.vim;
+      const empty = (register: string) => !global.registerController.getRegister(register).toString();
+      if (command === '<C-o>') return hasJumped(view) ? null : 'jump';
+      if (command === '<C-i>') return 'back';
+      const [, before, last] = /(.?)(.)$/.exec(command) ?? [];
+      if (!last || (before && /[fFtTr"]/.test(before))) return null;
+      if (before === '@' && last === '@') return global.macroModeState.latestRegister ? null : 'played';
+      if (before === '@') return last === ':' ? (empty(':') ? 'colon' : null) : /[a-z]/.test(last) && empty(last) ? 'macro' : null;
+      if (before === "'") return /[a-z]/.test(last) && !vim.marks[last] ? 'mark' : null;
+      if (before === 'g' && last === 'v') return vim.lastSelection ? null : 'selection';
+      if (last === 'n' || last === 'N') return global.query ? null : 'search';
+      if (last === ';' || last === ',') return global.lastCharacterSearch.selectedCharacter ? null : 'find';
+      if (last === '.') return vim.lastEditInputState ? null : 'change';
+      return last === 'p' || last === 'P' ? (empty('"') ? 'copy' : null) : null;
     },
     cursor: () => {
       // The match that `:s` asks about is selected; the cursor stands on its first letter. Any other

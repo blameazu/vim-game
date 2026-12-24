@@ -57,6 +57,9 @@ function leaveMark(cm: any, from: { line: number; ch: number }): void {
   jumpLists.set(viewOf(cm), pushJump(jumpsOf(cm), from));
 }
 
+/** Whether Ctrl-o has a place to go back to. */
+export const hasJumped = (view: EditorView): boolean => (jumpLists.get(view)?.marks.length ?? 0) > 0;
+
 /** A search whose only match is where the cursor already is counts as a jump too; codemirror-vim does not report it. */
 function searchedInPlace(cm: any, from: { line: number; ch: number }, before: JumpList): void {
   const at = cm.getCursor();

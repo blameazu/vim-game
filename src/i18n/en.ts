@@ -1,5 +1,5 @@
 import type { Key } from '../core/types';
-import type { Deed, KeyAdvice, NotFound } from '../core/keyAdvice';
+import type { Deed, KeyAdvice, Needs, NotFound } from '../core/keyAdvice';
 
 /** Milliseconds as seconds with one decimal. */
 const sec = (ms: number) => (ms / 1000).toFixed(1);
@@ -757,6 +757,21 @@ export const en = {
     },
     nothingToUndo: 'Nothing left to undo: this is the text you started with.',
     nothingToRedo: 'Nothing to redo: you are at the last change.',
+    /** `keys`: what this level offers for it. */
+    needsFirst: (needs: Needs, keys: readonly string[]) =>
+      ({
+        search: `There is no match to go to: nothing has been searched for yet. Search first${keys.length ? `, with ${keys.map(k).join(' or ')}` : ''}.`,
+        find: `This repeats the last ${k('f')} or ${k('t')}, and there was none yet. Press ${k(keys[0] ?? 'f')} and a letter first.`,
+        change: `${k('.')} repeats your last change, and you have not changed anything yet. Make the first change yourself.`,
+        copy: `There is nothing to paste yet. Copy or delete something first.`,
+        macro: `Nothing is recorded there yet. Record it first: ${k('qa')}, your keys, then ${k('q')}.`,
+        mark: `That mark is not set yet. Go to the line and press ${k('ma')} first.`,
+        played: `${k('@@')} plays the last macro again, and you have not played one yet. Play one first, like ${k('@a')}.`,
+        jump: `${k('<C-o>')} goes back to where you jumped from, and you have not jumped yet. ${k('G')}, ${k('gg')} and a search are jumps; ${k('j')} is not.`,
+        back: `${k('<C-i>')} goes forward again after ${k('<C-o>')}. Press ${k('<C-o>')} first.`,
+        colon: `${k('@:')} repeats your last ${k(':')} command, and there was none yet. Type one first.`,
+        selection: `${k('gv')} selects the last selection again, and there was none yet. Select something first.`,
+      })[needs],
     notFound: ({ letter, right, turn, other }: NotFound) =>
       `There is no ${keyName(letter)} to the ${right ? 'right' : 'left'} of the cursor on this line.${turn ? ` To look the other way, use ${k(turn)}.` : other ? ` There is ${k(other)}: capital and small letters are different.` : ''}`,
     searchNotFound: (text: string) => `${k(text)} is not in this text. Press ${k('/')} and check the spelling.`,

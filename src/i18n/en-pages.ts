@@ -229,7 +229,7 @@ export const enPages = {
       ':sort': 'sorts the lines of the file',
       '?': 'searches upward; type the text, then Enter',
       N: 'goes to the search match in the other direction',
-      gn: 'is the next search match; `cgn` changes it, and `.` changes the next one',
+      gn: 'is the next match of your last search; `cgn` changes it, and `.` changes the next one',
       cc: 'replaces the whole line and keeps its indent',
       S: 'replaces the whole line and keeps its indent (the same as `cc`)',
       'a"': 'means a string together with its quotes',

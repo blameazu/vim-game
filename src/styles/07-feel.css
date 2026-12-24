@@ -205,6 +205,157 @@
   border: 3px dashed var(--warn);
   border-radius: var(--radius);
 }
+.target-text {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-editor);
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.target-line {
+  white-space: pre;
+}
+.target-mark {
+  display: inline-block;
+  width: var(--mark-width);
+  color: var(--accent);
+}
+.target-line-diff .target-mark {
+  color: var(--warn);
+}
+/* What is missing here and what has to go in the editor carry the same line, so the eye can jump between them. */
+.target-text mark,
+.editor-host .cm-to-change {
+  text-decoration: underline wavy var(--warn) 1px;
+  text-underline-offset: 4px;
+}
+.target-text mark {
+  background: transparent;
+  color: var(--warn);
+}
+.target-text .target-cut {
+  box-shadow: 0 0 0 1px var(--warn);
+}
+/* Target above, text below: one frame, and every letter stands right under its place in the target. */
+.work {
+  --mark-width: 1.6em;
+}
+.work:not(.work-beside) > .target {
+  margin-bottom: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.work:not(.work-beside) > .target + .editor-wrap {
+  margin-top: 0;
+}
+.work:not(.work-beside) > .target + .editor-wrap .cm-editor {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.work:not(.work-beside) > .target + .editor-wrap .editor-host:not([data-scroll]) .cm-line {
+  /* The panel's 16px and the mark, less the editor's own 8px. */
+  padding-left: calc(var(--space-2) + var(--mark-width));
+}
+/* Only move levels have labels above the first line. */
+.work:not(.work-beside) > .target + .editor-wrap .cm-content {
+  padding-top: 0.2em;
+}
+
+/* The new command acted out, beside the words about it. */
+.mission-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  gap: var(--space-3) var(--space-5);
+}
+@media (max-width: 720px) {
+  .mission-demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.demo {
+  margin: 0;
+}
+.demo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo-head .panel-title {
+  margin: 0;
+}
+/* Taller than the title it stands beside: the title keeps the line of the one next to it. */
+.demo-head .btn {
+  margin: -6px -8px -4px 0;
+}
+.demo-text {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-editor);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
+  white-space: pre;
+  overflow: hidden;
+}
+.demo-gone {
+  background: color-mix(in srgb, var(--warn) 25%, transparent);
+  text-decoration: line-through var(--warn) 2px;
+}
+.demo-fresh {
+  color: var(--accent-strong);
+  text-decoration: underline var(--accent) 2px;
+  text-underline-offset: 4px;
+}
+.demo-selected {
+  background: var(--selection);
+}
+.demo-found {
+  box-shadow: inset 0 -2px 0 var(--text-dim), inset 0 1px 0 var(--text-dim);
+}
+.demo-passed {
+  background: var(--bg-hover);
+}
+.demo-text .r-cursor {
+  background: var(--cursor-bg);
+  color: var(--cursor-fg);
+}
+.demo-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.demo-now {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.demo-later {
+  opacity: 0.65;
+}
+.demo-captions {
+  display: grid;
+  margin-top: var(--space-1);
+}
+.demo-captions > p {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+@media (max-height: 700px) {
+  .mission-demo {
+    padding-block: var(--space-2);
+  }
+  .demo-text {
+    line-height: 1.4;
+  }
+}
+.demo-off {
+  visibility: hidden;
+}
+
 .target-extra {
   color: var(--warn);
 }
@@ -503,6 +654,18 @@
   }
   .cm-ghost {
     text-decoration: underline 3px;
+  }
+  .demo-selected {
+    outline: 1px dashed Highlight;
+  }
+  .demo-found {
+    text-decoration: underline;
+  }
+  .demo-now {
+    border-color: Highlight;
+  }
+  .target-text .target-cut {
+    border-left: 2px solid Highlight;
   }
   .budget {
     border-bottom: 1px solid CanvasText;

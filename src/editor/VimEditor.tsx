@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { StateEffect, StateField, type Extension } from '@codemirror/state';
+import { StateEffect, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, lineNumbers, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { getCM } from '@replit/codemirror-vim';
 import type { Level, Pos } from '../core/types';
@@ -7,6 +7,7 @@ import { samePos, SCREEN_ROWS } from '../core/motions';
 import { isTouchOnly } from '../core/device';
 import { classifyKeyEvent } from '../core/keys';
 import { newlyMatched } from '../core/feel';
+import { toChange } from '../core/diff';
 import { goalAt } from '../core/goals';
 import { sfx } from '../ui/sound';
 import { burst, lineGlow } from './effects';
@@ -171,14 +172,16 @@ function goalDecorations(goals: readonly Pos[], field: StateField<number>): Exte
   });
 }
 
-/** Mark lines that differ from the target text (edit levels). */
+/** Mark lines that differ from the target text, and the letters in them that have to change (edit levels). */
 function diffDecorations(target: readonly string[]): Extension {
   return EditorView.decorations.compute(['doc'], (state): DecorationSet => {
-    const out = [];
-    for (let i = 1; i <= state.doc.lines; i++) {
-      const line = state.doc.line(i);
-      if (line.text !== target[i - 1]) out.push(Decoration.line({ class: 'cm-line-diff' }).range(line.from));
-    }
+    const out: Range<Decoration>[] = [];
+    toChange(state.doc.toJSON(), target).forEach((changes, i) => {
+      if (changes.length === 0) return;
+      const { from } = state.doc.line(i + 1);
+      out.push(Decoration.line({ class: 'cm-line-diff' }).range(from));
+      for (const c of changes) if (c.to > c.from) out.push(Decoration.mark({ class: 'cm-to-change' }).range(from + c.from, from + c.to));
+    });
     return Decoration.set(out);
   });
 }

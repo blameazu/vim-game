@@ -6,18 +6,19 @@ import { classifyKeyEvent, IS_MAC } from '../core/keys';
 import { keysForStars, starsFor } from '../core/scoring';
 import { copied, textEquals } from '../core/goals';
 import { INSERT_KEYS, adviseForeign, adviseLeaving, adviseRefused, movesCaret, notFound, startersOf, startsLeaving, typedPast, type AdviceContext, type Needs, type TypedPast } from '../core/keyAdvice';
-import { lineDiff } from '../core/diff';
+import { pairLines } from '../core/diff';
 import { ghostAt, type Ghost } from '../core/ghost';
 import { nextStreak, recommendedLegs } from '../core/feel';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
-import { chapterOf } from './chapterOf';
 import { pageStrings } from '../i18n/pages';
+import { chapterOf } from './chapterOf';
 import { useIdle } from './useIdle';
 import { KeyChips } from './KeyChips';
 import { commandText } from './commandText';
 import { CodeText } from './CodeText';
+import { Target } from './Target';
 import { Monk } from './Monk';
 import { Emblem } from './Emblem';
 import { ReportProblem } from './ReportProblem';
@@ -42,6 +43,8 @@ export interface GameScreenProps {
   onExit: () => void;
   /** Rendered under the key log (the cheat sheet). */
   sidePanel?: React.ReactNode;
+  /** The new command acted out, beside the mission. Told when the player has begun. */
+  demo?: (playing: boolean) => React.ReactNode;
   /** The best finish of this level, when it has one (movement levels). */
   ghost?: Ghost | null;
   ghostOn?: boolean;
@@ -69,7 +72,7 @@ function editStatus(level: EditLevel, lines: readonly string[], mode: EngineMode
   if (textEquals(lines, level.target)) return level.requireWq ? t.nowWq : level.copyTarget !== undefined && mode === 'normal' ? t.nowCopy : t.nowEsc;
   // "0 of 1 line right" tells a beginner nothing.
   if (level.target.length === 1 && lines.length === 1) return mode === 'insert' ? t.typing : t.notYet;
-  return t.linesRight(level.target.filter((line, i) => lines[i] === line).length, Math.max(lines.length, level.target.length));
+  return t.linesRight(pairLines(lines, level.target).filter((from, i) => from !== null && lines[from] === level.target[i]).length, Math.max(lines.length, level.target.length));
 }
 
 /** `:` commands that are typed to change text: :s, :%s, :g and :v. */
@@ -85,8 +88,10 @@ const BESIDE_LINES = 5;
 const BESIDE_CHARS = 30;
 /** From this many lines on, they stand closer together, so the mission is still on screen. */
 const TALL_LINES = 14;
-const fitsBeside = (l: Level): boolean =>
-  l.kind === 'edit' && !l.practice && Math.max(l.text.length, l.target.length) >= BESIDE_LINES && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
+/** In a window this low, any number of lines goes beside the editor: above it, the target would push the editor out of sight. */
+const LOW_WINDOW = 700;
+const fitsBeside = (l: Level, low: boolean): boolean =>
+  l.kind === 'edit' && !l.practice && (low || Math.max(l.text.length, l.target.length) >= BESIDE_LINES) && [...l.text, ...l.target].every((line) => line.length <= BESIDE_CHARS);
 
 /** What to say when Vim took a key and nothing happened: it only beeps, which a page cannot show. */
 function silentKey(key: Key, waiting: string, mode: EngineMode, search: string | null, lines: readonly string[], at: Pos, engine: Engine, needs: Needs | null, allowed: readonly string[]): string | null {
@@ -120,7 +125,7 @@ function KeyBudget({ used, recommended, stars }: { used: number; recommended: nu
   );
 }
 
-export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
+export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon, onRestart, onExit, sidePanel, demo, ghost = null, ghostOn = false, onGhost, onAnotherText, monk }: GameScreenProps) {
   // Free practice: no goal, hints, stars or records.
   const practice = level.kind === 'edit' && !!level.practice;
   const [keys, setKeys] = useState<KeyStroke[]>([]);
@@ -425,13 +430,17 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
     [level, finish],
   );
 
+  // Looked at once: nothing changes places while playing.
+  const [low] = useState(() => window.innerHeight < LOW_WINDOW);
   const complete = goalsDone >= goalTotal;
   const idle = useIdle(IDLE_MS, `${keys.length} ${hintsShown}`);
   // The stars this try still earns, and the key count that keeps them.
   const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
   // What the text above already explains is not listed a second time.
   const said = level.intro.map((line) => line.en).join(' ');
-  const unsaid = level.newCommands.filter((c) => !said.includes(`\`${c.keys}\``));
+  const missing = level.newCommands.filter((c) => !said.includes(`\`${c.keys}\``));
+  // The demonstration says one command's words itself.
+  const unsaid = demo && missing.length === 1 ? [] : missing;
   const newKeys = new Set(level.newCommands.flatMap((c) => c.keys.split(' ')));
 
   return (
@@ -475,7 +484,8 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         </span>
       </header>
 
-      <section className="panel mission" aria-labelledby="mission-h">
+      <section className={demo ? 'panel mission mission-demo' : 'panel mission'} aria-labelledby="mission-h">
+        <div className="mission-words">
         <h2 id="mission-h" className="panel-title">
           {t.mission}
         </h2>
@@ -514,40 +524,23 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             <p className="dim small">{t.hintCap}</p>
           </div>
         )}
+        </div>
+        {demo?.(keys.length > 0)}
       </section>
 
-      <div className={fitsBeside(level) ? 'work work-beside' : level.text.length >= TALL_LINES && !level.scroll ? 'work work-tall' : 'work'}>
+      <div className={fitsBeside(level, low) ? 'work work-beside' : level.text.length >= TALL_LINES && !level.scroll ? 'work work-tall' : 'work'}>
       {level.kind === 'edit' && !practice && (
-        <section className="panel target" aria-labelledby="target-h" data-testid="target">
-          <h2 id="target-h" className="panel-title">
-            {t.target}
-            {level.requireWq && <span className="dim"> · {t.thenWq}</span>}
-            {level.copyTarget !== undefined && <span className="dim"> · {t.thenCopy}</span>}
-            {/* In the title, not a line of its own: the editor below must not move when it goes. */}
-            {lines.length > level.target.length && <span className="target-extra"> · ✗ {t.extraLines(lines.length - level.target.length)}</span>}
-          </h2>
-          <pre className="target-text">
-            {level.target.map((line, i) => {
-              const d = lineDiff(lines[i], line);
-              return (
-                <div key={i} className={d ? 'target-line target-line-diff' : 'target-line'}>
-                  <span className="target-mark" aria-label={d ? t.lineDiffers : t.lineMatches}>
-                    {d ? '✗' : '✓'}
-                  </span>
-                  {d ? (
-                    <>
-                      {line.slice(0, d.from)}
-                      <mark>{line.slice(d.from, d.to) || ' '}</mark>
-                      {line.slice(d.to)}
-                    </>
-                  ) : (
-                    line || ' '
-                  )}
-                </div>
-              );
-            })}
-          </pre>
-        </section>
+        <Target
+          id="target"
+          target={level.target}
+          lines={lines}
+          note={
+            <>
+              {level.requireWq && <span className="dim"> · {t.thenWq}</span>}
+              {level.copyTarget !== undefined && <span className="dim"> · {t.thenCopy}</span>}
+            </>
+          }
+        />
       )}
 
       <div className={complete ? 'editor-wrap editor-cleared' : 'editor-wrap'}>

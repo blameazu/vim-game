@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Level } from '../core/types';
 import { textEquals } from '../core/goals';
-import { lineDiff } from '../core/diff';
 import { editAllowed, makeEditRound, type EditSkill } from '../core/endlessEdit';
 import type { KeyValueStore } from '../core/storage';
 import { CommandGate } from '../core/commands';
@@ -62,6 +61,7 @@ import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine } from '../editor/engine';
 import { strings } from '../i18n';
 import { CodeText } from './CodeText';
+import { Target } from './Target';
 import { sfx } from './sound';
 import { refused } from '../editor/effects';
 import { useTyping } from './useTyping';
@@ -879,7 +879,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           <p className="endless-focus" data-testid="endless-focus">
             <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
           </p>
-          {isEdit && <Target target={playing.round.target!} lines={lines} />}
+          {isEdit && <Target id="endless-target" target={playing.round.target!} lines={lines} />}
           <div className="editor-wrap">
             <VimEditor
               key={playing.id}
@@ -1134,39 +1134,6 @@ function Progress({ data, today, track, streak }: { data: EndlessData; today: st
           </ol>
         </details>
       )}
-    </section>
-  );
-}
-
-/** The text to make, line by line, with what still differs marked (not only by color). */
-function Target({ target, lines }: { target: readonly string[]; lines: readonly string[] }) {
-  return (
-    <section className="panel target" aria-labelledby="endless-target-h" data-testid="endless-target">
-      <h2 id="endless-target-h" className="panel-title">
-        {tg.target}
-        {lines.length > target.length && <span className="target-extra"> · ✗ {tg.extraLines(lines.length - target.length)}</span>}
-      </h2>
-      <pre className="target-text">
-        {target.map((line, i) => {
-          const d = lineDiff(lines[i], line);
-          return (
-            <div key={i} className={d ? 'target-line target-line-diff' : 'target-line'}>
-              <span className="target-mark" aria-label={d ? tg.lineDiffers : tg.lineMatches}>
-                {d ? '✗' : '✓'}
-              </span>
-              {d ? (
-                <>
-                  {line.slice(0, d.from)}
-                  <mark>{line.slice(d.from, d.to) || ' '}</mark>
-                  {line.slice(d.to)}
-                </>
-              ) : (
-                line || ' '
-              )}
-            </div>
-          );
-        })}
-      </pre>
     </section>
   );
 }

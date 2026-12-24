@@ -458,8 +458,8 @@ export function snapshot(engine: Engine, promptState: { kind: ':' | '/' }, wqBef
   };
 }
 
-/** Run keys through a hidden real editor and record a frame after each key. */
-export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] {
+/** Run keys through a hidden real editor and record a frame after each key. `each` can look at the editor then. */
+export function recordFrames(setup: EngineSetup, keys: readonly Key[], each?: (engine: Engine) => void): Frame[] {
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px;height:400px;overflow:hidden;';
@@ -467,6 +467,7 @@ export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] 
   const engine = createEngine(host, setup);
   const ps = { kind: ':' as ':' | '/' };
   const frames: Frame[] = [snapshot(engine, ps)];
+  each?.(engine);
   try {
     for (const k of keys) {
       const wqBefore = engine.wqCount();
@@ -476,6 +477,7 @@ export function recordFrames(setup: EngineSetup, keys: readonly Key[]): Frame[] 
         // codemirror-vim drops the command and goes on, and so did the live game.
       }
       frames.push(snapshot(engine, ps, wqBefore));
+      each?.(engine);
     }
   } finally {
     engine.destroy();

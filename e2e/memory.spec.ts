@@ -39,6 +39,7 @@ test('a review from memory names the command only on the result', async ({ page 
   await expect(page.locator('.game-header')).toContainText('from memory');
   await expect(page.locator('.mission')).not.toContainText(';');
   await expect(page.locator('.new-commands')).toHaveCount(0);
+  await expect(page.getByTestId('demo')).toHaveCount(0);
   await expect(page.getByTestId('ghost-toggle')).toHaveCount(0);
   expect(await page.title()).not.toContain(levelById('repeat-find')!.title.en);
   await pressKeys(page, levelById('repeat-find')!.recommended.keys);

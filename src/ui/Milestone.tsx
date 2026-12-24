@@ -40,7 +40,8 @@ export function ChapterCard({ done, onTask, onDrill }: { done: ChapterDone; onTa
           ))}
         </p>
       )}
-      {onDrill && drill.moves.length + drill.edits.length > 0 && (
+      {/* Not after chapter 0: its rounds need moves that come in chapter 1 and 2. */}
+      {onDrill && done.chapter > 0 && drill.moves.length + drill.edits.length > 0 && (
         <p>
           <button type="button" className="btn" onClick={() => onDrill(done.chapter)} data-testid="chapter-drill">
             ∞ {t.drill}

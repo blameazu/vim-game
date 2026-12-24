@@ -265,6 +265,26 @@ test('two players on one computer keep their own endless practice', async ({ pag
   await expect(page.getByTestId('endless-today')).toContainText('2/25');
 });
 
+test('the seams of the first days: an account from another device, endless practice before level 10, two commands in one review', async ({ page }) => {
+  const store = new MemoryStore();
+  await serve(page, store);
+  await page.goto('/');
+  // First visit on a second device: the way to the account is on the page.
+  await page.getByTestId('intro-sign-in').click();
+  await expect(page.getByTestId('account-tab-in')).toHaveAttribute('aria-pressed', 'true');
+  for (const i of [0, 1, 2, 3, 4]) await finish(page, i);
+  // Chapter 0 teaches x only: practicing it in endless rounds needs moves that come later.
+  await expect(page.getByTestId('chapter-done')).toBeVisible();
+  await expect(page.getByTestId('chapter-drill')).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.getByTestId('endless-entry-sub')).toContainText('level 10');
+  await page.getByTestId('endless-open').click();
+  await practice(page, 1);
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.goto('/');
+  await expect(page.getByTestId('endless-entry-sub')).not.toContainText('level 10');
+});
+
 /** 40 other players: the first ones far ahead, and the shortest path of level 1 found by all of them. */
 async function crowd(store: MemoryStore) {
   for (let i = 0; i < 40; i++) {

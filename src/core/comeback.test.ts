@@ -57,7 +57,7 @@ describe('reviews of a day', () => {
     for (let left = REVIEWS_A_DAY; left > 0; left--) {
       const queue = reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-01', back);
       expect(queue).toHaveLength(left);
-      save = setReviewCard(save, queue[0]!.command, { box: 0, due: '2026-12-02', last: '2026-12-01T10:00:00.000Z' });
+      save = setReviewCard(save, queue[0]!.command, { box: 0, due: '2026-12-02', last: `2026-12-01T10:0${left}:00.000Z` });
     }
     expect(reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-01', back)).toEqual([]);
     expect(reviewQueue(save, LEVELS.slice(0, 61), levelById, '2026-12-02')).toHaveLength(REVIEWS_A_DAY);
@@ -69,7 +69,9 @@ describe('reviews of a day', () => {
     const slow = save.records.find((r) => r.levelId === level.id)!;
     slow.keys = Array.from({ length: 20 }, (_, t) => ({ key: 'l', t }));
     slow.totalKeys = 20;
-    const item = reviewQueue(save, LEVELS.slice(0, 41), levelById, '2026-12-02').find((i) => i.command === ';');
-    expect(item?.levelId).toBe(level.id);
+    const items = reviewQueue(save, LEVELS.slice(0, 41), levelById, '2026-12-02').filter((i) => i.levelId === level.id);
+    // One item for the level, although it teaches both.
+    expect(items).toHaveLength(1);
+    expect([';', ',']).toContain(items[0]!.command);
   });
 });

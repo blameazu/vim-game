@@ -26,10 +26,19 @@ describe('ISO weeks', () => {
 describe('weekly quests', () => {
   it('a new player gets play, stars and under-par quests', () => {
     expect(chooseQuests(ctx(emptySave(), false))).toEqual([
-      { id: 'levels', target: 5 },
-      { id: 'stars', target: 3 },
-      { id: 'under', target: 2 },
+      { id: 'levels', target: 10 },
+      { id: 'stars', target: 7 },
+      { id: 'under', target: 5 },
     ]);
+  });
+
+  it('asks for more after a week with many levels, not after a slow one', () => {
+    let s = emptySave();
+    for (const l of LEVELS.slice(0, 9)) s = addRecord(s, play(l.id, '2026-12-08'));
+    expect(chooseQuests(ctx(s), '2026-12-14')[0]).toEqual({ id: 'levels', target: 5 });
+    s = addRecord(s, play(LEVELS[9]!.id, '2026-12-13'));
+    expect(chooseQuests(ctx(s), '2026-12-14')[0]).toEqual({ id: 'levels', target: 10 });
+    expect(chooseQuests(ctx(s), '2026-12-21')[0]).toEqual({ id: 'levels', target: 5 });
   });
 
   it('a player with dailies open practices the command they leave out most', () => {
@@ -56,17 +65,17 @@ describe('weekly quests', () => {
   it('counts only this week, finishes quests once and gives 30 XP each', () => {
     let s = ensureWeek(ctx(emptySave(), false), '2026-12-08');
     s = addRecord(s, play(LEVELS[0]!.id, '2026-12-06')); // last week
-    for (const l of LEVELS.slice(0, 4)) s = addRecord(s, play(l.id, '2026-12-08'));
+    for (const l of LEVELS.slice(0, 7)) s = addRecord(s, play(l.id, '2026-12-08'));
     s = addRecord(s, play(LEVELS[0]!.id, '2026-12-09')); // same level again
     const week = s.growth.week!;
-    expect(questProgress(s, week.id, week.quests[0]!, levelById)).toBe(4);
-    expect(questProgress(s, week.id, week.quests[1]!, levelById)).toBe(3);
+    expect(questProgress(s, week.id, week.quests[0]!, levelById)).toBe(7);
+    expect(questProgress(s, week.id, week.quests[1]!, levelById)).toBe(7);
     s = syncGrowth(syncQuests(s, levelById), levelById);
     expect(questDone(s, week.id, week.quests[0]!)).toBe(false);
     expect(questDone(s, week.id, week.quests[1]!)).toBe(true);
     expect(questDone(s, week.id, week.quests[2]!)).toBe(true);
     expect(xpOf(s, LEVELS, TASKS).quests).toBe(60);
-    s = addRecord(s, play(LEVELS[4]!.id, '2026-12-10'));
+    for (const l of LEVELS.slice(7, 10)) s = addRecord(s, play(l.id, '2026-12-10'));
     s = syncQuests(s, levelById);
     expect(s.growth.quests).toEqual(['2026-W50|stars', '2026-W50|under', '2026-W50|levels']);
     expect(syncQuests(s, levelById)).toBe(s);

@@ -3,7 +3,7 @@ import type { Level, PlayMode, PlayRecord } from './core/types';
 import { STORAGE_KEY, addRecord, browserStore, canWrite, loadSave, writeSave, type KeyValueStore, type SaveData } from './core/storage';
 import { mergeSaves, withoutReset } from './core/merge';
 import { sameSave } from './core/cloud';
-import { DAILY_GOAL, dayStreak, drillOf } from './core/endlessData';
+import { DAILY_GOAL, dayStreak, drillOf, wentWell } from './core/endlessData';
 import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
@@ -86,7 +86,7 @@ function modeLabel(level: Level, mode: PlayMode | undefined, today: string): str
 /** Today's endless rounds and the days in a row, for the practice panel (never stops the home screen). */
 function endlessToday(store: KeyValueStore | null, today: string) {
   const d = loadEndless(store).all;
-  return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null };
+  return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null, played: d.totalRounds > 0, went: wentWell(d) };
 }
 
 /** Endless rounds ever finished: once tried, the result screen stops pointing there. */
@@ -241,9 +241,10 @@ export function App() {
   const listsReviews = screen.name === 'select' || screen.name === 'result';
   const { back, queue } = useMemo(() => {
     if (!listsReviews) return { back: null, queue: [] };
-    const away = daysAway(save, today, endlessToday(store, today).dates);
+    const endless = endlessToday(store, today);
+    const away = daysAway(save, today, endless.dates);
     const back = away !== null && away >= COMEBACK_DAYS ? { daysAway: away, next: LEVELS[firstUnfinished(LEVELS, save)]! } : null;
-    return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back) };
+    return { back, queue: reviewQueue(save, openLevels(save), levelById, today, back, undefined, endless.went) };
   }, [listsReviews, save, today, store]);
 
   let body: React.ReactNode = null;
@@ -344,7 +345,7 @@ export function App() {
             {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
         }
-        side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} /> :
+        side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
           <>
             <Home save={save} today={today} now={now} queue={queue} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
             <PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />
@@ -368,7 +369,7 @@ export function App() {
       const r = withMode(raw, mode);
       const before = saveRef.current;
       const { save: played, known } = saveFinishedPlay(before, level, r);
-      const next = grow(applyReview(played, r, new Date()), todayNow());
+      const next = grow(applyReview(played, r, new Date(), levelById), todayNow());
       commit(next);
       cloud.sync();
       if (!mode && mainIndex >= 0) stat({ level: level.id, version: level.version, kind: 'finish', keys: r.totalKeys, stars: r.stars, hint: r.hintsUsed > 0 });

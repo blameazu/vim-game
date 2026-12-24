@@ -10,6 +10,9 @@ export const MAX_BOX = INTERVALS.length - 1;
 /** Reviews a day: a list that can be finished, not one that fills up again. */
 export const REVIEWS_A_DAY = 3;
 
+/** Longest recommended path of a level that takes over a review from the teaching level. */
+const MIXED_KEYS = 14;
+
 /** Commands never worth a review card: too basic, or typing rather than a technique. */
 const SKIP = new Set(['h', 'j', 'k', 'l', 'i', ':', ':wq']);
 
@@ -81,9 +84,9 @@ export function practiceLevels(levels: readonly Level[], command: string): Level
     .sort((a, b) => focus(a) - focus(b) || a.recommended.keys.length - b.recommended.keys.length);
 }
 
-/** Reviews done today, whatever they earned. */
+/** Reviews done today, whatever they earned. Cards moved by the same play share its time and count once. */
 export const reviewedToday = (save: SaveData, today: string): number =>
-  Object.values(save.review).filter((c) => c.last.slice(0, 10) === today).length;
+  new Set(Object.values(save.review).map((c) => c.last).filter((last) => last.slice(0, 10) === today)).size;
 
 /** The last day each command was used in a finished play. */
 function lastUses(save: SaveData): Map<string, string> {
@@ -117,6 +120,8 @@ export function reviewQueue(
   today: string,
   back?: Comeback | null,
   max = REVIEWS_A_DAY - reviewedToday(save, today),
+  /** When each command last went well in endless practice (stage 75): that is practice too. */
+  elsewhere: Readonly<Record<string, string>> = {},
 ): ReviewItem[] {
   if (max <= 0) return [];
   const items: (ReviewItem & { rank: number })[] = [];
@@ -127,6 +132,8 @@ export function reviewQueue(
     const other = options.find((l) => l.id !== avoid);
     return (first && other && teaches(first, command) && !teaches(other, command) ? first : (other ?? first))?.id;
   };
+  // After two good reviews the player knows the teaching level by heart: use the command somewhere else.
+  const pickMixed = (command: string) => practiceLevels(levels, command).find((l) => l.newCommands.length === 0 && l.recommended.keys.length <= MIXED_KEYS)?.id ?? pick(command);
   const weak = weaknesses(save, levelById);
   for (const w of weak.values()) {
     const card = save.review[w.command];
@@ -137,7 +144,9 @@ export function reviewQueue(
   }
   for (const [command, card] of Object.entries(save.review)) {
     if (card.due > today || items.some((i) => i.command === command)) continue;
-    const levelId = pick(command);
+    const other = elsewhere[command];
+    if (other && other > card.last.slice(0, 10) && dayNumber(today) - dayNumber(other) < INTERVALS[card.box]!) continue;
+    const levelId = card.box >= 2 ? pickMixed(command) : pick(command);
     if (!levelId) continue;
     const daysSince = Math.max(0, dayNumber(today) - dayNumber(card.last.slice(0, 10)));
     items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, rank: 500 + daysSince });
@@ -148,7 +157,7 @@ export function reviewQueue(
     const learned = [...new Set(finished.flatMap((l) => l.newCommands.flatMap((c) => c.keys.split(' '))).map((c) => (c === '1-9' ? 'count' : c)))];
     learned.forEach((command, i) => {
       if (SKIP.has(command) || save.review[command] || items.some((it) => it.command === command)) return;
-      const last = used.get(command);
+      const last = [used.get(command) ?? '', elsewhere[command] ?? ''].sort().pop();
       const daysSince = last ? dayNumber(today) - dayNumber(last) : back.daysAway;
       const levelId = practiceLevels(finished, command)[0]?.id;
       if (daysSince >= COMEBACK_DAYS && levelId) items.push({ command, levelId, reason: { kind: 'rusty', daysSince }, rank: i });
@@ -157,16 +166,37 @@ export function reviewQueue(
     for (const it of items) if (needed.has(it.command)) it.rank += 2000;
   }
   items.sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));
-  return items.slice(0, max).map(({ rank: _rank, ...i }) => i);
+  // One play of a level practices everything in it: f and F on the same level are one review, not two.
+  const levelIds = new Set<string>();
+  const once = items.filter((it) => !levelIds.has(it.levelId) && !!levelIds.add(it.levelId));
+  return once.slice(0, max).map(({ rank: _rank, ...i }) => i);
 }
 
 /**
  * Update the card after a review practice. Three stars without a hint moves
  * the command up a box (wait longer); anything else starts it over tomorrow.
  */
-export function applyReview(save: SaveData, record: PlayRecord, now: Date): SaveData {
+export function applyReview(save: SaveData, record: PlayRecord, now: Date, levelById?: (id: string) => Level | undefined): SaveData {
   if (record.mode?.kind !== 'review' || !record.completed) return save;
-  const command = record.mode.command;
+  const { command } = record.mode;
+  const next = moveCard(save, command, record, now);
+  const level = levelById?.(record.levelId);
+  if (!level || record.stars < 3 || record.hintsUsed > 0) return next;
+  // The other commands this play used well, if they were waiting for a review as well.
+  const used = new Set(splitCommands(record.keys.map((k) => k.key)).flatMap((c) => c.parts));
+  const weak = weaknesses(save, levelById!);
+  const waiting = (c: string) => {
+    const card = save.review[c];
+    return (!!card && card.due <= utcDate(now)) || (weak.has(c) && (!card || weak.get(c)!.lastAt > card.last));
+  };
+  return level.newCommands
+    .flatMap((c) => c.keys.split(' '))
+    .map((c) => (c === '1-9' ? 'count' : c))
+    .filter((c) => c !== command && !SKIP.has(c) && used.has(c) && waiting(c))
+    .reduce((s, c) => moveCard(s, c, record, now), next);
+}
+
+function moveCard(save: SaveData, command: string, record: PlayRecord, now: Date): SaveData {
   const today = utcDate(now);
   const prev = save.review[command];
   const good = record.stars === 3 && record.hintsUsed === 0;

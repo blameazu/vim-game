@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, dailyCounts, dailyPuzzle, dailyResult, dayNumber, replayDates, shareText, utcDate } from './daily';
-import { applyReview, INTERVALS, reviewQueue, weaknesses } from './review';
+import { applyReview, INTERVALS, reviewedToday, reviewQueue, weaknesses } from './review';
 import { solvedDailies, toPractice, topCommands, trend } from './stats';
 import { addRecord, emptySave, setReviewCard, type SaveData } from './storage';
 import type { Level, PlayRecord } from './types';
-import { DAILY_ADVANCED, DAILY_BEGINNER } from '../levels';
+import { DAILY_ADVANCED, DAILY_BEGINNER, levelById } from '../levels';
 
 const lvl = (id: string, rec: string[], version = 1): Level => ({
   kind: 'move', id, version, chapter: 3, title: { en: id }, intro: [], newCommands: [], text: ['abc def, ghi'],
@@ -125,6 +125,31 @@ describe('review', () => {
     expect(reviewQueue(save, LV, byId, '2026-12-03')[0]?.reason.kind).toBe('due');
     save = addRecord(save, missedF('2026-12-02T12:00:00.000Z'));
     expect(reviewQueue(save, LV, byId, '2026-12-02')[0]?.reason).toEqual({ kind: 'missed', misses: 2, levelId: 'uses-f' });
+  });
+
+  it('one level that teaches two commands is one review, and a good one counts for both', () => {
+    const both = levelById('till-t')!;
+    const slow = play(both.id, Array(65).fill('l'), { levelVersion: both.version, stars: 1, startedAt: '2026-12-01T10:00:00.000Z' });
+    let save = addRecord(emptySave(), slow);
+    expect(weaknesses(save, levelById).size).toBeGreaterThan(1);
+    const q = reviewQueue(save, [both], levelById, '2026-12-02');
+    expect(q).toHaveLength(1);
+    const good = play(both.id, [...both.recommended.keys], { levelVersion: both.version, mode: { kind: 'review', command: q[0]!.command }, stars: 3, startedAt: '2026-12-02T09:00:00.000Z' });
+    save = applyReview(addRecord(save, good), good, new Date('2026-12-02T09:01:00Z'), levelById);
+    expect(Object.keys(save.review).sort()).toEqual(['T', 't']);
+    expect(reviewedToday(save, '2026-12-02')).toBe(1);
+    expect(reviewQueue(save, [both], levelById, '2026-12-02')).toEqual([]);
+    // A weak review says nothing about the other command.
+    const weak = { ...good, stars: 2 };
+    expect(Object.keys(applyReview(addRecord(addRecord(emptySave(), slow), weak), weak, new Date('2026-12-02T09:01:00Z'), levelById).review)).toHaveLength(1);
+  });
+
+  it('a review waits when the command went well in endless practice meanwhile', () => {
+    const save = setReviewCard(emptySave(), 'w', { box: 1, due: '2026-12-05', last: '2026-12-02T10:00:00.000Z' });
+    const on = (w: string, today: string) => reviewQueue(save, LV, byId, today, null, 3, { w }).map((i) => i.command);
+    expect(on('2026-12-02', '2026-12-05')).toEqual(['w']);
+    expect(on('2026-12-04', '2026-12-05')).toEqual([]);
+    expect(on('2026-12-04', '2026-12-07')).toEqual(['w']);
   });
 
   it('spaces practice out after good results and starts over after a weak one', () => {

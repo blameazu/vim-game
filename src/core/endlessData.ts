@@ -211,6 +211,12 @@ export function readEndless(data: unknown): EndlessData {
   }
 }
 
+/** Each command that goes well here (stage 75), with the last day it was practiced: a review need not ask for it at once. */
+export function wentWell(d: EndlessData): Record<string, string> {
+  const well = (list: readonly Sample[]) => list.length >= SAMPLES / 2 && list.reduce((n, s) => n + s.e, 0) / list.length >= 0.9;
+  return Object.fromEntries(Object.entries(d.last).filter(([c]) => well(d.skills[c] ?? [])));
+}
+
 const prevDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /** Days in a row, up to today, that reached the daily goal (today counts once reached; an unfinished today does not break it). */

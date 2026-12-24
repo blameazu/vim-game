@@ -263,7 +263,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
             <CodeText text={t.masteryUp(m.command, m.level)} />
           </p>
         ))}
-        {change.mastery.length > 0 && <p className="dim small">{t.masteryWhy}</p>}
+        {change.mastery.length > 0 && Object.values(save.growth.uses).every((u) => u.length < 2) && <p className="dim small">{t.masteryWhy}</p>}
       </div>
     </section>
   );

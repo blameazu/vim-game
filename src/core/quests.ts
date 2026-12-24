@@ -48,12 +48,23 @@ export function skillToPractice(c: QuestContext): string | null {
   return usable[0] ?? null;
 }
 
-/** Choose this week's quests. */
-export function chooseQuests(c: QuestContext): Quest[] {
-  const quests: Quest[] = [{ id: 'levels', target: 5 }];
-  quests.push(c.dailiesOpen ? { id: 'daily', target: 3 } : { id: 'stars', target: 3 });
+/** Levels finished in the seven days before a date. */
+const levelsBefore = (save: SaveData, date: string): number => {
+  const from = addDays(date, -7);
+  return new Set(save.records.filter((r) => r.completed && r.startedAt.slice(0, 10) >= from && r.startedAt.slice(0, 10) < date).map((r) => r.levelId)).size;
+};
+
+/**
+ * Choose this week's quests. The first levels take a minute each, so a new player gets larger numbers:
+ * with the usual ones all three were done after five levels, and nothing was left for the week (stage 75).
+ * The same for a player who finished many levels last week.
+ */
+export function chooseQuests(c: QuestContext, today?: string): Quest[] {
+  const quick = Object.keys(c.save.best).length === 0 || (today !== undefined && levelsBefore(c.save, today) >= 10);
+  const quests: Quest[] = [{ id: 'levels', target: quick ? 10 : 5 }];
+  quests.push(c.dailiesOpen ? { id: 'daily', target: 3 } : { id: 'stars', target: quick ? 7 : 3 });
   const skill = skillToPractice(c);
-  quests.push(skill ? { id: `skill:${skill}`, target: 3 } : { id: 'under', target: 2 });
+  quests.push(skill ? { id: `skill:${skill}`, target: 3 } : { id: 'under', target: quick ? 5 : 2 });
   return quests;
 }
 
@@ -61,7 +72,7 @@ export function chooseQuests(c: QuestContext): Quest[] {
 export function ensureWeek(c: QuestContext, today: string): SaveData {
   const { id } = isoWeek(today);
   if (c.save.growth.week?.id === id) return c.save;
-  const week: QuestWeek = { id, quests: chooseQuests(c) };
+  const week: QuestWeek = { id, quests: chooseQuests(c, today) };
   return { ...c.save, growth: { ...c.save.growth, week } };
 }
 

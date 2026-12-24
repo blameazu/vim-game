@@ -139,6 +139,8 @@ export const en = {
     again: 'Watch again',
     known: `Already know ${k('h')} ${k('j')} ${k('k')} ${k('l')}?`,
     pickChapter: 'Choose where to start',
+    haveAccount: 'Played on another device?',
+    signIn: 'Sign in',
     sideLabel: 'What you will learn',
   },
   milestone: {
@@ -370,7 +372,7 @@ export const en = {
     dayBar: (date: string, kpm: number, rounds: number) => `${date}: ${kpm} keys/min, ${rounds} rounds`,
     trendNeed: 'Play 10 rounds this week to see your weekly speed.',
     trendWeek: (now: number) => `Last 7 days: ${now} keys/min.`,
-    trend: (now: number, before: number) => `Last 7 days: ${now} keys/min. The 7 before: ${before}. ${now > before ? `Faster by ${now - before}.` : now === before ? 'Same speed.' : `Slower by ${before - now}: the moves that opened lately take time.`}`,
+    trend: (now: number, before: number) => `Last 7 days: ${now} keys/min. The 7 before: ${before}. ${now > before ? `Faster by ${now - before}.` : now === before ? 'Same speed.' : `Slower by ${before - now}: moves that opened lately and days without practice slow you down for a while.`}`,
     dailyIntro: (date: string) => `Daily set ${date}: everyone gets the same 25 rounds today. Who is fastest? Only h j k l w b e 0 $ ^. F2 starts again.`,
     dailyProgress: (n: number, total: number) => `daily set ${n}/${total}`,
     vsAhead: (by: number) => `▲ ${by} keys/min ahead of your friend`,

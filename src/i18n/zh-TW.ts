@@ -135,6 +135,8 @@ export const zhTW: Strings & PageStrings = {
     again: '再看一次',
     known: `已經會 ${k('h')} ${k('j')} ${k('k')} ${k('l')} 了？`,
     pickChapter: '選擇從哪一章開始',
+    haveAccount: '在別台裝置玩過？',
+    signIn: '登入',
     sideLabel: '你會學到什麼',
   },
   milestone: {
@@ -418,7 +420,7 @@ export const zhTW: Strings & PageStrings = {
     dayBar: (date: string, kpm: number, rounds: number) => `${date}：${kpm} 鍵/分，${rounds} 回合`,
     trendNeed: '這週玩滿 10 回合，就看得到每週速度。',
     trendWeek: (now: number) => `最近 7 天：${now} 鍵/分。`,
-    trend: (now: number, before: number) => `最近 7 天：${now} 鍵/分；再之前 7 天：${before}。${now > before ? `快了 ${now - before}。` : now === before ? '速度一樣。' : `慢了 ${before - now}：剛開放的招式需要時間練。`}`,
+    trend: (now: number, before: number) => `最近 7 天：${now} 鍵/分；再之前 7 天：${before}。${now > before ? `快了 ${now - before}。` : now === before ? '速度一樣。' : `慢了 ${before - now}：剛開放的招式，或隔了幾天沒練，都會慢一陣子。`}`,
     dailyIntro: (date: string) => `今日一組 ${date}：今天每個人都是同樣的 25 回合，看誰最快。只用 h j k l w b e 0 $ ^。按 F2 從頭再來。`,
     dailyProgress: (n: number, total: number) => `今日一組 ${n}/${total}`,
     vsAhead: (by: number) => `▲ 比朋友快 ${by} 鍵/分`,

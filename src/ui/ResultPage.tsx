@@ -36,12 +36,15 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'record' | 'kno
   onDrill: (chapter: number) => void;
 }
 
+/** Chapters whose end asks for anonymous stats again. */
+const ASK_STATS_AFTER = [2, 8];
+
 /** The result of a play with everything around it: what it gave, what to share, the board and the questions. */
 export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, reviewsLeft, onStats, onEndless, onTask, onDrill, ...result }: ResultPageProps) {
   const { level } = result;
   const { mode, record } = screen;
-  // After the first level, then at the end of a chapter until it is answered: not under every result.
-  const asks = cloud.enabled && settings.stats === null && !mode && (Object.keys(save.best).length <= 1 || !!screen.chapterDone);
+  // After the first level, then at the end of two chapters far apart. No answer after that is an answer; the settings have it too.
+  const asks = cloud.enabled && settings.stats === null && !mode && (Object.keys(save.best).length <= 1 || ASK_STATS_AFTER.includes(screen.chapterDone?.chapter ?? -1));
   let extra: React.ReactNode = null;
   if (mode?.kind === 'daily') {
     const best = dailyResult(save, mode.date, mode.tier) ?? record;

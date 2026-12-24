@@ -46,31 +46,35 @@ test('a new player sees this week’s quests; finishing levels earns achievement
   await expect(page.getByTestId('achievement-new').first().getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await page.getByRole('button', { name: /Levels/ }).click();
   await expect(page.getByTestId('quests')).toBeVisible();
-  await expect(page.getByTestId('quest-levels')).toContainText('1/5');
-  await expect(page.getByTestId('quest-stars')).toContainText('1/3');
-  await expect(page.getByTestId('quest-under')).toContainText('1/2');
+  await expect(page.getByTestId('quest-levels')).toContainText('1/10');
+  await expect(page.getByTestId('quest-stars')).toContainText('1/7');
+  await expect(page.getByTestId('quest-under')).toContainText('1/5');
 
-  await playLevel(page, 1);
-  // Second level under par: the "under" quest (2 levels) is done.
+  for (const i of [1, 2, 3]) {
+    await playLevel(page, i);
+    await page.getByRole('button', { name: /Levels/ }).click();
+  }
+  await playLevel(page, 4);
+  // Fifth level under par: the "under" quest (5 levels) is done, the others still wait for the week.
   await expect(page.getByTestId('quest-finished')).toContainText('Quest done');
   await expect(page.getByTestId('xp-gain')).toHaveText('+55 XP');
-  await expect(page.getByTestId('achievement-new')).toContainText('Quest done');
+  await expect(page.getByTestId('achievement-new').filter({ hasText: 'Quest done' })).toHaveCount(1);
   await page.screenshot({ path: 'test-results/quest-result.png', fullPage: true });
   await page.getByRole('button', { name: /Levels/ }).click();
   await expect(page.getByTestId('quest-under')).toHaveAttribute('data-done', 'true');
   await expect(page.getByTestId('quest-under')).toContainText('+30 XP');
-  await expect(page.getByTestId('quest-levels')).toContainText('2/5');
+  await expect(page.getByTestId('quest-levels')).toContainText('5/10');
 
   const save = await readSave(page);
   expect(save.growth.week.id).toBe('2026-W50');
   expect(save.growth.quests).toEqual(['2026-W50|under']);
-  expect(save.growth.achieved).toEqual(['first-level', 'three-stars', 'first-quest']);
+  expect(save.growth.achieved).toEqual(expect.arrayContaining(['first-level', 'three-stars', 'first-quest']));
 
   // The dojo shows the wall.
   await page.getByTestId('nav-profile').click();
   await expect(page.getByTestId('ach-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('ach-editor')).toHaveAttribute('data-earned', 'false');
-  await expect(page.getByTestId('achievements')).toContainText(`3 of ${ACHIEVEMENTS.length} earned`);
+  await expect(page.getByTestId('achievements')).toContainText(`${save.growth.achieved.length} of ${ACHIEVEMENTS.length} earned`);
   // Each achievement has its pixel badge: earned ones in color, the rest as gray silhouettes.
   await expect(page.getByTestId('badge-first-level')).toHaveAttribute('data-earned', 'true');
   await expect(page.getByTestId('badge-editor')).toHaveAttribute('data-earned', 'false');
@@ -91,10 +95,10 @@ test('quests stay the same all week and change on Monday; last week’s plays do
   await page.goto('/');
   await playLevel(page, 0);
   await page.getByRole('button', { name: /Levels/ }).click();
-  await expect(page.getByTestId('quest-levels')).toContainText('1/5');
+  await expect(page.getByTestId('quest-levels')).toContainText('1/10');
   await at(page, '2026-12-13');
   await page.reload();
-  await expect(page.getByTestId('quest-levels')).toContainText('1/5');
+  await expect(page.getByTestId('quest-levels')).toContainText('1/10');
   await at(page, '2026-12-14');
   await page.reload();
   await expect(page.getByTestId('quest-levels')).toContainText('0/5');

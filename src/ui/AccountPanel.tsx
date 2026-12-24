@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../core/cloud';
 import { strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
+import { focusIt } from './focus';
 import { PageLink, type Go } from './NavBar';
 import type { Cloud } from './useCloud';
 
@@ -26,6 +27,13 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
   const [recovery, setRecovery] = useState<string | null>(null);
   const [open, setOpen] = useState<'password' | 'code' | 'delete' | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  /** The form was sent from here: its answer replaces it, and takes the focus. */
+  const [sent, setSent] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(null);
+    opener.current?.focus();
+  };
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -44,6 +52,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setSent(true);
     void run(async () => {
       if (form === 'in') await cloud.signIn(username, password);
       else if (form === 'up') newCode(await cloud.signUp(username, password));
@@ -55,7 +64,8 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
     setCopied(null);
     setRecovery(c);
   };
-  const toggle = (o: 'password' | 'code' | 'delete') => {
+  const toggle = (o: 'password' | 'code' | 'delete', from: HTMLButtonElement) => {
+    opener.current = from;
     setOpen(open === o ? null : o);
     setError(null);
   };
@@ -74,7 +84,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
       </h2>
 
       {recovery && (
-        <div className="recovery" role="alert" data-testid="recovery">
+        <div className="recovery" role="alert" tabIndex={-1} ref={focusIt} data-testid="recovery">
           <p>
             <strong>{t.recoveryTitle}</strong>
           </p>
@@ -111,7 +121,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
       )}
 
       {cloud.mixed ? (
-        <div data-testid="mixed">
+        <div data-testid="mixed" tabIndex={-1} ref={focusIt}>
           <p>
             <strong>{t.mixedTitle(cloud.mixed.owner)}</strong>
           </p>
@@ -136,23 +146,23 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
         </div>
       ) : cloud.account ? (
         <>
-          <p data-testid="signed-in">{t.signedIn(cloud.account.username)}</p>
-          <p className="dim small" role="status" data-testid="sync-status">
+          <p data-testid="signed-in" tabIndex={-1} ref={sent && !recovery ? focusIt : undefined}>{t.signedIn(cloud.account.username)}</p>
+          <p className={cloud.status === 'offline' || cloud.status === 'error' ? 'form-error small' : 'dim small'} role="status" data-testid="sync-status">
             {t.status[cloud.status] || t.autoSync}
             {cloud.status === 'ok' && done > 0 && t.safe(done)}
           </p>
           <p className="dim small">{t.local}</p>
           <div className="actions">
-            <button type="button" className="btn" onClick={() => toggle('password')} aria-expanded={open === 'password'}>
+            <button type="button" className="btn" onClick={(e) => toggle('password', e.currentTarget)} aria-expanded={open === 'password'}>
               {t.changePassword}
             </button>
-            <button type="button" className="btn" onClick={() => toggle('code')} aria-expanded={open === 'code'} data-testid="new-code">
+            <button type="button" className="btn" onClick={(e) => toggle('code', e.currentTarget)} aria-expanded={open === 'code'} data-testid="new-code">
               {t.newCode}
             </button>
             <button type="button" className="btn" onClick={() => void cloud.signOut()} data-testid="sign-out">
               {t.signOut}
             </button>
-            <button type="button" className="btn btn-danger" onClick={() => toggle('delete')} aria-expanded={open === 'delete'} data-testid="delete-account">
+            <button type="button" className="btn btn-danger" onClick={(e) => toggle('delete', e.currentTarget)} aria-expanded={open === 'delete'} data-testid="delete-account">
               {t.deleteAccount}
             </button>
           </div>
@@ -165,7 +175,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
                   if (open === 'password') await cloud.changePassword(password, newPassword);
                   else if (open === 'code') newCode(await cloud.newRecovery(password));
                   else await cloud.deleteAccount(password);
-                  setOpen(null);
+                  close();
                 });
               }}
             >
@@ -186,7 +196,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
                 <button type="submit" className={open === 'delete' ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy} data-testid="account-confirm">
                   {busy ? t.working : open === 'delete' ? t.deleteYes : open === 'code' ? t.newCodeYes : t.save}
                 </button>
-                <button type="button" className="btn" onClick={() => setOpen(null)}>
+                <button type="button" className="btn" onClick={close}>
                   {t.cancel}
                 </button>
               </div>

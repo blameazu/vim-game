@@ -20,7 +20,7 @@ export function pageTitle(screen: Screen, level: Level | undefined): string {
       case 'leaderboard':
         return strings.board.heading;
       case 'profile':
-        return strings.pageTitles.profile;
+        return `${strings.profile.tabs[screen.tab]} · ${strings.pageTitles.profile}`;
       case 'select':
         return '';
     }

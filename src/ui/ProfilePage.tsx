@@ -2,6 +2,7 @@ import { cheatSheet } from '../core/progress';
 import type { LanguagePref, Look, Settings, TextSize } from '../core/settings';
 import { finishedLevels } from '../core/scores';
 import type { SaveData } from '../core/storage';
+import { hasProgress } from '../core/whoPlayed';
 import { strings } from '../i18n';
 import { LEVELS } from '../levels';
 import { AccountPanel } from './AccountPanel';
@@ -30,10 +31,11 @@ export interface ProfilePageProps {
   onStats: (on: boolean) => void;
   onReset: () => void;
   onBack: () => void;
+  onPlay: (id: string) => void;
 }
 
 /** The player's page: growth (the old dojo), records (stats) and settings (account too). */
-export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSettings, onTextSize, onLanguage, onStats, onReset, onBack }: ProfilePageProps) {
+export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSettings, onTextSize, onLanguage, onStats, onReset, onBack, onPlay }: ProfilePageProps) {
   return (
     <main className="profile" data-testid="profile">
       <h1 className="visually-hidden">{strings.profile.heading}</h1>
@@ -44,11 +46,11 @@ export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSet
           </PageLink>
         ))}
       </nav>
-      {tab === 'growth' && <Dojo save={save} today={today} look={look} terminal={settings.terminal} onLook={(l) => onSettings({ look: l })} onBack={onBack} />}
+      {tab === 'growth' && <Dojo save={save} today={today} look={look} terminal={settings.terminal} onPlay={onPlay} canSignIn={cloud.enabled && !cloud.account} onLook={(l) => onSettings({ look: l })} onBack={onBack} />}
       {tab === 'records' && (
         <>
-          <StatsScreen save={save} today={today} />
-          <CheatSheet entries={cheatSheet(LEVELS, save)} open />
+          <StatsScreen save={save} today={today} onPlay={onPlay} canSignIn={cloud.enabled && !cloud.account} />
+          {hasProgress(save) && <CheatSheet entries={cheatSheet(LEVELS, save)} open />}
           <RealVimLink go={go} />
         </>
       )}

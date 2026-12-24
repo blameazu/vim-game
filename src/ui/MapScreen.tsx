@@ -1,7 +1,7 @@
 import type { Level } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { firstUnfinished } from '../core/progress';
-import { strings } from '../i18n';
+import { say, strings } from '../i18n';
 
 const t = strings.map;
 
@@ -37,6 +37,7 @@ export function RouteMap({ levels, save, others, me }: RouteMapProps) {
           <li key={ch} className={`route-stop route-${state}`} data-testid={`map-chapter-${ch}`} data-state={state}>
             <span className="route-name">
               {ch}. {strings.chapters[ch] ?? ''}
+              {state === 'done' && <span className="visually-hidden"> ({say('done', '已完成')})</span>}
             </span>
             {state === 'here' && (
               <span className="route-you" data-testid="map-you">

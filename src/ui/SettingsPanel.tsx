@@ -42,6 +42,8 @@ function Choice<T extends string>({ id, label, value, options, names, onChange }
 export function SettingsPanel({ account, feedback, textSize, onTextSize, language, onLanguage, sound, onSound, terminal, onTerminal, stats, onStats, onReset }: SettingsProps) {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
+  // The question replaces the button, so the focus goes back to it afterwards.
+  const [asked, setAsked] = useState(false);
   return (
     <div className="settings" data-testid="settings">
       {account}
@@ -77,7 +79,7 @@ export function SettingsPanel({ account, feedback, textSize, onTextSize, languag
         </h2>
         <p className="dim small">{t.resetHelp}</p>
         {!confirm ? (
-          <button type="button" className="btn btn-danger" onClick={() => setConfirm(true)} data-testid="reset">
+          <button type="button" className="btn btn-danger" onClick={() => (setConfirm(true), setAsked(true))} autoFocus={asked} data-testid="reset">
             {t.reset}
           </button>
         ) : (

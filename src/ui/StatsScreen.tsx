@@ -1,6 +1,9 @@
 import type { SaveData } from '../core/storage';
 import { solvedDailies, toPractice, topCommands, trend } from '../core/stats';
 import { LEVELS, TASKS, levelById } from '../levels';
+import { hasProgress } from '../core/whoPlayed';
+import { say } from '../i18n';
+import { FirstStep } from './FirstStep';
 import { bestStars } from '../core/progress';
 import { pageStrings } from '../i18n/pages';
 import { CodeText } from './CodeText';
@@ -10,10 +13,19 @@ const t = pageStrings.stats;
 export interface StatsScreenProps {
   save: SaveData;
   today: string;
+  onPlay: (id: string) => void;
+  /** There are accounts, and nobody is signed in. */
+  canSignIn: boolean;
 }
 
 /** The records tab of the player's page. */
-export function StatsScreen({ save, today }: StatsScreenProps) {
+export function StatsScreen({ save, today, onPlay, canSignIn }: StatsScreenProps) {
+  if (!hasProgress(save))
+    return (
+      <div className="stats" data-testid="stats">
+        <FirstStep what={say('Your levels, stars, most used commands and the last 7 days show up here after your first level.', '過了第一關，這裡就會有你的關卡、星星、最常用的指令和最近 7 天。')} onPlay={onPlay} canSignIn={canSignIn} />
+      </div>
+    );
   const top = topCommands(save, 5);
   const days = trend(save, levelById, today, 7);
   const practice = toPractice(save, levelById, 3);
@@ -86,7 +98,7 @@ export function StatsScreen({ save, today }: StatsScreenProps) {
                   <td className="bar-cell">
                     <span className="bar" style={{ width: `${(c.uses / maxUses) * 100}%` }} aria-hidden="true" />
                   </td>
-                  <td className="dim small">{t.uses(c.uses)}</td>
+                  <td className="dim small bar-value">{t.uses(c.uses)}</td>
                 </tr>
               ))}
             </tbody>
@@ -109,7 +121,7 @@ export function StatsScreen({ save, today }: StatsScreenProps) {
                 <td className="bar-cell">
                   {d.efficiency !== null && <span className="bar" style={{ width: `${d.efficiency}%` }} aria-hidden="true" />}
                 </td>
-                <td className="small">{d.efficiency === null ? <span className="dim">{t.noPlays}</span> : `${d.efficiency}% · ${t.plays(d.plays)}`}</td>
+                <td className="small bar-value">{d.efficiency === null ? <span className="dim">{t.noPlays}</span> : `${d.efficiency}% · ${t.plays(d.plays)}`}</td>
               </tr>
             ))}
           </tbody>

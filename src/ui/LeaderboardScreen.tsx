@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Level } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { RouteMap } from './MapScreen';
 import type { LevelBoard, ProgressBoard } from '../core/cloud';
 import { useLoad, type Load } from './useLoad';
-import { loc, strings } from '../i18n';
+import { loc, say, strings } from '../i18n';
 import type { Cloud } from './useCloud';
 import { utcDate } from '../core/daily';
 import { GOLF_AFTER, golfForDate } from '../levels/golf';
@@ -50,10 +50,49 @@ function KeysTable({ data, me, testid }: { data: LevelBoard; me: string | null; 
   );
 }
 
-function Status({ v }: { v: Load<unknown> }) {
-  if (v.state === 'loading') return <p className="dim" role="status">{t.loading}</p>;
-  if (v.state === 'error') return <p className="form-error" role="alert">{v.offline ? t.offline : t.error}</p>;
-  return null;
+/** One line for all the tables of the page: they come from the same server, and fail together. */
+function Status({ loads, onRetry }: { loads: readonly (Load<unknown> | null)[]; onRetry: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const failed = loads.find((v) => v?.state === 'error');
+  const loading = loads.some((v) => v?.state === 'loading');
+  const offline = failed?.state === 'error' && failed.offline;
+  useEffect(() => {
+    if (!offline) return;
+    window.addEventListener('online', onRetry);
+    return () => window.removeEventListener('online', onRetry);
+  }, [offline, onRetry]);
+  useEffect(() => {
+    if (failed || loading || !asked) return;
+    // It worked, and the button goes: a player on the keyboard goes on from the top of the page.
+    if (document.activeElement === button.current) document.querySelector<HTMLElement>('.board h1')?.focus();
+    setAsked(false);
+  }, [failed, loading, asked]);
+  if (!failed && !loading && !asked) return null;
+  return (
+    <div className="board-status" data-testid="board-status">
+      <p className={failed ? 'form-error' : 'dim'} role="status">
+        {failed ? (offline ? t.offline : t.error) : t.loading}
+      </p>
+      {(failed || asked) && (
+        // It stays while the next try runs, so the focus has a place.
+        <button
+          type="button"
+          className="btn"
+          ref={button}
+          aria-disabled={loading}
+          onClick={() => {
+            if (loading) return;
+            setAsked(true);
+            onRetry();
+          }}
+          data-testid="board-retry"
+        >
+          {t.retry}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export interface LeaderboardProps {
@@ -62,6 +101,8 @@ export interface LeaderboardProps {
   levels: readonly Level[];
   levelId?: string | undefined;
   save: SaveData;
+  /** Play today's shortest. */
+  onGolf: () => void;
 }
 
 /** The levels each player finished: the top, the players around you, and who is next to catch up with. */
@@ -84,7 +125,7 @@ function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoar
               <th scope="col">#</th>
               <th scope="col">{t.player}</th>
               <th scope="col">{t.done}</th>
-              <th scope="col">{t.furthestLevel}</th>
+              <th scope="col" className="board-far">{t.furthestLevel}</th>
             </tr>
           </thead>
           <tbody>
@@ -100,7 +141,7 @@ function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoar
                   <td>
                     {r.done}/{levels.length}
                   </td>
-                  <td>{titleOf(r.furthest)}</td>
+                  <td className="board-far">{titleOf(r.furthest)}</td>
                 </tr>
               ),
             )}
@@ -121,14 +162,16 @@ function ProgressTable({ data, me, save, levels, titleOf }: { data: ProgressBoar
  * is next to the level itself (LevelBoardPanel); an old /leaderboard/<level>
  * address still shows that level here. Public: every account is listed.
  */
-export function LeaderboardScreen({ cloud, go, levels, levelId, save }: LeaderboardProps) {
+export function LeaderboardScreen({ cloud, go, levels, levelId, save, onGolf }: LeaderboardProps) {
   const token = cloud.account?.token;
   const me = cloud.account?.username ?? null;
   const level = levels.find((l) => l.id === levelId);
-  const progress = useLoad<ProgressBoard>(cloud.enabled ? () => cloud.api.progressBoard(token) : null, [cloud.enabled, token]);
-  const board = useLoad<LevelBoard>(cloud.enabled && level ? () => cloud.api.levelBoard(level.id, token) : null, [cloud.enabled, token, level?.id]);
+  const [tries, setTries] = useState(0);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
+  const progress = useLoad<ProgressBoard>(cloud.enabled ? () => cloud.api.progressBoard(token) : null, [cloud.enabled, token, tries]);
+  const board = useLoad<LevelBoard>(cloud.enabled && level ? () => cloud.api.levelBoard(level.id, token) : null, [cloud.enabled, token, level?.id, tries]);
   const golf = golfForDate(utcDate(new Date()));
-  const golfBoard = useLoad<LevelBoard>(cloud.enabled ? () => cloud.api.levelBoard(golf.id, token) : null, [cloud.enabled, token, golf.id]);
+  const golfBoard = useLoad<LevelBoard>(cloud.enabled ? () => cloud.api.levelBoard(golf.id, token) : null, [cloud.enabled, token, golf.id, tries]);
   const titleOf = (id: string | null) => {
     const i = levels.findIndex((l) => l.id === id);
     return i < 0 ? '' : `${i + 1}. ${loc(levels[i]!.title)}`;
@@ -142,14 +185,22 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save }: Leaderbo
         })
       : [];
 
+  // Until the daily shortest is open to this player, their own place on the way comes first.
+  const golfOpen = isPast(levels, GOLF_AFTER, save);
   const golfSection = (
     <section className="block" aria-labelledby="board-golf-h" data-testid="board-golf-section">
       <h2 id="board-golf-h" className="block-title">
         {t.golf}
       </h2>
       <p className="dim small">{t.golfNote(golf.best.keys.length)}</p>
-      {golfBoard && <Status v={golfBoard} />}
       {golfBoard?.state === 'ok' && <KeysTable data={golfBoard.data} me={me} testid="board-golf" />}
+      {golfOpen && (
+        <div className="actions">
+          <button type="button" className="btn" onClick={onGolf} data-testid="board-golf-play">
+            {say("Play today's shortest", '玩今天的最短')}
+          </button>
+        </div>
+      )}
     </section>
   );
   const progressSection = (
@@ -157,19 +208,16 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save }: Leaderbo
       <h2 id="board-progress-h" className="block-title">
         {t.furthest}
       </h2>
-      {progress && <Status v={progress} />}
       <div className="board-progress">
         {progress?.state === 'ok' && <ProgressTable data={progress.data} me={me} save={save} levels={levels} titleOf={titleOf} />}
         <RouteMap levels={levels} save={save} others={others} me={me} />
       </div>
     </section>
   );
-  // Until the daily shortest is open to this player, their own place on the way comes first.
-  const golfOpen = isPast(levels, GOLF_AFTER, save);
 
   return (
     <main className="board" data-testid="leaderboard">
-      <h1 className="visually-hidden">{t.heading}</h1>
+      <h1 className="visually-hidden" tabIndex={-1}>{t.heading}</h1>
       {!cloud.enabled ? (
         <p className="dim">{strings.profile.noServer}</p>
       ) : (
@@ -182,6 +230,8 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save }: Leaderbo
             </p>
           )}
 
+          <Status loads={[golfBoard, progress, board]} onRetry={retry} />
+
           {golfOpen && golfSection}
           {progressSection}
           {!golfOpen && golfSection}
@@ -191,7 +241,6 @@ export function LeaderboardScreen({ cloud, go, levels, levelId, save }: Leaderbo
               <h2 id="board-level-h" className="block-title">
                 {t.fewestKeys}: {titleOf(level.id)}
               </h2>
-              {board && <Status v={board} />}
               {board?.state === 'ok' && <KeysTable data={board.data} me={me} testid="board-keys" />}
             </section>
           )}

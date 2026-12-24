@@ -6,6 +6,8 @@ const RELOADED = 'vim-path-coach/reloaded-for-update';
  * happened (or cannot be tracked), so the caller shows an error instead of looping.
  */
 export function reloadOnceForUpdate(): boolean {
+  // Without a connection it is no update, and a reload could lose the page that is open.
+  if (!navigator.onLine) return false;
   let first = false;
   try {
     first = !sessionStorage.getItem(RELOADED);

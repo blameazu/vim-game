@@ -8,7 +8,7 @@ import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
-import { GOLF_AFTER, golfDate, golfFromId } from './levels/golf';
+import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
 import { fromMemory } from './core/fromMemory';
 import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
@@ -46,6 +46,7 @@ import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
 import { NavBar, PageLink } from './ui/NavBar';
 import { pathOf } from './ui/routes';
+import { PageFocus } from './ui/focus';
 import { KeyboardNote, useNeedsKeyboard } from './ui/KeyboardNote';
 import { ChaptersLink, RealVimLink } from './ui/PageRows';
 import { Monk } from './ui/Monk';
@@ -302,6 +303,7 @@ export function App() {
         tab={screen.tab}
         go={go}
         save={save}
+        onPlay={(id) => play(id)}
         today={today}
         look={look}
         settings={settings}
@@ -354,7 +356,7 @@ export function App() {
   } else if (screen.name === 'realVim') {
     body = <RealVimPage save={save} onBack={toSelect} />;
   } else if (screen.name === 'leaderboard' && !noBoard) {
-    body = <LeaderboardScreen cloud={cloud} go={go} levels={LEVELS} levelId={screen.levelId} save={save} />;
+    body = <LeaderboardScreen cloud={cloud} go={go} levels={LEVELS} levelId={screen.levelId} save={save} onGolf={() => play(golfForDate(today).id, { kind: 'golf', date: today })} />;
   } else if (!level) {
     body = (
       <LevelSelect
@@ -512,7 +514,7 @@ export function App() {
         </p>
       )}
       <ErrorBoundary onHome={toSelect} page={screen.name === 'profile' ? `profile-${screen.tab}` : screen.name}>
-        <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}</Suspense>
+        <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}<PageFocus key={pathOf(screen)} /></Suspense>
       </ErrorBoundary>
     </div>
   );

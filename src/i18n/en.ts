@@ -56,6 +56,7 @@ export const en = {
   error: {
     heading: 'Something went wrong',
     body: 'Your progress is saved. Reloading the page usually fixes this (a new version may have been installed).',
+    offline: 'This page is not on your device yet, and there is no connection. Your progress is saved. Pages you opened before still work.',
     reload: 'Reload',
     home: 'Back to home',
   },
@@ -526,10 +527,11 @@ export const en = {
     furthest: 'Where everyone is',
     done: 'Levels',
     furthestLevel: 'Furthest level',
-    empty: 'Nobody here yet.',
+    empty: 'Nobody here yet. Be the first.',
     loading: 'Loading…',
-    offline: 'You are offline. The leaderboard needs a connection.',
-    error: 'Could not load the leaderboard. Try again later.',
+    offline: 'Cannot reach the leaderboard. It loads again when the connection is back.',
+    error: 'The leaderboard did not load. The fault is on our side, not yours.',
+    retry: 'Try again',
   },
 
   sandbox: {

@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onHome: () =
     return (
       <main className="panel" role="alert" data-testid="error">
         <h1 className="game-title">{t.heading}</h1>
-        <p>{t.body}</p>
+        <p>{navigator.onLine ? t.body : t.offline}</p>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
             {t.reload}

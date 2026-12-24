@@ -486,3 +486,63 @@ details.side-fold > summary .side-note {
     min-height: 44px;
   }
 }
+
+/* Stage 83: long names, and states with nothing in them. */
+.board-table td {
+  overflow-wrap: anywhere;
+}
+.board-table td:not(:nth-child(2)),
+.board-table th {
+  overflow-wrap: normal;
+}
+.board-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+[aria-disabled='true'].btn {
+  color: var(--text-dim);
+}
+.nav-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route-count,
+.bar-value,
+.bar-table th {
+  white-space: nowrap;
+}
+.first-step {
+  max-width: 34rem;
+}
+[tabindex='-1']:focus {
+  outline: none;
+}
+@media (max-width: 640px) {
+  /* The map under the table shows the same: each name is at its chapter. */
+  .board-far {
+    display: none;
+  }
+  /* A long name gives way, the other pages keep their words. */
+  .app-header .nav {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  .nav-link {
+    flex: none;
+  }
+  .nav-link:has(.nav-name) {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 16ch;
+  }
+  .bar-cell {
+    width: 40%;
+  }
+  .route-count {
+    display: block;
+  }
+}

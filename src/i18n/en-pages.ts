@@ -17,7 +17,7 @@ export const enPages = {
     plays: (n: number) => plural(n, 'play', 'plays'),
     noPlays: 'no plays',
     practice: 'Practice these next',
-    practiceEmpty: 'Nothing stands out yet.',
+    practiceEmpty: 'Nothing stands out: there is no command you keep missing.',
     practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}.`,
   },
   achievements: {

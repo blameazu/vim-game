@@ -6,7 +6,8 @@ import { learnedSoFar } from '../core/progress';
 import { ACHIEVEMENTS } from '../core/achievements';
 import { reviewQueue } from '../core/review';
 import { LEVELS, TASKS, levelById } from '../levels';
-import { strings } from '../i18n';
+import { say, strings } from '../i18n';
+import { FirstStep } from './FirstStep';
 import { pageStrings } from '../i18n/pages';
 import { Monk } from './Monk';
 import { openLevels } from './Home';
@@ -53,10 +54,13 @@ export interface DojoProps {
   terminal: boolean;
   onLook: (look: Look) => void;
   onBack: () => void;
+  onPlay: (id: string) => void;
+  /** There are accounts, and nobody is signed in. */
+  canSignIn: boolean;
 }
 
 /** The growth tab of the player's page: the monk, command mastery, achievements and looks. */
-export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps) {
+export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canSignIn }: DojoProps) {
   const [pose, setPose] = useState<'normal' | 'insert'>('normal');
   const xp = xpOf(save, LEVELS, TASKS);
   const r = rankOf(xp.total);
@@ -86,14 +90,18 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
     <div className="dojo" data-testid="dojo">
       <section className="block monk-block" aria-label={t.rank(r.rank)}>
         <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6} />
-        <dl className="xp-from" data-testid="xp-from">
-          {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
-            <div key={k}>
-              <dt>{t.from[k]}</dt>
-              <dd>{xp[k]}</dd>
-            </div>
-          ))}
-        </dl>
+        {xp.total === 0 ? (
+          <FirstStep what={say('Finish a level to earn your first XP. Every rank and belt starts there.', '過一關就有第一筆 XP，等級和腰帶都從這裡開始。')} onPlay={onPlay} canSignIn={canSignIn} />
+        ) : (
+          <dl className="xp-from" data-testid="xp-from">
+            {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
+              <div key={k}>
+                <dt>{t.from[k]}</dt>
+                <dd>{xp[k]}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {!terminal && (
           <p className="dim small">
             {t.stances[pose]}{strings.stop}{t.stance}
@@ -115,22 +123,24 @@ export function Dojo({ save, today, look, terminal, onLook, onBack }: DojoProps)
               <h3 id={`area-${area.id}`} className="area-title">
                 {t.areas[area.id]} <span className="dim small">{t.areaDone(areaPercent(areaProgress(save, area)))}</span>
               </h3>
-              <ul className="skill-list">
-                {area.commands.filter(met).map((c) => {
-                  const m = masteryOf(save, c);
-                  const detail = m.next === null ? t.mastered : t.nextUse(m.uses, m.next);
-                  return (
-                    <li key={c} data-testid={`skill-${c}`}>
-                      <code className="skill-key">{c === 'count' ? '3w' : c}</code>{' '}
-                      <span aria-label={t.mastery(m.level)} className="skill-dots">
-                        {dots(m.level)}
-                      </span>{' '}
-                      <span className="small dim">{detail}</span>
-                      {review.has(c) && <span className="tag small"> {t.review}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
+              {later.length < area.commands.length && (
+                <ul className="skill-list">
+                  {area.commands.filter(met).map((c) => {
+                    const m = masteryOf(save, c);
+                    const detail = m.next === null ? t.mastered : t.nextUse(m.uses, m.next);
+                    return (
+                      <li key={c} data-testid={`skill-${c}`}>
+                        <code className="skill-key">{c === 'count' ? '3w' : c}</code>{' '}
+                        <span role="img" aria-label={t.mastery(m.level)} className="skill-dots">
+                          {dots(m.level)}
+                        </span>{' '}
+                        {!(review.has(c) && m.next === null) && <span className="small dim">{detail}</span>}
+                        {review.has(c) && <span className="tag small"> {t.review}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               {later.length > 0 && (
                 // One line for all of them: a row each made the page long and said nothing.
                 <p className="skill-later" data-testid={`later-${area.id}`}>

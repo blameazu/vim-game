@@ -54,6 +54,7 @@ export const zhTW: Strings & PageStrings = {
   error: {
     heading: '發生錯誤',
     body: '你的進度已經存好了。重新整理頁面通常就能解決（可能剛裝好新版本）。',
+    offline: '這一頁還沒存到你的裝置，現在又沒有網路。你的進度已經存好了，之前打開過的頁面還能用。',
     reload: '重新整理',
     home: '回首頁',
   },
@@ -242,7 +243,7 @@ export const zhTW: Strings & PageStrings = {
     plays: (n: number) => `玩了 ${n} 次`,
     noPlays: '沒有玩',
     practice: '接下來練習這些',
-    practiceEmpty: '目前沒有特別需要加強的。',
+    practiceEmpty: '沒有特別要加強的：沒有你一直漏用的指令。',
     practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}。`,
   },
 
@@ -569,10 +570,11 @@ export const zhTW: Strings & PageStrings = {
     furthest: '大家在哪裡',
     done: '關卡數',
     furthestLevel: '最遠的關卡',
-    empty: '還沒有人上榜。',
+    empty: '還沒有人上榜，搶第一個。',
     loading: '載入中…',
-    offline: '目前離線。排行榜需要網路。',
-    error: '排行榜載入失敗，請稍後再試。',
+    offline: '連不到排行榜。網路恢復後會自動重新載入。',
+    error: '排行榜沒有載入。是我們這邊的問題，不是你的。',
+    retry: '再試一次',
   },
 
   sandbox: {

@@ -42,7 +42,7 @@ export function NavBar({ current, go, account, signInAgain = false }: { current:
         </PageLink>
       )}
       <PageLink to={signInAgain ? ACCOUNT_SCREEN : { name: 'profile', tab: 'growth' }} go={go} current={page === 'profile'} testId="nav-profile" className="nav-link">
-        {account ?? (signInAgain ? t.signInAgain : t.profile)}
+        <span className="nav-name">{account ?? (signInAgain ? t.signInAgain : t.profile)}</span>
       </PageLink>
     </nav>
   );

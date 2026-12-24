@@ -56,7 +56,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
       <li key={ch} className={here ? 'route-row here' : 'route-row'} data-testid={`route-${ch}`} aria-current={here ? 'step' : undefined}>
         <span className="route-chapter">
           <Emblem chapter={ch} /> {chapterName(ch)}
-          <span className="dim small">
+          <span className="dim small route-count">
             {' '}
             {done === levels.length ? say('done', '已完成') : `${done}/${levels.length}`}
             {here && ` · ${say('you are here', '你在這裡')}`}

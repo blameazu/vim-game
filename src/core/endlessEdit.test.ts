@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { EDIT_ALLOWED, EDIT_LADDER, EDIT_START, editAllowed, hasBigCount, makeEditRound } from './endlessEdit';
 import { LADDER, MIN_SAMPLES, TARGET_MS_PER_KEY_EDIT, addRound, emptyEndless, openEdits, parseEndless, pickFocus, type Round } from './endless';
 import { splitCommands } from './commands';
@@ -8,10 +8,14 @@ import { solveShortest, solveToFinish } from './solver';
 import { KATA_TEXTS, rng } from '../levels/kata';
 
 describe('edit rounds', () => {
-  it('every edit move makes rounds: spoiled text, a different target, and a path the gate accepts', () => {
+  // One test per move, and a pause after each: searches that keep one file busy for a minute make Vitest lose
+  // contact with it, and the run then fails although every test passed.
+  afterEach(() => new Promise((done) => setTimeout(done)));
+
+  describe('every edit move makes rounds: spoiled text, a different target, and a path the gate accepts', () => {
     const r = rng(7);
     const motions = LADDER.slice(0, 12);
-    for (const focus of EDIT_LADDER) {
+    it.each(EDIT_LADDER)('%s', (focus) => {
       let made = 0;
       for (let i = 0; i < 15; i++) {
         const rd = makeEditRound(KATA_TEXTS, focus, EDIT_LADDER, motions, r);
@@ -29,16 +33,17 @@ describe('edit rounds', () => {
       }
       // A player can pin any of these: none may turn into another move.
       expect(made, focus).toBe(15);
-    }
+    });
   });
 
-  it('the way to the edit never needs a big count; the number a <C-a> adds may be big', () => {
+  describe('the way to the edit never needs a big count; the number a <C-a> adds may be big', () => {
     const r = rng(4);
-    for (const focus of EDIT_LADDER)
+    it.each(EDIT_LADDER)('%s', (focus) => {
       for (let i = 0; i < 6; i++) {
         const rd = makeEditRound(KATA_TEXTS, focus, EDIT_LADDER, LADDER, r);
         if (rd) expect(hasBigCount(rd.best.slice(0, rd.best.length - rd.edit.length)), rd.best.join('')).toBe(false);
       }
+    });
   });
 
   it('the edit allows only what the open moves need, plus i, a and u', () => {

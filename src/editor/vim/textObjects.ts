@@ -1,0 +1,108 @@
+import { CodeMirror } from '@replit/codemirror-vim';
+import { quoteObject } from '../../core/quotes';
+import { tagAround, tagOffset, type TagPair } from '../../core/tags';
+import { Pos, V, takeLines, type At } from './shared';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** The tag a key works on, once it is known. */
+let tagInUse: TagPair | null = null;
+
+export const tagAt = (cm: any, head: At) =>
+    tagAround(cm.getValue(), cm.indexFromPos(new Pos(head.line, tagOffset(cm.getLine(head.line), head.ch))));
+
+/** Run `key` with this tag as the one that it and at take. */
+export function withTag<T>(tag: TagPair, key: () => T): T {
+  tagInUse = tag;
+  try {
+    return key();
+  } finally {
+    tagInUse = null;
+  }
+}
+
+/** ip, i( and the other brackets, quotes, and HTML tags. */
+export function patchTextObjects(): void {
+  // di{ on a block of lines takes the lines between the brackets and leaves the closing one where it is.
+  // codemirror-vim pulled an indented } up behind the {.
+  V.defineMotion('textObject', function (this: any, cm: any, head: any, motionArgs: any, vim: any, input: any) {
+    if (motionArgs.selectedCharacter === 'p' && !vim.visualMode) {
+      const lines = paragraphLines((cm.getValue() as string).split('\n'), head.line, motionArgs.repeat || 1, !motionArgs.textObjectInner);
+      if (!lines) return null;
+      takeLines(true, motionArgs, input);
+      return [new Pos(lines[0], 0), new Pos(lines[1], 0)];
+    }
+    const range = this.textObjectManipulation(cm, head, motionArgs, vim);
+    if (!Array.isArray(range) || !/^[(){}[\]<>bB]$/.test(motionArgs.selectedCharacter)) return range;
+    if (vim.visualMode) {
+      // vi{ selects those lines up to their line break. The } is one after the end of the selection.
+      const [from, to] = range;
+      const close = to.ch >= cm.getLine(to.line).length ? new Pos(to.line + 1, 0) : new Pos(to.line, to.ch + 1);
+      const inLines = !!motionArgs.textObjectInner && close.line > from.line + 1 && close.line <= cm.lastLine()
+        && from.ch >= cm.getLine(from.line).length && (cm.getLine(close.line) as string).slice(0, close.ch).trim() === '';
+      return inLines ? [new Pos(from.line + 1, 0), new Pos(close.line - 1, cm.getLine(close.line - 1).length)] : range;
+    }
+    const [start, end] = range;
+    const lines = !!motionArgs.textObjectInner && end.line > start.line + 1
+      && start.ch >= cm.getLine(start.line).length && (cm.getLine(end.line) as string).slice(0, end.ch).trim() === '';
+    takeLines(lines, motionArgs, input);
+    if (lines) return [new Pos(start.line + 1, 0), new Pos(end.line - 1, 0)];
+    if (!motionArgs.textObjectInner || end.line === start.line || start.ch < cm.getLine(start.line).length) return range;
+    // The line break after the { stays also when the } has text before it, or nothing at all.
+    const next = new Pos(start.line + 1, 0);
+    return [next, end.line === next.line && (cm.getLine(end.line) as string).slice(0, end.ch).trim() === '' ? next : end];
+  });
+  V.mapCommand('a<character>', 'motion', 'textObject', {});
+  V.mapCommand('i<character>', 'motion', 'textObject', { textObjectInner: true });
+
+  for (const quote of ['"', "'", '`']) {
+    for (const kind of ['i', 'a']) {
+      const name = `quote ${kind}${quote}`;
+      V.defineMotion(name, (cm: any, head: any) => {
+        const span = quoteObject(cm.getLine(head.line), head.ch, quote, kind === 'a');
+        if (!span) return null;
+        const { vim } = cm.state;
+        if (!vim.visualMode) return [new Pos(head.line, span[0]), new Pos(head.line, span[1])];
+        // A selection includes its last letter. One that was only just started begins with the string.
+        const { anchor } = vim.sel;
+        const fresh = anchor.line === head.line && anchor.ch === head.ch;
+        const start = fresh || anchor.line > head.line ? span[0] : Math.min(anchor.ch, span[0]);
+        return [new Pos(fresh ? head.line : Math.min(anchor.line, head.line), start), new Pos(head.line, Math.max(span[0], span[1] - 1))];
+      });
+      V.mapCommand(kind + quote, 'motion', name, {});
+    }
+  }
+
+  (CodeMirror as any).findMatchingTag = (cm: any, head: { line: number; ch: number }) => {
+    const tag = tagInUse ?? tagAt(cm, head);
+    const span = ([from, to]: [number, number]) => ({ from: cm.posFromIndex(from), to: cm.posFromIndex(to) });
+    return tag && { open: span(tag.open), close: span(tag.close) };
+  };
+  (CodeMirror as any).findEnclosingTag = () => null;
+}
+
+/**
+ * The first and last line of ip or ap, the way Vim finds them (current_par in textobject.c), or null when there are
+ * not enough paragraphs. ap on the last one takes the empty lines before it: there are none after it.
+ */
+function paragraphLines(text: readonly string[], at: number, count: number, around: boolean): [number, number] | null {
+  const blank = (i: number) => text[i]!.trim() === '';
+  const onBlank = blank(at);
+  let start = at;
+  while (start > 0 && blank(start - 1) === onBlank) start--;
+  let end = start;
+  while (end < text.length && blank(end)) end++;
+  end--;
+  const skip = (white: boolean) => {
+    while (end + 1 < text.length && blank(end + 1) === white) end++;
+  };
+  for (let left = !around && onBlank ? count - 1 : count; left > 0; left--) {
+    if (end >= text.length - 1) return null;
+    const white = blank(end + 1);
+    if (around || !white) skip(false);
+    if (around && onBlank && left === 1) break;
+    if (around || white) skip(true);
+  }
+  if (around && !onBlank && !blank(end)) while (start > 0 && blank(start - 1)) start--;
+  return [start, end];
+}

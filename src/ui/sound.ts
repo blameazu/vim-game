@@ -9,9 +9,12 @@ import type { SoundPref } from '../core/settings';
  *   sfx.key()      a counted key (the editor plays this itself)
  *   sfx.blocked()  a key that does nothing here
  *   sfx.hit(n)     a target reached or a line fixed; the note rises with n, the streak
- *   sfx.clear(s)   a level finished with s stars
+ *   sfx.reached()  a target reached with keys to spare: softer than any hit
+ *   sfx.gotIt()    right this time, after going wrong just before: a step up into the note
+ *   sfx.clear(s)   a level finished with s stars, at the pace it was played (stage 107)
+ *   sfx.shorter()  fewer keys than ever before here: down, like the bar, then up
  *   sfx.star(i)    the ith star (0-2) lands on the result screen
- *   sfx.fanfare()  something rare: a new rank, a new best
+ *   sfx.fanfare()  something rare: a new rank, a new best set
  */
 
 let pref: SoundPref = 'off';
@@ -123,6 +126,15 @@ function play(make: (ac: AudioContext) => void): void {
   }
 }
 
+export interface ClearOptions {
+  /** The time between two keys, in ms. */
+  pace?: number;
+  /** It worked after several tries. */
+  atLast?: boolean;
+  /** Nothing new: done before, as well. */
+  again?: boolean;
+}
+
 export const sfx = {
   key(): void {
     if (pref !== 'all') return;
@@ -143,13 +155,34 @@ export const sfx = {
       tone(ac, { hz: hz * 2, at: 0.03, length: 0.14, gain: 0.07, type: 'square' });
     });
   },
-  clear(stars: number): void {
+  reached(): void {
+    play((ac) => tone(ac, { hz: streakNote(0) / 2, length: 0.1, gain: 0.14 }));
+  },
+  gotIt(): void {
     play((ac) => {
-      const notes = [0, 2, 3, 5].slice(0, 1 + Math.max(1, Math.min(3, stars)));
+      tone(ac, { hz: streakNote(0) / 2, length: 0.09, gain: 0.16 });
+      tone(ac, { hz: streakNote(3), at: 0.07, length: 0.22, gain: 0.2 });
+    });
+  },
+  clear(stars: number, { pace = 300, atLast = false, again = false }: ClearOptions = {}): void {
+    play((ac) => {
+      const all = [0, 2, 3, 5].slice(0, 1 + Math.max(1, Math.min(3, stars)));
+      const notes = again ? all.slice(-2) : all;
+      // Fast hands hear a fast run. Never so slow that it holds up the result, never so fast that it blurs.
+      const gap = Math.min(0.09, Math.max(0.045, pace / 4000));
       notes.forEach((n, i) => {
-        tone(ac, { hz: streakNote(n), at: i * 0.075, length: i === notes.length - 1 ? 0.4 : 0.14, gain: 0.2 });
-        tone(ac, { hz: streakNote(n) / 2, at: i * 0.075, length: 0.16, gain: 0.08, type: 'square' });
+        const last = i === notes.length - 1;
+        tone(ac, { hz: streakNote(n), at: i * gap, length: !last ? 0.14 : atLast ? 0.7 : again ? 0.25 : 0.4, gain: 0.2 });
+        tone(ac, { hz: streakNote(n) / 2, at: i * gap, length: 0.16, gain: 0.08, type: 'square' });
       });
+      // Ground under the run: this one was earned.
+      if (atLast) for (const n of [0, 3]) tone(ac, { hz: streakNote(n) / 4, length: 0.9, gain: 0.16 });
+    });
+  },
+  shorter(): void {
+    play((ac) => {
+      tone(ac, { hz: streakNote(5), to: streakNote(0), length: 0.26, gain: 0.12, type: 'sine' });
+      tone(ac, { hz: streakNote(9), at: 0.26, length: 0.35, gain: 0.18 });
     });
   },
   star(i: number): void {

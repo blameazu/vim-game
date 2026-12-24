@@ -103,6 +103,13 @@
 .endless-best {
   color: var(--warn);
 }
+/* A new best lands like a star; any other set just ends. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-terminal='true']) .endless-best {
+    transform-origin: left;
+    animation: star-stamp 280ms steps(4, end) 150ms both;
+  }
+}
 
 .endless-history {
   list-style: none;

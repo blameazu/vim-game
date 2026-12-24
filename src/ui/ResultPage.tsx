@@ -26,7 +26,7 @@ import { StatsAsk } from './StatsAsk';
 import type { Cloud } from './useCloud';
 import { siteUrl } from './useRouter';
 
-export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
+export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'again' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
   screen: Extract<Screen, { name: 'result' }>;
   level: LevelInfo;
   save: SaveData;
@@ -96,6 +96,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
       level={level}
       record={record}
       known={screen.known}
+      again={!!screen.again}
       {...(screen.improvedFrom === undefined ? {} : { improvedFrom: screen.improvedFrom })}
       rankUp={mode?.kind !== 'golf' && screen.growth.rankAfter > screen.growth.rankBefore}
       extra={

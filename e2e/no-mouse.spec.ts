@@ -56,6 +56,22 @@ test('Tab walks past the editor, Esc comes back to it, and neither is a key of t
   await expect(page.getByTestId('key-count')).toHaveText('1');
 });
 
+test('in the middle of typing or of a command, Tab stays in the editor', async ({ page }) => {
+  const level = LEVELS.find((l) => l.kind === 'edit' && l.recommended.keys[0] === 'i')!;
+  await start(page, level.id);
+  await page.keyboard.press('i');
+  await page.keyboard.press('Tab');
+  await expect(editor(page)).toBeFocused();
+  // Even for someone who walked out and came back in with Tab.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(editor(page)).toBeFocused();
+  await expect(page.getByTestId('game')).toHaveAttribute('data-mode', 'insert');
+  await expect(page.getByTestId('key-count')).toHaveText('1');
+});
+
 test('a screen reader hears the mode and the targets, not every key', async ({ page }) => {
   await start(page, 'word-E');
   const spoken = page.getByTestId('spoken');

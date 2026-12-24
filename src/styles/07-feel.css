@@ -178,6 +178,10 @@
   --far: 58px;
   --bit: 6px;
 }
+.fx-burst-small {
+  --far: 14px;
+  --bit: 3px;
+}
 .fx-burst i {
   position: absolute;
   width: var(--bit);
@@ -417,6 +421,18 @@
   .editor-cleared::after {
     animation: sweep 480ms ease-out both;
   }
+  /* It worked at last: the light crosses twice in the same time. Done before: once, and quicker. */
+  .editor-cleared[data-answer='at-last']::after {
+    animation-duration: 290ms;
+    animation-iteration-count: 2;
+  }
+  .editor-cleared[data-answer='again']::after {
+    animation-duration: 320ms;
+  }
+  /* Fewer keys than ever before here: your bar goes from the old length to the new one. */
+  .score-table > .score-shorter::after {
+    animation: shorter 260ms steps(9, end) var(--shrinks-at) both;
+  }
   .xp-fill {
     animation: xp-fill 700ms ease-out 300ms both;
   }
@@ -571,6 +587,11 @@
   to {
     background-position-x: 114%;
     opacity: 0.3;
+  }
+}
+@keyframes shorter {
+  from {
+    width: calc(var(--was) * 100%);
   }
 }
 @keyframes xp-fill {

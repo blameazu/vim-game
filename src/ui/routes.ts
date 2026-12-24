@@ -25,7 +25,7 @@ export type Screen =
   | { name: 'realVim' }
   | { name: 'chapters' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
-  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean };
+  | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean; again?: boolean };
 
 /** Pages that moved in stage 10: their old addresses still open the new place. */
 const MOVED = new Map<string, Screen>([

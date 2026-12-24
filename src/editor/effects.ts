@@ -33,17 +33,17 @@ const RAYS = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0
 export interface BurstOptions {
   /** A few characters that float up, like "×3". */
   label?: string;
-  /** Finishing a level is bigger than reaching a target. */
-  big?: boolean;
+  /** Finishing with 3 stars is bigger than reaching a target; a target reached with wasted keys is smaller. */
+  size?: 'small' | 'big';
 }
 
 /** Pixel squares fly out of the character at `pos` (a document offset). */
-export function burst(view: EditorView, pos: number, { label, big }: BurstOptions = {}): void {
+export function burst(view: EditorView, pos: number, { label, size }: BurstOptions = {}): void {
   if (quiet()) return;
   const at = view.coordsAtPos(Math.min(pos, view.state.doc.length), 1);
   if (!at) return;
   const el = document.createElement('div');
-  el.className = big ? 'fx-burst fx-burst-big' : 'fx-burst';
+  el.className = size ? `fx-burst fx-burst-${size}` : 'fx-burst';
   el.style.left = `${at.left + view.defaultCharacterWidth / 2}px`;
   el.style.top = `${(at.top + at.bottom) / 2}px`;
   for (const [x, y] of RAYS) {

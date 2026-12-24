@@ -18,8 +18,11 @@ import '../styles/07-feel.css';
 
 const t = strings.result;
 const STEP_MS = 450;
-/** When each star has landed (02-monk.css: 220 ms apart, on the card at 60% of 280 ms). */
-const STAR_LANDS_MS = (i: number) => i * 220 + 170;
+/** The stars land this far apart (02-monk.css). Seen before, they come quicker. */
+const STAR_GAP_MS = 220;
+const AGAIN_GAP_MS = 90;
+/** When each star has landed: on the card at 60% of 280 ms. */
+const starLands = (i: number, gap: number) => i * gap + 170;
 
 export interface ResultScreenProps {
   level: Level;
@@ -31,6 +34,8 @@ export interface ResultScreenProps {
   known: { keys: Key[]; proven: boolean; mine: boolean };
   /** Your fewest keys here before this play, when this one beat it. */
   improvedFrom?: number;
+  /** Nothing new: finished before with the same stars, in as few keys. */
+  again?: boolean;
   /** This play raised your rank. */
   rankUp?: boolean;
   hasNext: boolean;
@@ -49,7 +54,7 @@ export interface ResultScreenProps {
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, topic, known, improvedFrom, rankUp, hasNext, nextLabel, milestone, extra, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, topic, known, improvedFrom, again, rankUp, hasNext, nextLabel, milestone, extra, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(() => setupOf(level), [level]);
@@ -68,13 +73,17 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       }),
     [level, learned, topic, playerKeys, playerFrames, recommended, recFrames, known],
   );
-  // The stars are heard as they land; a rank up follows them.
+  // The stars are heard as they land; then your bar shrinks to the new best, and a rank up comes last.
   const { stars } = record;
+  const gap = again ? AGAIN_GAP_MS : STAR_GAP_MS;
+  const better = improvedFrom !== undefined;
+  const shrinksAt = starLands(stars, gap);
   useEffect(() => {
-    const ids = Array.from({ length: stars }, (_, i) => window.setTimeout(() => sfx.star(i), STAR_LANDS_MS(i)));
-    if (rankUp) ids.push(window.setTimeout(() => sfx.fanfare(), STAR_LANDS_MS(stars) + 150));
+    const ids = Array.from({ length: stars }, (_, i) => window.setTimeout(() => sfx.star(i), starLands(i, gap)));
+    if (better) ids.push(window.setTimeout(() => sfx.shorter(), shrinksAt));
+    if (rankUp) ids.push(window.setTimeout(() => sfx.fanfare(), shrinksAt + (better ? 650 : 150)));
     return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [stars, rankUp]);
+  }, [stars, gap, better, shrinksAt, rankUp]);
   const reduced = usePrefersReducedMotion();
   const maxStep = Math.max(playerKeys.length, recommended.length);
   const [step, setStep] = useState(reduced ? maxStep : 0);
@@ -157,14 +166,14 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
       </h1>
 
       <div className="score-row">
-        <div className="score-stars" id="result-stars">
+        <div className="score-stars" id="result-stars" style={{ '--star-gap': `${gap}ms` } as CSSProperties}>
           <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
           {nextStar && <p className="next-star">{nextStar}</p>}
           {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
         </div>
         {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
         <dl className={atBest && !plain ? 'score-table score-alone' : 'score-table'}>
-          <div className="score-you" id="result-you" style={bar(record.totalKeys)}>
+          <div className={better ? 'score-you score-shorter' : 'score-you'} id="result-you" style={{ ...bar(record.totalKeys), ...(improvedFrom !== undefined ? { '--was': Math.min(1, improvedFrom / longest), '--shrinks-at': `${shrinksAt}ms` } : {}) } as CSSProperties}>
             <dt>{t.you}</dt>
             <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
           </div>

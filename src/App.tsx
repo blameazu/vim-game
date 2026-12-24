@@ -30,6 +30,7 @@ import { ContinueBar, Home, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo
 import { Intro } from './ui/Intro';
 import { commandText, endlessText } from './ui/commandText';
 import { COMEBACK_DAYS, daysAway, settledIn } from './core/comeback';
+import { answerOf } from './core/answer';
 import { DAILY_SET_AFTER, chapterJustDone, inviteToEndless, isNewcomer } from './core/newcomer';
 import { PracticePanel } from './ui/KataPanel';
 import { sandboxId, sandboxIndex, sandboxLevel } from './levels/sandbox';
@@ -445,7 +446,8 @@ export function App() {
           const improvedFrom = old && old.levelVersion === level.version && r.totalKeys < old.keys ? old.keys : undefined;
           const chapterDone = mode ? null : chapterJustDone(LEVELS, level, before, TASKS);
           const invite = !mode && inviteToEndless(LEVELS, level, before, endlessRounds(store));
-          go({ name: 'result', levelId: level.id, record: r, known, growth, earned, quests, ...(chapterDone ? { chapterDone } : {}), ...(invite ? { invite } : {}), ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
+          const { again } = answerOf(r, old, before.records);
+          go({ name: 'result', levelId: level.id, record: r, known, ...(again ? { again } : {}), growth, earned, quests, ...(chapterDone ? { chapterDone } : {}), ...(invite ? { invite } : {}), ...(improvedFrom === undefined ? {} : { improvedFrom }), ...(mode ? { mode } : {}) }, 'replace');
         }}
         onAbandon={(r, whole) => {
           // Left in the moment between the last key and the result screen: a finish like any other.

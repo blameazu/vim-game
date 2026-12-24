@@ -98,6 +98,8 @@ export interface HomeProps {
   onPlay: (id: string, mode?: PlayMode) => void;
   /** Today's endless set, the same for everyone (stage 54): the best speed so far, or null. */
   dailySet?: { kpm: number | null; onPlay: () => void };
+  /** Back after a break: the big button starts the reviews, so they are not listed a second time. */
+  comeback?: boolean;
 }
 
 /** "5 h 12 min" until the next UTC midnight. */
@@ -248,7 +250,7 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
 }
 
 /** Today, in the side column: the daily puzzles, review and this week's quests. */
-export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
+export function Home({ save, today, now, queue, onPlay, dailySet, comeback = false }: HomeProps) {
   const reviewed = Math.min(REVIEWS_A_DAY, reviewedToday(save, today));
   const wait = untilNextDay(now);
   const counts = dailyCounts(save, today);
@@ -257,7 +259,7 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
     return { tier, level, open: extraOpen(level, save) };
   });
   const anyDaily = tiers.some((d) => d.open);
-  const suggest = nextOfToday(save, today, queue)?.row;
+  const suggest = comeback ? undefined : nextOfToday(save, today, queue)?.row;
   const setOpen = isPast(LEVELS, DAILY_SET_AFTER, save);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
@@ -361,41 +363,44 @@ export function Home({ save, today, now, queue, onPlay, dailySet }: HomeProps) {
             <span className="side-note" data-testid="review-count">{r.count(reviewed, queue.length + reviewed, XP.review)}</span>
           </h3>
           {queue.length === 0 && <p className="small dim">✓ {r.allDone}</p>}
-          <ul className="rows review-list">
-            {queue.map((item) => {
-              const level = levelById(item.levelId)!;
-              const why =
-                item.reason.kind === 'missed'
-                  ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
-                  : item.reason.kind === 'rusty'
-                    ? r.rusty(item.reason.daysSince)
-                    : item.reason.kind === 'hinted'
-                      ? r.hinted(loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
-                      : t.reviewDue(item.reason.daysSince);
-              // From memory: the row must not say what the player is asked to remember.
-              const what = item.blind ? r.memoryWhat : commandText(item.command);
-              const noLevel = item.blind || ((item.reason.kind === 'missed' || item.reason.kind === 'hinted') && item.reason.levelId === item.levelId);
-              return (
-                <li key={item.command}>
-                  <button
-                    type="button"
-                    className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
-                    onClick={() => onPlay(level.id, reviewMode(item))}
-                    data-testid={`review-${item.command}`}
-                  >
-                    <span>
-                      <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
-                      {suggest === `review-${item.command}` && <Suggested />}
-                    </span>
-                    {what && <span className="row-sub review-what">{what}</span>}
-                    <span className="row-sub review-why" data-testid="review-why">
-                      <CodeText text={why} />{noLevel ? '' : ` ${t.reviewIn(loc(level.title))}`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {!comeback && (
+            <ul className="rows review-list">
+              {queue.map((item) => {
+                const level = levelById(item.levelId)!;
+                const why =
+                  item.reason.kind === 'missed'
+                    ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                    : item.reason.kind === 'rusty'
+                      ? r.rusty(item.reason.daysSince)
+                      : item.reason.kind === 'hinted'
+                        ? r.hinted(loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
+                        : t.reviewDue(item.reason.daysSince);
+                // From memory: the row must not say what the player is asked to remember.
+                const what = item.blind ? r.memoryWhat : commandText(item.command);
+                return (
+                  <li key={item.command}>
+                    <button
+                      type="button"
+                      className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
+                      onClick={() => onPlay(level.id, reviewMode(item))}
+                      data-testid={`review-${item.command}`}
+                    >
+                      <span>
+                        <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
+                        {suggest === `review-${item.command}` && <Suggested />}
+                      </span>
+                      <span className="row-sub">
+                        {what && <span className="review-what">{what} · </span>}
+                        <span data-testid="review-why">
+                          <CodeText text={why} />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           </div>
         )}
         <WeekQuests save={save} onPlay={onPlay} />

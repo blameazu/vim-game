@@ -159,7 +159,6 @@ export const en = {
     reviewMissed: (cmd: string, n: number, title: string) =>
       `You left out ${k(name(cmd))} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
     reviewDue: (days: number) => `Last practiced ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`,
-    reviewIn: (title: string) => `Level: ${title}`,
     tasks: 'Real tasks',
     tasksMeta: (done: number, total: number, open: number) => `${open > 0 ? `${open} to play · ` : ''}${done}/${total}`,
     taskLocked: (chapter: string) => `Finish the chapter "${chapter}" first.`,
@@ -573,6 +572,8 @@ export const en = {
     practiceWas: (cmd: string) => `It was about ${k(name(cmd))}.`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
       `With only ${kind === 'move' ? 'h j k l' : 'h j k l, x and i'} this takes ${naive} keys${you < naive ? `. You saved ${naive - you}.` : '.'}`,
+    naiveRow: (kind: 'move' | 'edit'): string => (kind === 'move' ? 'Only h j k l' : 'Only h j k l, x, i'),
+    sameWay: 'You, the same as recommended',
     hintUsed: 'You used a hint, so this try counts as at most 2 stars.',
     nextStar: (stars: number, keys: number) => `Get ${stars} stars with ${keysText(keys)} or fewer.`,
     improved: (from: number, to: number) => `New best for you here: ${from} → ${keysText(to)}.`,

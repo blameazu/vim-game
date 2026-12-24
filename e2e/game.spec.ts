@@ -435,7 +435,8 @@ test('editing levels compare with h j k l, x and i', async ({ page }) => {
   await openLevel(page, level.id);
   await pressKeys(page, level.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('naive-keys')).toContainText('With only h j k l, x and i this takes');
+  await expect(page.getByTestId('naive-keys')).toContainText('Only h j k l, x, i');
+  await expect(page.getByTestId('naive-keys')).toContainText(`${naiveKeys(level)!.keys} keys`);
 });
 
 test('cgn then . changes each match in turn; a slower path gets a coach tip naming gn', async ({ page }) => {

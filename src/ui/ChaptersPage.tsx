@@ -30,6 +30,8 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
   const [query, setQuery] = useState('');
   const found = useMemo(() => findCommand(LEVELS, query, (l, c) => `${loc(c.description)} ${c.description.en} ${loc(l.title)}`), [query]);
   const parts = partProgress(LEVELS, save);
+  // With the whole path done this page is for picking a chapter to drill: nothing is folded then.
+  const allDone = parts.every((p) => p.done === p.total);
   const next = LEVELS[firstUnfinished(LEVELS, save)]!;
   const open = (id: string) => isUnlocked(LEVELS, LEVELS.findIndex((l) => l.id === id), save);
   const startHere = (chapter: number) => {
@@ -151,8 +153,18 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
               <h2 id={`part-${i}`} className="block-title route-part">
                 {strings.parts[i]} <span className="dim small">{say('Chapters', '第')} {inPart[0]}–{inPart.at(-1)}{say('', ' 章')} · {end.partCount(parts[i]!.done, parts[i]!.total)}</span>
               </h2>
-              <p className="dim small">{end.parts[i]}</p>
-              <ol className="route-list">{inPart.map(renderChapter)}</ol>
+              {!allDone && parts[i]!.done === parts[i]!.total ? (
+                // Behind the player: one line to open, not a screen to scroll past.
+                <details data-testid={`part-done-${i}`}>
+                  <summary className="dim small">{end.parts[i]}</summary>
+                  <ol className="route-list">{inPart.map(renderChapter)}</ol>
+                </details>
+              ) : (
+                <>
+                  <p className="dim small">{end.parts[i]}</p>
+                  <ol className="route-list">{inPart.map(renderChapter)}</ol>
+                </>
+              )}
             </section>
           );
         })

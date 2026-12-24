@@ -44,8 +44,8 @@ export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'reco
   onDrill: (chapter: number) => void;
 }
 
-/** Chapters whose end asks for anonymous stats again. */
-const ASK_STATS_AFTER = [2, 8];
+/** Chapters whose end asks for anonymous stats again. Not 2: its end already invites to endless practice. */
+const ASK_STATS_AFTER = [3, 8];
 
 /** What the chapter's commands saved the player, over the levels that the first keys alone can do. Null when that is nothing. */
 function keysSaved(chapter: number, save: SaveData): KeysSaved | null {
@@ -89,7 +89,7 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
   }
   // At the end of a chapter there is something to lose. One question at a time, and never again after a no.
   const done = finishedLevels(save, LEVELS).length;
-  const askAccount = cloud.enabled && !cloud.account && !!screen.chapterDone && screen.chapterDone.chapter > 0 && !accountAskOff();
+  const askAccount = cloud.enabled && !cloud.account && !!screen.chapterDone && screen.chapterDone.chapter > 0 && !screen.invite && !accountAskOff();
   return (
     <ResultScreen
       {...result}
@@ -107,14 +107,16 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
           {askAccount && <AccountAsk done={done} go={go} />}
         </>
       }
-      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} saved={saved} learned={commandCount(LEVELS, save).learned} onTask={onTask} onDrill={onDrill} /> } : {})}
+      {...(screen.chapterDone ? { milestone: <ChapterCard done={screen.chapterDone} saved={saved} learned={commandCount(LEVELS, save).learned} onTask={onTask} {...(screen.invite ? {} : { onDrill })} /> } : {})}
       {...(screen.invite ? { onEndless } : {})}
       footer={
         <>
           {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={5} testId="result-board" />}
           {asks && !askAccount && <StatsAsk onAnswer={onStats} />}
-          <FeedbackForm cloud={cloud} level={level.id} />
-          <ReportProblem level={level} keys={record.keys.map((k) => k.key)} />
+          <div className="result-end">
+            <FeedbackForm cloud={cloud} level={level.id} />
+            <ReportProblem level={level} keys={record.keys.map((k) => k.key)} />
+          </div>
         </>
       }
     />

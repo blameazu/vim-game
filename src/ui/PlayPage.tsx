@@ -47,7 +47,8 @@ export function PlayPage({ cloud, go, save, hasBoard, memoryOf, level: info, onC
       {...(demo ? { demo: (playing: boolean) => <DemoPanel levelId={level.id} demo={demo} newCommands={level.newCommands} auto={!save.best[level.id]} playing={playing} /> } : {})}
       sidePanel={
         <>
-          {hasBoard && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={3} testId="level-board" />}
+          {/* Something to beat, for who comes back to a finished level. The first time it is only one more thing to read. */}
+          {hasBoard && save.best[level.id] && <LevelBoardPanel cloud={cloud} go={go} level={level} save={save} size={3} testId="level-board" />}
           <CheatSheet entries={cheatSheet(LEVELS, save, level.id)} />
         </>
       }

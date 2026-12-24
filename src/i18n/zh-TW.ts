@@ -289,7 +289,6 @@ export const zhTW: Strings & PageStrings = {
     reviewMissed: (cmd: string, n: number, title: string) =>
       `有 ${n} 次用 ${k(name(cmd))} 會更省鍵，但你沒有用。最近一次是在「${title}」。`,
     reviewDue: (days: number) => `上次練習是${days === 0 ? '今天' : days === 1 ? '昨天' : ` ${days} 天前`}。`,
-    reviewIn: (title: string) => `關卡：${title}`,
     tasks: '實際情境',
     tasksMeta: (done: number, total: number, open: number) => `${open > 0 ? `${open} 題可以玩 · ` : ''}${done}/${total}`,
     taskLocked: (chapter: string) => `先完成「${chapter}」這一章。`,
@@ -954,6 +953,8 @@ export const zhTW: Strings & PageStrings = {
     practiceWas: (cmd: string) => `這次複習的是 ${k(name(cmd))}。`,
     naive: (kind: 'move' | 'edit', naive: number, you: number) =>
       `只用 ${kind === 'move' ? 'h j k l' : 'h j k l、x、i'} 要 ${naive} 鍵${you < naive ? `，你省了 ${naive - you} 鍵。` : '。'}`,
+    naiveRow: (kind) => (kind === 'move' ? '只用 h j k l' : '只用 h j k l、x、i'),
+    sameWay: '你，和推薦解一樣',
     hintUsed: '你看了提示，所以這次最多 2 顆星。',
     nextStar: (stars: number, keys: number) => `用 ${keysText(keys)}以內，就能拿到 ${stars} 顆星。`,
     improved: (from: number, to: number) => `你在這關的新紀錄：${from} → ${keysText(to)}。`,

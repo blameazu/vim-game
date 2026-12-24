@@ -322,6 +322,7 @@ test('the shortest path is first place, also for the forty-first player who find
   test.skip(LEVELS[0]!.recommended.keys.length !== LEVELS[0]!.best.keys.length, 'needs a level whose recommended path is the shortest');
   await finish(page, 0);
   await expect(page.getByTestId('result-board-me')).toContainText('You share first place');
+  await page.getByTestId('result-board').locator('summary').click();
   await page.getByTestId('result-board-join').click();
   await account(page, 'up', 'ada', 'correct horse');
   await expect(page.getByTestId('sync-status')).toHaveText(/synced/);

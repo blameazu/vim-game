@@ -14,8 +14,8 @@ const t = strings.board;
 const GUEST = '';
 
 /**
- * The fewest keys for one level, next to the level itself: the first rows and
- * the player's place, their local best included. Nothing without a server;
+ * The fewest keys for one level, folded to one line with the player's place, their
+ * local best included; open, the first rows. Nothing without a server;
  * nothing while loading or offline, so it never gets in the way of playing.
  */
 export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { cloud: Cloud; go: Go; level: LevelInfo; save: SaveData; size: number; testId: string }) {
@@ -31,12 +31,16 @@ export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { clou
   }, [board, me, localKeys, size]);
   if (!view) return null;
   const { top, mine } = view;
-  const mineShown = top.some((r) => r.me);
   return (
-    <section className="panel level-board" aria-labelledby={`${testId}-h`} data-testid={testId}>
-      <h2 id={`${testId}-h`} className="panel-title">
-        {t.levelHeading}
-      </h2>
+    <details className="panel level-board" data-testid={testId}>
+      <summary>
+        <span className="panel-title">{t.levelHeading}</span>
+        {mine && top.length > 0 && (
+          <span className="small" data-testid={`${testId}-me`}>
+            {mine.rank === null ? t.myKeys(mine.keys) : mine.rank === 1 ? t.shareFirst(mine.keys) : t.myPlace(mine.rank, mine.keys)}
+          </span>
+        )}
+      </summary>
       {top.length === 0 ? (
         <p className="dim small">{t.beFirst}</p>
       ) : (
@@ -50,11 +54,6 @@ export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { clou
           ))}
         </ol>
       )}
-      {mine && !mineShown && top.length > 0 && (
-        <p className="small" data-testid={`${testId}-me`}>
-          {mine.rank === null ? t.myKeys(mine.keys) : mine.rank === 1 ? t.shareFirst(mine.keys) : t.myPlace(mine.rank, mine.keys)}
-        </p>
-      )}
       {me === null && (
         <p className="small">
           <PageLink to={ACCOUNT_SCREEN} go={go} current={false} testId={`${testId}-join`} className="text-link">
@@ -62,6 +61,6 @@ export function LevelBoardPanel({ cloud, go, level, save, size, testId }: { clou
           </PageLink>
         </p>
       )}
-    </section>
+    </details>
   );
 }

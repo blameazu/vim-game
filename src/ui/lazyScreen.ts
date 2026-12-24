@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import { storeForOffline } from './offline';
 import { loadedOk, reloadOnceForUpdate, unlessLeaving } from './reloadOnce';
 
 /**
@@ -10,6 +11,7 @@ export function lazyScreen<P>(load: () => Promise<ComponentType<P>>) {
     try {
       const component = await load();
       loadedOk();
+      storeForOffline();
       return { default: component };
     } catch (err) {
       await unlessLeaving();

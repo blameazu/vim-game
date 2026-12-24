@@ -32,12 +32,3 @@ void loadLocale()
     p.textContent = `${strings.error.heading}. ${strings.error.body}`;
     document.getElementById('root')!.replaceChildren(p);
   });
-
-// Offline play: the service worker exists only in production builds.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-      // Offline mode is optional; the game still works online.
-    });
-  });
-}

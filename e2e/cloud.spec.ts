@@ -373,8 +373,11 @@ test('progress reset while the server is away stays reset once it is back', asyn
   await resetProgress(page);
   await expect(page.getByTestId('sync-status')).toContainText('Cannot reach the server');
   state.down = false;
-  await page.clock.runFor(RETRY_EVERY_MS * 2);
-  await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
+  // Every failed try in a row makes the next wait longer, and a slow browser may have fitted in two.
+  await expect(async () => {
+    await page.clock.runFor(RETRY_EVERY_MS * 2);
+    await expect(page.getByTestId('sync-status')).toHaveText(/synced/, { timeout: 1000 });
+  }).toPass();
   expect(await cloudBest()).toEqual([]);
   expect((await readSave(page)).best).toEqual({});
   errors.length = 0;

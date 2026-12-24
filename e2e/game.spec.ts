@@ -319,6 +319,24 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   expect(JSON.parse(progress || '{"records":[]}').records).toEqual([]);
 });
 
+test('a player who does not press anything for a while reads that there is a hint', async ({ page }) => {
+  const level = LEVELS.find((l) => l.id === 'cgn-dot')!;
+  await page.clock.install();
+  await unlockLevels(page, LEVELS.indexOf(level));
+  await openLevel(page, level.id);
+  await page.clock.runFor(30_000);
+  await expect(page.getByTestId('stuck')).toHaveCount(0);
+  await page.clock.runFor(15_000);
+  await expect(page.getByTestId('stuck')).toContainText('F4');
+  // Any key takes it away, and the wait starts over.
+  await page.keyboard.press('l');
+  await expect(page.getByTestId('stuck')).toHaveCount(0);
+  // One hint seen, still no idea: there is another one.
+  await page.keyboard.press('F4');
+  await page.clock.runFor(41_000);
+  await expect(page.getByTestId('stuck')).toBeVisible();
+});
+
 test('after many keys without a hint, the game mentions F4 and F2', async ({ page }) => {
   const level = LEVELS.find((l) => l.id === 'move-w-b')!;
   await unlockLevels(page, LEVELS.indexOf(level));

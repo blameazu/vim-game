@@ -13,6 +13,7 @@ import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import type { Engine, EngineMode } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { chapterOf } from './chapterOf';
+import { useIdle } from './useIdle';
 import { KeyChips } from './KeyChips';
 import { commandText } from './commandText';
 import { CodeText } from './CodeText';
@@ -55,6 +56,9 @@ const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 /** Delay before the result screen, so the player sees the last move land. */
 const FINISH_DELAY_MS = 600;
+
+/** A player who presses nothing for this long may not know how to begin: say that there is a hint. */
+const IDLE_MS = 40_000;
 
 /** After this many keys without a hint, mention that hints exist. */
 export const stuckAfter = (recommended: number) => Math.max(recommended * 3, recommended + 15);
@@ -417,6 +421,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   );
 
   const complete = goalsDone >= goalTotal;
+  const idle = useIdle(IDLE_MS, `${keys.length} ${hintsShown}`);
   // The stars this try still earns, and the key count that keeps them.
   const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
   // What the text above already explains is not listed a second time.
@@ -629,7 +634,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
       </div>
 
       {/* Under the editor: a line that appears above it would move the text while the player types. */}
-      {!practice && hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length) && (
+      {!practice && !complete && ((idle && hintsShown < level.hints.length) || (hintsShown === 0 && keys.length >= stuckAfter(level.recommended.keys.length))) && (
         <p className="dim small" role="status" data-testid="stuck">
           {t.stuck}
         </p>

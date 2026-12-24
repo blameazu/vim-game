@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../core/cloud';
 import { strings } from '../i18n';
+import { pageStrings } from '../i18n/pages';
 import { PageLink, type Go } from './NavBar';
 import type { Cloud } from './useCloud';
 
 const t = strings.account;
+const p = pageStrings.privacy;
 
 const errorCode = (e: unknown) => (e instanceof ApiError && t.errors[e.code] ? e.code : 'server');
 
@@ -289,6 +291,16 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
           {cloud.notice}
         </p>
       )}
+      <details className="small" data-testid="account-privacy">
+        <summary>{p.heading}</summary>
+        <ul>
+          {p.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <p>{p.remove}</p>
+        <p>{p.without}</p>
+      </details>
     </section>
   );
 }

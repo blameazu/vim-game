@@ -48,6 +48,23 @@ function setup() {
 describe.skipIf(!sqlite)('the database queries', () => {
   const plays = (n: number) => LEVELS.slice(0, n).map((l) => ({ level: l.id, version: l.version, keys: l.recommended.keys }));
 
+  it('deleting an account forgets its password tries, and no one else’s', async () => {
+    const { store } = setup();
+    // Ids 1 and 10 to 12: the start of one key is also the start of another.
+    const keys: string[] = [];
+    for (let i = 1; i <= 12; i++) {
+      const id = (await store.createUser(`player${i}`, 'x', 'x', 0))!;
+      await store.hit(`pass|${id}|1.2.3.4`, 5, 0, 10);
+      await store.hit(`confirm|${id}`, 5, 0, 10);
+      keys.push(`pass|${id}|1.2.3.4`, `confirm|${id}`);
+    }
+    await store.deleteUser(1);
+    const left = [];
+    // A key that is still counted once refuses a limit of one.
+    for (const key of keys) if (!(await store.hit(key, 6, 0, 1))) left.push(key);
+    expect(left).toEqual(keys.slice(2));
+  });
+
   it('sign up, save, limit, and delete', async () => {
     const { call, store, tick } = setup();
     const a = (await call('POST', '/signup', { username: 'ada', password: 'correct horse' })).body;

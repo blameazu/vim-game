@@ -1,7 +1,7 @@
 import type { Key, PlayMode, PlayRecord } from '../core/types';
 import type { GrowthChange } from '../core/growth';
 import type { ChapterDone } from '../core/newcomer';
-import { dailyPath, utcDate } from '../core/daily';
+import { dailyPath, isDate, utcDate } from '../core/daily';
 
 /**
  * Screens and their addresses. Every screen has a path under the site's base
@@ -28,11 +28,11 @@ export type Screen =
   | { name: 'result'; levelId: string; record: PlayRecord; known: Known; improvedFrom?: number; mode?: PlayMode; growth: GrowthChange; earned: string[]; quests: string[]; chapterDone?: ChapterDone; invite?: boolean };
 
 /** Pages that moved in stage 10: their old addresses still open the new place. */
-const MOVED: Record<string, Screen> = {
-  dojo: { name: 'profile', tab: 'growth' },
-  stats: { name: 'profile', tab: 'records' },
-  map: { name: 'leaderboard' },
-};
+const MOVED = new Map<string, Screen>([
+  ['dojo', { name: 'profile', tab: 'growth' }],
+  ['stats', { name: 'profile', tab: 'records' }],
+  ['map', { name: 'leaderboard' }],
+]);
 
 function modeQuery(mode: PlayMode | undefined): string {
   if (!mode) return '';
@@ -64,12 +64,6 @@ function modeFrom(search: string): PlayMode | undefined {
 
 const SANDBOX = /^sandbox-(\d+)$/;
 const GOLF = /^golf-(\d{4}-\d{2}-\d{2})$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-/** A date that exists (not 2026-02-31). */
-function isDate(s: string): boolean {
-  const time = DATE.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN;
-  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === s;
-}
 
 /** The address of a screen, relative to the base (no leading slash). */
 export function pathOf(s: Screen): string {
@@ -114,7 +108,8 @@ export function screenOf(path: string, search: string): Screen {
   }
   const [head, id, tail] = parts;
   if (!head) return { name: 'select' };
-  if (MOVED[head] && parts.length === 1) return MOVED[head]!;
+  const moved = parts.length === 1 && MOVED.get(head);
+  if (moved) return moved;
   if (head === 'profile' && parts.length <= 2) {
     if (!id) return { name: 'profile', tab: 'growth' };
     if ((PROFILE_TABS as readonly string[]).includes(id) && id !== 'growth') return { name: 'profile', tab: id as ProfileTab };
@@ -135,7 +130,7 @@ export function screenOf(path: string, search: string): Screen {
   if (head === 'chapters' && parts.length === 1) return { name: 'chapters' };
   if (head === 'real-vim' && parts.length === 1) return { name: 'realVim' };
   if (head === 'leaderboard' && parts.length <= 2) return id ? { name: 'leaderboard', levelId: id } : { name: 'leaderboard' };
-  if (head === 'shortest' && id && DATE.test(id) && (parts.length === 2 || (parts.length === 3 && tail === 'result')))
+  if (head === 'shortest' && id && isDate(id) && (parts.length === 2 || (parts.length === 3 && tail === 'result')))
     return { name: 'play', levelId: `golf-${id}`, attempt: 0, mode: { kind: 'golf', date: id } };
   if (head === 'practice') return { name: 'play', levelId: `sandbox-${Number(id) || 0}`, attempt: 0 };
   if (head === 'levels' && id && (parts.length === 2 || (parts.length === 3 && tail === 'result'))) {

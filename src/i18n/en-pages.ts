@@ -81,6 +81,17 @@ export const enPages = {
       keysCut: (n: number) => `the first ${n} are left out`,
     },
   },
+  privacy: {
+    heading: 'What the server keeps about you',
+    items: [
+      'Your username. Your password and recovery code only as scrambled text that cannot be turned back. No email.',
+      'Your progress, the same as in this browser. Other players cannot see it.',
+      'For everyone to see on the leaderboard: your username, how many levels you finished, and your fewest keys.',
+      'Your network address, for at most two days, to stop floods and password guessing.',
+    ],
+    remove: 'Delete account removes all of this at once. The server’s backups forget it after 7 days. Feedback you sent stays, without your name.',
+    without: 'If you play without an account, your progress stays in this browser.',
+  },
   feedback: {
     heading: 'Feedback',
     intro: 'Found a bug or have an idea? Tell me here.',
@@ -90,7 +101,7 @@ export const enPages = {
     placeholder: 'What happened, or what would you like?',
     sent: 'Thank you! Your feedback was sent.',
     send: 'Send',
-    privacy: 'Sent with it: your browser name and version, the language, and the level you just played. Please do not write personal details.',
+    privacy: 'Sent with it: your browser name and version, the language, the level you just played, and your username if you are signed in. Please do not write personal details.',
     errors: {
       tooLong: 'The message is too long (at most 2000 characters).',
       rateLimited: 'You sent a lot just now. Try again in an hour.',

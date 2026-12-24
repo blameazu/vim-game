@@ -1,6 +1,6 @@
 import type { MoveLevel } from '../core/types';
 import type { solveShortest } from '../core/solver';
-import { pickForDay } from '../core/daily';
+import { isDate, pickForDay } from '../core/daily';
 import { KATA_SETS, pickTargets } from './kata';
 import { GOLF_POOL } from './golfPool';
 
@@ -80,8 +80,11 @@ export function golfForDate(date: string): MoveLevel {
 
 const ID = /^golf-(\d{4}-\d{2}-\d{2})$/;
 
-/** The date of a daily shortest level id, or null. */
-export const golfDate = (id: string): string | null => ID.exec(id)?.[1] ?? null;
+/** The date of a daily shortest level id, or null (also for a date that does not exist). */
+export function golfDate(id: string): string | null {
+  const date = ID.exec(id)?.[1];
+  return date && isDate(date) ? date : null;
+}
 
 export function golfFromId(id: string): MoveLevel | undefined {
   const date = golfDate(id);

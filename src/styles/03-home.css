@@ -493,3 +493,7 @@ summary.chapter-head:focus-visible .panel-title {
 .page-row:focus-visible strong {
   text-decoration: underline;
 }
+
+.account > details {
+  margin-top: 1rem;
+}

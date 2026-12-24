@@ -4,6 +4,7 @@ import { checkScore } from '../../src/core/verify';
 import { golfDate, golfForDate } from '../../src/levels/golf';
 import type { Level } from '../../src/core/types';
 import { addressKey, type BoardCache, type BurstLimit } from './limits';
+import { isCommonPassword } from './passwords';
 import { hashSecret, newRecoveryCode, newToken, normalizeCode, sha256, verifySecret } from './crypto';
 
 /**
@@ -210,12 +211,16 @@ const str = (b: Json, k: string): string => {
   return typeof v === 'string' ? v : fail(400, 'badRequest', { field: k });
 };
 
+/** Without control characters: feedback is read in a terminal, where they could move the cursor or hide text. */
+const plain = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '');
+
 /** Names one stored copy. The time is part of it: after a backup is restored, version numbers start over. */
 const tag = (s: { version: number; updated: number }) => `${s.version}.${s.updated}`;
 
-function checkPassword(p: string) {
+function checkPassword(p: string, username: string) {
   if (p.length < MIN_PASSWORD) fail(400, 'weakPassword');
   if (p.length > MAX_PASSWORD) fail(400, 'badRequest', { field: 'password' });
+  if (isCommonPassword(p, username)) fail(400, 'commonPassword');
 }
 
 class Api {
@@ -250,7 +255,7 @@ class Api {
     const username = str(b, 'username').trim().toLowerCase();
     const password = str(b, 'password');
     if (!USERNAME.test(username)) fail(400, 'badUsername');
-    checkPassword(password);
+    checkPassword(password, username);
     // Trying names that are taken must not use up the few sign-ups an address gets.
     await this.limit('signupTry', LIMITS.signupTriesPerHour, HOUR);
     if (await this.store.userByName(username)) fail(409, 'usernameTaken');
@@ -324,10 +329,11 @@ class Api {
       return { recovery };
     }
     const newPassword = str(b, 'newPassword');
-    checkPassword(newPassword);
     if (typeof b.recovery === 'string') {
+      const username = str(b, 'username').trim().toLowerCase();
+      checkPassword(newPassword, username);
       await this.limit('login', LIMITS.loginsPer15Min, 15 * 60_000);
-      const user = await this.store.userByName(str(b, 'username').trim().toLowerCase());
+      const user = await this.store.userByName(username);
       if (!user || !(await verifySecret(normalizeCode(b.recovery), user.recovery))) return fail(401, 'badRecovery');
       const recovery = newRecoveryCode();
       await this.store.setSecrets(user.id, await hashSecret(newPassword, this.config.iterations), await hashSecret(normalizeCode(recovery), CODE_ITERATIONS));
@@ -337,6 +343,7 @@ class Api {
     }
     const { userId, session } = await this.auth(req);
     const user = await this.confirmPassword(userId, str(b, 'password'));
+    checkPassword(newPassword, user.username);
     await this.store.setSecrets(userId, await hashSecret(newPassword, this.config.iterations), user.recovery);
     await this.store.deleteSessionsExcept(userId, session);
     return {};
@@ -346,6 +353,8 @@ class Api {
     const { userId } = await this.auth(req);
     await this.confirmPassword(userId, str(b, 'password'));
     await this.store.deleteUser(userId);
+    // The name leaves the boards now, not when the kept copies run out.
+    this.config.boards?.clear();
   }
 
   /** Feedback from the in-game form. Signed-in players are linked; nobody has to sign in. */
@@ -353,13 +362,13 @@ class Api {
     await this.limit('feedback', LIMITS.feedbackPerHour, HOUR);
     const kind = str(b, 'kind');
     if (!['bug', 'idea', 'other'].includes(kind)) fail(400, 'badRequest', { field: 'kind' });
-    const message = str(b, 'message').trim();
+    const message = plain(str(b, 'message')).trim();
     if (!message) fail(400, 'badRequest', { field: 'message' });
     if (message.length > LIMITS.feedbackChars) fail(400, 'tooLong');
-    const opt = (k: string, max: number) => (typeof b[k] === 'string' && b[k] ? (b[k] as string).slice(0, max) : null);
+    const opt = (k: string, max: number) => (typeof b[k] === 'string' && b[k] ? plain(b[k] as string).slice(0, max) : null);
     let userId: number | null = null;
     if (req.headers.get('Authorization')) userId = await this.auth(req).then((a) => a.userId, () => null);
-    await this.store.addFeedback({ at: this.now, kind, message, level: opt('level', 80), lang: opt('lang', 10), agent: (req.headers.get('User-Agent') ?? '').slice(0, 300) || null, userId });
+    await this.store.addFeedback({ at: this.now, kind, message, level: opt('level', 80), lang: opt('lang', 10), agent: plain(req.headers.get('User-Agent') ?? '').slice(0, 300) || null, userId });
   }
 
   async readFeedback(req: Request) {

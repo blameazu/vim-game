@@ -139,8 +139,45 @@ function sitePages(): Plugin {
   };
 }
 
+/**
+ * The page may only run its own files and only talk to itself and the account server. If text from another
+ * player or from a link ever ended up in the page as code, the browser would not run it, and it could not
+ * send the sign-in away. GitHub Pages cannot send this as a header, so it is in the page, before anything else.
+ */
+function contentPolicy(): Plugin {
+  let api = '';
+  return {
+    name: 'content-policy',
+    apply: 'build',
+    configResolved(config) {
+      const url = String(config.env.VITE_API_URL ?? '');
+      api = url && new URL(url).origin;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        // The page's own small script (preloadStart) is allowed by its hash.
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
+        const rules = [
+          "default-src 'self'",
+          ['script-src', "'self'", ...inline].join(' '),
+          // The editor writes its own style sheet.
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data:",
+          `connect-src 'self' ${api}`.trim(),
+          "object-src 'none'",
+          "base-uri 'none'",
+          "form-action 'none'",
+        ];
+        const tag = `<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}" />`;
+        return html.replace(/<meta charset="UTF-8" \/>/i, (m) => `${m}\n    ${tag}`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), preloadStart(), serviceWorker(), sitePages()],
+  plugins: [react(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
   build: {
     rollupOptions: {
       // The browser tests in CI also need the harness page (playwright.config.ts).

@@ -6,3 +6,7 @@ test-results-clumsy/
 playwright-report/
 *.log
 .wrangler/
+# Secrets for local runs
+.env
+.env.*
+.dev.vars*

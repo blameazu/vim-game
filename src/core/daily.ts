@@ -2,6 +2,13 @@ import type { DailyTier, Level, PlayRecord } from './types';
 import type { SaveData } from './storage';
 import { keysForStars } from './scoring';
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A date that exists (not 2026-02-31). */
+export function isDate(s: string): boolean {
+  const time = DATE.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === s;
+}
+
 /** UTC calendar date as YYYY-MM-DD. Everyone on the same UTC day gets the same puzzles. */
 export function utcDate(now: Date): string {
   return now.toISOString().slice(0, 10);

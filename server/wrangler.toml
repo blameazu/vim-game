@@ -3,6 +3,13 @@
 name = "vim-game-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+workers_dev = true
+# Without this, every earlier version stays open at an address of its own, with this same database.
+preview_urls = false
+
+# Request logs hold players' addresses. Errors can still be watched live: npx wrangler tail
+[observability]
+enabled = false
 
 # Once a day, forget rate-limit entries (they hold IP addresses) and sessions that ended.
 [triggers]

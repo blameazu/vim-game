@@ -202,6 +202,7 @@ export class MemoryStore implements Store {
     // Feedback stays, but no longer points to the player.
     for (const f of this.feedback) if (f.userId === id) f.userId = null;
     for (const [t, s] of this.sessions) if (s.userId === id) this.sessions.delete(t);
+    this.hits = this.hits.filter((h) => h.key !== `confirm|${id}` && !h.key.startsWith(`pass|${id}|`));
   }
   async createSession(token: string, userId: number, expires: number) {
     this.sessions.set(token, { userId, expires });
@@ -424,6 +425,8 @@ export class D1Store implements Store {
       this.db.prepare('DELETE FROM scores WHERE user_id = ?').bind(id),
       this.db.prepare('DELETE FROM progress WHERE user_id = ?').bind(id),
       this.db.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').bind(id),
+      // Counts of password tries, with the addresses they came from. '}' is the character after '|'.
+      this.db.prepare('DELETE FROM hits WHERE key = ? OR (key >= ? AND key < ?)').bind(`confirm|${id}`, `pass|${id}|`, `pass|${id}}`),
       this.db.prepare('DELETE FROM users WHERE id = ?').bind(id),
     ]);
   }

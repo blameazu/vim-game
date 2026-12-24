@@ -658,6 +658,7 @@ export const zhTW: Strings & PageStrings = {
       usernameTaken: '這個使用者名稱已經有人用了。',
       badUsername: '請用 3 到 20 個小寫英文字母、數字或 _。',
       weakPassword: '密碼至少要 8 個字元。',
+      commonPassword: '這個密碼太容易被猜到，請換一個。',
       badRecovery: '使用者名稱或復原碼錯誤。',
       rateLimited: '嘗試太多次了，請稍等一下再試。',
       offline: '連不到伺服器，請檢查網路。',
@@ -689,6 +690,17 @@ export const zhTW: Strings & PageStrings = {
       keysCut: (n: number) => `前面 ${n} 個省略`,
     },
   },
+  privacy: {
+    heading: '伺服器存了你的哪些資料',
+    items: [
+      '使用者名稱。密碼和復原碼打亂後才存，沒有人能從中看出原本的密碼。我們不收 email。',
+      '你的進度，和這個瀏覽器裡的一樣。其他玩家看不到。',
+      '排行榜上所有人都看得到：你的使用者名稱、完成幾關、最少按幾鍵。',
+      '你的網路位址，最多留兩天，用來擋大量連線和猜密碼的人。',
+    ],
+    remove: '按「刪除帳號」會馬上刪掉以上全部，伺服器的備份在 7 天後也會消失。你送過的回饋會留下，但不再有你的名字。',
+    without: '沒有帳號也能玩，進度只存在這個瀏覽器裡。',
+  },
   feedback: {
     heading: '回饋',
     intro: '發現 bug 或有想法？在這裡告訴我。',
@@ -698,7 +710,7 @@ export const zhTW: Strings & PageStrings = {
     placeholder: '發生了什麼事，或你希望有什麼？',
     sent: '謝謝！回饋已送出。',
     send: '送出',
-    privacy: '會一起送出：瀏覽器名稱和版本、介面語言、你剛玩的關卡。請不要寫個人資料。',
+    privacy: '會一起送出：瀏覽器名稱和版本、介面語言、你剛玩的關卡；登入時還有你的使用者名稱。請不要寫個人資料。',
     errors: {
       tooLong: '內容太長了（最多 2000 個字）。',
       rateLimited: '剛剛送了很多則，請一小時後再試。',

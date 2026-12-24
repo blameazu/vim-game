@@ -617,6 +617,7 @@ export const en = {
       usernameTaken: 'That username is taken.',
       badUsername: 'Use 3 to 20 lowercase letters, digits or _.',
       weakPassword: 'The password needs at least 8 characters.',
+      commonPassword: 'That password is easy to guess. Choose another one.',
       badRecovery: 'Wrong username or recovery code.',
       rateLimited: 'Too many tries. Wait a little and try again.',
       offline: 'Cannot reach the server. Check your connection.',

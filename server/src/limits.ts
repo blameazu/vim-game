@@ -62,6 +62,10 @@ export class BoardCache {
     return rows;
   }
 
+  clear(): void {
+    this.kept.clear();
+  }
+
   forget(key: string): void {
     this.kept.delete(key);
   }

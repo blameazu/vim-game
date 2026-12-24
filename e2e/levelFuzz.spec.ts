@@ -171,16 +171,18 @@ for (const [i, level] of chosen) {
     const random = rng(SEED * 1000 + i);
     const oracle = await context.newPage();
     await start(page, oracle, level);
+    const result = page.getByTestId('result');
     for (let r = 0; r < ROUNDS; r++) {
       await pressKeys(page, randomKeys(level, random));
       await page.waitForTimeout(30);
-      if (!(await done(page))) {
-        const is = await live(page);
-        const keys = await taken(page);
+      const is = await live(page);
+      const keys = await taken(page);
+      for (let n = 0; n < 3; n++) await page.keyboard.press('F4');
+      const way = page.getByTestId('way-on');
+      // A level that the keys finished opens its result a moment later, and gives no more hints.
+      await expect(way.or(result).first(), keys.join('')).toBeVisible({ timeout: 10_000 });
+      if (await way.isVisible()) {
         expect(place(is, is.mode), keys.join('')).toBe(place(await clean(oracle, level.id, keys), is.mode));
-        for (let n = 0; n < 3; n++) await page.keyboard.press('F4');
-        const way = page.getByTestId('way-on');
-        await expect(way, keys.join('')).toBeVisible({ timeout: 10_000 });
         expect(await live(page), `asking after ${keys.join('')}`).toEqual(is);
         if ((await way.textContent())!.startsWith('Press F2')) {
           await page.keyboard.press('F2');
@@ -188,7 +190,7 @@ for (const [i, level] of chosen) {
         }
         const more = await page.getByTestId('way-on-keys').locator('li').allTextContents();
         await pressKeys(page, more);
-        await expect(page.getByTestId('result'), `${keys.join('')} then ${more.join('')}`).toBeVisible();
+        await expect(result, `${keys.join('')} then ${more.join('')}`).toBeVisible();
       }
       await page.getByTestId('retry').click();
       await fresh(page);

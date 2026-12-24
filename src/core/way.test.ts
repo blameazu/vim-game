@@ -1,3 +1,4 @@
+import { isOptional } from './optional';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { zhTW } from '../i18n/zh-TW';
@@ -20,8 +21,10 @@ describe('the parts of the path', () => {
     for (const s of [en, zhTW]) expect(s.parts).toHaveLength(PART_STARTS.length);
     for (const s of [enPages, zhTW]) expect(chapters.filter((ch) => !s.chapterEnd.canDo[ch])).toEqual([]);
   });
-  it('hold every level once', () => {
-    expect(partProgress(LEVELS, emptySave()).reduce((n, p) => n + p.total, 0)).toBe(LEVELS.length);
+  it('hold every level once, an optional one from when it is finished', () => {
+    const total = (save: SaveData) => partProgress(LEVELS, save).reduce((n, p) => n + p.total, 0);
+    expect(total(emptySave())).toBe(LEVELS.filter((l) => !isOptional(l)).length);
+    expect(total(after(LEVELS.length))).toBe(LEVELS.length);
     expect([0, 4, 5, 8, 9, 23, 24, 31].map(partOf)).toEqual([0, 0, 1, 1, 2, 3, 4, 4]);
   });
   it('the current one is where the next level is; none is when all are done', () => {

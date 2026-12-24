@@ -11,7 +11,7 @@ import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, reviewMode, reviewQueue, teaches } from './core/review';
 import { freshOf } from './core/fresh';
-import { effectiveLook, growthChange, rankOf, syncGrowth, xpOf } from './core/growth';
+import { effectiveLook, growthChange, rankIn, syncGrowth } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
@@ -68,11 +68,11 @@ const findLevel = (id: string): LevelInfo | undefined => levelById(id) ?? kataFr
 
 
 /** Commands the coach may suggest. Extras allow only commands taught before they open. */
-function coachSet(level: LevelInfo): Set<string> {
+function coachSet(level: LevelInfo, save: SaveData): Set<string> {
   const i = LEVELS.indexOf(level);
-  if (i >= 0) return coachCommands(LEVELS, i);
+  if (i >= 0) return coachCommands(LEVELS, i, save);
   const after = LEVELS.findIndex((l) => l.id === level.unlockAfter);
-  const learned = learnedCommands(LEVELS, after);
+  const learned = learnedCommands(LEVELS, after, save);
   return new Set(level.allowed.filter((c) => learned.has(c)));
 }
 
@@ -116,7 +116,7 @@ export function App() {
     },
     [settings, store],
   );
-  const rankInfo = rankOf(xpOf(save, LEVELS, TASKS).total);
+  const rankInfo = rankIn(save, LEVELS, TASKS);
   const rank = rankInfo.rank;
   const look: Look = effectiveLook(settings.look, rank);
   useEffect(() => {
@@ -524,7 +524,7 @@ export function App() {
         cloud={cloud}
         go={go}
         hasBoard={cloud.enabled && (mainIndex >= 0 || mode?.kind === 'golf')}
-        learned={coachSet(level)}
+        learned={coachSet(level, save)}
         topic={topicCommands(LEVELS, level)}
         hasNext={!!mode || !!next || !!nextTask}
         {...(nextKata ? { nextLabel: strings.kata.next } : nextTask ? { nextLabel: strings.result.nextTask } : nextReview ? { nextLabel: nextReview.blind ? strings.review.nextMemory : strings.review.next(nextReview.command) } : nextToday ? { nextLabel: nextToday.label } : mode ? { nextLabel: strings.result.home } : next ? { nextLabel: strings.result.next(loc(next.title)) } : {})}

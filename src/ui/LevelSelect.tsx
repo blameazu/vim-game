@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { OPTIONAL_CHAPTERS, pathDone } from '../core/optional';
 import type { LevelInfo } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { bestStars, firstUnfinished, isUnlocked, startIndex } from '../core/progress';
@@ -27,7 +28,7 @@ export interface LevelSelectProps {
 
 export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
-  const allDone = levels.every((l) => save.best[l.id]);
+  const allDone = pathDone(levels, save);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
   // Only the chapter with the next level starts open.
   const [openChapters, setOpenChapters] = useState<ReadonlySet<number>>(
@@ -59,6 +60,7 @@ export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLa
               <Emblem chapter={ch} /> {ch}. {strings.chapters[ch] ?? ''}
             </h2>
             <span className="chapter-meta" data-testid={`chapter-meta-${ch}`}>
+              {OPTIONAL_CHAPTERS.has(ch) && `${t.optional} · `}
               {t.chapterMeta(done, inChapter.length, stars, inChapter.length * 3)}
             </span>
           </summary>
@@ -108,7 +110,8 @@ export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLa
   const doneLead: number[] = [];
   for (const ch of chapters) {
     if (levels.every((l, i) => l.chapter !== ch || i < start || save.best[l.id])) doneLead.push(ch);
-    else break;
+    // An optional chapter that was left out does not end the row, but stays outside it.
+    else if (!OPTIONAL_CHAPTERS.has(ch) || !levels.some((l) => l.chapter > ch && save.best[l.id])) break;
   }
   const grouped = doneLead.length >= 2 ? doneLead : [];
   const groupLevels = levels.filter((l) => grouped.includes(l.chapter));

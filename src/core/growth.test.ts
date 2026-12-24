@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { goodUses, growthChange, masteryOf, rankOf, syncGrowth, xpForRank, xpOf, isRewardOpen, effectiveLook, AREAS, BELTS, areaProgress } from './growth';
+import { goodUses, growthChange, masteryOf, practiceDays, rankIn, rankOf, syncGrowth, xpForRank, xpOf, isRewardOpen, effectiveLook, AREAS, BELTS, areaProgress } from './growth';
 import { addRecord, emptySave, migrate, type SaveData } from './storage';
+import { mergeSaves } from './merge';
 import type { Level, PlayRecord } from './types';
 import { parseKeys } from './keys';
 import { LEVELS, TASKS, levelById } from '../levels';
@@ -103,6 +104,30 @@ describe('ranks and rewards', () => {
     expect(rankOf(1_000_000).belt).toBe('black');
   });
 
+  it('gives a black belt only for practice on ten days, and takes none away', () => {
+    // Every level and task with 3 stars is enough XP.
+    const all: SaveData = { ...emptySave(), best: Object.fromEntries([...LEVELS, ...TASKS].map((l) => [l.id, { levelVersion: l.version, stars: 3, keys: 9 }])) };
+    const belt = (s: SaveData) => rankIn(s, LEVELS, TASKS).belt;
+    const grown = (g: Partial<SaveData['growth']>): SaveData => ({ ...all, growth: { ...all.growth, ...g } });
+    const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
+    const reviews = (n: number) => Array.from({ length: n }, (_, i) => `w|${day(i + 1)}`);
+    expect(rankIn(all, LEVELS, TASKS)).toMatchObject({ rank: 15, belt: 'brown' });
+    expect(belt(grown({ reviews: reviews(9) }))).toBe('brown');
+    expect(belt(grown({ reviews: reviews(10) }))).toBe('black');
+    // Two on one day are one day; kata and that day's puzzle count as well.
+    expect(practiceDays(grown({ reviews: [`w|${day(1)}`, `||${day(1)}`], kata: { [day(1)]: 3, [day(2)]: 1 } }))).toBe(2);
+    const daily = (date: string, played: string): PlayRecord => ({ ...play('move-hjkl', 'j'), startedAt: `${played}T10:00:00.000Z`, mode: { kind: 'daily', date, tier: 'beginner' } });
+    expect(practiceDays({ ...all, records: [daily(day(3), day(3)), daily(day(4), day(9))] })).toBe(1);
+    // Practice without the rank is not enough.
+    expect(belt({ ...emptySave(), growth: { ...emptySave().growth, reviews: reviews(10) } })).toBe('white');
+    // A belt from before the rule stays, on any device it is synced to.
+    const old = grown({ achieved: ['black-belt'] });
+    expect(belt(old)).toBe('black');
+    expect(belt(migrate(JSON.parse(JSON.stringify(old))))).toBe('black');
+    expect(belt(mergeSaves(all, old))).toBe('black');
+    expect(belt(mergeSaves(old, all))).toBe('black');
+  });
+
   it('opens cosmetic rewards by rank only', () => {
     expect(isRewardOpen('gi', 'indigo', 1)).toBe(true);
     expect(isRewardOpen('gi', 'crimson', 2)).toBe(false);
@@ -111,7 +136,7 @@ describe('ranks and rewards', () => {
     expect(effectiveLook({ gi: 'crimson', dojo: 'night', cursor: 'ember' }, 3)).toEqual({ gi: 'crimson', dojo: 'night', cursor: 'classic' });
   });
 
-  it('can reach every belt with the real game: 3 stars on every level and task just reach black, 2 stars do not', () => {
+  it('can reach every belt with the real game: 3 stars on every level and task reach the rank of a black belt, 2 stars do not', () => {
     let s = emptySave();
     for (const l of [...LEVELS, ...TASKS]) s = addRecord(s, { ...play(l.id, ''), keys: l.recommended.keys.map((key, t) => ({ key, t })), totalKeys: l.recommended.keys.length, levelVersion: l.version });
     s = syncGrowth(s, levelById);

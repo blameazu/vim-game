@@ -12,7 +12,10 @@ test('home and records lead to the real Vim page; it keeps its address and the c
   await page.getByTestId('real-vim-link').click();
   await expect(page).toHaveURL(/\/real-vim$/);
   await expect(page.getByTestId('guide-open-vim')).toContainText('vim notes.txt');
+  await expect(page.getByTestId('guide-open-files')).toContainText(':b todo');
+  await expect(page.getByTestId('guide-delete-word-typing')).toContainText('Ctrl-W');
   await page.getByTestId('editor-vscode').check();
+  await expect(page.getByTestId('guide-open-files')).toHaveCount(0);
   await expect(page.getByTestId('guide-off-vscode')).toBeVisible();
   await expect(page.getByTestId('guide-open-vim')).toHaveCount(0);
   await page.reload();

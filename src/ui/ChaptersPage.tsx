@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { OPTIONAL_CHAPTERS } from '../core/optional';
 import type { SaveData } from '../core/storage';
 import { findCommand } from '../core/findCommand';
 import { firstUnfinished, isUnlocked, startIndex } from '../core/progress';
@@ -57,6 +58,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
           <span className="dim small route-count">
             {' '}
             {done === levels.length ? say('done', '已完成') : `${done}/${levels.length}`}
+            {OPTIONAL_CHAPTERS.has(ch) && ` · ${strings.select.optional}`}
             {here && ` · ${say('you are here', '你在這裡')}`}
           </span>
           <span className="small route-can">{end.canDo[ch]}</span>

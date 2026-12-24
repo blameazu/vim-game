@@ -193,8 +193,10 @@ export const CH18: EditLevel[] = [
 
 const oa1 = ['call("some old text");', "name = 'Ada Lovelace';"];
 const op1 = ['function b() {', '  return a();', '}', '', 'function a() {', '  return 1;', '}', '', 'main();'];
+const ob1 = ['create table shop (', '  tags  text[10],', '  id    int(11),', '  name  text', ');'];
+const ot1 = ['Start the shop with `python server.py`.', 'The settings are in `config.ini`.'];
 const og1 = ['let a: Map<string, number> = new Map();', 'let b: Map<string, number> = new Map();'];
-const och = ["if (user.name === 'admin') {", '  allow("all");', '}'];
+const och = ["if (user.name === 'admin') {", '  allow(`all`);', '}'];
 const OBJ = ['i', 'a', 'x', 'u', 'c', 'd', 'iw', 'aw', 'i"', 'a"', "i'", 'i(', '.'];
 
 export const CH19: EditLevel[] = [
@@ -223,6 +225,25 @@ export const CH19: EditLevel[] = [
   },
   {
     kind: 'edit',
+    id: 'obj-brackets',
+    version: 1,
+    chapter: 19,
+    title: L('Brackets and all'),
+    intro: [
+      L('Sometimes the brackets have to go too. `a(` is everything inside ( ) together with the brackets, and `a[` and `a{` do the same for [ ] and { }.'),
+      L('Stand anywhere inside, then `da(` deletes it all. The sizes in this table are not needed any more.'),
+    ],
+    newCommands: [cmd('a(', '( ) with everything inside, after d, c, y or v'), cmd('a[', '[ ] with everything inside'), cmd('a{', '{ } with everything inside')],
+    text: ob1,
+    start: at(ob1, 1, '10'),
+    target: ['create table shop (', '  tags  text,', '  id    int,', '  name  text', ');'],
+    allowed: [...FIND, ...OBJ, 'a(', 'a[', 'a{'],
+    recommended: { keys: keys('da[jda('), reason: L('di( would leave an empty pair behind. da( takes the brackets with it, from anywhere inside.') },
+    best: known('da[jda('),
+    hints: [L('The cursor is inside the first pair already. Take the text and its brackets in one go.'), L('`da[`, then `j` and `da(`.')],
+  },
+  {
+    kind: 'edit',
     id: 'obj-ap',
     version: 1,
     chapter: 19,
@@ -241,6 +262,28 @@ export const CH19: EditLevel[] = [
     },
     best: known('dap}p'),
     hints: [L('Cut the first function with its empty line, and put it after the second.'), L('`dap`, then `}` and `p`.')],
+  },
+  {
+    kind: 'edit',
+    id: 'obj-tick',
+    version: 1,
+    chapter: 19,
+    title: L('Between backticks'),
+    intro: [
+      L('Commands in a README and texts in JavaScript often stand between backticks: `` `npm start` ``. The text inside them is `` i` ``.'),
+      L('It works like `i"`: use `` ci` `` to write something else there. If the cursor stands before them, Vim finds the next pair on the line.'),
+    ],
+    newCommands: [cmd('i`', 'inside backticks, after d, c, y or v')],
+    text: ot1,
+    start: { line: 0, ch: 0 },
+    target: ['Start the shop with `npm start`.', 'The settings are in `.env`.'],
+    allowed: [...FIND, ...OBJ, 'i`'],
+    recommended: {
+      keys: keys('ci`npm<Space>start<Esc>jci`.env<Esc>'),
+      reason: L('The same idea as with quotes and brackets: say what the text stands between, not where it starts and ends.'),
+    },
+    best: known('ci`npm<Space>start<Esc>jci`.env<Esc>'),
+    hints: [L('Both texts stand between backticks. You do not have to go there first.'), L('`` ci` ``, type npm start, Esc. Then `j` and `` ci` `` again.')],
   },
   {
     kind: 'edit',
@@ -264,21 +307,21 @@ export const CH19: EditLevel[] = [
   {
     kind: 'edit',
     id: 'obj-more-challenge',
-    version: 1,
+    version: 2,
     chapter: 19,
     title: L('Two kinds of quotes'),
     intro: [L('Challenge: the role is root, and it may only read.')],
     newCommands: [],
     text: och,
     start: { line: 0, ch: 0 },
-    target: ["if (user.name === 'root') {", '  allow("read");', '}'],
-    allowed: [...FIND, ...OBJ, 'i<'],
+    target: ["if (user.name === 'root') {", '  allow(`read`);', '}'],
+    allowed: [...FIND, ...OBJ, 'i<', 'a(', 'a[', 'a{', 'i`'],
     recommended: {
-      keys: keys("fdci'root<Esc>jFlci\"read<Esc>"),
-      reason: L("Get anywhere inside each string and change what is inside: ci' for single quotes, ci\" for double quotes."),
+      keys: keys("fdci'root<Esc>jFlci`read<Esc>"),
+      reason: L("Get anywhere inside each string and change what is inside: ci' for single quotes, ci` for backticks."),
     },
-    best: known("fdci'root<Esc>jFlci\"read<Esc>"),
-    hints: [L('Change inside the single quotes, then inside the double quotes.'), L("`fd` and `ci'root`, Esc. Then `j`, `Fl` and `ci\"read`.")],
+    best: known("fdci'root<Esc>jFlci`read<Esc>"),
+    hints: [L('Change inside the single quotes, then inside the backticks.'), L("`fd` and `ci'root`, Esc. Then `j`, `Fl` and `` ci`read ``.")],
   },
 ];
 
@@ -292,7 +335,7 @@ export const CH20: EditLevel[] = [
   {
     kind: 'edit',
     id: 'ex-norm',
-    version: 1,
+    version: 2,
     chapter: 20,
     title: L('The same keys on every line'),
     intro: [
@@ -314,7 +357,7 @@ export const CH20: EditLevel[] = [
   {
     kind: 'edit',
     id: 'ex-sort',
-    version: 1,
+    version: 2,
     chapter: 20,
     title: L('Sort the lines'),
     intro: [L('Things are easier to find in a list from A to Z. `:sort` sorts the lines of the file. `:sort!` sorts them backward.')],
@@ -333,7 +376,7 @@ export const CH20: EditLevel[] = [
   {
     kind: 'edit',
     id: 'ex-challenge',
-    version: 1,
+    version: 2,
     chapter: 20,
     title: L('Tidy the list'),
     intro: [L('Challenge: sort the packages and end every line with a comma.')],

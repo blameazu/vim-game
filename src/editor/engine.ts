@@ -1,10 +1,10 @@
 import { Compartment, EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
-import type { EditHistory, Key, Level, Pos } from '../core/types';
+import type { Before, EditHistory, Key, Level, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
 import type { Needs } from '../core/keyAdvice';
-import { ASK_LABEL, clipboardText, deleteBefore, hasJumped, moveJumps, patchVim, registerHooks, resetVimGlobals, textObjectRuns, vimHandling } from './vimSetup';
+import { ASK_LABEL, clipboardText, deleteBefore, hasChanged, hasJumped, hasTyped, moveJumps, noteChange, noteTyped, noteTyping, patchVim, registerHooks, resetVimGlobals, textObjectRuns, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -19,6 +19,8 @@ export interface EngineSetup {
   history?: EditHistory;
   /** What the game's clipboard holds at the start, in levels that use it. */
   clipboard?: string;
+  /** Keys already pressed before the level starts, and the text they were pressed in. */
+  before?: Before;
   extensions?: Extension[];
 }
 
@@ -55,14 +57,17 @@ class UndoSteps {
     this.candidate = { doc: state.doc.toString(), cursor: { line: line.number - 1, ch: head - line.from } };
   }
 
-  onChange(u: ViewUpdate, typing: boolean, changeLines: boolean): void {
-    if (this.applying) return;
+  /** Returns whether this is the first change of a command. */
+  onChange(u: ViewUpdate, typing: boolean, changeLines: boolean): boolean {
+    if (this.applying) return false;
     this.redos = [];
     if (this.candidate) {
       this.candidate.cursor = cursorBeforeChange(u, this.candidate.cursor!, typing, changeLines && !typing);
       this.undos.push(this.candidate);
       this.candidate = null;
+      return true;
     }
+    return false;
   }
 
   undo(view: EditorView): void {
@@ -109,6 +114,8 @@ function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean, chan
   const removed = doc.lines - u.state.doc.lines;
   // cj empties the first line and deletes the others, which leaves the cursor on the second one.
   if (changeLines && (removed > 0 || textObjectRuns())) return { line: at.line + (removed > 0 ? 1 : 0), ch: textObjectRuns() ? 0 : pressedAt.ch };
+  // Ctrl-u or Backspace as the first key in Insert mode: back to where they were pressed.
+  if (typing && removed === 0 && u.state.doc.length === doc.length - (to - from)) return { line: at.line, ch: to - line.from };
   // A moves to the line end to type. Otherwise a change after the cursor (p, J, dj) leaves it in place.
   if (at.line > pressedAt.line || (at.line === pressedAt.line && at.ch >= pressedAt.ch)) return typing && removed === 0 ? at : pressedAt;
   // Opening a line above, or deleting lines up to the end of the text, only touches the line before.
@@ -216,7 +223,8 @@ let directKeys = false;
 export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   patchVim();
   resetVimGlobals(setup.clipboard);
-  const startOffset = offsetOf(setup.text, setup.start);
+  const { text, start } = setup.before ?? setup;
+  const startOffset = offsetOf(text, start);
   const editable = new Compartment();
   const undo = new UndoSteps(
     [
@@ -238,7 +246,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   const view = new EditorView({
     parent,
     state: EditorState.create({
-      doc: setup.text.join('\n'),
+      doc: text.join('\n'),
       selection: { anchor: startOffset },
       extensions: [
         vim({ status: false }),
@@ -261,8 +269,10 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
           return !tr.docChanged || internal > 0 || !cmRef || cmRef.curOp || vimHandling() ? tr : [];
         }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) moveJumps(u);
-          if (u.docChanged) undo.onChange(u, !!cmRef?.state?.vim?.insertMode, changesLines());
+          if (!u.docChanged) return;
+          moveJumps(u);
+          const typing = !!cmRef?.state?.vim?.insertMode;
+          noteChange(u, typing, undo.onChange(u, typing, changesLines()));
         }),
         EditorView.contentAttributes.of({
           tabindex: '0',
@@ -294,6 +304,16 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
   const pressPrompt = { kind: ':' as ':' | '/' | '?' };
   // After typing on every line of a Visual block (I or A), Vim goes back to the block's first corner.
   let blockStart: (Pos & { doc: string }) | null = null;
+  let typed = false;
+  cm.on('vim-mode-change', (e: { mode: string }) => {
+    // `.` and macros leave Insert mode without an Esc of their own: the cursor has just stepped back from where typing ended.
+    if (e.mode === 'normal' && typed) {
+      const { line, ch } = cm.getCursor();
+      noteTyped(view, { line, ch: Math.min(ch + 1, cm.getLine(line).length) });
+    }
+    typed = e.mode === 'insert';
+    if (typed) noteTyping(view);
+  });
   cm.on('vim-mode-change', (e: { mode: string }) => {
     if (e.mode !== 'normal' || !blockStart) return;
     // With nothing typed, Esc steps back as always.
@@ -344,6 +364,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       const empty = (register: string) => !global.registerController.getRegister(register).toString();
       if (command === '<C-o>') return hasJumped(view) ? null : 'jump';
       if (command === '<C-i>') return 'back';
+      if (command === 'g;') return hasChanged(view) ? null : 'changed';
+      if (command === 'gi') return hasTyped(view) ? null : 'typed';
       const [, before, last] = /(.?)(.)$/.exec(command) ?? [];
       if (!last || (before && /[fFtTr"]/.test(before))) return null;
       if (before === '@' && last === '@') return global.macroModeState.latestRegister ? null : 'played';
@@ -400,6 +422,8 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       view.destroy();
     },
   };
+  // What the player did before the level starts: really pressed, so u, `.`, g; and gi know about it.
+  setup.before?.keys.forEach((k) => feedKey(engine, k, pressPrompt));
   return engine;
 }
 
@@ -432,8 +456,8 @@ export function feedKey(engine: Engine, key: Key, promptState: { kind: ':' | '/'
     return;
   }
   if (mode === 'insert') {
-    // Ctrl-r, and the register after it, are Vim's; the rest is typed.
-    if (key === '<Esc>' || key === '<C-r>' || cm.state.vim.inputState.keyBuffer.length > 0) {
+    // Ctrl-u, Ctrl-r, and the register after it, are Vim's; the rest is typed.
+    if (key === '<Esc>' || key === '<C-r>' || key === '<C-u>' || cm.state.vim.inputState.keyBuffer.length > 0) {
       handleVimKey(cm, key);
       return;
     }
@@ -476,6 +500,7 @@ export const setupOf = (level: Level): EngineSetup => ({
   ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
   ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
   ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
+  ...(level.kind === 'edit' && level.before ? { before: level.before } : {}),
 });
 
 /** Run keys through a hidden real editor and record a frame after each key. `each` can look at the editor then. */

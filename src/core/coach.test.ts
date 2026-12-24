@@ -330,14 +330,14 @@ describe('coach on edit levels, line by line (stage 24)', () => {
   /** Frames whose cursor is on lines[i] before key i (the text does not matter here). */
   const framesOn = (keys: Key[], lineAt: (i: number) => number): Frame[] =>
     [...keys, ''].map((_, i) => ({ text: l.text, cursor: { line: lineAt(i), ch: 0 }, mode: 'normal' as const }));
-  const plus = (keys: Key[]) => keys.indexOf('+');
+  const down = (keys: Key[]) => keys.indexOf('j');
   const path = (s: string) => {
     const keys = parseKeys(s);
-    return { keys, frames: framesOn(keys, (i) => (i > plus(keys) ? 1 : 0)) };
+    return { keys, frames: framesOn(keys, (i) => (i > down(keys) ? 1 : 0)) };
   };
 
   it('cuts an edit path into moves plus one change, with the line of the change', () => {
-    const p = path('cwnone<Esc>+f13.');
+    const p = path('cwnone<Esc>jF13.');
     expect(editPieces(p.keys, p.frames)).toEqual([
       { line: 0, from: 0, to: 7 },
       { line: 1, from: 7, to: 12 },
@@ -355,11 +355,11 @@ describe('coach on edit levels, line by line (stage 24)', () => {
   });
 
   it('names the line with the most extra keys and both key lists', () => {
-    const r = coach({ level: l, learned: learnedFor(l), player: path('cwnone<Esc>+f1c3wnone<Esc>'), better: path(l.recommended.keys.join('')), bestLength: 12, bestProven: false });
-    expect(r.tip).toMatchObject({ kind: 'editLine', line: 2, playerKeys: parseKeys('+f1c3wnone<Esc>'), betterKeys: parseKeys('+f13.') });
+    const r = coach({ level: l, learned: learnedFor(l), player: path('cwnone<Esc>jF1c3wnone<Esc>'), better: path(l.recommended.keys.join('')), bestLength: 12, bestProven: false });
+    expect(r.tip).toMatchObject({ kind: 'editLine', line: 2, playerKeys: parseKeys('jF1c3wnone<Esc>'), betterKeys: parseKeys('jF13.') });
     expect(r.playerRange).toEqual({ from: 7, to: 18 });
     expect(r.betterRange).toEqual({ from: 7, to: 12 });
-    expect(enPages.coach.tip(r.tip)).toBe('To change line 2, you used 11 keys (`+f1c3wnone<Esc>`). The recommended path uses 5 keys there: `+f13.`.');
+    expect(enPages.coach.tip(r.tip)).toBe('To change line 2, you used 11 keys (`jF1c3wnone<Esc>`). The recommended path uses 5 keys there: `jF13.`.');
   });
 
   it('stays quiet when every change is on one line, and lets a habit speak first', () => {
@@ -369,7 +369,7 @@ describe('coach on edit levels, line by line (stage 24)', () => {
     const better = { keys: one.recommended.keys, frames: framesOn(one.recommended.keys, () => 0) };
     expect(coach({ level: one, learned: learnedFor(one), player: flat, better, bestLength: 18, bestProven: false }).tip.kind).not.toBe('editLine');
     // dw three times, then i, on line 2: a habit names those keys instead of the line.
-    const r = coach({ level: l, learned: learnedFor(l), player: path('cwnone<Esc>+f1dwdwdwinone<Esc>'), better: path(l.recommended.keys.join('')), bestLength: 12, bestProven: false, topic: new Set() });
+    const r = coach({ level: l, learned: learnedFor(l), player: path('cwnone<Esc>jF1dwdwdwinone<Esc>'), better: path(l.recommended.keys.join('')), bestLength: 12, bestProven: false, topic: new Set() });
     expect(r.tip.kind).toBe('habit');
   });
 });

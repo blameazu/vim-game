@@ -1,4 +1,5 @@
 import type { LevelInfo } from '../core/types';
+import { levelAfter } from '../core/optional';
 import { OUTLINES } from './outlineData';
 
 /**
@@ -15,6 +16,5 @@ export function levelById(id: string): LevelInfo | undefined {
 }
 
 export function nextLevel(id: string): LevelInfo | undefined {
-  const i = LEVELS.findIndex((l) => l.id === id);
-  return i >= 0 ? LEVELS[i + 1] : undefined;
+  return levelAfter(LEVELS, id);
 }

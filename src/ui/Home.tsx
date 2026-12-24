@@ -1,3 +1,4 @@
+import { pathDone } from '../core/optional';
 import type { DailyTier, LevelInfo, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
@@ -124,8 +125,8 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'on
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
 export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
-  const allDone = LEVELS.every((l) => save.best[l.id]);
-  // With every level done: the real tasks, then the first level that can still give a star.
+  const allDone = pathDone(LEVELS, save);
+  // With the path done: the real tasks, then the first level that can still give a star.
   const task = allDone ? tasksToDo(save)[0] : undefined;
   const next = allDone ? LEVELS.find((l) => bestStars(l, save) < 3) : LEVELS[firstUnfinished(LEVELS, save)]!;
   const started = LEVELS.some((l) => save.best[l.id]);
@@ -157,7 +158,7 @@ export function ContinueBar({ save, today, onPlay, monk, onEndless, comeback, no
       )}
       {keyboardNote}
       <div className="continue">
-        {allDone && !comeback && <p className="all-done">{t.allDone}</p>}
+        {allDone && !comeback && <p className="all-done">{LEVELS.every((l) => save.best[l.id]) ? t.allDone : t.pathDone}</p>}
         {comeback && (
           <p className="welcome-back" data-testid="welcome-back">
             <CodeText text={r.welcome(lastLearned(LEVELS, save))} />

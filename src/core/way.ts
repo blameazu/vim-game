@@ -1,5 +1,6 @@
 import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
+import { isOptional, pathDone } from './optional';
 import { firstUnfinished } from './progress';
 import { MASTERY_STEPS } from './growth';
 
@@ -16,14 +17,15 @@ export interface PartProgress {
 
 export function partProgress(levels: readonly LevelInfo[], save: SaveData): PartProgress[] {
   return PART_STARTS.map((_, part) => {
-    const own = levels.filter((l) => partOf(l.chapter) === part);
+    // An optional level counts once it is finished, so a part can be full without them.
+    const own = levels.filter((l) => partOf(l.chapter) === part && (!isOptional(l) || save.best[l.id]));
     return { part, done: own.filter((l) => save.best[l.id]).length, total: own.length };
   });
 }
 
 /** The part the next level is in, or null when the path is finished. */
 export function currentPart(levels: readonly LevelInfo[], save: SaveData): number | null {
-  if (levels.every((l) => save.best[l.id])) return null;
+  if (pathDone(levels, save)) return null;
   return partOf(levels[firstUnfinished(levels, save)]!.chapter);
 }
 

@@ -1,6 +1,6 @@
 import { PixelArt, type Palette } from './Pixel';
 import { EMBLEM_PALETTE } from './Emblem';
-import { BELTS, type Belt } from '../core/growth';
+import { BELTS, BLACK_BELT_DAYS, type Belt } from '../core/growth';
 
 /**
  * One 7x7 badge per achievement, drawn by hand like the chapter emblems
@@ -107,13 +107,15 @@ export interface BeltPathText {
   names: Record<string, string>;
   /** "from rank 3" */
   from: (rank: number) => string;
+  /** What the black belt asks for besides its rank. */
+  practice: (days: number, of: number) => string;
   current: string;
   reached: string;
   ahead: string;
 }
 
 /** Every belt in order: reached ones in color, the current one marked, later ones as outlines. */
-export function BeltPath({ belt, text }: { belt: Belt; text: BeltPathText }) {
+export function BeltPath({ belt, days, text }: { belt: Belt; days: number; text: BeltPathText }) {
   const at = BELTS.indexOf(belt);
   return (
     <section className="block belt-path" aria-labelledby="belt-path-h" data-testid="belt-path">
@@ -133,6 +135,7 @@ export function BeltPath({ belt, text }: { belt: Belt; text: BeltPathText }) {
               <span className="dim small">
                 {text.from(beltStartRank(b))} · {text[state]}
               </span>
+              {b === 'black' && state === 'ahead' && <span className="dim small">{text.practice(Math.min(days, BLACK_BELT_DAYS), BLACK_BELT_DAYS)}</span>}
             </li>
           );
         })}

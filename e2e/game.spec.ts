@@ -482,6 +482,6 @@ test('on an edit level the coach names the line that cost the most extra keys', 
   await pressKeys(page, ['c', 'w', ...'none', '<Esc>', '+', 'f', '1', 'c', '3', 'w', ...'none', '<Esc>']);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('coach-tip')).toContainText('To change line 2, you used 11 keys');
-  await expect(page.getByTestId('coach-tip')).toContainText('+f13.');
+  await expect(page.getByTestId('coach-tip')).toContainText('jF13.');
   await page.screenshot({ path: 'test-results/coach-edit-line.png', fullPage: true });
 });

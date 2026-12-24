@@ -75,15 +75,18 @@ export const LIMITS = {
 /** Only the main path is ranked: everyone plays the same levels in the same order. */
 const MAIN = new Map<string, { level: Level; index: number; place: number }>();
 /**
- * How far a player is, is stored as a place in this list. It leaves out the stops: those are added between
- * other levels, and every stored place after them would suddenly mean an earlier level. New levels go to the end.
+ * How far a player is, is stored as a place in this list. It leaves out the stops and the other
+ * levels that were added between older ones: every stored place after them would suddenly mean an earlier level.
+ * A new level that is not at the end of the path belongs in ADDED_BETWEEN.
  */
-const PLACES = LEVELS.filter((l) => !l.stop);
+const ADDED_BETWEEN: ReadonlySet<string> = new Set(['edit-redo', 'obj-brackets', 'obj-tick', 'jump-typing', 'jump-changes', 'insert-restart']);
+const hasPlace = (l: Level) => !l.stop && !ADDED_BETWEEN.has(l.id);
+const PLACES = LEVELS.filter(hasPlace);
 {
   let place = -1;
   LEVELS.forEach((level, index) => {
-    if (!level.stop) place++;
-    // A stop counts as the level before it.
+    if (hasPlace(level)) place++;
+    // One without a place counts as the level before it.
     MAIN.set(level.id, { level, index, place });
   });
 }

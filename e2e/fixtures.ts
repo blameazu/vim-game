@@ -153,6 +153,7 @@ export function setupOf(level: Level) {
     editable: level.kind === 'edit',
     ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
     ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
+    ...(level.kind === 'edit' && level.before ? { before: level.before } : {}),
     ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
   };
 }

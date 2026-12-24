@@ -1,0 +1,75 @@
+import { ladderOf, openCommands, openEdits, settled, skillView, type EndlessData, type Track } from '../../core/endless';
+import { CodeText } from '../CodeText';
+import { keepFocus, label, t } from './shared';
+
+export interface SkillsProps {
+  data: EndlessData;
+  track: Track;
+  /** The move the player chose to practice. */
+  pinned: string | null;
+  /** The move of this round. */
+  focus: string;
+  onPin: (command: string) => void;
+}
+
+/** The moves (or edits) that are open, how well each goes, and what comes next. Clicking one pins it. */
+export function Skills({ data, track, pinned, focus, onPin }: SkillsProps) {
+  const ladder = ladderOf(track);
+  const open = track === 'move' ? openCommands(data) : openEdits(data);
+  return (
+    <section className="panel" aria-labelledby="skills-h" data-testid="endless-skills">
+      <h2 id="skills-h" className="panel-title">
+        {track === 'edit' ? t.editSkillsHeading : t.skillsHeading}
+      </h2>
+      <p className="dim small">
+        {track === 'edit' ? t.editSkillsHelp : t.skillsHelp} {t.pinHelp}
+      </p>
+      <ul className="endless-skills">
+        {ladder.slice(0, open.length + 1).map((c, i) => {
+          const isOpen = i < open.length;
+          const v = skillView(data, c);
+          const pct = Math.round(v.mastery * 100);
+          const done = isOpen && settled(data, c);
+          const state = !isOpen ? (i === open.length ? t.next : t.locked) : done ? t.mastered : `${pct}%`;
+          const detail = v.efficiency !== null && v.msPerKey !== null ? t.skillDetail(Math.round(v.efficiency * 100), (v.msPerKey / 1000).toFixed(1)) : '';
+          const body = (
+            <>
+              <kbd>{label(c)}</kbd>
+              <span className="meter" aria-hidden="true">
+                <span style={{ width: `${isOpen ? (done ? 100 : pct) : 0}%` }} />
+              </span>
+              <span className="skill-state">
+                {done ? '✓ ' : ''}
+                {state}
+                {pinned === c && ` · ${t.pinned}`}
+              </span>
+            </>
+          );
+          return (
+            <li key={c} title={detail || undefined} className={`skill${isOpen ? '' : ' skill-locked'}${done ? ' skill-done' : ''}${c === focus ? ' skill-focus' : ''}`} data-testid={`skill-${c}`}>
+              {isOpen ? (
+                <button
+                  type="button"
+                  className="skill-btn"
+                  aria-pressed={pinned === c}
+                  onMouseDown={keepFocus}
+                  onClick={() => onPin(c)}
+                  data-testid={`pin-${c}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <span className="skill-body">{body}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {ladder.length > open.length + 1 && (
+        <p className="dim small" data-testid="endless-later">
+          <CodeText text={t.later(ladder.slice(open.length + 1).map(label).join(' '))} />
+        </p>
+      )}
+    </section>
+  );
+}

@@ -31,6 +31,8 @@ export function useRouter() {
     // An address that is not a page (or a result page without its play) gets its real address.
     const s = current();
     if (pathOf(s) !== here()) history.replaceState({ screen: s, fromHome: false } satisfies HistoryState, '', BASE + pathOf(s));
+    // The address can change between the first drawing and this effect, when nothing listens yet.
+    if (pathOf(s) !== pathOf(screenRef.current)) setScreen(s);
     const onPop = () => setScreen(current());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);

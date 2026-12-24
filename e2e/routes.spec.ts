@@ -83,3 +83,19 @@ test('locked or unknown levels go to the home page', async ({ page }) => {
   await page.goto('/practice/1');
   await expect(page.getByTestId('continue')).toBeVisible();
 });
+
+test('going back just as the page appears still changes the screen', async ({ page }) => {
+  // The address changes right after the first screen is drawn, before React has run its effects.
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('main')) return;
+      seen.disconnect();
+      history.pushState(null, '', '/leaderboard');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  await expect(page).toHaveURL(/leaderboard$/);
+  await expect(page.getByTestId('nav-leaderboard')).toHaveAttribute('aria-current', 'page');
+});

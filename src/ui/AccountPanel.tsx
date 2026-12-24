@@ -4,6 +4,7 @@ import { strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 import { focusIt } from './focus';
 import { PageLink, type Go } from './NavBar';
+import { forgetsAfterAWeek } from './install';
 import type { Cloud } from './useCloud';
 
 const t = strings.account;
@@ -210,7 +211,7 @@ export function AccountPanel({ cloud, go, done }: { cloud: Cloud; go: Go; done: 
               {t.expired(cloud.last.username)}
             </p>
           )}
-          {!cloud.last && <p data-testid="account-intro">{done > 0 ? t.introDone(done) : t.intro}</p>}
+          {!cloud.last && <p data-testid="account-intro">{done > 0 ? t.introDone(done) + (forgetsAfterAWeek() ? ` ${t.ask.safari}` : '') : t.intro}</p>}
           <div className="segmented" role="group" aria-label={t.heading}>
             {(['in', 'up', 'forgot'] as const).map((f) => (
               <button

@@ -27,7 +27,7 @@ export default defineConfig({
     trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /offline\.spec/ },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /(offline|update)\.spec/ },
     // Firefox delivers typed text and drops loading files differently; those tests run there too.
     // FIREFOX_ALL=1 runs nearly everything there: the accessibility checker crashes that browser.
     {
@@ -35,7 +35,7 @@ export default defineConfig({
       use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'dom.events.testing.asyncClipboard': true } } },
       ...(process.env.FIREFOX_ALL ? { testIgnore: /(offline|a11y)\.spec/ } : { testMatch: /(typing|leaving)\.spec/ }),
     },
-    { name: 'offline', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PREVIEW_PORT}` }, testMatch: /offline\.spec/ },
+    { name: 'offline', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PREVIEW_PORT}` }, testMatch: /(offline|update)\.spec/ },
   ],
   webServer: [
     {

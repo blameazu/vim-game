@@ -14,7 +14,7 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   // More parallel browsers made context teardown time out on a 16-thread Windows machine.
-  workers: process.env.CI ? 2 : 4,
+  workers: 4,
   // CI machines are slower and shared; one retry keeps a slow start from failing the deploy.
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       // Always a fresh build, so the test never sees an old service worker list.
-      command: `npm run build && npx vite preview --port ${PREVIEW_PORT} --strictPort`,
+      command: `npx vite build && npx vite preview --port ${PREVIEW_PORT} --strictPort`,
       url: `http://localhost:${PREVIEW_PORT}`,
       reuseExistingServer: false,
       timeout: 180_000,

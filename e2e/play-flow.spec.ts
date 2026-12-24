@@ -1,4 +1,4 @@
-import { devtools, allowClipboard, test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fixtures';
+import { devtools, allowClipboard, clickLevel, test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fixtures';
 import { parseKeys } from '../src/core/keys';
 import { LEVELS } from '../src/levels';
 import { SANDBOX_TEXTS } from '../src/levels/sandbox';
@@ -8,7 +8,9 @@ const exLevel = LEVELS.find((l) => l.kind === 'edit' && l.allowed.includes(':s')
 const upTo = (id: string) => LEVELS.findIndex((l) => l.id === id) + 1;
 
 test('leaving right after the last key keeps the finish and does not pull the player back to the result', async ({ page }) => {
-  await openLevel(page, first.id);
+  await page.goto('/');
+  await clickLevel(page, `level-${first.id}`);
+  await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
   await page.goBack();
   await expect(page.getByTestId('continue')).toBeVisible();

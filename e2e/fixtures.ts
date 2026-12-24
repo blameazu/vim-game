@@ -1,6 +1,9 @@
 import { test as base, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
+import { textEquals } from '../src/core/goals';
+import type { Frame } from '../src/core/motions';
 import { STORAGE_KEY } from '../src/core/storage';
+import type { Key, Level } from '../src/core/types';
 
 /** Where playwright.config.ts serves the game. */
 export const BASE_URL = `http://localhost:${process.env.E2E_PORT ?? 5199}`;
@@ -56,10 +59,15 @@ export async function pressKeys(page: Page, keys: readonly string[]): Promise<vo
   for (const k of keys) await page.keyboard.press(PLAYWRIGHT_KEY[k] ?? k.replace(/^<C-(.)>$/, 'Control+$1'));
 }
 
-/** Pretend the first `count` levels are finished so later levels are unlocked. */
-export async function unlockLevels(page: Page, count: number): Promise<void> {
+/** A save in which the first `count` levels are finished. */
+export function saveWith(count: number): string {
   const best: Record<string, unknown> = {};
   for (const l of LEVELS.slice(0, count)) best[l.id] = { levelVersion: l.version, stars: 1, keys: 99 };
+  return JSON.stringify({ version: 1, records: [], best });
+}
+
+/** Pretend the first `count` levels are finished so later levels are unlocked. */
+export async function unlockLevels(page: Page, count: number): Promise<void> {
   await page.addInitScript(
     ([key, value]) => {
       if (!sessionStorage.getItem('seeded')) {
@@ -67,13 +75,13 @@ export async function unlockLevels(page: Page, count: number): Promise<void> {
         sessionStorage.setItem('seeded', '1');
       }
     },
-    [STORAGE_KEY, JSON.stringify({ version: 1, records: [], best })],
+    [STORAGE_KEY, saveWith(count)],
   );
 }
 
+/** Open an unlocked level by its address. Where the way there matters, a test starts at home and uses `clickLevel`. */
 export async function openLevel(page: Page, id: string): Promise<void> {
-  await page.goto('/');
-  await clickLevel(page, `level-${id}`);
+  await page.goto(`/levels/${id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
 }
 
@@ -96,4 +104,80 @@ export async function clickLevel(page: Page, testId: string): Promise<void> {
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
   });
   await button.click();
+}
+
+/**
+ * For tests that play many levels one after another: the 0.6 s between the last key and the result screen is for
+ * the eye. The tests of that pause itself (play-flow.spec) keep it.
+ */
+export async function skipFinishPause(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+    (window as { setTimeout: unknown }).setTimeout = (f: () => void, ms?: number, ...rest: unknown[]) => later(f, ms === 600 ? 30 : ms, ...rest);
+  });
+}
+
+/**
+ * Type a whole path live. Every key is allowed (no hint says otherwise, at any moment) and counted, and the level
+ * ends on the last key, not before.
+ */
+export async function typePath(page: Page, keys: readonly string[]): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { hintsSeen?: Set<string>; hintWatch?: MutationObserver };
+    const seen = (w.hintsSeen = new Set());
+    w.hintWatch?.disconnect();
+    w.hintWatch = new MutationObserver(() => seen.add(document.querySelector('[data-testid=hint]')?.textContent ?? ''));
+    w.hintWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await pressKeys(page, keys.slice(0, -1));
+  await expect(page.getByTestId('key-count')).toHaveText(String(keys.length - 1));
+  await expect(page.getByTestId('result')).toHaveCount(0);
+  await pressKeys(page, keys.slice(-1));
+  await expect(page.getByTestId('result')).toBeVisible();
+  const hints = await page.evaluate(() => [...(window as unknown as { hintsSeen: Set<string> }).hintsSeen]);
+  expect(hints.filter((h) => /not used|does not/.test(h)), 'every key is allowed').toEqual([]);
+}
+
+/** The paths of a level that have to work: the recommended one, and the shortest or best known one if it is another. */
+export function pathsOf(level: Level): { name: string; keys: Key[] }[] {
+  const paths = [{ name: 'recommended', keys: level.recommended.keys }];
+  if (level.best.keys.join('') !== level.recommended.keys.join('')) paths.push({ name: level.best.proven ? 'shortest' : 'best known', keys: level.best.keys });
+  return paths;
+}
+
+/** What the editor needs to know of a level, for the harness page. */
+export function setupOf(level: Level) {
+  return {
+    text: level.text,
+    start: level.start,
+    editable: level.kind === 'edit',
+    ...(level.kind === 'edit' && level.undoFrom ? { undoFrom: level.undoFrom } : {}),
+    ...(level.kind === 'edit' && level.history ? { history: level.history } : {}),
+    ...(level.kind === 'edit' && level.clipboard !== undefined ? { clipboard: level.clipboard } : {}),
+  };
+}
+
+/** Opens the page that has only the game's editor, where a path runs in a moment. */
+export async function openHarness(page: Page): Promise<void> {
+  await page.goto('/harness.html');
+  await expect(page).toHaveTitle('harness ready');
+}
+
+/** Runs the keys in the game's editor: null when they finish the level with the last key, or what is wrong. */
+export async function problemWith(page: Page, level: Level, keys: readonly Key[]): Promise<string | null> {
+  const frames = await page.evaluate(([setup, k]) => (window as unknown as { record: (s: unknown, k: unknown) => Frame[] }).record(setup, k), [setupOf(level), keys] as const);
+  if (frames.length !== keys.length + 1) return `${frames.length - 1} of ${keys.length} keys`;
+  const last = frames.at(-1)!;
+  if (level.kind === 'edit') {
+    if (!textEquals(last.text, level.target)) return `ends as ${JSON.stringify(last.text)}`;
+    if (level.requireWq ? !last.wq : last.mode !== 'normal') return `ends in ${last.mode} mode`;
+    return null;
+  }
+  let done = 0;
+  for (const [i, f] of frames.entries()) {
+    const goal = level.goals[done];
+    if (goal && f.cursor.line === goal.line && f.cursor.ch === goal.ch) done++;
+    if (done === level.goals.length && i < keys.length) return `is there after ${i} keys`;
+  }
+  return done === level.goals.length ? null : `reaches ${done} of ${level.goals.length} targets`;
 }

@@ -1,21 +1,24 @@
 import { appendFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { clickLevel, expect, openLevel, pressKeys, test, unlockLevels } from './fixtures';
+import { clickLevel, expect, openHarness, openLevel, pressKeys, problemWith, skipFinishPause, test, unlockLevels } from './fixtures';
 import { LEVELS, TASKS } from '../src/levels';
 import { FRESH } from '../src/levels/fresh';
 import { freshOf } from '../src/core/fresh';
 import { parseKeys } from '../src/core/keys';
-import type { Level } from '../src/core/types';
+import { gateAccepts } from '../src/core/verify';
+import type { WayOn } from '../src/core/wayOn';
+import type { Key, Level } from '../src/core/types';
 
 /*
  * The last hint, wherever the player is: at the start, part of the way, and after a mistake. Pressing exactly
- * what it shows has to finish the level. HINTS_ALL=1 takes every level and real task; CI takes a sample.
+ * what it shows has to finish the level. Every level and real task is checked in the game's editor alone, a few
+ * also live; HINTS_ALL=1 takes them all live.
  */
 const ALL = process.env.HINTS_ALL === '1';
 /** Every way it pressed, for `scripts/compare-vim.ts hints`. */
 const LOG = 'test-results-hints.jsonl';
 const every = [...LEVELS, ...TASKS, ...FRESH];
-const chosen = every.filter((_, i) => ALL || i % 11 === 3);
+const chosen = every.filter((_, i) => ALL || i % 44 === 25);
 
 const hints = async (page: Page, n = 3) => {
   for (let i = 0; i < n; i++) await page.keyboard.press('F4');
@@ -41,15 +44,44 @@ async function follow(page: Page, level: Level): Promise<'on' | 'restart'> {
   return restart ? 'restart' : 'on';
 }
 
+/** The start, places on the recommended path, and a wrong command or two. */
+function starts(level: Level): [string, Key[]][] {
+  const path = level.recommended.keys;
+  const cuts = [...new Set([0, 1, path.length >> 1, Math.floor(path.length * 0.75), path.length - 1])].filter((n) => n < path.length);
+  const wrong = ['x', 'dd', 'w', 'l', 'j'].filter((w) => level.allowed.includes(w));
+  const tries: [string, Key[]][] = cuts.map((n) => [`after ${n} keys`, path.slice(0, n)]);
+  // After Ctrl-r the next key names a register, not a command.
+  const places = [...new Set([0, path.length >> 1])].filter((n) => path[n - 1] !== '<C-r>');
+  for (const w of wrong.slice(0, 2)) for (const n of places) tries.push([`${w} after ${n} keys`, [...path.slice(0, n), ...parseKeys(w)]]);
+  return tries;
+}
+
+const PART = 40;
+for (let c = 0; c < every.length; c += PART) {
+  const part = every.slice(c, c + PART);
+  test(`last hints of ${part[0]!.id} to ${part.at(-1)!.id}: what they say finishes the level`, async ({ page }) => {
+    await openHarness(page);
+    for (const level of part) {
+      const from = starts(level);
+      const ways = await page.evaluate(([l, k]) => (window as unknown as { lastHints: (l: unknown, k: unknown) => WayOn[] }).lastHints(l, k), [level, from.map(([, keys]) => keys)] as const);
+      for (const [i, [name, played]] of from.entries()) {
+        const { restart, keys } = ways[i]!;
+        // A wrong key can finish a level or be refused; both are fine here, and played live.
+        if (gateAccepts(level, played) || (played.length > 0 && !(await problemWith(page, level, played)))) continue;
+        const whole = restart ? keys : [...played, ...keys];
+        expect.soft(gateAccepts(level, whole), `${level.id} ${name}: ${whole.join('')}`).toBeNull();
+        expect.soft(await problemWith(page, level, whole), `${level.id} ${name}: ${whole.join('')}`).toBeNull();
+      }
+    }
+  });
+}
+
 for (const level of chosen)
   test(`last hint: ${level.id}`, async ({ page }) => {
     test.setTimeout(240_000);
+    await skipFinishPause(page);
     await unlockLevels(page, LEVELS.length);
-    const path = level.recommended.keys;
-    const cuts = [...new Set([0, 1, path.length >> 1, Math.floor(path.length * 0.75), path.length - 1])].filter((n) => n < path.length);
-    const wrong = ['x', 'dd', 'w', 'l', 'j'].filter((w) => level.allowed.includes(w));
-    const tries: [string, readonly string[]][] = cuts.map((n) => [`after ${n} keys`, path.slice(0, n)]);
-    for (const w of wrong.slice(0, 2)) for (const n of new Set([0, path.length >> 1])) tries.push([`${w} after ${n} keys`, [...path.slice(0, n), ...parseKeys(w)]]);
+    const tries = starts(level);
     const went: string[] = [];
     const teaching = freshOf(level.id);
     if (teaching) await page.goto(`/levels/${level.id}?review=${encodeURIComponent(LEVELS.find((l) => l.id === teaching)!.newCommands[0]!.keys)}&memory=1`);
@@ -62,7 +94,7 @@ for (const level of chosen)
       await pressKeys(page, keys);
       // A wrong key can finish a level or be refused; both are fine here.
       if (await page.getByTestId('result').isVisible()) {
-        await page.keyboard.press('r');
+        await page.getByTestId('retry').click();
         continue;
       }
       await test.step(name, async () => {

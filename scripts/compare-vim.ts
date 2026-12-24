@@ -6,6 +6,7 @@
 //        npx vite-node scripts/compare-vim.ts endless [n] n movement rounds and n edit rounds of each move of endless practice
 //        npx vite-node scripts/compare-vim.ts endless 300 cgn n.   only the rounds of these moves
 //        OWN=file.txt npx vite-node scripts/compare-vim.ts endless [n]   the same on a text of your own, as pasted (stage 104)
+//        npx vite-node scripts/compare-vim.ts endless 40 two   only rounds with two fixes in two places (stage 116)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +18,7 @@ import { applyKeys, initialCursor } from '../src/core/motions';
 import { STARTER } from '../src/core/realVim';
 import type { Key, Pos } from '../src/core/types';
 import { EDIT_LADDER, LADDER, makeRound } from '../src/core/endless';
-import { OWN_TEXTS, makeEditRound, setOwnMark } from '../src/core/endlessEdit';
+import { ONE_LINE_EDITS, OWN_TEXTS, makeEditRound, makeTwoPlaceRound, setOwnMark } from '../src/core/endlessEdit';
 import { prepareOwnText } from '../src/core/ownText';
 import { KATA_TEXTS, rng } from '../src/levels/kata';
 import { LONG_TEXTS, MORE_TEXTS } from '../src/levels/endlessTexts';
@@ -161,7 +162,7 @@ function compareEndless(n: number, only: readonly string[] = []): number {
   const texts = own ? own.chunks : [...KATA_TEXTS, ...MORE_TEXTS];
   const onOwn = (focus: string) => !own || (focus !== '<C-d>' && focus !== '<C-u>' && !OWN_TEXTS.has(focus as never));
   const rounds: { what: string; text: readonly string[]; start: Pos; keys: Key[]; goal?: Pos; target?: readonly string[] }[] = [];
-  for (const focus of LADDER.filter(wanted).filter(onOwn)) {
+  for (const focus of LADDER.filter((f) => !only.includes('two') && wanted(f)).filter(onOwn)) {
     for (let i = 0; i < n; i++) {
       const long = !own && (focus === '<C-d>' || focus === '<C-u>' || (focus === 'gg' && i % 2 === 0));
       const pool = long ? LONG_TEXTS : texts;
@@ -170,10 +171,18 @@ function compareEndless(n: number, only: readonly string[] = []): number {
       if (r) rounds.push({ what: `move ${focus}`, text: r.text, start: r.start, keys: r.best, goal: r.goal });
     }
   }
-  for (const focus of EDIT_LADDER.filter(wanted).filter(onOwn)) {
+  const two = only.includes('two');
+  for (const focus of EDIT_LADDER.filter((f) => !two && wanted(f)).filter(onOwn)) {
     for (let i = 0; i < n; i++) {
       const r = makeEditRound(texts, focus, EDIT_LADDER, LADDER, random);
       if (r) rounds.push({ what: `edit ${focus}`, text: r.text, start: r.start, keys: r.best, target: r.target });
+    }
+  }
+  // Two fixes in two places (stage 116), for a player who has mastered the edits.
+  for (const focus of two ? [...ONE_LINE_EDITS] : []) {
+    for (let i = 0; i < n; i++) {
+      const r = makeTwoPlaceRound(texts, focus, EDIT_LADDER, LADDER, random);
+      if (r) rounds.push({ what: `two ${focus}+${r.also}`, text: r.text, start: r.start, keys: r.best, target: r.target });
     }
   }
   const out = runVim(rounds.map((r) => ({ text: r.text, start: r.start, keys: [r.keys.map(raw).join('')] })));

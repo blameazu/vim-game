@@ -1,6 +1,6 @@
-import { ROUNDS_PER_TEXT, LENGTH_BANDS, makeRound, masteryOf, needsLongText, openCommands, openEdits, pickFocus, type EndlessData, type Round, type Track } from '../../core/endless';
+import { ROUNDS_PER_TEXT, LENGTH_BANDS, makeRound, settled, masteryOf, needsLongText, openCommands, openEdits, pickFocus, type EndlessData, type Round, type Track } from '../../core/endless';
 import { DAILY_MOVES, dailyRound } from '../../core/endlessDaily';
-import { OWN_TEXTS, editAllowed, makeEditRound, type EditSkill } from '../../core/endlessEdit';
+import { OWN_TEXTS, editAllowed, makeEditRound, makeTwoPlaceRound, type EditRound, type EditSkill } from '../../core/endlessEdit';
 import { SCREEN_ROWS } from '../../core/motions';
 import type { Level } from '../../core/types';
 import { LONG_TEXTS, MORE_TEXTS } from '../../levels/endlessTexts';
@@ -49,10 +49,25 @@ export interface Wishes {
   learned?: ReadonlySet<string> | undefined;
   /** The player's own texts (stage 104): rounds are made on them instead. */
   own?: readonly (readonly string[])[] | null;
+  /** A two-place edit round made ahead (stage 116), taken once; without it the round is made here. */
+  twoPlace?: (() => EditRound | null) | undefined;
+}
+
+/** Two-place edit rounds (stage 116): with this many edits open, all mastered, this share of rounds. */
+const TWO_PLACE_FROM = 6;
+const TWO_PLACE_SHARE = 0.4;
+
+/**
+ * Whether the next edit round may have two places (stage 116): every open edit mastered, no chapter drill or pinned
+ * edit. Not on the player's own text yet: its pieces carry their comment mark only in the page.
+ */
+export function wantsTwoPlace(d: EndlessData, drill: Drill | null, pinned: string | null, own: readonly (readonly string[])[] | null | undefined): boolean {
+  const edits = editsOf(d, drill);
+  return !drill && !pinned && !own && edits.length >= TWO_PLACE_FROM && edits.every((e) => settled(d, e));
 }
 
 /** An edit round for the weakest edit move (another open one if no text suits it). */
-function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, own }: Wishes): Playing {
+function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, own, twoPlace }: Wishes): Playing {
   const pin = pinned as EditSkill | null;
   const again = (retry ?? null) as EditSkill | null;
   const edits = editsOf(d, drill);
@@ -61,6 +76,16 @@ function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned,
   const order = [first, ...(among && among.length > 0 ? among : edits).filter((e) => e !== first), ...edits.filter((e) => e !== first && !among?.includes(e))];
   // On the player's own text, edits that need texts of their own are asked for last, so they come only when nothing else can.
   const sorted = own ? [...order.filter((e) => !OWN_TEXTS.has(e)), ...order.filter((e) => OWN_TEXTS.has(e))] : order;
+  // A player who has mastered every open edit (stage 116): some rounds have two things to fix, in two places.
+  // Only then is the random number drawn, so everyone else's rounds stay exactly as they were.
+  // In the game the round comes made ahead by the helper (`twoPlace`), so the pause between rounds stays as short.
+  if (wantsTwoPlace(d, drill, pin, own) && random() < TWO_PLACE_SHARE) {
+    const r = twoPlace ? twoPlace() : makeTwoPlaceRound(TEXTS, first, edits, movesOf(d, drill), random);
+    if (r && edits.includes(r.skill) && r.also && edits.includes(r.also)) {
+      const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill, r.also], focus: r.skill };
+      return { round, onText: 0, long: false, textIndex: 0, ...(prev?.recent ? { recent: prev.recent } : {}), id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+    }
+  }
   for (const focus of sorted) {
     const r = makeEditRound(own && !OWN_TEXTS.has(focus) ? own : TEXTS, focus, edits, movesOf(d, drill), random);
     if (!r) continue;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseKeys } from './keys';
 import { hasBigCount } from './endlessEdit';
 import {
+  slowBoost,
   lastPlayed,
   speedsOf,
   DAILY_GOAL,
@@ -368,5 +369,31 @@ describe('what a set and a return show (stage 114)', () => {
     expect(lastPlayed(d, '2027-01-06', 'move')).toEqual({ date: '2027-01-05', days: 1, kpm: 100 });
     expect(lastPlayed(d, '2027-01-12', 'edit')).toBeNull();
     expect(lastPlayed(d, '2027-01-02', 'move')).toBeNull();
+  });
+});
+
+describe('slow moves once everything is mastered (stage 116)', () => {
+  const samples = (ms: number, e = 1) => Array.from({ length: 12 }, () => ({ e, t: ms }));
+  const pool = ['h', 'j', 'k', 'l', 'w'];
+  const data = (slow: number, e = 1): EndlessData => ({ ...emptyEndless(), open: 5, skills: { h: samples(300), j: samples(300), k: samples(300), l: samples(300), w: samples(slow, e) } });
+
+  it('asks a slower mastered move more, up to four times', () => {
+    expect(slowBoost(data(300), 'w', pool)).toBe(1);
+    expect(slowBoost(data(420), 'w', pool)).toBeCloseTo(1.96);
+    expect(slowBoost(data(420), 'h', pool)).toBe(1);
+    expect(slowBoost(data(5000), 'w', pool)).toBe(1); // not mastered at that speed: nothing changes
+  });
+
+  it('changes nothing while a move is still being learned', () => {
+    expect(slowBoost(data(420, 0.3), 'w', pool)).toBe(1);
+    expect(slowBoost(data(420, 0.3), 'h', pool)).toBe(1);
+    const d = data(420, 0.3);
+    const picks = (dd: EndlessData) => Array.from({ length: 50 }, (_, i) => pickFocus(dd, rng(i), 'move'));
+    expect(picks(d).filter((c) => c === 'w').length).toBeGreaterThan(25);
+  });
+
+  it('makes the slow move come up more often in practice', () => {
+    const count = (d: EndlessData) => Array.from({ length: 400 }, (_, i) => pickFocus(d, rng(i), 'move')).filter((c) => c === 'w').length;
+    expect(count(data(450))).toBeGreaterThan(count(data(300)) * 1.6);
   });
 });

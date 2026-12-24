@@ -162,6 +162,35 @@ test('edit rounds: the suggested path fixes the text in the real editor, round a
   expect(saved.totalRounds).toBe(EDIT_ROUNDS);
 });
 
+// Stage 116: a player who has mastered every edit sometimes gets two things to fix, in two places.
+test('with every edit mastered, the suggested path fixes two places in the real editor', async ({ page }) => {
+  const { LEVELS } = await import('../src/levels');
+  await unlockLevels(page, LEVELS.length);
+  const full = Array.from({ length: 12 }, () => ({ e: 1, t: 300 }));
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!sessionStorage.getItem('seeded-endless')) {
+        localStorage.setItem(key!, value!);
+        sessionStorage.setItem('seeded-endless', '1');
+      }
+    },
+    [ENDLESS_KEY, JSON.stringify({ ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length, totalRounds: 500, skills: Object.fromEntries([...LADDER, ...EDIT_LADDER].map((c) => [c, full])) })],
+  );
+  await page.goto('/endless');
+  await page.getByTestId('endless-track-edit').click();
+  await expect(page.getByTestId('endless-target')).toBeVisible();
+  let two = 0;
+  // Fewer rounds than a set, so no set ends in between.
+  for (let i = 0; i < 20 && two < 3; i++) {
+    await expect(page.locator('.cm-content')).toBeFocused();
+    // A player looks at a round before typing: meanwhile the helper makes a two-place round for later.
+    await page.waitForTimeout(300);
+    if (((await page.getByTestId('endless').getAttribute('data-uses')) ?? '').split(' ').length === 2) two++;
+    await playRound(page);
+  }
+  expect(two).toBeGreaterThanOrEqual(1);
+});
+
 test('edit rounds open with x, dd and r; mastering them opens the next edit', async ({ page }) => {
   await unlockLevels(page, 1);
   await page.goto('/endless');

@@ -57,3 +57,31 @@ describe("rounds on the player's own text (stage 104)", () => {
     }
   });
 });
+
+describe('edit rounds for a player who has mastered every edit (stage 116)', () => {
+  const full = Array.from({ length: 12 }, () => ({ e: 1, t: 300 }));
+  const base = { ...emptyEndless(), open: LADDER.length, editOpen: EDIT_LADDER.length };
+  const mastered = { ...base, skills: Object.fromEntries(EDIT_LADDER.map((c) => [c, full])) };
+  const wishes = (data: typeof base, random: () => number): Wishes => ({ data, random, today: '2026-12-24', track: 'edit', daily: null, drill: null, pinned: null, practice: null, difficulty: 1 });
+  const play = (data: typeof base, seed: number, n: number) => {
+    const random = rng(seed);
+    let p: Playing | null = null;
+    const rounds = [];
+    for (let i = 0; i < n; i++) rounds.push((p = nextRound(p, wishes(data, random))).round);
+    return rounds;
+  };
+  const twoPlaces = (r: { text: readonly string[]; target?: readonly string[] }) => r.text.filter((l, j) => l !== r.target![j]).length === 2 && r.text.length === r.target!.length;
+
+  it('sometimes asks for two fixes in two places, and the round practices both', () => {
+    const rounds = play(mastered, 9, 30);
+    const two = rounds.filter((r) => r.uses.length === 2);
+    expect(two.length).toBeGreaterThan(4);
+    expect(two.length).toBeLessThan(25);
+    for (const r of two) expect(twoPlaces(r), r.text.join('\n')).toBe(true);
+  });
+
+  it('gives a player still learning one edit exactly the rounds of before', () => {
+    const learning = { ...mastered, skills: { ...mastered.skills, x: [{ e: 0.4, t: 900 }] } };
+    for (const r of play(learning, 9, 30)) expect(r.uses).toHaveLength(1);
+  });
+});

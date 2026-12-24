@@ -6,6 +6,9 @@ import type { PaceKind } from '../../core/endlessPace';
 /** What the parts of endless practice share. */
 export const t = strings.endless;
 
+/** Seconds for a time per key: two places under a second, where the gains are (0.42), one above (1.3). */
+export const secs = (ms: number) => (ms < 995 ? (ms / 1000).toFixed(2) : (ms / 1000).toFixed(1));
+
 /** How a command is written on the screen. */
 export const label = (c: string) => (c === 'count' ? '1-9' : c);
 

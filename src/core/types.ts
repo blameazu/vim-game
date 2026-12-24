@@ -24,6 +24,15 @@ export interface KnownSolution {
   proven: boolean;
 }
 
+/** Another sensible way to finish a level, besides the recommended one. */
+export interface Way {
+  /** What it is, in a few words. */
+  name: Localized;
+  keys: Key[];
+  /** When it is the better choice. */
+  when: Localized;
+}
+
 /** Earlier and later versions of a text, for levels about undo and redo. */
 export interface EditHistory {
   /** Older texts, oldest first: `u` goes back through them from the end. */
@@ -58,6 +67,8 @@ interface LevelBase {
   };
   /** Shortest proven (motion levels) or best known solution. */
   best: KnownSolution;
+  /** The most keys that still earn 3 stars, where a longer way is as good a choice (see scoring.parOf). */
+  par?: number;
   /** Two-step hint: first the direction, then the command. */
   hints: [Localized, Localized];
   /** Daily puzzles and real tasks: open once this level is finished. */
@@ -88,6 +99,8 @@ export interface EditLevel extends LevelBase {
   clipboard?: string;
   /** The level also needs this text in the clipboard at the end (`"+y`). */
   copyTarget?: string;
+  /** Other sensible ways, explained on the result screen. */
+  ways?: Way[];
   /** Free practice: no goal, no score, nothing saved. */
   practice?: boolean;
 }
@@ -98,7 +111,7 @@ export type Level = MoveLevel | EditLevel;
  * What the pages around a level need to know of it: progress, names and commands. The home screen loads only
  * this much of each level (src/levels/outline.ts); the texts and hints come with the level itself. A Level is one too.
  */
-export type LevelInfo = Pick<LevelBase, 'id' | 'version' | 'chapter' | 'title' | 'newCommands' | 'allowed' | 'unlockAfter' | 'stop'> & {
+export type LevelInfo = Pick<LevelBase, 'id' | 'version' | 'chapter' | 'title' | 'newCommands' | 'allowed' | 'unlockAfter' | 'stop' | 'par'> & {
   kind: Level['kind'];
   recommended: Pick<LevelBase['recommended'], 'keys'>;
 };

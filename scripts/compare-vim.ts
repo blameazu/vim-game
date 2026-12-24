@@ -96,7 +96,7 @@ const clipboardAsC = (keys: string): string => keys.replaceAll('"+', '"c').repla
 function compareLevels(chapter?: number, played?: readonly { id: string; keys: Key[] }[]): number {
   // Levels that start with an undo history are left out: Vim has no history to undo.
   const paths = [...LEVELS, ...TASKS, ...FRESH].filter((l) => (chapter === undefined || l.chapter === chapter) && !(l.kind === 'edit' && (l.undoFrom || l.history || l.requireWq))).flatMap((l) =>
-    (played ? played.filter((p) => p.id === l.id).map((p) => p.keys) : [l.recommended.keys, l.best.keys]).map((keys) => ({ level: l, keys })),
+    (played ? played.filter((p) => p.id === l.id).map((p) => p.keys) : [l.recommended.keys, l.best.keys, ...((l.kind === 'edit' && l.ways) || []).map((w) => w.keys)]).map((keys) => ({ level: l, keys })),
   );
   const out = runVim(paths.map(({ level, keys }) => ({ text: level.text, start: level.start, keys: [clipboardAsC(keys.map(raw).join(''))], cindent: level.allowed.includes('='), ...(level.kind === 'edit' && level.clipboard ? { clipboard: level.clipboard } : {}) })));
   let bad = 0;

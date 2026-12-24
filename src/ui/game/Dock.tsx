@@ -1,4 +1,4 @@
-import { keysForStars } from '../../core/scoring';
+import { keysForStars, parOf } from '../../core/scoring';
 import { textEquals } from '../../core/goals';
 import { pairLines } from '../../core/diff';
 import type { Belt } from '../../core/growth';
@@ -62,7 +62,7 @@ export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, stars
   const complete = goalsDone >= goalTotal;
   return (
     <div className="dock">
-      {!practice && <KeyBudget used={keyCount} recommended={level.recommended.keys.length} stars={starsNow} />}
+      {!practice && <KeyBudget used={keyCount} recommended={parOf(level)} stars={starsNow} />}
       <div className="status-row">
         {monk && (
           // The monk follows the Vim mode: palms together in Normal, brush up in Insert, a cheer on the finish.
@@ -98,7 +98,7 @@ export function Dock({ level, mode, lines, keyCount, goalsDone, goalTotal, stars
             {!practice && (
               <span className="dim" data-testid="stars-now" data-stars={starsNow}>
                 {' '}
-                · {starsNow >= 2 ? t.starsNow(starsNow, keysForStars(starsNow as 2 | 3, level.recommended.keys.length)) : t.oneStar}
+                · {starsNow >= 2 ? t.starsNow(starsNow, keysForStars(starsNow as 2 | 3, parOf(level))) : t.oneStar}
               </span>
             )}
             {ghostKeys !== null && (

@@ -711,3 +711,14 @@ kbd.kbd-new {
 .earlier-btn .level-keys {
   display: block;
 }
+/* Other sensible ways through a real task, on its result. */
+.way-name {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1em;
+}
+.way > p {
+  margin: var(--space-1) 0 0;
+}
+.way-mine {
+  color: var(--accent);
+}

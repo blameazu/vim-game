@@ -4,10 +4,12 @@ import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
 import { coachNext, coachWhy } from './coachText';
 import { goalProgress } from '../core/goals';
-import { keysForStars } from '../core/scoring';
+import { keysForStars, parOf } from '../core/scoring';
+import { wayTaken } from '../core/ways';
 import { recordFrames, setupOf } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
+import { KeyChips } from './KeyChips';
 import { Replay } from './Replay';
 import { Stars } from './Stars';
 import { CodeText } from './CodeText';
@@ -132,13 +134,18 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
 
   const naive = useMemo(() => naiveKeys(level), [level]);
   const tip = report.tip;
-  const why = coachWhy(tip, loc(level.recommended.reason));
-  const next = coachNext(tip, level, playerKeys);
   const rec = recommended.length;
+  const par = parOf(level);
+  const ways = (level.kind === 'edit' && level.ways) || [];
+  const taken = useMemo(() => (level.kind === 'edit' ? wayTaken(level, playerKeys) : null), [level, playerKeys]);
+  // Another sensible way, done well: say when it is the better choice instead of what it left out.
+  const goodWay = taken && playerKeys.length > rec && playerKeys.length <= par ? taken : null;
+  const why = goodWay ? loc(goodWay.when) : coachWhy(tip, loc(level.recommended.reason));
+  const next = goodWay ? null : coachNext(tip, level, playerKeys);
   // When 2 and 3 stars need the same keys (very short levels), name the 3 stars.
-  const goal = record.stars === 1 && keysForStars(2, rec) === keysForStars(3, rec) ? 3 : record.stars + 1;
+  const goal = record.stars === 1 && keysForStars(2, par) === keysForStars(3, par) ? 3 : record.stars + 1;
   const nextStar =
-    record.stars < 3 && record.hintsUsed === 0 ? t.nextStar(goal, keysForStars(goal as 2 | 3, rec)) : null;
+    record.stars < 3 && record.hintsUsed === 0 ? t.nextStar(goal, keysForStars(goal as 2 | 3, par)) : null;
   const shortest = Math.min(known.keys.length, tip.kind === 'beat' && tip.newBest ? record.totalKeys : Infinity);
   const longest = Math.max(record.totalKeys, rec, shortest);
   const bar = (n: number) => ({ '--part': n / longest }) as CSSProperties;
@@ -192,7 +199,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           {t.coach}
         </h2>
         <p data-testid="coach-tip">
-          <CodeText text={pageStrings.coach.tip(tip)} />
+          <CodeText text={goodWay ? pageStrings.coach.tookWay(loc(goodWay.name), record.totalKeys, rec) : pageStrings.coach.tip(tip)} />
         </p>
         <p className="coach-why" data-testid="coach-why">
           <CodeText text={why} />
@@ -239,7 +246,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           progress={goalProgress(level, playerFrames)}
           label={t.you}
           step={step}
-          highlight={report.playerRange}
+          highlight={goodWay ? undefined : report.playerRange}
           testId="replay-player"
         />
         <Replay
@@ -249,11 +256,34 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           progress={goalProgress(level, recFrames)}
           label={t.recommended}
           step={step}
-          highlight={report.betterRange}
+          highlight={goodWay ? undefined : report.betterRange}
           testId="replay-recommended"
         />
       </div>
-      {report.playerRange && <p className="dim small">{t.replayHint}</p>}
+      {report.playerRange && !goodWay && <p className="dim small">{t.replayHint}</p>}
+
+      {ways.length > 0 && (
+        <details className="panel ways" data-testid="ways">
+          {/* The names alone say that there is more than one way; the keys are for whoever wants them. */}
+          <summary>
+            {pageStrings.coach.ways}
+            {strings.colon}
+            <span className="dim">{ways.map((way) => loc(way.name)).join(' · ')}</span>
+          </summary>
+          {ways.map((way) => (
+            <div key={way.name.en} className="way">
+              <h3 className="way-name">
+                <CodeText text={loc(way.name)} /> <span className="dim small">· {t.keys(way.keys.length)}</span>
+                {way === taken && <span className="way-mine small"> · ✓ {pageStrings.coach.yourWay}</span>}
+              </h3>
+              <KeyChips keys={way.keys} />
+              <p className="dim">
+                <CodeText text={loc(way.when)} />
+              </p>
+            </div>
+          ))}
+        </details>
+      )}
 
       {footer}
     </main>

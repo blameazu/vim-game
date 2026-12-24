@@ -7,7 +7,7 @@ import { copied, textEquals } from '../core/goals';
 import type { Belt } from '../core/growth';
 import { INSERT_KEYS, adviseLeaving, startsLeaving, typedPast, type AdviceContext, type TypedPast } from '../core/keyAdvice';
 import { classifyKeyEvent } from '../core/keys';
-import { starsFor } from '../core/scoring';
+import { parOf, starsFor } from '../core/scoring';
 import type { KeyStroke, Level, PlayRecord } from '../core/types';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import { refused } from '../editor/effects';
@@ -147,7 +147,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
         startedAt: startedAt.current.wall,
         keys: keysRef.current,
         totalKeys: total,
-        stars: starsFor(completed, total, level.recommended.keys.length, hintsRef.current),
+        stars: starsFor(completed, total, parOf(level), hintsRef.current),
         completed,
         hintsUsed: hintsRef.current,
       };
@@ -378,7 +378,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
   const complete = goalsDone >= goalTotal;
   const idle = useIdle(IDLE_MS, `${keys.length} ${hintsShown}`);
   // The stars this try still earns, and the key count that keeps them.
-  const starsNow = starsFor(true, keys.length, level.recommended.keys.length, hintsShown);
+  const starsNow = starsFor(true, keys.length, parOf(level), hintsShown);
 
   return (
     <main ref={screen} className="game" data-testid="game" data-level={level.id} data-mode={mode}>
@@ -429,6 +429,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, onAbandon,
             id="target"
             target={level.target}
             lines={lines}
+            {...(level.scroll ? { from: level.text } : {})}
             note={
               <>
                 {level.requireWq && <span className="dim"> · {t.thenWq}</span>}

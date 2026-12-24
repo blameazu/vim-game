@@ -526,3 +526,13 @@ test('a set played slowly before the first key ends with advice on that, and two
   await expect(page.getByTestId('endless-practice-result')).toContainText('Practice done');
   await expect(page.getByTestId('endless-practicing')).toHaveCount(0);
 });
+
+// Stage 78: a helper does the next round's searches while this one is played; the rounds stay the same.
+test('a helper prepares the next rounds in the background, and rounds go on as before', async ({ page }) => {
+  await unlockLevels(page, 1);
+  const helper = page.waitForEvent('worker');
+  await page.goto('/endless');
+  expect((await helper).url()).toMatch(/endlessWorker/);
+  for (let i = 0; i < 4; i++) await playRound(page);
+  await expect(page.getByTestId('endless-feedback')).toContainText('✓');
+});

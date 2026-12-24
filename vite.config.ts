@@ -178,6 +178,8 @@ function contentPolicy(): Plugin {
 
 export default defineConfig({
   plugins: [react(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
+  // Endless practice prepares rounds in a worker (stage 78); it imports the solver as a module.
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       // The browser tests in CI also need the harness page (playwright.config.ts).

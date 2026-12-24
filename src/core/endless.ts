@@ -1,9 +1,10 @@
 import type { Key, Pos } from './types';
-import { FINDS, MOTIONS, solveShortest } from './solver';
+import { FINDS, MOTIONS } from './solver';
 import { SCREEN_ROWS, applyMotion, initialCursor, type MotionCommand } from './motions';
 import { missedCommands, splitCommands } from './commands';
 import { DAILY_GOAL, EDIT_LADDER, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { hasBigCount } from './endlessEdit';
+import { reach, spots } from './endlessReach';
 
 export * from './endlessData';
 
@@ -45,7 +46,7 @@ function usualSpeed(skills: EndlessData['skills'], edit: boolean): number {
   }
   return edit ? u.e : u.m;
 }
-const msTargetOf = (d: EndlessData, c: string) => Math.max(baseTarget(c), Math.round(usualSpeed(d.skills, isEditSkill(c)) * 1.1));
+export const msTargetOf = (d: EndlessData, c: string) => Math.max(baseTarget(c), Math.round(usualSpeed(d.skills, isEditSkill(c)) * 1.1));
 /** Efficiency (shortest / used keys) that counts as mastered. */
 export const TARGET_EFFICIENCY = 0.9;
 /** Rounds a command needs before it can count as mastered. */
@@ -55,7 +56,6 @@ export const SPRINT_SECONDS = 60;
 /** Rounds on one text before it changes. */
 export const ROUNDS_PER_TEXT = 6;
 /** Longest shortest path for a round: rounds stay short. */
-const MAX_PATH = 8;
 
 export const openCommands = (d: EndlessData): string[] => LADDER.slice(0, d.open);
 export const openEdits = (d: EndlessData): EditSkill[] => EDIT_LADDER.slice(0, d.editOpen);
@@ -164,13 +164,6 @@ export interface Round {
 }
 
 /** Places worth landing on: every non-space character. */
-function spots(lines: readonly string[]): Pos[] {
-  const out: Pos[] = [];
-  lines.forEach((line, i) => {
-    for (let ch = 0; ch < line.length; ch++) if (line[ch] !== ' ') out.push({ line: i, ch });
-  });
-  return out;
-}
 
 export const usesOf = (keys: readonly Key[]): string[] => [...new Set(splitCommands(keys).flatMap((c) => c.parts))];
 
@@ -226,21 +219,12 @@ export function makeRound(text: readonly string[], start: Pos, allowed: readonly
     // One search gives the shortest path to every place within MAX_PATH keys (the first time a place settles).
     const found: Round[] = [];
     const costs = new Map<string, number>();
-    solveShortest(text, from, [], allowed, {
-      maxStates: 80_000,
-      maxCost: MAX_PATH,
-      visit: (p, cost, path) => {
-        const k = `${p.line},${p.ch}`;
-        if (costs.has(k)) return 'go';
-        costs.set(k, cost);
-        if (cost >= 1 && worth.has(k)) {
-          const keys = path();
-          // Left out rather than given a longer path: the round says "shortest", and that must stay true.
-          if (!hasBigCount(keys)) found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
-        }
-        return 'go';
-      },
-    });
+    for (const p of reach({ text, from, allowed })) {
+      const k = `${p.line},${p.ch}`;
+      costs.set(k, p.cost);
+      // Left out rather than given a longer path: the round says "shortest", and that must stay true.
+      if (p.cost >= 1 && worth.has(k) && !hasBigCount(p.keys)) found.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
+    }
     const longer = found.filter((r) => r.best.length >= 2);
     let hits = longer.filter((r) => r.uses.includes(focus));
     if (hits.length === 0) hits = tiedRounds(text, from, allowed, focus, costs, random).filter((r) => worth.has(`${r.goal.line},${r.goal.ch}`));
@@ -287,19 +271,12 @@ function tiedRounds(text: readonly string[], from: Pos, allowed: readonly string
   for (const first of firsts) {
     const to = applyMotion(text, initialCursor(from), first);
     if (to.line === from.line && to.ch === from.ch) continue;
-    solveShortest(text, from, [], allowed, {
-      first,
-      maxStates: 80_000,
-      maxCost: MAX_PATH,
-      visit: (p, cost, path) => {
-        const k = `${p.line},${p.ch}`;
-        if (cost < 2 || costs.get(k) !== cost || seen.has(k)) return 'go';
-        seen.add(k);
-        const keys = path();
-        if (!hasBigCount(keys)) out.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: keys, uses: usesOf(keys), focus });
-        return 'go';
-      },
-    });
+    for (const p of reach({ text, from, allowed, first })) {
+      const k = `${p.line},${p.ch}`;
+      if (p.cost < 2 || costs.get(k) !== p.cost || seen.has(k)) continue;
+      seen.add(k);
+      if (!hasBigCount(p.keys)) out.push({ text, start: from, goal: { line: p.line, ch: p.ch }, best: [...p.keys], uses: usesOf(p.keys), focus });
+    }
   }
   return out;
 }

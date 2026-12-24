@@ -124,6 +124,18 @@ export function App() {
   }, [look.cursor, settings.terminal]);
   // Buttons outside this component change the sound setting through here.
   useEffect(() => initSound(settings.sound, (sound) => updateSettings({ sound })), [settings.sound, updateSettings]);
+  // While a level is played, its result page loads in idle time: on a slow computer the first one took half a second (stage 78).
+  const playing = screen.name === 'play';
+  useEffect(() => {
+    if (!playing) return;
+    const load = () => void import('./ui/ResultPage').catch(() => {});
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(load, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(load, 1500);
+    return () => window.clearTimeout(id);
+  }, [playing]);
   // Screens read their text when they load, so a new language needs a reload (progress is already saved).
   const setLanguage = useCallback(
     (language: LanguagePref) => {

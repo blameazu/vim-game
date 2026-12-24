@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from 'react';
-import { loadedOk, reloadOnceForUpdate } from './reloadOnce';
+import { loadedOk, reloadOnceForUpdate, unlessLeaving } from './reloadOnce';
 
 /**
  * React.lazy that survives an app update: reload once to get the new version;
@@ -12,6 +12,7 @@ export function lazyScreen<P>(load: () => Promise<ComponentType<P>>) {
       loadedOk();
       return { default: component };
     } catch (err) {
+      await unlessLeaving();
       if (reloadOnceForUpdate()) return new Promise<never>(() => {});
       throw err;
     }

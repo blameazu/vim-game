@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openLevel, readSave, unlockLevels } from './fixtures';
+import { devtools, test, expect, openLevel, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 // An input method left on (Bopomofo, Pinyin...): the browser hides the letter and starts a composition,
@@ -16,7 +16,7 @@ for (const [code, both] of Object.entries({ Backquote: '`~', Digit1: '1!', Digit
 const NAMED: Record<string, string> = { '<Esc>': 'Escape', '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace' };
 
 async function pressWithIme(page: Page, keys: readonly string[]): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await devtools(page);
   for (const k of keys) {
     const ctrl = /^<C-(.)>$/.exec(k)?.[1];
     const [code, shift] = NAMED[k] ? [NAMED[k], false] : CODES[ctrl ?? k]!;

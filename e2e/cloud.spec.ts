@@ -82,7 +82,7 @@ test('the game keeps working when the server cannot be reached', async ({ page, 
   await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
   expect(JSON.parse((await store.getSave(1))!.data).best[LEVELS[0]!.id].stars).toBe(3);
   // The browser logs each request that could not connect; nothing else may fail.
-  const other = errors.filter((e) => !e.includes('ERR_INTERNET_DISCONNECTED'));
+  const other = errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|CORS request did not succeed/.test(e));
   errors.length = 0;
   expect(other).toEqual([]);
 });
@@ -139,7 +139,7 @@ test('feedback from the result screen, without an account', async ({ page }) => 
   await expect(page.getByTestId('feedback-sent')).toBeVisible();
   expect(store.feedback).toHaveLength(1);
   expect(store.feedback[0]).toMatchObject({ kind: 'idea', message: 'more levels please, really', level: LEVELS[0]!.id, lang: 'en', userId: null });
-  expect(store.feedback[0]!.agent).toContain('Chrome');
+  expect(store.feedback[0]!.agent).toMatch(/Chrome|Firefox/);
 });
 
 test('each level shows its fewest keys, the new finish included; the map shows where other players are', async ({ page }) => {

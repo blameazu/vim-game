@@ -74,4 +74,11 @@ describe('cloud sync', () => {
     expect(e).toBeInstanceOf(ApiError);
     expect(e.code).toBe('offline');
   });
+
+  it('treats an answer that breaks off halfway as no connection', async () => {
+    const cut = new Api('https://api.example', (() => Promise.resolve(new Response('{"rows":[', { status: 200 }))) as typeof fetch);
+    await expect(cut.levelBoard('hjkl')).rejects.toMatchObject({ code: 'offline' });
+    const failed = new Api('https://api.example', (() => Promise.resolve(new Response('', { status: 502 }))) as typeof fetch);
+    await expect(failed.levelBoard('hjkl')).rejects.toMatchObject({ code: 'server', status: 502 });
+  });
 });

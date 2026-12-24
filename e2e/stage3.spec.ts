@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { BASE_URL, test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
+import { allowClipboard, BASE_URL, test, expect, clickLevel, pressKeys, unlockLevels, readSave } from './fixtures';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
 import { addDays, dailyPuzzle } from '../src/core/daily';
 import { starsFor } from '../src/core/scoring';
@@ -119,7 +119,7 @@ for (const level of TASKS) {
 }
 
 test('daily puzzles open after their chapter; the result can be shared without the path', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await allowClipboard(context);
   await atDate(page, BASE_DATE);
   const beginner = dailyPuzzle(DAILY_BEGINNER, 'beginner', BASE_DATE);
   // Finished up to chapter 2's last level: beginner opens, advanced stays locked.

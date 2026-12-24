@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 
@@ -36,6 +36,17 @@ export const test = base.extend<{ errors: string[] }>({
   ],
 });
 export { expect };
+
+/** Chromium's debugging session, for keys and slowness Playwright cannot make. The test is skipped elsewhere. */
+export async function devtools(page: Page): Promise<CDPSession> {
+  test.skip(page.context().browser()?.browserType().name() !== 'chromium', 'needs the Chromium debugging session');
+  return page.context().newCDPSession(page);
+}
+
+/** Let the page use the clipboard. Firefox has no such permission: a setting in playwright.config.ts allows it. */
+export async function allowClipboard(context: BrowserContext): Promise<void> {
+  if (context.browser()?.browserType().name() === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+}
 
 const PLAYWRIGHT_KEY: Record<string, string> = { '<Esc>': 'Escape', '<CR>': 'Enter', '<Space>': 'Space', '<BS>': 'Backspace' };
 

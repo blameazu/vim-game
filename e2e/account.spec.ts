@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { allowClipboard, test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { parseKeys } from '../src/core/keys';
 import { MemoryStore } from '../server/src/store';
@@ -45,7 +45,7 @@ test('someone who played first is told what an account is for, and signs up', as
 });
 
 test('a lost recovery code can be replaced, and the new one works', async ({ page, context, errors }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await allowClipboard(context);
   await serve(page, new MemoryStore());
   await page.goto(SETTINGS);
   await account(page, 'up', 'ada', 'correct horse');

@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openLevel, pressKeys, unlockLevels } from './fixtures';
+import { devtools, test, expect, openLevel, pressKeys, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 const at = (id: string) => LEVELS.findIndex((l) => l.id === id);
 
 /** Send every key at once, each as one browser event, to a page that cannot keep up. */
 async function burst(page: Page, keys: readonly string[], slowdown: number): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await devtools(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
   const named: Record<string, [string, number, string?]> = { '<Esc>': ['Escape', 27], '<CR>': ['Enter', 13, '\r'], '<Space>': [' ', 32, ' '] };
   await Promise.all(

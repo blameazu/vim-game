@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLocale, strings } from './i18n';
-import { reloadOnceForUpdate } from './ui/reloadOnce';
+import { reloadOnceForUpdate, unlessLeaving } from './ui/reloadOnce';
 import './styles.css';
 
 // The language is loaded first: screens read their text when their module loads.
@@ -17,7 +17,8 @@ void loadLocale()
       </StrictMode>,
     );
   })
-  .catch((err: unknown) => {
+  .catch(async (err: unknown) => {
+    await unlessLeaving();
     // The app files could not load (usually an update): reload once, then explain.
     console.error('Vim Path Coach could not start:', err);
     if (reloadOnceForUpdate()) return;

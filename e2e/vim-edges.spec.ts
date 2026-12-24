@@ -1,4 +1,4 @@
-import { test, expect, openLevel, pressKeys, unlockLevels } from './fixtures';
+import { allowClipboard, test, expect, openLevel, pressKeys, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { parseKeys } from '../src/core/keys';
 
@@ -142,7 +142,7 @@ test('@@ before any macro does nothing, and di< outside < > throws no error', as
 });
 
 test('text gets into the prompt only through counted keys', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await allowClipboard(context);
   await open(page, 'search');
   const prompt = page.locator('.cm-vim-panel input');
   await page.evaluate(() => navigator.clipboard.writeText('render'));

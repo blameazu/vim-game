@@ -6,3 +6,4 @@
 - 需要使用者決定的事集中在 `docs/questions.md`｜使用者要求自主工作，決策留到醒來再問。
 - 階段 68：偶爾失敗的測試先用 `E2E_SLOW=6 npx playwright test … --timeout 240000` 重現，再決定是測試錯還是遊戲錯。讀編輯器的文字用一次 `page.evaluate`，不用 `evaluateAll`（分兩步，中間重畫的那行會讀成空的）。
 - 階段 67：把每一關玩爛的程式要跑十幾分鐘，所以不進 CI，平常只跑 `e2e/clumsy.spec.ts`｜改提示、擋鍵規則或加新章節時再跑一次：`CLUMSY=1 npx playwright test clumsy-all --project=chromium`。
+- Firefox 的測試（階段 73）：CI 只跑 `typing` 和 `leaving`；改到按鍵、網址或載入時，用 `FIREFOX_ALL=1 npx playwright test --project=firefox` 跑大部分的測試。雲端連不到 Playwright 的下載網址時，用 `scripts/get-firefox.sh <專案> <瀏覽器資料夾>` 從微軟的 Playwright 映像檔取得同一版，再設定 `PLAYWRIGHT_BROWSERS_PATH`｜CI 全跑會多一倍時間。Playwright 的「離線」在 Firefox 連 service worker 的頁面也擋，離線要把伺服器關掉來試。

@@ -82,8 +82,10 @@ export class Api {
     } catch {
       throw new ApiError(0, 'offline');
     }
-    const body = (await res.json().catch(() => ({}))) as Record<string, any>;
-    if (!res.ok) throw new ApiError(res.status, typeof body.error === 'string' ? body.error : 'server', body);
+    const body = (await res.json().catch(() => null)) as Record<string, any> | null;
+    if (!res.ok) throw new ApiError(res.status, typeof body?.error === 'string' ? body.error : 'server', body ?? {});
+    // The server always answers with an object: without one, the connection broke halfway.
+    if (!body) throw new ApiError(0, 'offline');
     return body;
   }
 

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, unlockLevels } from './fixtures';
+import { allowClipboard, test, expect, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 test('home and records lead to the real Vim page; it keeps its address and the chosen editor', async ({ page }) => {
@@ -43,7 +43,7 @@ test('someone who learned Y hears that Neovim changed it', async ({ page }) => {
 });
 
 test('the settings can be copied, and only the cheat sheet is printed', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await allowClipboard(context);
   await unlockLevels(page, LEVELS.length);
   await page.goto('/real-vim');
   await page.getByTestId('starter-copy').click();

@@ -24,7 +24,7 @@ test('report a problem from a level: the preview is what GitHub gets, and nothin
   await expect(preview).toContainText('l l j');
   await expect(preview).toContainText('Last message: ');
   await expect(preview).toContainText('(move-hjkl, v');
-  await expect(preview).toContainText(/Browser: Chrome \d+/);
+  await expect(preview).toContainText(/Browser: (Chrome|Firefox) \d+/);
   await expect(page.getByTestId('report-github')).toBeDisabled();
 
   // Letters, F2 and F4 while writing do not play, restart or show a hint.

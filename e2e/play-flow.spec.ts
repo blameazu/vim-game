@@ -1,4 +1,4 @@
-import { test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fixtures';
+import { devtools, allowClipboard, test, expect, openLevel, pressKeys, readSave, unlockLevels } from './fixtures';
 import { parseKeys } from '../src/core/keys';
 import { LEVELS } from '../src/levels';
 import { SANDBOX_TEXTS } from '../src/levels/sandbox';
@@ -93,7 +93,7 @@ test('on the result screen Enter and Space work on the focused link or fold, not
 });
 
 test('paste and shortcut deletes do not change the : line: only counted keys do', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await allowClipboard(context);
   await unlockLevels(page, upTo(exLevel.id));
   await openLevel(page, exLevel.id);
   await page.evaluate(() => navigator.clipboard.writeText('PASTED'));
@@ -108,12 +108,12 @@ test('paste and shortcut deletes do not change the : line: only counted keys do'
   await expect(page.getByTestId('key-count')).toHaveText('6');
 });
 
-test('an input method does not write into the : line', async ({ page, context }) => {
+test('an input method does not write into the : line', async ({ page }) => {
   await unlockLevels(page, upTo(exLevel.id));
   await openLevel(page, exLevel.id);
   await pressKeys(page, [':', 's', '/', 'a']);
   const input = page.locator('.cm-vim-panel input');
-  const cdp = await context.newCDPSession(page);
+  const cdp = await devtools(page);
   await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 });
   await cdp.send('Input.insertText', { text: '你' });
   await expect(input).toHaveValue('s/a');

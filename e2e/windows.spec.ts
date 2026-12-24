@@ -17,6 +17,11 @@ const open = async (page: Page, id: string) => {
 const noLock = (page: Page) =>
   page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'keyboard', { value: undefined });
+    // Firefox shows its lock by reading an option of this call.
+    const real = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function (this: Element) {
+      return real.call(this);
+    };
   });
 
 test('every level is played with real keys in full screen, one after another', async ({ page }) => {
@@ -96,7 +101,10 @@ test('a browser that cannot do it says so and opens nothing', async ({ page }) =
 
 test('a refused full screen starts nothing', async ({ page }) => {
   await page.addInitScript(() => {
-    Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'));
+    Element.prototype.requestFullscreen = (options) => {
+      void (options as { keyboardLock?: string } | undefined)?.keyboardLock;
+      return Promise.reject(new TypeError('no'));
+    };
   });
   await page.goto('/windows');
   await page.getByTestId('window-win-sides').click();

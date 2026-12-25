@@ -6,7 +6,9 @@ import { expect, openLevel, pressKeys, test, unlockLevels } from './fixtures';
 test('typing goes on after a click beside the text, and no key is lost', async ({ page }) => {
   await openLevel(page, LEVELS[0]!.id);
   const editor = page.locator('.cm-content');
-  await page.mouse.click(5, 500);
+  // In the margin beside the title: beside a line of the editor the browser puts the cursor into that line.
+  const { y } = (await page.locator('.game-title').boundingBox())!;
+  await page.mouse.click(5, y + 5);
   await expect(editor).not.toBeFocused();
   await expect(page.locator('.focus-overlay')).toBeVisible();
   // Neither a shortcut of the browser nor a key that scrolls is meant for the text.
@@ -17,7 +19,7 @@ test('typing goes on after a click beside the text, and no key is lost', async (
   await expect(editor).toBeFocused();
   await expect(page.locator('.focus-overlay')).toHaveCount(0);
   // In the middle of a word too.
-  await page.mouse.click(5, 500);
+  await page.mouse.click(5, y + 5);
   await expect(editor).not.toBeFocused();
   await pressKeys(page, ['i', 'm', '<Esc>']);
   await expect(page.getByTestId('result')).toBeVisible();

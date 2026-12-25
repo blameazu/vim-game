@@ -20,6 +20,8 @@ export interface Face {
 /**
  * The one for most words first: home waits for that one only, the others change on the page (vite.config.ts, preloadStart).
  * Every typeface or weight makes a slow line busier; docs/stages/138.md has the numbers.
- * Empty while the site uses only the typefaces of the player's computer.
  */
-export const FACES: Face[] = [];
+export const FACES: Face[] = [
+  { family: 'Huninn', file: 'Huninn-Regular.woff2', licence: 'huninn-OFL.txt', widthOfArial: 105.3 },
+  { family: 'Cubic 11', file: 'Cubic_11.woff2', licence: 'cubic-OFL.txt', widthOfArial: 104 },
+];

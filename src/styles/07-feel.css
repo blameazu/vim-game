@@ -5,10 +5,6 @@
   gap: var(--space-3);
   flex-wrap: wrap;
   padding: var(--space-1) var(--space-3);
-  background: var(--bar-bg);
-  border: var(--border-width) solid var(--border);
-  border-top: none;
-  border-radius: 0 0 var(--radius) var(--radius);
 }
 .mode {
   font-family: var(--font-code);
@@ -23,7 +19,8 @@
 
 /* Result */
 .result-title {
-  font-size: var(--fs-result);
+  font-size: var(--fs-big);
+  line-height: var(--lh-tight);
   margin-bottom: var(--space-3);
 }
 .score-row {
@@ -54,7 +51,7 @@
   content: '';
   grid-column: 2;
   grid-row: 1;
-  height: 12px;
+  height: 15px;
   width: calc(var(--part) * 100%);
   background: var(--text-dim);
   border-radius: var(--radius-bar);
@@ -69,13 +66,12 @@
 .score-table dd {
   grid-column: 3;
   margin: 0;
-  font-weight: var(--fw-bold);
+  font: 400 var(--fs-result) var(--font-title);
 }
 .score-you dd {
   font-size: var(--fs-result);
 }
 .coach {
-  border-left: 3px solid var(--coach-mark);
   background: var(--coach-bg);
   color: var(--text);
 }
@@ -97,8 +93,6 @@
 .editor-host .cm-editor {
   background: var(--bg-editor);
   color: var(--text);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
   font-size: var(--font-size-editor);
   padding: var(--space-2);
 }
@@ -402,9 +396,7 @@ div.cm-vim-message {
 .demo-text {
   margin: var(--space-1) 0 var(--space-2);
   padding: var(--space-2) var(--space-3);
-  background: var(--bg-editor);
-  border: var(--border-width) dashed var(--border);
-  border-radius: var(--radius);
+  background: var(--well);
   font-family: var(--font-code);
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -591,10 +583,7 @@ div.cm-vim-message {
 /* One bar under the editor: the monk stands on its left end. */
 .status-row {
   align-items: flex-end;
-  background: var(--bar-bg);
-  border: var(--border-width) solid var(--border);
-  border-top: none;
-  border-radius: 0 0 var(--radius) var(--radius);
+  font: 400 1.25rem / 1.5 var(--font-title);
 }
 .status-row > .companion {
   margin: 4px 0 0 var(--space-3);
@@ -759,6 +748,24 @@ div.cm-vim-message {
 .work-tall {
   --line-height-editor: 1.6;
 }
+/* The target, the text and the bar under it: one window. */
+.work {
+  margin: var(--space-4) 4px 0;
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent;
+}
+.work > .panel {
+  margin: 0;
+  box-shadow: none;
+}
+.work > .editor-wrap {
+  margin: 0;
+}
+.dock {
+  margin: 0 4px var(--space-4);
+  box-shadow: -4px 0 0 var(--ink), 4px 0 0 var(--ink), 0 4px 0 var(--ink);
+}
 /* The bar and the hint under the editor never leave the screen. */
 .dock {
   position: sticky;
@@ -774,6 +781,7 @@ div.cm-vim-message {
   }
 }
 .dock > .hint {
+  padding-inline: var(--space-4);
   margin-bottom: 0;
   padding-bottom: var(--space-2);
 }
@@ -781,7 +789,9 @@ div.cm-vim-message {
 /* Stage 76: the keys used, on a bar that ends with the last key for 2 stars. The mark is the last key for 3. */
 .budget {
   position: relative;
-  height: 5px;
+  height: 12px;
+  border-block: 3px solid var(--ink);
+  box-sizing: content-box;
   background: var(--budget-bg);
   overflow: hidden;
 }
@@ -934,7 +944,7 @@ div.cm-vim-message {
 .result-end > .feedback:not([open]) {
   padding: 0;
   background: none;
-  border: 0;
+  box-shadow: none;
 }
 .result-end .feedback > summary {
   color: var(--text-dim);

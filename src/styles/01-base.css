@@ -6,10 +6,11 @@
 html {
   font-size: var(--font-size);
 }
-html,
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--bg);
+  font-size: var(--fs-body);
   color: var(--text);
   font-family: var(--font-ui);
   line-height: var(--lh-body);
@@ -23,9 +24,21 @@ body {
 .app {
   max-width: var(--max-width-home);
   margin: 0 auto;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-6);
 }
-.app > :not(.app-header, .home, .board, .profile) {
+/* The sky at the top of every page; the header stands in it. */
+.horizon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden; /* whole picture pixels can be wider than the window */
+}
+.horizon canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.app > :not(.app-header, .horizon, .home, .board, .profile) {
   max-width: var(--max-width);
   margin-inline: auto;
 }
@@ -35,8 +48,8 @@ body {
   align-items: baseline;
   gap: var(--space-3);
   padding-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--border);
-  margin-bottom: var(--space-4);
+  position: relative;
+  margin-bottom: 26px;
   flex-wrap: wrap;
 }
 .logo {
@@ -44,7 +57,7 @@ body {
   font-weight: var(--fw-bold);
 }
 .app-title {
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-title);
 }
 .nav {
   display: flex;
@@ -53,19 +66,18 @@ body {
   flex-wrap: wrap;
 }
 .nav-link {
-  color: var(--text-dim);
+  font: 400 var(--fs-title) / 1.5 var(--font-title);
+  color: var(--text);
   text-decoration: none;
-  padding: 0 var(--space-1);
-  border-bottom: 2px solid transparent;
-  transition: color 150ms, border-color 150ms;
+  padding: 0 var(--space-2);
 }
 .nav-link:hover,
 .nav-link:focus-visible {
-  color: var(--text);
+  background: var(--bg-panel);
 }
 .nav-link[aria-current='page'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+  background: var(--ink);
+  color: var(--bg-panel);
 }
 
 /* Leaderboard tables. */
@@ -86,6 +98,7 @@ body {
 }
 
 .notice {
+  background: var(--bg-panel);
   border: var(--border-width) solid var(--warn);
   color: var(--warn);
   padding: var(--space-2) var(--space-3);
@@ -95,7 +108,7 @@ body {
 h1,
 h2 {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: var(--fs-title);
 }
 h1,
 h2,
@@ -107,14 +120,15 @@ h3,
 .side-title,
 .result-title {
   font-family: var(--font-title);
+  font-weight: 400;
 }
 
 .panel {
   background: var(--bg-panel);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent; /* seen where the browser drops shadows (Windows high contrast) */
   padding: var(--space-3) var(--space-4);
-  margin: var(--space-3) 0;
+  margin: var(--space-4) 4px;
 }
 .panel p {
   margin: var(--space-1) 0;
@@ -131,13 +145,12 @@ kbd,
 code {
   font-family: var(--font-code);
   background: var(--key-bg);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-key);
-  padding: 0 var(--space-1);
+  padding: 0 6px;
   color: var(--key-text);
 }
 kbd.kbd-new {
-  border-color: var(--accent);
+  background: var(--next);
+  color: var(--ink);
   font-weight: var(--fw-bold);
 }
 .allowed kbd {
@@ -147,33 +160,35 @@ kbd.kbd-new {
 }
 
 .btn {
-  font: inherit;
+  font: 400 1.25rem / 1.5 var(--font-title);
   color: var(--text);
   background: var(--btn-bg);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-3);
+  border: 0;
+  box-shadow: var(--frame-thin);
+  outline: 1px solid transparent;
+  margin: 3px;
+  padding: 2px var(--space-3);
   cursor: pointer;
-  transition: border-color var(--anim), background-color var(--anim);
+  display: inline-block; /* a link too, and never broken over two lines */
+  text-decoration: none;
 }
 .btn:hover:not(:disabled) {
-  border-color: var(--text-dim);
   background-color: var(--bg-hover);
 }
 .btn:active:not(:disabled) {
-  background-color: var(--bg-editor);
-  border-color: var(--accent);
+  transform: translateY(3px);
+}
+.btn.small,
+.small .btn {
+  font: inherit;
 }
 /* The one thing to do next is filled, and nothing else is: chosen options only get a border. */
 .btn-primary {
-  border-color: var(--btn-primary-bg);
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
-  font-weight: var(--fw-bold);
 }
 .btn-primary:hover:not(:disabled),
 .btn-primary:active:not(:disabled) {
-  border-color: var(--btn-primary-hover);
   background-color: var(--btn-primary-hover);
 }
 .btn-primary .dim {
@@ -182,12 +197,14 @@ kbd.kbd-new {
 }
 .btn-quiet {
   background: transparent;
-  border-color: transparent;
+  box-shadow: none;
   color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 5px;
 }
 
 /* Level select */
@@ -211,14 +228,23 @@ kbd.kbd-new {
 .stars {
   letter-spacing: 0.1em;
 }
-.star-on {
-  color: var(--star);
+/* The letters stay for a copy of the page and for high contrast; the eye gets a drawing. */
+.star {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 2px;
+  vertical-align: -0.2em;
+  color: transparent;
+  overflow: hidden;
+  background: var(--star-off-art) center / contain no-repeat;
 }
-.star-off {
-  color: var(--star-off);
+.star-on {
+  background-image: var(--star-on-art);
 }
 .stars-large {
-  font-size: 2rem;
+  font-size: 3.4rem;
+  line-height: 1;
 }
 
 /* Game */
@@ -286,37 +312,34 @@ kbd.kbd-new {
 }
 .chip {
   font-family: var(--font-code);
-  min-width: 1.6em;
+  min-width: 1.75em;
   text-align: center;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-key);
   padding: 0 var(--space-1);
   background: var(--chip-bg);
   color: var(--chip-text);
 }
 .chip-focus {
-  border-color: var(--warn);
-  border-bottom-width: 3px;
+  box-shadow: 0 4px 0 var(--here);
 }
 .chip-current {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--next);
+  color: var(--ink);
   font-weight: var(--fw-bold);
 }
 
 .replay {
   margin: 0;
   background: var(--bg-panel);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent;
+  margin: 4px;
   padding: var(--space-3);
   min-width: 0;
 }
 .replay-text {
   margin: var(--space-2) 0;
   padding: var(--space-3) var(--space-2) var(--space-2);
-  background: var(--bg-editor);
-  border-radius: var(--radius-key);
+  background: var(--well);
   font-family: var(--font-code);
   font-size: var(--fs-code);
   line-height: 2.1;
@@ -454,10 +477,6 @@ kbd.kbd-new {
 .continue {
   margin: var(--space-3) 0;
 }
-.btn-big {
-  font-size: 1.05rem;
-  padding: var(--space-2) var(--space-4);
-}
 
 /* Text size setting (S / M / L). M is the default above. All of them grow with the text size of the browser. */
 :root[data-text-size='s'] {
@@ -488,20 +507,18 @@ kbd.kbd-new {
   gap: 2px;
   align-items: center;
   justify-self: start;
-  padding: 2px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  margin: 3px;
+  background: var(--bg-panel);
+  box-shadow: var(--frame-thin);
 }
 .segmented .btn {
+  margin: 0;
   background: transparent;
-  border-color: transparent;
-  border-radius: var(--radius-key);
+  box-shadow: none;
 }
 .segmented .btn[aria-pressed='true'] {
-  background: var(--bg-hover);
-  border-color: var(--accent);
-  color: var(--accent-strong);
-  font-weight: var(--fw-bold);
+  background: var(--ink);
+  color: var(--bg-panel);
 }
 
 /* Earlier daily puzzles (replay) */

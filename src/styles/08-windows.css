@@ -1,4 +1,11 @@
 /* Split windows (stage 50). Loads with its page. */
+.windows > .level-list {
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent;
+  margin: var(--space-4) 4px;
+  padding: var(--space-3);
+}
 .win-board {
   display: flex;
   gap: var(--space-4);

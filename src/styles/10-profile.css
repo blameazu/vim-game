@@ -1,6 +1,5 @@
 /* The profile page and what the result screen shares with it (src/ui/Dojo.tsx, FeedbackForm.tsx). Home does not load this. */
 .btn-danger {
-  border-color: var(--danger);
   color: var(--danger);
 }
 .bar-table {
@@ -112,7 +111,7 @@
   min-width: 2.5em;
 }
 .skill-dots {
-  color: var(--warn);
+  color: var(--star);
   letter-spacing: 1px;
 }
 .dim .skill-dots {
@@ -125,8 +124,10 @@
   gap: var(--space-1);
 }
 .skill-later code {
+  /* Not learned yet: an outline. */
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--star-off);
   color: var(--text-dim);
-  border-style: dashed;
 }
 .stat-tiles {
   display: grid;
@@ -152,6 +153,8 @@
   margin-top: var(--space-2);
 }
 .stat-tiles strong {
+  font-family: var(--font-title);
+  font-weight: var(--fw-title);
   font-size: var(--fs-title);
 }
 
@@ -171,8 +174,7 @@
   gap: var(--space-1);
 }
 .reward[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent-strong);
+  background: var(--next);
 }
 .swatch {
   display: inline-block;
@@ -226,7 +228,7 @@
   padding: var(--space-2);
 }
 .ach.got {
-  border-color: var(--warn);
+  border-color: var(--star);
 }
 .ach-how {
   display: block;
@@ -234,7 +236,7 @@
   margin-top: 2px;
 }
 .achievement-new strong {
-  color: var(--warn);
+  color: var(--star);
 }
 .celebrate {
   animation: celebrate-in 200ms ease-out both;

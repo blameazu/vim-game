@@ -16,6 +16,9 @@
   min-width: 0;
 }
 .endless-stats .stat strong {
+  font-family: var(--font-title);
+  font-weight: var(--fw-title);
+  line-height: var(--lh-tight);
   font-size: var(--fs-title);
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -78,7 +81,8 @@
 }
 .skill-locked kbd {
   color: var(--text-dim);
-  border-style: dashed;
+  background: none;
+  border: 2px dashed var(--star-off);
 }
 .skill-done .skill-state {
   color: var(--accent);

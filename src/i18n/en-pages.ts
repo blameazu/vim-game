@@ -1,6 +1,10 @@
 import type { CoachTip, WhyCode } from '../core/coach';
+import type { InsteadId } from '../core/instead';
 import type { Deed, KeyAdvice, Needs, NotFound } from '../core/keyAdvice';
 import { COMMAND_LINE, k, keyName, keysText, name, plural } from './en';
+
+/** `mine` is what the player pressed, ready to show; `better` is the command that fits better. */
+type InsteadText = (mine: string, better: string) => string;
 
 const DEEDS: Record<Deed, string> = {
   undo: 'undo',
@@ -724,6 +728,36 @@ export const enPages = {
       'gd': 'you want to see where a name is set',
       '<C-v>': 'the same columns change on several lines',
     } as Record<string, string>,
+    /** One pair that is easily mixed up: what the player pressed, and why the other one fits here. */
+    instead: {
+      appendEnd: (mine) => `You pressed ${mine}. ${k('A')} is both in one key, from anywhere on the line.`,
+      insertStart: (mine) => `You pressed ${mine}. ${k('I')} is both in one key, from anywhere on the line.`,
+      openLine: (mine, better) => `You pressed ${mine} to get a new line. ${k(better)} opens it in one key, from anywhere on the line.`,
+      restOfLine: (mine) => `${mine} and ${k('D')} delete the same text. ${k('D')} is the short way to write it.`,
+      changeRest: (mine) => `You pressed ${mine}. ${k('C')} does the same in one key: it deletes to the end of the line and you type on.`,
+      wholeLine: (mine, better) => `You pressed ${mine} to write the line again. ${k(better)} empties the line and starts typing, and the indent stays.`,
+      lineStays: (mine, better) => `${mine} takes the whole line away, so you had to make a new one. ${k(better)} only takes what is right of the cursor, and the start of the line stays.`,
+      lineGone: (mine) => `${mine} leaves an empty line behind. ${k('dd')} takes the line itself away too.`,
+      wordInside: (mine, better) => `A motion like ${k('w')} starts at the cursor, so you went to the start of the word first: ${mine}. ${k(better)} means the whole word, wherever you are in it.`,
+      inside: (mine, better) => `${mine} starts at the cursor, so you have to be at the first letter. ${k(better)} means everything inside, wherever you are in it.`,
+      paragraphInside: (mine, better) => `You went to the edge of the block first: ${mine}. ${k(better)} means the whole block, wherever you are in it.`,
+      stopBefore: (mine) => `${mine} takes that last letter too, so you had to type it again. ${k('t')} stops just before it. Choose ${k('f')} if the letter has to go, and ${k('t')} if it stays.`,
+      oneLetter: (mine) => `You pressed ${mine} and then Esc for a single letter. ${k('r')} swaps one letter and stays in Normal mode.`,
+      append: (mine) => `You pressed ${mine}. ${k('a')} is both in one key: ${k('i')} types before the cursor, ${k('a')} after it.`,
+      bigWord: (mine, better) => `${mine} stops at every dot, slash and bracket. ${k(better)} only stops at spaces, so a path or a link is one step.`,
+      wordEnd: (mine, better) => `${k('b')} goes to the start of a word, so you needed ${k('e')} as well: ${mine}. ${k(better)} goes back to the end of a word at once.`,
+      sameLetter: (mine) => `You looked for the same letter again: ${mine}. ${k(';')} repeats the last one, whatever the letter was.`,
+      sameSearch: (mine) => `You typed the same search again with ${mine}. ${k('n')} goes to the next match of the last search.`,
+      wordHere: (mine, better) => `With ${mine} you type the word yourself. ${k(better)} takes the word under the cursor, and skips longer words that only contain it.`,
+      nextMatch: (mine) => `Each place took you two commands: ${mine}. A change made with ${k('cgn')} looks for the next match itself, so ${k('.')} alone is enough.`,
+      everyLine: (mine) => `${mine} works on one line, so you used it again and again. ${k(':%s')} does every line at once.`,
+      linesWith: (mine, better) => `With ${mine} you find each line yourself. ${k(better)} finds them by a word, however many there are.`,
+      macro: (mine) => `${mine} repeats only the last change. When every line needs several changes, ${k('q')} records them all, and ${k('@')} plays them together.`,
+      sameKeys: (mine) => `You pressed the same keys again for each line, from ${mine} on. ${k('q')} records them once, and ${k('@')} plays them as often as you need.`,
+      onEachLine: (mine) => `With ${mine} you still go to every line yourself. ${k(':norm')} presses the same keys on all of them.`,
+      justRepeat: (mine) => `You recorded a macro with ${mine}. For a single change ${k('.')} is enough, and there is nothing to record. Keep macros for several changes in a row.`,
+      sameChange: (mine) => `You made the same change again with ${mine}. ${k('.')} repeats the last change, with the text you typed.`,
+    } satisfies Record<InsteadId, InsteadText> as Record<InsteadId, InsteadText>,
     /** When a command the player did not use would have helped, as one sentence. */
     next: (name: string, when: string): string => `Next time: use ${k(name)} when ${when}.`,
     /** The technique the better path uses and the player did not, with what it does. */

@@ -2,7 +2,7 @@ import { naiveKeys } from '../core/naive';
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Key, Level, PlayRecord } from '../core/types';
 import { coach } from '../core/coach';
-import { coachNext, coachWhy } from './coachText';
+import { coachInstead, coachNext, coachWhy, insteadText } from './coachText';
 import { goalProgress } from '../core/goals';
 import { keysForStars, parOf } from '../core/scoring';
 import { wayTaken } from '../core/ways';
@@ -151,8 +151,9 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   const taken = useMemo(() => (level.kind === 'edit' ? wayTaken(level, playerKeys) : null), [level, playerKeys]);
   // Another sensible way, done well: say when it is the better choice instead of what it left out.
   const goodWay = taken && playerKeys.length > rec && playerKeys.length <= par ? taken : null;
-  const why = goodWay ? loc(goodWay.when) : coachWhy(tip, loc(level.recommended.reason), level);
-  const next = goodWay ? null : coachNext(tip, level, playerKeys);
+  const instead = useMemo(() => (goodWay ? null : coachInstead(tip, level, playerKeys)), [goodWay, tip, level, playerKeys]);
+  const why = goodWay ? loc(goodWay.when) : instead ? insteadText(instead) : coachWhy(tip, loc(level.recommended.reason), level);
+  const next = goodWay ? null : coachNext(tip, level, playerKeys, instead?.better);
   // When 2 and 3 stars need the same keys (very short levels), name the 3 stars.
   const goal = record.stars === 1 && keysForStars(2, par) === keysForStars(3, par) ? 3 : record.stars + 1;
   const nextStar =

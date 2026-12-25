@@ -335,7 +335,7 @@ export const CH12: EditLevel[] = [
     version: 1,
     chapter: 12,
     title: L('Swap the names'),
-    intro: [L('Challenge: put the first name before the last name on every line. `:s` cannot move words around, but a macro can.')],
+    intro: [L('Challenge: put the first name before the last name on every line. The names differ, but the steps are the same each time.')],
     newCommands: [],
     text: m3,
     start: { line: 0, ch: 0 },

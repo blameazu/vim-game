@@ -1,5 +1,7 @@
+import { asCode } from '../core/codeText';
 import type { CoachTip, WhyCode } from '../core/coach';
 import { splitCommands } from '../core/commands';
+import { insteadOf, type Instead } from '../core/instead';
 import type { Key, Level } from '../core/types';
 import { pageStrings } from '../i18n/pages';
 
@@ -31,16 +33,34 @@ export function coachWhy(tip: CoachTip, levelReason: string, level?: Level): str
   return pageStrings.coach.missed(missed) + behavior;
 }
 
-/**
- * The third line: when to reach for the command the player did without. The one the tip names, else the
- * one this level teaches, if the recommended way needs it.
- */
-export function coachNext(tip: CoachTip, level: Level, played: readonly Key[]): string | null {
-  const { when, next } = pageStrings.coach;
+/** The commands this level teaches that the recommended way needs and the player did without. */
+function untried(level: Level, played: readonly Key[]): string[] {
   const used = new Set(splitCommands(played).flatMap((c) => c.parts));
   const needed = new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts));
-  const taught = level.newCommands.map((c) => c.keys).filter((c) => needed.has(c) && !used.has(c));
+  return level.newCommands.map((c) => c.keys).filter((c) => needed.has(c) && !used.has(c));
+}
+
+/**
+ * What the player pressed that is easily mixed up with a command of the recommended way (stage 126). It says how the
+ * two differ, instead of only what the missed one does. Null when the tip is about something else.
+ */
+export function coachInstead(tip: CoachTip, level: Level, played: readonly Key[]): Instead | null {
+  if (!('missed' in tip)) return null;
+  const found = insteadOf(level, played, [...untried(level, played), ...tip.missed]);
+  // A habit names one thing to change: do not talk about another one.
+  return found && (tip.kind !== 'habit' || tip.missed.includes(found.better)) ? found : null;
+}
+
+export const insteadText = ({ id, mine, better }: Instead): string => pageStrings.coach.instead[id](mine.map((m) => asCode(m)).join(' '), asCode(better));
+
+/**
+ * The third line: when to reach for the command the player did without. The one the tip names, else the
+ * one this level teaches, if the recommended way needs it. `first` is the one the line above compared.
+ */
+export function coachNext(tip: CoachTip, level: Level, played: readonly Key[], first?: string): string | null {
+  const { when, next } = pageStrings.coach;
+  const taught = untried(level, played);
   const missed = missedNames(tip, level);
-  const name = [...taught.filter((c) => missed.includes(c)), ...missed, ...taught].find((c) => when[c]);
+  const name = [...(first ? [first] : []), ...taught.filter((c) => missed.includes(c)), ...missed, ...taught].find((c) => when[c]);
   return name ? next(name, when[name]!) : null;
 }

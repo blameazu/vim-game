@@ -54,7 +54,8 @@ export function nextOfToday(save: SaveData, today: string, queue: readonly Revie
   if (review) return { label: review.blind ? r.nextMemory : r.next(review.command), levelId: review.levelId, mode: reviewMode(review) };
   for (const tier of ['beginner', 'advanced'] as const) {
     const level = dailyPuzzle(POOLS[tier], tier, today);
-    if (extraOpen(level, save) && !dailyResult(save, today, tier))
+    // The puzzles come round again: one that was solved with three stars is there to play, not the next step.
+    if (extraOpen(level, save) && !dailyResult(save, today, tier) && bestStars(level, save) < 3)
       return { label: t.nextOfToday(t.dailyName(tier)), levelId: level.id, mode: { kind: 'daily', date: today, tier } };
   }
   if (isPast(LEVELS, GOLF_AFTER, save) && golfResult(save, today).tries === 0)
@@ -170,7 +171,7 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
         {allDone && !comeback && (
           <div data-testid="path-done">
             <p className="all-done">{LEVELS.every((l) => save.best[l.id]) ? t.allDone : allPlayed(LEVELS, save) ? t.pathDone : t.startDone(save.start!.chapter)}</p>
-            <p>{t.whatNow}</p>
+            <p>{t.whatNow(!!task)}</p>
           </div>
         )}
         {comeback && (
@@ -286,7 +287,7 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
         <h2 id="today-h" className="side-title">
           {t.today}
           {anyDaily && (
-            <span className="side-note" data-testid="next-daily" title={t.todayHelp}>
+            <span className="side-note" data-testid="next-daily" title={t.todayHelp(POOLS.beginner.length)}>
               {t.nextIn(wait.h, wait.m)}
             </span>
           )}
@@ -308,7 +309,7 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
                     {t.tier[tier]}: {loc(level.title)}
                   </span>
                   <span className="row-sub">
-                    {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen(XP.daily)}
+                    {done ? t.dailyDone(done.stars, done.totalKeys) : save.best[level.id] ? t.dailyAgain(save.best[level.id]!.keys, XP.daily) : t.dailyOpen(XP.daily)}
                   </span>
                 </button>
               </li>

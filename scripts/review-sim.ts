@@ -38,7 +38,7 @@ function play(level:any,day:number,min:number,mode:any,hintOk=true){
       const rec=Math.exp(-(day-m.last)/m.S);
       if(good){m.know+=(1-m.know)*.15;if(day>m.last)m.S*=1+.15+2*(1-rec);}else{m.S=Math.max(.5,m.S*.7);m.know+=(1-m.know)*.05;missed.add(c);ok=false;}
       m.last=day;mem.set(c,m);}
-    const k=level.recommended.keys.slice(u.from,u.to);
+    const k=level.recommended.keys.slice(u.from,units[units.indexOf(u)+1]?.from??level.recommended.keys.length); // With the text typed after it.
     if(ok)keys.push(...k); else if(r()<.12){hints=2;keys.push(...k);} else keys.push(...Array(k.length+3).fill('l')); }
   const total=keys.length; const rec:any={levelId:level.id,levelVersion:level.version,startedAt:date(day,min).toISOString(),keys:keys.map((key,i)=>({key,t:i*300})),totalKeys:total,stars:starsFor(true,total,parOf(level),hints),completed:true,hintsUsed:hints,...(mode?{mode}:{})};
   const s=saveFinishedPlay(save,level,rec).save; save=mode?applyReview(s,rec,date(day,min),all):s; return rec;}

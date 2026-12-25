@@ -253,6 +253,7 @@ export function reviewQueue(
   elsewhere: Readonly<Record<string, string>> = {},
 ): ReviewItem[] {
   if (max <= 0) return [];
+  const away = !!back && back.daysAway >= COMEBACK_DAYS;
   const items: (ReviewItem & { rank: number; late: number })[] = [];
   const pick = (command: string, avoid?: string) => {
     const options = practiceLevels(levels, command);
@@ -295,13 +296,13 @@ export function reviewQueue(
     // review off by one more wait at most, never for good (stage 135).
     const drilled = drilledOn > since;
     if (drilled && dayNumber(today) - dayNumber(drilledOn) < waitOf(card) && dayNumber(today) < dayNumber(card.due) + waitOf(card)) continue;
-    const blind = card.box >= BLIND_BOX;
-    const levelId = card.box >= 2 ? pickMixed(command) : pick(command);
+    // The warm-up after a break names its commands, where they were taught (stage 149).
+    const blind = card.box >= BLIND_BOX && !away;
+    const levelId = card.box >= 2 && !away ? pickMixed(command) : pick(command);
     if (!levelId) continue;
     const daysSince = days(card.last);
     items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box, ...(drilled ? { drilled } : {}) }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - waitOf(card) });
   }
-  const away = !!back && back.daysAway >= COMEBACK_DAYS;
   const used = lastUses(save);
   const finished = levels.filter((l) => save.best[l.id]);
   [...new Set(finished.flatMap(introduced))].forEach((command, i) => {

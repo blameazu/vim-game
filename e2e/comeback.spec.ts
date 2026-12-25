@@ -1,6 +1,7 @@
 import { test, expect, pressKeys } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
+import { DAILY_ADVANCED, DAILY_BEGINNER } from '../src/levels/daily';
 
 // Stage 47: players who come back after a break.
 const TODAY = '2026-12-20';
@@ -133,4 +134,24 @@ test('at the end of the path: real tasks first, then the reviews of the day, the
   await expect(page.getByTestId('to-real-vim')).toBeVisible();
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('game')).toBeVisible();
+});
+
+test('months after the path: puzzles solved before say so, and nothing done is promised again', async ({ page }) => {
+  const save = finished(LEVELS.length, '2026-12-19');
+  for (const l of [...TASKS, ...DAILY_BEGINNER, ...DAILY_ADVANCED]) save.best[l.id] = { levelVersion: l.version, stars: 3, keys: l.recommended.keys.length };
+  await open(page, save);
+  await expect(page.getByTestId('daily-beginner')).toContainText('Solved before in');
+  await expect(page.getByTestId('path-done')).toContainText('three reviews a day');
+  await expect(page.getByTestId('path-done')).not.toContainText('real tasks');
+  // Every puzzle has its three stars: the week asks for something else.
+  await expect(page.getByTestId('quests')).not.toContainText('daily');
+});
+
+test('two months after the path: the warm-up names its commands', async ({ page }) => {
+  const save = finished(LEVELS.length, '2026-10-20');
+  save.review = Object.fromEntries(['x', 'dd', 'f', 'w', 'p'].map((c) => [c, { box: 3, due: '2026-11-15', last: '2026-10-20T10:00:00.000Z' }]));
+  await open(page, save);
+  await page.getByTestId('warm-up').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await expect(page.getByText('From memory')).toHaveCount(0);
 });

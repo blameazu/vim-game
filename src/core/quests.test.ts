@@ -5,6 +5,8 @@ import { addRecord, emptySave, type SaveData } from './storage';
 import { learnedSoFar } from './progress';
 import type { PlayRecord } from './types';
 import { LEVELS, TASKS, levelById } from '../levels';
+import { addDays } from './daily';
+import { splitCommands } from './commands';
 
 const ctx = (save: SaveData, dailiesOpen = true): QuestContext => ({ save, main: LEVELS, levelById, dailiesOpen, learned: learnedSoFar(LEVELS, save) });
 const play = (levelId: string, at: string, over: Partial<PlayRecord> = {}): PlayRecord => {
@@ -79,5 +81,28 @@ describe('weekly quests', () => {
     s = syncQuests(s, levelById);
     expect(s.growth.quests).toEqual(['2026-W50|stars', '2026-W50|under', '2026-W50|levels']);
     expect(syncQuests(s, levelById)).toBe(s);
+  });
+
+  it('after the path, no skill comes twice in a row, and each can be done in three levels (stage 149)', () => {
+    let s = emptySave();
+    for (const l of LEVELS) s = addRecord(s, play(l.id, '2026-12-01'));
+    // One old slip, never repeated.
+    const f = levelById('find-f') ?? LEVELS.find((l) => l.newCommands.some((c) => c.keys.startsWith('f')))!;
+    s = addRecord(s, play(f.id, '2026-12-02', { keys: [...'llllllllllll'].map((key, t) => ({ key, t })), totalKeys: 12, stars: 1 }));
+    s = syncGrowth(s, levelById);
+    const skills: string[] = [];
+    for (let week = 0; week < 26; week++) {
+      const day = addDays('2026-12-07', week * 7);
+      s = ensureWeek(ctx(s), day);
+      const skill = s.growth.week!.quests[2]!.id.replace('skill:', '');
+      expect(LEVELS.filter((l) => splitCommands(l.recommended.keys).some((c) => c.parts.includes(skill))).length, skill).toBeGreaterThanOrEqual(3);
+      // The slip was reviewed in the first week.
+      if (week === 0) s = { ...s, review: { ...s.review, f: { box: 1, due: '2026-12-20', last: `${day}T10:00:00.000Z` } } };
+      skills.push(skill);
+    }
+    expect(skills[0]).toBe('f');
+    expect(skills.every((x, i) => x !== skills[i - 1])).toBe(true);
+    expect(skills.slice(4)).not.toContain('f');
+    expect(new Set(skills).size).toBeGreaterThanOrEqual(9);
   });
 });

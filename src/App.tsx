@@ -6,7 +6,7 @@ import { sameSave } from './core/cloud';
 import { DAILY_GOAL, dayStreak, drillOf, wentWell } from './core/endlessData';
 import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
-import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { bestStars, coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, missedForEndless, missedLately, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
@@ -14,7 +14,7 @@ import { freshOf } from './core/fresh';
 import { effectiveLook, growthChange, rankIn, syncGrowth } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
-import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
+import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { loadStartLetters } from './fonts/ahead';
 import { loadLevelText, loc, strings } from './i18n';
@@ -60,7 +60,7 @@ import { initSound } from './ui/sound';
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
   let s = syncGrowth(save, levelById);
-  s = ensureWeek({ save: s, main: LEVELS, levelById, dailiesOpen: extraOpen(DAILY_BEGINNER[0]!, s), learned: learnedSoFar(LEVELS, s) }, today);
+  s = ensureWeek({ save: s, main: LEVELS, levelById, dailiesOpen: [...DAILY_BEGINNER, ...DAILY_ADVANCED].some((l) => extraOpen(l, s) && bestStars(l, s) < 3), learned: learnedSoFar(LEVELS, s) }, today);
   s = syncQuests(s, levelById);
   return syncAchievements({ save: s, main: LEVELS, tasks: TASKS, levelById });
 }

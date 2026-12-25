@@ -79,6 +79,17 @@ describe('reviews of a day', () => {
     expect(reviewQueue(save, LEVELS.slice(0, AT + 1), levelById, '2026-12-02')).toHaveLength(REVIEWS_A_DAY);
   });
 
+  it('are not from memory on the day of the return, and are again the day after (stage 149)', () => {
+    const back = { daysAway: 61, next: LEVELS[AT]! };
+    let save = perfect(AT, '2026-10-01');
+    for (const command of ['x', 'dd', 'f', 'w', 'p']) save = setReviewCard(save, command, { box: 3, due: '2026-10-15', last: '2026-10-01T10:00:00.000Z' });
+    const open = LEVELS.slice(0, AT + 1);
+    const warmUp = reviewQueue(save, open, levelById, '2026-12-01', back, 99).filter((i) => i.reason.kind === 'due');
+    expect(warmUp.length).toBeGreaterThan(2);
+    for (const i of warmUp) expect([i.command, i.blind, levelById(i.levelId)?.newCommands.length === 0]).toEqual([i.command, undefined, false]);
+    expect(reviewQueue(save, open, levelById, '2026-12-02', null, 99).some((i) => i.blind)).toBe(true);
+  });
+
   it('go back to the level that teaches the command, rather than a long one that only uses it', () => {
     const level = levelById('repeat-find')!;
     const save = perfect(40, '2026-12-01');

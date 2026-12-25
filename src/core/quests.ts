@@ -2,6 +2,7 @@ import type { LevelInfo, PlayRecord } from './types';
 import type { Quest, QuestWeek, SaveData } from './storage';
 import { addDays, dayNumber } from './daily';
 import { goodUses, masteryOf } from './growth';
+import { splitCommands } from './commands';
 import { weaknesses } from './review';
 
 /**
@@ -28,24 +29,42 @@ export interface QuestContext {
   save: SaveData;
   main: readonly LevelInfo[];
   levelById: (id: string) => LevelInfo | undefined;
-  /** Whether the daily puzzles are open for this player. */
+  /** The daily puzzles are open, and some of them not solved with three stars yet. */
   dailiesOpen: boolean;
   /** Commands the player has learned. */
   learned: ReadonlySet<string>;
 }
 
+/** A skill quest asks for this many levels, so only a command that many levels need can be one. */
+const SKILL_LEVELS = 3;
+/** How far ahead of the furthest finished level a week's quest may count on. */
+const WEEK_AHEAD = 10;
+/** How many of the least practiced commands take turns. */
+const TURNS = 10;
+
 /**
- * The command to practice this week: the one the player leaves out most,
- * else the learned command with the lowest mastery (never h j k l, i or :).
+ * The command to practice this week: the one left out most in the last four weeks and since its last review, else one
+ * of the learned commands with the lowest mastery (never h j k l, i or :). Never last week's again: one old slip used
+ * to bring the same command back every week for months (stage 149).
  */
-export function skillToPractice(c: QuestContext): string | null {
-  const weak = [...weaknesses(c.save, c.levelById).values()].filter((w) => c.learned.has(w.command) && !STEPS.has(w.command));
+export function skillToPractice(c: QuestContext, today?: string): string | null {
+  const last = c.save.growth.week?.quests.map((q) => questParts(q.id)).find(([kind]) => kind === 'skill')?.[1];
+  const reach = c.main.reduce((far, l, i) => (c.save.best[l.id] ? i : far), 0) + WEEK_AHEAD;
+  const levels = new Map<string, number>();
+  for (const l of c.main.slice(0, reach + 1))
+    for (const cmd of new Set(splitCommands(l.recommended.keys).flatMap((u) => u.parts))) levels.set(cmd, (levels.get(cmd) ?? 0) + 1);
+  const fits = (cmd: string) => c.learned.has(cmd) && !STEPS.has(cmd) && (levels.get(cmd) ?? 0) >= SKILL_LEVELS;
+  const lately = today ? addDays(today, -28) : '';
+  const since = (cmd: string) => [c.save.review[cmd]?.last ?? '', lately].sort()[1];
+  const weak = [...weaknesses(c.save, c.levelById, since).values()].filter((w) => fits(w.command) && w.command !== last);
   weak.sort((a, b) => b.misses - a.misses || a.command.localeCompare(b.command));
   if (weak[0]) return weak[0].command;
-  // Only commands some main level's recommended path uses can be "used well".
-  const usable = [...c.learned].filter((cmd) => !STEPS.has(cmd) && cmd !== 'count' && c.main.some((l) => l.recommended.keys.includes(cmd)));
+  const usable = [...c.learned].filter((cmd) => fits(cmd) && cmd !== 'count');
   usable.sort((a, b) => masteryOf(c.save, a).uses - masteryOf(c.save, b).uses || a.localeCompare(b));
-  return usable[0] ?? null;
+  // The very lowest stays the lowest for weeks, so the weeks take turns among the lowest few.
+  const few = usable.slice(0, TURNS);
+  const turn = today ? Math.floor(dayNumber(today) / 7) % few.length : 0;
+  return (few[turn] === last ? few[(turn + 1) % few.length] : few[turn]) ?? null;
 }
 
 /** Levels finished in the seven days before a date. */
@@ -63,8 +82,8 @@ export function chooseQuests(c: QuestContext, today?: string): Quest[] {
   const quick = Object.keys(c.save.best).length === 0 || (today !== undefined && levelsBefore(c.save, today) >= 10);
   const quests: Quest[] = [{ id: 'levels', target: quick ? 10 : 5 }];
   quests.push(c.dailiesOpen ? { id: 'daily', target: 3 } : { id: 'stars', target: quick ? 7 : 3 });
-  const skill = skillToPractice(c);
-  quests.push(skill ? { id: `skill:${skill}`, target: 3 } : { id: 'under', target: quick ? 5 : 2 });
+  const skill = skillToPractice(c, today);
+  quests.push(skill ? { id: `skill:${skill}`, target: SKILL_LEVELS } : { id: 'under', target: quick ? 5 : 2 });
   return quests;
 }
 

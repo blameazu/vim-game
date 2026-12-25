@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, readSave, unlockLevels } from './fixtures';
-import { LEVELS } from '../src/levels';
+import { test, expect, pressKeys, readSave, unlockLevels } from './fixtures';
+import { LEVELS, TASKS } from '../src/levels';
 
 const firstOf = (chapter: number) => LEVELS.find((l) => l.chapter === chapter)!;
 const before = (chapter: number) => LEVELS.findIndex((l) => l.chapter === chapter);
@@ -83,3 +83,38 @@ for (const locale of ['en-US', 'zh-TW']) {
     });
   });
 }
+
+test('who started at chapter 31 and finished it is done, and is not sent to the first level (stage 146)', async ({ page }) => {
+  await page.goto('/chapters');
+  await page.getByTestId('route-start-31').click();
+  const levels = LEVELS.filter((l) => l.chapter === 31);
+  for (const l of levels) {
+    await expect(page.getByTestId('game')).toHaveAttribute('data-level', l.id);
+    await expect(page.locator('.cm-content')).toBeFocused();
+    await pressKeys(page, l.recommended.keys);
+    await expect(page.getByTestId('result')).toBeVisible();
+    if (l !== levels.at(-1)) await page.getByTestId('next').click();
+  }
+  await expect(page.getByTestId('way-done')).toContainText('everything from chapter 31 on');
+  await page.goto('/');
+  await expect(page.getByTestId('path-done')).toContainText('from chapter 31 on');
+  // The big button leads to a real task that these levels opened, not to the easiest one.
+  await page.getByTestId('continue').click();
+  await expect(page).toHaveURL(new RegExp(`${TASKS.find((t) => levels.some((l) => l.id === t.unlockAfter))!.id}`));
+  await page.goto('/chapters');
+  await expect(page.locator('[aria-current=step]')).toHaveCount(0);
+  await expect(page.getByTestId('route-from-top')).toContainText(`1. ${LEVELS[0]!.title.en}`);
+});
+
+test('a link to a locked level says why the player is at home (stage 146)', async ({ page }) => {
+  const i = before(6) + 1;
+  await page.goto(`/levels/${LEVELS[i]!.id}`);
+  await expect(page.getByTestId('link-locked')).toContainText(`level ${i + 1}, ${LEVELS[i]!.title.en}`);
+  await page.getByTestId('link-chapters').click();
+  await expect(page.getByTestId('chapters-page')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('link-locked')).toHaveCount(0);
+  await page.goto('/levels/nothing-here');
+  await expect(page.getByTestId('level-select')).toBeVisible();
+  await expect(page.getByTestId('link-locked')).toHaveCount(0);
+});

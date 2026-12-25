@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked, learnedSoFar } from './progress';
-import { isOptional } from './optional';
+import { allPlayed, isOptional, pathDone } from './optional';
+import { ACHIEVEMENTS } from './achievements';
+import { chapterJustDone } from './newcomer';
+import { learnedLastTime } from './way';
+import type { PlayRecord } from './types';
 import { findCommand } from './findCommand';
 import { isNewcomer } from './newcomer';
 import { mergeSaves } from './merge';
@@ -40,6 +44,29 @@ describe('starting further on', () => {
   it('goes on from there, and comes back for what was left out at the end', () => {
     expect(firstUnfinished(LEVELS, from(9, undefined, [LEVELS[first(9)]!.id]))).toBe(first(9) + 1);
     expect(firstUnfinished(LEVELS, from(9, undefined, LEVELS.slice(first(9)).map((l) => l.id)))).toBe(0);
+  });
+
+  it('is done when everything from there on is, but the whole path only when it was played', () => {
+    const last = LEVELS.at(-1)!;
+    const rest = LEVELS.slice(first(29)).map((l) => l.id);
+    const almost = from(29, undefined, rest.slice(0, -1));
+    expect(pathDone(LEVELS, almost)).toBe(false);
+    expect(chapterJustDone(LEVELS, last, almost)).toMatchObject({ pathDone: true, startedAt: 29 });
+    const save = from(29, undefined, rest);
+    expect(pathDone(LEVELS, save)).toBe(true);
+    expect(allPlayed(LEVELS, save)).toBe(false);
+    expect(ACHIEVEMENTS.find((a) => a.id === 'editor')!.check({ save, main: LEVELS, tasks: [] } as never)).toBe(false);
+    // Back to the normal order: the first level is next again.
+    expect(pathDone(LEVELS, { ...save, start: { chapter: 0, at: '2026-12-21T00:00:00.000Z' } })).toBe(false);
+    const all = from(29, undefined, LEVELS.map((l) => l.id));
+    delete all.best[last.id];
+    expect(chapterJustDone(LEVELS, last, all)!.startedAt).toBeUndefined();
+  });
+
+  it('does not call a command new that was taught before the start', () => {
+    const save = from(23, undefined, ['again-count-dot']);
+    save.records = [{ levelId: 'again-count-dot', completed: true, startedAt: '2026-12-20T10:00:00.000Z', keys: [], totalKeys: 1 } as unknown as PlayRecord];
+    expect(learnedLastTime(LEVELS, save, '2026-12-21')).toEqual([]);
   });
 
   it('chapter 0 is the normal way', () => {

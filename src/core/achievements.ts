@@ -1,4 +1,4 @@
-import { isOptional, pathDone } from './optional';
+import { allPlayed, isOptional } from './optional';
 import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { AREAS, MAX_MASTERY, areaProgress, masteryOf, rankIn, type Belt, BELTS } from './growth';
@@ -91,7 +91,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'find-change', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 18)) },
   { id: 'ctrl-hand', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 24 && !isOptional(l))) },
   { id: 'only-looking', group: 'chapters', check: (c) => c.main.filter((l) => l.stop && c.save.best[l.id]).length >= 10 },
-  { id: 'editor', group: 'chapters', check: (c) => pathDone(c.main, c.save) },
+  { id: 'editor', group: 'chapters', check: (c) => allPlayed(c.main, c.save) },
   { id: 'perfect-chapter', group: 'chapters', check: (c) => chapters(c).some((ch) => allThree(c, chapterLevels(c, ch))) },
   { id: 'all-three-stars', group: 'chapters', check: (c) => allThree(c, c.main) },
   { id: 'first-task', group: 'chapters', check: (c) => c.tasks.some((l) => c.save.best[l.id]) },

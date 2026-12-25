@@ -1,4 +1,4 @@
-import { isOptional, levelAfter } from './optional';
+import { allPlayed, isOptional, levelAfter, pathDone } from './optional';
 import type { Key, LevelInfo, MoveLevel, Pos } from './types';
 import type { Frame } from './motions';
 import type { SaveData } from './storage';
@@ -51,8 +51,10 @@ export interface ChapterDone {
   optional: number[];
   /** Levels finished, this one included, of all main levels; `half` when this chapter took the player past the middle. */
   levels: { done: number; total: number; half: boolean };
-  /** Every level is finished, apart from optional ones. */
+  /** Nothing is left on the player's path (core/optional.ts). */
   pathDone: boolean;
+  /** The chapter they chose to start at, when levels before it were never played. */
+  startedAt?: number;
   /** Chapters of the same part of the path (core/way.ts) that are not finished yet. */
   partLeft: number;
   /** Real tasks this level opened. */
@@ -67,6 +69,7 @@ const commandsOf = (levels: readonly LevelInfo[], chapter: number): string[] => 
 export function chapterJustDone(levels: readonly LevelInfo[], level: LevelInfo, before: SaveData, tasks: readonly LevelInfo[] = []): ChapterDone | null {
   if (!levels.includes(level) || before.best[level.id]) return null;
   const { chapter } = level;
+  const after = { ...before, best: { ...before.best, [level.id]: { levelVersion: level.version, stars: 1, keys: 1 } } };
   if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
   const done = levels.filter((l) => l === level || before.best[l.id]).length;
   const inChapter = levels.filter((l) => l.chapter === chapter);
@@ -77,7 +80,8 @@ export function chapterJustDone(levels: readonly LevelInfo[], level: LevelInfo, 
     chapter,
     commands: commandsOf(levels, chapter),
     optional,
-    pathDone: levels.every((l) => l === level || isOptional(l) || before.best[l.id]),
+    pathDone: pathDone(levels, after),
+    ...(allPlayed(levels, after) || !before.start?.chapter ? {} : { startedAt: before.start.chapter }),
     partLeft: new Set(open.map((l) => l.chapter)).size,
     levels: { done, total: levels.length, half: done * 2 >= levels.length && (done - inChapter.length) * 2 < levels.length },
     tasks: tasks.filter((l) => l.unlockAfter === level.id),

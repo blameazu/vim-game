@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { OPTIONAL_CHAPTERS } from '../core/optional';
+import { allPlayed, OPTIONAL_CHAPTERS, pathDone } from '../core/optional';
 import type { SaveData } from '../core/storage';
 import { findCommand } from '../core/findCommand';
 import { firstUnfinished, isUnlocked, startIndex } from '../core/progress';
@@ -34,7 +34,9 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
   const parts = partProgress(LEVELS, save);
   // With the whole path done this page is for picking a chapter to drill: nothing is folded then.
   const allDone = parts.every((p) => p.done === p.total);
-  const next = LEVELS[firstUnfinished(LEVELS, save)]!;
+  const next = pathDone(LEVELS, save) ? undefined : LEVELS[firstUnfinished(LEVELS, save)]!;
+  /** Where the normal order would go on. */
+  const inOrder = LEVELS[firstUnfinished(LEVELS, { ...save, start: undefined })]!;
   const open = (id: string) => isUnlocked(LEVELS, LEVELS.findIndex((l) => l.id === id), save);
   const startHere = (chapter: number) => {
     onStart(chapter);
@@ -50,7 +52,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
   const renderChapter = (ch: number) => {
     const levels = LEVELS.filter((l) => l.chapter === ch);
     const done = levels.filter((l) => save.best[l.id]).length;
-    const here = next.chapter === ch && done < levels.length;
+    const here = next?.chapter === ch && done < levels.length;
     const goOn = levels.find((l) => !save.best[l.id]) ?? levels[0]!;
     return (
       <li key={ch} className={here ? 'route-row here' : 'route-row'} data-testid={`route-${ch}`} aria-current={here ? 'step' : undefined}>
@@ -105,11 +107,11 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
           '沒用過 Vim，就從上往下玩。已經會一些的話，找第一個有你沒把握的指令的章節，從那裡開始。前面的章節一樣可以玩。',
         )}
       </p>
-      {startIndex(LEVELS, save) > 0 && (
+      {startIndex(LEVELS, save) > 0 && !allPlayed(LEVELS, save) && (
         <p className="small" data-testid="route-started">
           <span className="dim">{say(`You chose to start at chapter ${save.start!.chapter}.`, `你選擇從第 ${save.start!.chapter} 章開始。`)}</span>{' '}
           <button type="button" className="btn btn-quiet small" onClick={() => onStart(0)} data-testid="route-from-top">
-            {say('Go in order from the top instead', '改回從頭照順序玩')}
+            {say('Go in order instead, from', '改回照順序玩，從')} {LEVELS.indexOf(inOrder) + 1}. {loc(inOrder.title)}
           </button>
         </p>
       )}

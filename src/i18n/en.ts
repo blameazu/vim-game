@@ -86,7 +86,7 @@ export const en = {
     doneChapters: (from: number, to: number) => `Chapters ${from}–${to} done`,
     locked: 'Locked',
     /** Some of them were skipped, not finished. */
-    earlierChapters: (from: number, to: number) => `Chapters ${from}–${to}, before your start`,
+    earlierChapters: (from: number, to: number) => `Chapters ${from}–${to}, behind you`,
     laterChapters: (n: number) => `${plural(n, 'more chapter', 'more chapters')}`,
     lockedHint: 'Finish the previous level first.',
     challenge: 'challenge',
@@ -127,6 +127,8 @@ export const en = {
     allDone: 'Every level done.',
     whatNow: 'If you use Vim every day, you need nothing more here. If not, real tasks and three reviews a day keep it fresh.',
     pathDone: 'The whole path is done. Only optional levels are left.',
+    startDone: (from: number) => `You finished everything from chapter ${from} on. The chapters before it stay open.`,
+    linkLocked: (n: number, title: string) => `The link goes to level ${n}, ${title}, which is still locked. To start there now, choose its chapter here:`,
     moreStars: 'More stars:',
     realTask: 'Real task:',
     nextOfToday: (name: string) => `Next: ${name} (Enter)`,

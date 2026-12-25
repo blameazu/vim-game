@@ -197,7 +197,7 @@ export const enPages = {
     firstUse: (cmd: string, what: string) => `✓ First ${k(cmd)}: ${what}`,
     typeInNormal: (key: string, insert: string) => `${k(key)} is not used in this level. Typing text? In Normal mode letters are commands: press ${k(insert)} first.`,
     wqNotYet: 'Not yet: the text does not match the target. Fix it, then :wq again.',
-    noMoving: 'Arrow keys are off here. This level needs no moving: if the cursor went astray, F2 starts over.',
+    noMoving: 'Arrow keys are off here. This level needs no moving: if the cursor is in the wrong place, F2 starts over.',
     backspaceX: `In Normal mode, Backspace deletes nothing. ${k('x')} deletes the letter under the cursor.`,
     backspaceInsert: (insert: string) => `Backspace deletes only in Insert mode. Press ${k(insert)} first.`,
     thenEsc: 'Type, then press Esc.',
@@ -268,11 +268,11 @@ export const enPages = {
           if (a.caps) return `${keyName(a.key)} and ${k(a.needed)} are different commands. Caps Lock is on: turn it off.`;
           return `${keyName(a.key)} and ${k(a.needed)} are different commands. Here it is ${k(a.needed)}, ${a.needed === a.needed.toUpperCase() ? 'with' : 'without'} Shift.`;
         case 'number': {
-          const what = 'In Vim a number repeats the command after it. This level does without: press the command again instead.';
+          const what = 'In Vim a number repeats the command after it. This level does not use numbers: press the command several times instead.';
           return a.where.at === 'later' ? `${what} Chapter ${a.where.chapter} teaches numbers.` : what;
         }
         case 'visualUndo':
-          return `While text is selected, ${k('u')} is not undo: it makes letters small. Press Esc first, then ${k('u')}.`;
+          return `While text is selected, ${k('u')} is not undo: it makes letters lower case. Press Esc first, then ${k('u')}.`;
         case 'noUndo':
           return a.moves
             ? `${k(a.press)} would undo a change to the text, and here only the cursor moves. Just move back, or press F2 to start over.`
@@ -304,12 +304,12 @@ export const enPages = {
         jump: `${k('<C-o>')} goes back to where you jumped from, and you have not jumped yet. ${k('G')}, ${k('gg')} and a search are jumps; ${k('j')} is not.`,
         back: `${k('<C-i>')} goes forward again after ${k('<C-o>')}. Press ${k('<C-o>')} first.`,
         changed: `${k('g;')} goes to your last change, and you have not changed anything yet.`,
-        typed: `${k('gi')} types on where you stopped typing, and you have not typed anything yet. Use ${k('i')} here.`,
+        typed: `${k('gi')} takes you back to where you stopped typing, and you have not typed anything yet. Use ${k('i')} here.`,
         colon: `${k('@:')} repeats your last ${k(':')} command, and there was none yet. Type one first.`,
         selection: `${k('gv')} selects the last selection again, and there was none yet. Select something first.`,
       })[needs],
     notFound: ({ letter, right, turn, other }: NotFound) =>
-      `There is no ${keyName(letter)} to the ${right ? 'right' : 'left'} of the cursor on this line.${turn ? ` To look the other way, use ${k(turn)}.` : other ? ` There is ${k(other)}: capital and small letters are different.` : ''}`,
+      `There is no ${keyName(letter)} to the ${right ? 'right' : 'left'} of the cursor on this line.${turn ? ` To look the other way, use ${k(turn)}.` : other ? ` There is ${k(other)}: upper and lower case are different.` : ''}`,
     searchNotFound: (text: string) => `${k(text)} is not in this text. Press ${k('/')} and check the spelling.`,
     typedPast: `This line was already right, and you are still in Insert mode. Backspace removes what you just typed, then press Esc.`,
     cannotDelete: `Not the same yet, and this level has no command to delete. F2 starts over. Next time Backspace fixes a typo before you press Esc.`,
@@ -528,7 +528,7 @@ export const enPages = {
       'i(': 'means the text inside the brackets around the cursor',
       'i{': 'means the text inside the curly braces around the cursor',
       'i[': 'means the text inside the square brackets around the cursor',
-      ip: 'means the block of lines around the cursor',
+      ip: 'means the paragraph around the cursor',
       '.': 'repeats your last change',
       q: 'records keys into a register: `qa` starts, `q` stops',
       '@': 'plays the keys recorded in a register, for example `@a`; a number before it plays them that many times',
@@ -625,9 +625,9 @@ export const enPages = {
       'gg': 'you want the top of the file',
       'G': 'you want the bottom of the file',
       '9G': 'you know the number of the line you want',
-      '{': 'you want the block of text above',
-      '}': 'you want to pass a whole block of text',
-      '%': 'you want to know where a bracket ends, or to take everything up to it',
+      '{': 'you want the paragraph above',
+      '}': 'you want to pass a whole paragraph',
+      '%': 'you want to find the other bracket of a pair, or to take everything up to it',
       '/': 'the place is far away and you know what is written there',
       '?': 'the text you want is above you',
       'n': 'there are more places with the text you just searched for',
@@ -651,14 +651,14 @@ export const enPages = {
       'yy': 'a new line looks almost like one you have',
       'p': 'the text you need was just copied or deleted',
       'P': 'the copy belongs in front of the cursor or above the line',
-      'iw': 'you want to change a word and stand somewhere in it',
+      'iw': 'you want to change a word and are somewhere in it',
       'aw': 'a word has to go together with its space',
       'i"': 'the text between quotes has to change',
       'i(': 'the arguments of a call have to change',
-      'i{': 'the inside of a block has to change and the braces stay',
+      'i{': 'everything inside the braces has to change and the braces stay',
       'i[': 'the items of a list have to change and the brackets stay',
-      'ip': 'you want a whole block and stand somewhere in it',
-      'ap': 'a whole block has to move or go, with its empty line',
+      'ip': 'you want a whole paragraph and are somewhere in it',
+      'ap': 'a whole paragraph has to move or go, with its empty line',
       '.': 'the next place needs exactly the change you just made',
       'q': 'many lines need the same few edits in a row',
       '@': 'you have recorded the edits and the next line needs them',
@@ -698,7 +698,7 @@ export const enPages = {
       'm': 'you want to come back to a line, or act on everything up to it',
       '\'': 'you have set a mark and want to go back to it, or act up to it',
       '==': 'one line has the wrong indent',
-      '=': 'a block or a whole file has the wrong indent, for example after pasting',
+      '=': 'a paragraph or a whole file has the wrong indent, for example after pasting',
       '"+': 'text has to come from another program, or go to one',
       '<C-r>+': 'you are typing and need what another program copied',
       'gv': 'the same lines need one more command',
@@ -720,7 +720,7 @@ export const enPages = {
       '<C-a>': 'a number has to go up',
       '<C-x>': 'a number has to go down',
       '<C-r>0': 'you are typing and need the text you copied',
-      '<C-r>"': 'you want to put something around a text',
+      '<C-r>"': 'you want to put something around some text',
       'it': 'the text between two tags has to change',
       'at': 'a whole link, button or list item has to go',
       '<C-o>': 'you went to look at something and want to come back',
@@ -734,13 +734,13 @@ export const enPages = {
       insertStart: (mine) => `You pressed ${mine}. ${k('I')} is both in one key, from anywhere on the line.`,
       openLine: (mine, better) => `You pressed ${mine} to get a new line. ${k(better)} opens it in one key, from anywhere on the line.`,
       restOfLine: (mine) => `${mine} and ${k('D')} delete the same text. ${k('D')} is the short way to write it.`,
-      changeRest: (mine) => `You pressed ${mine}. ${k('C')} does the same in one key: it deletes to the end of the line and you type on.`,
+      changeRest: (mine) => `You pressed ${mine}. ${k('C')} does the same in one key: it deletes to the end of the line and starts Insert mode.`,
       wholeLine: (mine, better) => `You pressed ${mine} to write the line again. ${k(better)} empties the line and starts typing, and the indent stays.`,
       lineStays: (mine, better) => `${mine} takes the whole line away, so you had to make a new one. ${k(better)} only takes what is right of the cursor, and the start of the line stays.`,
       lineGone: (mine) => `${mine} leaves an empty line behind. ${k('dd')} takes the line itself away too.`,
       wordInside: (mine, better) => `A motion like ${k('w')} starts at the cursor, so you went to the start of the word first: ${mine}. ${k(better)} means the whole word, wherever you are in it.`,
       inside: (mine, better) => `${mine} starts at the cursor, so you have to be at the first letter. ${k(better)} means everything inside, wherever you are in it.`,
-      paragraphInside: (mine, better) => `You went to the edge of the block first: ${mine}. ${k(better)} means the whole block, wherever you are in it.`,
+      paragraphInside: (mine, better) => `You went to the edge of the paragraph first: ${mine}. ${k(better)} means the whole paragraph, wherever you are in it.`,
       stopBefore: (mine) => `${mine} takes that last letter too, so you had to type it again. ${k('t')} stops just before it. Choose ${k('f')} if the letter has to go, and ${k('t')} if it stays.`,
       oneLetter: (mine) => `You pressed ${mine} and then Esc for a single letter. ${k('r')} swaps one letter and stays in Normal mode.`,
       append: (mine) => `You pressed ${mine}. ${k('a')} is both in one key: ${k('i')} types before the cursor, ${k('a')} after it.`,
@@ -791,7 +791,7 @@ export const enPages = {
       repeatFindBack: '`,` repeats your last `f` or `t` jump backward, so you can go back without typing the letter again.',
       count: 'A number before a command repeats it, so `5j` is 2 keys instead of 5.',
       fileEdge: '`gg` and `G` jump to the first and last line in one go.',
-      paragraph: '`{` and `}` jump over a whole block of lines to the next empty line.',
+      paragraph: '`{` and `}` jump over a whole paragraph to the next empty line.',
       percent: '`%` jumps to the matching bracket.',
       search: '`/` jumps to the text you type, anywhere in the file.',
       deleteOp: '`d` plus a motion deletes everything the motion moves over.',

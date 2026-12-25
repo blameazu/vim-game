@@ -170,9 +170,9 @@ export const STOPS: Readonly<Record<string, MoveLevel>> = {
     start: { line: 0, ch: 0 },
     goals: [{ line: 3, ch: 0 }, { line: 7, ch: 0 }, { line: 10, ch: 0 }, { line: 0, ch: 0 }],
     allowed: [...LINE, 'gg', 'G', '{', '}'],
-    recommended: { keys: keys('}}Ggg'), reason: L('Whole blocks at a time: } goes to the next empty line, G to the last line and gg to the first.') },
+    recommended: { keys: keys('}}Ggg'), reason: L('A whole paragraph at a time: } goes to the next empty line, G to the last line and gg to the first.') },
     best: proven('}}Ggg'),
-    hints: [L('You do not need to go line by line. Which key goes past a whole block?'), L('`}` twice, then `G`, then `gg`.')],
+    hints: [L('You do not need to go line by line. Which key goes past a whole paragraph?'), L('`}` twice, then `G`, then `gg`.')],
   },
   'obj-quote': {
     kind: 'move',

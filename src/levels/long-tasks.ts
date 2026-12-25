@@ -393,7 +393,7 @@ export const LONG_TASKS: readonly Task[] = [
     whyLonger: 'Only the webkit lines have a b next to a k. In a real file, write the whole word.',
     reason: '`:g` stops at the last line it deleted. That is inside `.card`, so `vi{` takes the right lines without another move.',
     hints: [
-      'Three jobs, and each is one command: lines to delete, lines to sort, and a text to replace.',
+      'Three jobs, and each is one command: lines to delete, lines to sort, and text to replace.',
       '`:g/webkit/d`, then `vi{` and `:sort`, then `:%s/#2255dd/var(--main)`.',
     ],
     ways: [

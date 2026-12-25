@@ -119,7 +119,7 @@ export const TASKS: readonly EditLevel[] = [
   }),
   task({
     id: 'task-commit', title: 'Fix a commit message', after: 'op-challenge',
-    story: 'Git opened Vim for your commit message, and you typed it in a hurry. The first line should start with "Fix" and say "the", without a full stop at the end. The TODO is only for you, so it goes away.',
+    story: 'Git opened Vim for your commit message, and you typed it in a hurry. The first line should start with "Fix" and say "the", without a period at the end. The TODO is only for you, so it goes away.',
     text: ['fixed teh login page.', '', 'The button did nothing on phones.', 'TODO: ask Bo about tablets', '', '# Lines that start with # are not part', '# of the message. Changes in this commit:', '#   modified: login.js'],
     target: ['Fix the login page', '', 'The button did nothing on phones.', '', '# Lines that start with # are not part', '# of the message. Changes in this commit:', '#   modified: login.js'],
     rec: 'cwFix<Esc>wlxp$x3jdd', reason: 'cw for a whole word, xp for two letters in the wrong order, $x for the last one and dd for a line: each mistake has its own small command.',
@@ -163,7 +163,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['def greet(name):', '    print("Hello, " + name)', '', 'greet("Ada")'],
     target: ['def greet(name, punct):', '    print("Hello, " + name + punct)', '', 'greet("Ada", "!")'],
     rec: 'f)i,<Space>punct<Esc>j$i<Space>+<Space>punct<Esc>G$i,<Space>"!"<Esc>',
-    reason: 'f) and $ put you right on the closing parenthesis, and i types before it.',
+    reason: 'f) and $ put you right on the closing bracket, and i types before it.',
     hints: ['Each line gets new text just before its last ). Go to that bracket and type in front of it.', '`f)` then `i`.'],
   }),
   task({
@@ -179,8 +179,8 @@ export const TASKS: readonly EditLevel[] = [
     story: 'old() is not used any more. Delete it and the empty line after it.',
     text: ['def keep():', '    return 1', '', 'def old():', '    return 0', '', 'def also_keep():', '    return 2'],
     target: ['def keep():', '    return 1', '', 'def also_keep():', '    return 2'],
-    rec: '3jdipdd', reason: 'dip deletes the whole block, however many lines it has.',
-    hints: ['The block "def old" and one empty line go away.', '`3j`, then `dip`.'],
+    rec: '3jdipdd', reason: 'dip deletes the whole paragraph, however many lines it has.',
+    hints: ['The function "def old" and one empty line go away.', '`3j`, then `dip`.'],
   }),
   task({
     id: 'task-version', title: 'Bump the version', after: 'obj-challenge',
@@ -188,7 +188,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['{', '  "name": "app",', '  "version": "1.2.3",', '  "private": true', '}'],
     target: ['{', '  "name": "app",', '  "version": "2.0.0",', '  "private": false', '}'],
     rec: '/1<CR>ci"2.0.0<Esc>j$ciwfalse<Esc>', reason: 'Search jumps into the string, and ci" replaces it from inside.',
-    hints: ['"1.2.3" is a text in quotes, true is a word. Get anywhere inside each one and change it.', 'Search for `1`, then `ci"`.'],
+    hints: ['"1.2.3" is text in quotes, true is a word. Get anywhere inside each one and change it.', 'Search for `1`, then `ci"`.'],
   }),
   task({
     id: 'task-mail', title: 'Before you send it', after: 'obj-challenge',
@@ -222,7 +222,7 @@ export const TASKS: readonly EditLevel[] = [
     story: 'The app gets a page for items. It needs a line like the two above it, with "/items" and listItems.',
     text: ['app.get("/users", listUsers);', 'app.get("/orders", listOrders);', '', 'app.listen(3000);'],
     target: ['app.get("/users", listUsers);', 'app.get("/orders", listOrders);', 'app.get("/items", listItems);', '', 'app.listen(3000);'],
-    rec: 'jyypci"/items<Esc>wwciwlistItems<Esc>', reason: 'Copy a line that is nearly right and change what is different. That is less to type, and the rest of the line can not get a typo.',
+    rec: 'jyypci"/items<Esc>wwciwlistItems<Esc>', reason: 'Copy a line that is nearly right and change what is different. That is less to type, and the rest of the line stays free of typos.',
     hints: ['The line above is nearly the new one. Copy it, then change two things in the copy.', '`j`, `yyp`, `ci"`, type `/items`, Esc. Then `ww` and `ciw`.'],
   }),
   task({
@@ -234,7 +234,7 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['From top to bottom: one letter, one line break, two line ends.', '`~`, then `jJ`, then `jt/D`.'],
   }),
   task({
-    id: 'task-log-level', version: 2, title: 'Another room', after: 'sub-challenge',
+    id: 'task-log-level', version: 2, title: 'A different room', after: 'sub-challenge',
     story: 'This invitation goes out tonight, and the book club just got another room: 117 and not 204.',
     text: ['Welcome to the book club!', 'We meet on Friday at seven in room 204.', 'Coming by bike? The door next to 204 is open.', 'Coming late? Knock at the window of 204.', 'Please leave room 204 as you found it.', 'See you there!'],
     target: ['Welcome to the book club!', 'We meet on Friday at seven in room 117.', 'Coming by bike? The door next to 117 is open.', 'Coming late? Knock at the window of 117.', 'Please leave room 117 as you found it.', 'See you there!'],
@@ -301,8 +301,8 @@ export const TASKS: readonly EditLevel[] = [
     text: ['function save(user: User) {', "  show('It worked');", '}', '', 'function load(): Promise<any> {', "  return get('/user');", '}', '', 'load().then(save);'],
     target: ['function load(): Promise<User> {', "  return get('/user');", '}', '', 'function save(user: User) {', "  show('Done!');", '}', '', 'load().then(save);'],
     start: { line: 1, ch: 9 },
-    rec: "ci'Done!<Esc>dap}pggf<ci<User<Esc>", reason: "Each change is one piece of text with a name: i' the text in quotes, ap a block with its empty line, i< the text in < >.",
-    hints: ['Change the text in the quotes first: you are standing in it. Then the block, then the < >.', "`ci'`, type Done!, Esc. Then `dap}p`, and `ci<` at the < >."],
+    rec: "ci'Done!<Esc>dap}pggf<ci<User<Esc>", reason: 'Each change is one piece of text with a name: i\' the text in quotes, ap a paragraph with its empty line, i< the text in < >.',
+    hints: ['Change the text in the quotes first: the cursor is in it. Then the paragraph, then the < >.', "`ci'`, type Done!, Esc. Then `dap}p`, and `ci<` at the < >."],
   }),
   task({
     id: 'task-sort-deps', title: 'Sort the dependencies', after: 'ex-challenge',
@@ -328,7 +328,7 @@ export const TASKS: readonly EditLevel[] = [
     story: 'Someone wrote this in a hurry: Caps Lock was on, one letter is there twice, and the meeting is in room 12, not 4.',
     text: ['tHE TEAM MEETS ON mONDAY.', 'Bring yourr laptop.', 'We are in room 4 upstairs.'],
     target: ['The team meets on Monday.', 'Bring your laptop.', 'We are in room 12 upstairs.'],
-    rec: 'g~~jfr;xjf4s12<Esc>', reason: 'g~~ turns every letter of the line around, ; goes on to the next r, and s puts two characters in the place of one.',
+    rec: 'g~~jfr;xjf4s12<Esc>', reason: 'g~~ switches the case of every letter in the line, ; goes on to the next r, and s puts two characters in the place of one.',
     hints: ['The first line is right, only every letter has the wrong case.', '`g~~`. Then `jfr;x`. On the last line, `f4` and `s`.'],
   }),
   task({
@@ -413,7 +413,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['api: http://api.example/v2', 'login: http://login.example', 'test: http://localhost:3000', 'help: http://help.example/start', 'mail: http://localhost:2525', 'shop: http://shop.example'],
     target: ['api: https://api.example/v2', 'login: https://login.example', 'test: http://localhost:3000', 'help: https://help.example/start', 'mail: http://localhost:2525', 'shop: https://shop.example'],
     rec: ':%s/http/https/gc<CR>yynyny', reason: 'c shows you each address, so you decide by looking and need no clever pattern.',
-    best: ':%s/tp/&s/c<CR>yynyny', whyLonger: 'The letters tp are in the same places, and & in the new text stands for what was found. With one match on each line, g is not needed.',
+    best: ':%s/tp/&s/c<CR>yynyny', whyLonger: 'The letters tp are in the same places, and & in the new text means the text that was found. With one match on each line, g is not needed.',
     hints: ['One replacement, and a question at each address.', '`:%s/http/https/gc`, then `y` or `n`.'],
   }),
   task({
@@ -449,7 +449,7 @@ export const TASKS: readonly EditLevel[] = [
   }),
   task({
     id: 'task-to-array', title: 'Paste a list into code', after: 'select-challenge',
-    story: 'These cities came out of an e-mail. Sort them, and turn each one into a string with an indent, quotes and a comma.',
+    story: 'These cities were copied from an e-mail. Sort them, and turn each one into a string with an indent, quotes and a comma.',
     text: ['const CITIES = [', 'oslo', 'lima', 'rome', 'cairo', 'tokyo', 'quito', '];'],
     target: ['const CITIES = [', "  'cairo',", "  'lima',", "  'oslo',", "  'quito',", "  'rome',", "  'tokyo',", '];'],
     rec: "jV5j:sort<CR><C-v>5jI<Space><Space>'<Esc>gv$A',<Esc>", reason: 'gv brings the block back, and $ lets it follow every line end, so both ends are typed only once.',

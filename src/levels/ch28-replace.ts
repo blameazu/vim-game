@@ -81,7 +81,7 @@ export const CH28: EditLevel[] = [
     version: 1,
     chapter: 28,
     title: L('Sort just this part'),
-    intro: [L('Other `:` commands take a selection too. `:sort` alone sorts the whole file; after `V` it sorts only the lines you picked.')],
+    intro: [L('Like `:s`, other `:` commands can work on just the selected lines. `:sort` alone sorts the whole file; after `V` it sorts only the lines you picked.')],
     newCommands: [cmd(":'<,'>sort", 'sort the selected lines: select, then :sort')],
     text: code,
     start: { line: 0, ch: 0 },

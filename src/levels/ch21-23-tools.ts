@@ -65,7 +65,7 @@ export const CH21: MoveLevel[] = [
     title: L('Go to a column'),
     intro: [
       L('Error messages give a line and a column: `cart.ts:2:21` is line 2, column 21.'),
-      L('A number before `|` goes to that column of the line: `21|`. Columns count from 1.'),
+      L('Type the column first, then `|`: `21|` goes to column 21 of this line. Columns count from 1.'),
     ],
     newCommands: [cmd('|', 'go to the column of the number before it')],
     text: col1,
@@ -218,9 +218,9 @@ export const CH23: EditLevel[] = [
     title: L('A number before the dot'),
     intro: [
       L('Make a change once. If the next place needs more of it, put a number before `.`: it repeats the change with that number.'),
-      L('After `cw` and typing none, `3.` changes three words to none.'),
+      L('After changing one word to `none` with `cw`, press `3.` to replace the next three words with a single `none`.'),
     ],
-    newCommands: [cmd('1-9', 'before . it sets a new number')],
+    newCommands: [cmd('1-9', 'a number before . replaces the old number')],
     text: cd1,
     start: at(cd1, 0, 'red'),
     target: ['outline: none;', 'border: none;'],

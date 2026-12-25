@@ -133,7 +133,7 @@ test('a longer way: the result says when to use the command that was missed', as
   await openLevel(page, 'cgn-dot');
   await pressKeys(page, parseKeys('ciwentry<Esc>/item<CR>ciwentry<Esc>/item<CR>ciwentry<Esc>'));
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('coach-next')).toContainText('Next time: use gn when the same word needs the same change');
+  await expect(page.getByTestId('coach-next')).toContainText('Use gn when the same word needs the same change');
 });
 
 test('on a small screen the hint and the text it is about are both in view', async ({ page }) => {

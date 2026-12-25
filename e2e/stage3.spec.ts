@@ -180,7 +180,7 @@ test('review explains why a command comes up and schedules it after practice', a
   );
   await page.goto('/');
   const item = page.getByTestId('review-f');
-  await expect(item).toContainText('You left out f once');
+  await expect(item).toContainText('f would have helped once');
   await expect(item).toContainText(`"${level.title.en}"`);
   await page.screenshot({ path: 'test-results/review.png', fullPage: true });
   await item.click();

@@ -136,7 +136,7 @@ test('hints come step by step and cap the stars at 2', async ({ page }) => {
   await pressKeys(page, hjkl.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.locator('.score-row [data-stars]')).toHaveAttribute('data-stars', '2');
-  await expect(page.getByTestId('result')).toContainText('You used a hint');
+  await expect(page.getByTestId('result')).toContainText('With a hint, this try gets at most 2 stars');
   const save = await readSave(page);
   expect(save.records.at(-1)).toMatchObject({ hintsUsed: 2, stars: 2 });
 });

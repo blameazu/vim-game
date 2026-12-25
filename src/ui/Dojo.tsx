@@ -93,7 +93,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canS
       <section className="block monk-block" aria-label={t.rank(r.rank)}>
         <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6}>
           {xp.total === 0 ? (
-            <FirstStep what={say('Finish a level to earn your first XP. Every rank and belt starts there.', '過一關就有第一筆 XP，等級和腰帶都從這裡開始。')} onPlay={onPlay} canSignIn={canSignIn} />
+            <FirstStep what={say('Finish a level to earn your first XP.', '過一關就有第一筆 XP。')} onPlay={onPlay} canSignIn={canSignIn} />
           ) : (
             <dl className="xp-from" data-testid="xp-from">
               {(['levels', 'tasks', 'dailies', 'reviews', 'quests', 'kata'] as const).map((k) => (
@@ -307,7 +307,7 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
             <CodeText text={t.masteryUp(m.command, m.level)} />
           </p>
         ))}
-        {better.length > 0 && Object.values(save.growth.uses).every((u) => u.length < 3) && <p className="dim small">{t.masteryWhy}</p>}
+        {better.length > 0 && Object.values(save.growth.uses).every((u) => u.length < 3) && <p className="dim small">{t.mapHelp}</p>}
       </div>
     </section>
   );

@@ -91,7 +91,8 @@ test('on a phone the menu keeps its height with and without the sound button', a
   const tops: number[] = [];
   for (const path of ['', 'endless']) {
     await page.goto(`/${path}`);
-    tops.push(Math.round((await page.locator('.app-header .nav').boundingBox())!.y));
+    // Measured from the top of the page: a slow Firefox may have scrolled to the editor already.
+    tops.push(await page.locator('.app-header .nav').evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY)));
   }
   await context.close();
   expect(tops[1]).toBe(tops[0]);

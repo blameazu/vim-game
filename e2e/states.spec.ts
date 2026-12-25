@@ -34,7 +34,7 @@ test('a leaderboard that cannot be reached says so once, and loads by itself whe
   await expect(page.getByTestId('map-you')).toBeVisible();
   state.down = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.getByTestId('board-golf-section')).toContainText('Be the first.');
+  await expect(page.getByTestId('board-golf-section')).toContainText('Nobody here yet.');
   await expect(page.getByTestId('board-status')).toHaveCount(0);
   errors.length = 0; // The browser logs each failed request.
 });

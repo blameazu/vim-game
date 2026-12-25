@@ -111,7 +111,7 @@ test('at the end of the path: real tasks first, then the reviews of the day, the
   save.best[LEVELS[9]!.id] = { levelVersion: LEVELS[9]!.version, stars: 2, keys: 99 };
   Object.assign(save.records[9]!, { stars: 2, totalKeys: 99 });
   await open(page, save);
-  await expect(page.getByTestId('path-done')).toContainText('in your own editor');
+  await expect(page.getByTestId('path-done')).toContainText('If you use Vim every day');
   await expect(page.getByTestId('continue')).toContainText('Real task:');
   await page.getByTestId('to-real-vim').click();
   await expect(page.getByTestId('real-vim')).toBeVisible();

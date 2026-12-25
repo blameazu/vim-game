@@ -141,6 +141,7 @@ export const enPages = {
     partDone: (part: number, name: string) => `That was also the end of part ${part}, ${name}.`,
     pathDone: (levels: number, commands: number) => `You walked the whole path: ${levels} levels, ${commands} commands.`,
     startDone: (from: number) => `You finished everything from chapter ${from} on.`,
+    ownFile: 'These are enough for everyday edits in a real editor. For the first day:',
     pathEnd: 'Now try them on a file of your own. This page helps with the first day:',
     partCount: (done: number, total: number) => (done === total ? 'done' : `${done} of ${total} levels`),
   },

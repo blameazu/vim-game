@@ -43,6 +43,8 @@ for (const [chapter, part] of [[8, /end of part 2, Change text/], [3, null]] as 
     await expect(page.getByTestId('can-do')).toContainText('You can now:');
     if (part) await expect(page.getByTestId('way-done')).toContainText(part);
     else await expect(page.getByTestId('way-done')).toHaveCount(0);
+    // Enough for everyday edits: the first time the game sends them to their own editor (stage 145).
+    await expect(page.getByTestId('end-real-vim')).toHaveCount(part ? 1 : 0);
     // Every earlier try took 99 keys, so there is nothing to boast about.
     await expect(page.getByTestId('chapter-saved')).toHaveCount(0);
   });

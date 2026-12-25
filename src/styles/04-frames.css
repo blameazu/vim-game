@@ -8,8 +8,8 @@
 
 /* Home: chapter rows are plain lines; an open chapter shows its levels below. */
 .chapter-title {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
   margin: 0;
 }
 summary.chapter-head .chapter-title::before {
@@ -22,7 +22,7 @@ summary.chapter-head .chapter-title::before {
 }
 .home-path .chapter {
   margin: 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--border-width) solid var(--rule);
 }
 .home-path summary.chapter-head {
   margin: 0;
@@ -61,7 +61,7 @@ summary.chapter-head .chapter-title::before {
   align-items: baseline;
   gap: var(--space-3);
   font-size: var(--fs-lead);
-  font-weight: 600;
+  font-weight: var(--fw-title);
   margin: 0 0 var(--space-3);
 }
 .side-sub {
@@ -70,7 +70,7 @@ summary.chapter-head .chapter-title::before {
   align-items: baseline;
   gap: var(--space-3);
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-title);
   color: var(--text-dim);
   margin: 0 0 var(--space-2);
 }
@@ -86,7 +86,7 @@ summary.chapter-head .chapter-title::before {
   margin: var(--space-2) 0;
 }
 .side-panel .rows {
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .quest-list {
   font-size: var(--fs-small);
@@ -99,7 +99,7 @@ summary.chapter-head .chapter-title::before {
 
 /* Pages other than home: sections separated by a rule. */
 .block {
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
   padding: var(--space-4) 0 var(--space-2);
   margin-top: var(--space-4);
 }
@@ -110,7 +110,7 @@ summary.chapter-head .chapter-title::before {
 }
 .block-title {
   font-size: var(--fs-lead);
-  font-weight: 600;
+  font-weight: var(--fw-title);
   margin: 0 0 var(--space-3);
 }
 .block p {
@@ -120,7 +120,7 @@ summary.chapter-head .chapter-title::before {
 .settings .panel {
   background: transparent;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
   border-radius: 0;
   padding: var(--space-4) 0 var(--space-2);
   margin: var(--space-4) 0 0;
@@ -141,7 +141,7 @@ summary.chapter-head .chapter-title::before {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
   margin-bottom: var(--space-5);
 }
 .tab {
@@ -249,7 +249,7 @@ summary.chapter-head .chapter-title::before {
 }
 .route-here {
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-title);
 }
 .route-here::before {
   border-color: var(--warn);
@@ -269,7 +269,7 @@ summary.chapter-head .chapter-title::before {
   font-weight: 400;
 }
 .done-group {
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--border-width) solid var(--rule);
 }
 .done-group[open] > summary.chapter-head .chapter-title::before {
   content: '▾ ';
@@ -357,7 +357,7 @@ summary.chapter-head .chapter-title::before {
   margin-left: 0.5rem;
   font-size: var(--fs-label);
   color: var(--accent);
-  border: 1px solid var(--accent);
+  border: var(--border-width) solid var(--accent);
   border-radius: var(--radius-small);
   padding: 0 0.3rem;
   vertical-align: middle;
@@ -408,7 +408,7 @@ details.side-fold > summary .side-note {
 .keyboard-note {
   display: grid;
   flex: 1 1 100%;
-  border: 1px solid var(--warn);
+  border: var(--border-width) solid var(--warn);
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
 }

@@ -8,7 +8,7 @@
   flex: 1;
   min-width: 0;
   height: 360px;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg-editor);
@@ -27,7 +27,7 @@
   min-height: 0;
 }
 .win-row > .win-part + .win-part {
-  border-left: 1px solid var(--text-dim);
+  border-left: var(--border-width) solid var(--text-dim);
 }
 .win {
   display: flex;
@@ -41,7 +41,7 @@
   margin: 0;
   padding: var(--space-1) var(--space-2);
   overflow: hidden;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   color: var(--text-dim);
 }
 .win-active .win-text {
@@ -66,7 +66,7 @@
 .win-active > .win-status {
   background: var(--text);
   color: var(--bg);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .win-goal {
   color: var(--goal);
@@ -80,7 +80,7 @@
 .win-picture {
   width: 260px;
   height: 170px;
-  border: 1px dashed var(--goal);
+  border: var(--border-width) dashed var(--goal);
   border-radius: var(--radius);
   overflow: hidden;
 }

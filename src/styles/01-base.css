@@ -1,57 +1,3 @@
-:root {
-  --bg: #0f1216;
-  --bg-panel: #161b22;
-  --bg-editor: #0b0e12;
-  --border: #2a313c;
-  --text: #d7dde5;
-  --text-dim: #8b95a3;
-  /* One main color (actions, progress) and one accent (targets, stars). Everything else is neutral. */
-  --accent: #7ee787; /* terminal green */
-  --accent-strong: #a5f3a8;
-  --warn: #f2cc60; /* amber */
-  --danger: #ff7b72; /* destructive buttons, and what Vim calls an error */
-  --goal: var(--warn);
-  --goal-done: #6e7681;
-  --ghost: #c9d1d9; /* the ghost of your best finish: neutral, shape does the work */
-  --focus: #e6edf3;
-  --rule: #222833; /* hairlines inside a frame */
-  --bg-hover: #1c222b;
-  --selection: #34404f; /* Visual mode selection */
-  --cursor-bg: #d7dde5;
-  --cursor-fg: #0b0e12;
-
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', ui-monospace, Consolas, 'Courier New', 'Noto Sans Mono CJK TC', 'Microsoft JhengHei', 'PingFang TC', monospace;
-  --font-size: 100%;
-  --font-size-editor: 1.25rem;
-  --line-height-editor: 2;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --radius: 6px;
-  --radius-small: 3px;
-  --max-width: 920px;
-  --max-width-home: 1160px;
-  --anim: 150ms;
-
-  /* Type scale: labels, small, body, lead, title. */
-  --fs-label: 0.75rem;
-  --fs-small: 0.85rem;
-  --fs-lead: 1.125rem;
-  --fs-title: 1.375rem;
-  --lh-body: 1.55;
-  --lh-tight: 1.25;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --anim: 0ms;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -65,7 +11,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   line-height: var(--lh-body);
   accent-color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -87,16 +33,16 @@ body {
   align-items: baseline;
   gap: var(--space-3);
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
 .logo {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .app-title {
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .nav {
   display: flex;
@@ -130,7 +76,7 @@ body {
 .board-table td {
   text-align: left;
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--border-width) solid var(--rule);
 }
 .board-table :is(th, td):is(:nth-child(2), :last-child) {
   overflow-wrap: anywhere;
@@ -141,7 +87,7 @@ body {
 }
 .board-table tr[aria-current='true'] td {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 .dim {
@@ -152,7 +98,7 @@ body {
 }
 
 .notice {
-  border: 1px solid var(--warn);
+  border: var(--border-width) solid var(--warn);
   color: var(--warn);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
@@ -161,12 +107,23 @@ body {
 h1,
 h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
+}
+h1,
+h2,
+h3,
+.logo,
+.app-title,
+.chapter-title,
+.block-title,
+.side-title,
+.result-title {
+  font-family: var(--font-title);
 }
 
 .panel {
   background: var(--bg-panel);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
   margin: var(--space-3) 0;
@@ -177,23 +134,23 @@ h2 {
 .panel-title {
   color: var(--text-dim);
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-title);
   line-height: var(--lh-tight);
   margin-bottom: var(--space-2);
 }
 
 kbd,
 code {
-  font-family: var(--font-mono);
-  background: var(--bg-editor);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  font-family: var(--font-code);
+  background: var(--key-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-key);
   padding: 0 var(--space-1);
-  color: var(--accent);
+  color: var(--key-text);
 }
 kbd.kbd-new {
   border-color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .allowed kbd {
   /* A block each: lines break between commands, never inside one (1-9). */
@@ -204,8 +161,8 @@ kbd.kbd-new {
 .btn {
   font: inherit;
   color: var(--text);
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
+  background: var(--btn-bg);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-1) var(--space-3);
   cursor: pointer;
@@ -221,15 +178,15 @@ kbd.kbd-new {
 }
 /* The one thing to do next is filled, and nothing else is: chosen options only get a border. */
 .btn-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--bg-editor);
-  font-weight: 700;
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-weight: var(--fw-bold);
 }
 .btn-primary:hover:not(:disabled),
 .btn-primary:active:not(:disabled) {
-  border-color: var(--accent-strong);
-  background-color: var(--accent-strong);
+  border-color: var(--btn-primary-hover);
+  background-color: var(--btn-primary-hover);
 }
 .btn-primary .dim {
   color: inherit;
@@ -255,9 +212,10 @@ kbd.kbd-new {
 }
 .level-num {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .level-keys {
+  font-family: var(--font-code);
   color: var(--text-dim);
   font-size: 0.85em;
 }
@@ -266,10 +224,10 @@ kbd.kbd-new {
   letter-spacing: 0.1em;
 }
 .star-on {
-  color: var(--warn);
+  color: var(--star);
 }
 .star-off {
-  color: var(--text-dim);
+  color: var(--star-off);
 }
 .stars-large {
   font-size: 2rem;
@@ -302,7 +260,7 @@ kbd.kbd-new {
   margin: 0.25rem 0 0;
   padding: 0.5rem 0.75rem;
   overflow-x: auto;
-  border: 1px dashed var(--border);
+  border: var(--border-width) dashed var(--border);
 }
 
 .new-commands {
@@ -324,31 +282,10 @@ kbd.kbd-new {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(11 14 18 / 0.75);
+  background: var(--veil);
   border-radius: var(--radius);
   color: var(--focus);
   pointer-events: none;
-}
-
-.status-bar {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-1) var(--space-3);
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-top: none;
-  border-radius: 0 0 var(--radius) var(--radius);
-}
-.mode {
-  color: var(--accent);
-  font-weight: 700;
-}
-.hint {
-  min-height: 1.5em;
-  color: var(--warn);
-  margin: var(--space-2) 0;
 }
 
 .key-chips {
@@ -360,12 +297,14 @@ kbd.kbd-new {
   gap: var(--space-1);
 }
 .chip {
+  font-family: var(--font-code);
   min-width: 1.6em;
   text-align: center;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-key);
   padding: 0 var(--space-1);
-  background: var(--bg-editor);
+  background: var(--chip-bg);
+  color: var(--chip-text);
 }
 .chip-focus {
   border-color: var(--warn);
@@ -374,82 +313,13 @@ kbd.kbd-new {
 .chip-current {
   background: var(--text);
   color: var(--bg);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
-/* Result */
-.result-title {
-  font-size: 1.2rem;
-  margin-bottom: var(--space-3);
-}
-.score-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  flex-wrap: wrap;
-}
-.score-stars p {
-  margin: var(--space-1) 0 0;
-}
-.next-star {
-  color: var(--warn);
-}
-.score-table {
-  flex: 1 1 22rem;
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-.score-table > div {
-  display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr) minmax(5em, max-content);
-  align-items: center;
-  gap: var(--space-3);
-}
-.score-table > div::after {
-  content: '';
-  grid-column: 2;
-  grid-row: 1;
-  height: 12px;
-  width: calc(var(--part) * 100%);
-  background: var(--text-dim);
-  border-radius: 2px;
-}
-.score-table > .score-you::after {
-  background: var(--accent);
-}
-.score-table dt {
-  color: var(--text-dim);
-  font-size: var(--fs-small);
-}
-.score-table dd {
-  grid-column: 3;
-  margin: 0;
-  font-weight: 700;
-}
-.score-you dd {
-  font-size: 1.2rem;
-}
-.coach {
-  border-left: 3px solid var(--accent);
-}
-.coach-why {
-  color: var(--text-dim);
-}
-.replays {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-@media (max-width: 45em) {
-  .replays {
-    grid-template-columns: 1fr;
-  }
-}
 .replay {
   margin: 0;
   background: var(--bg-panel);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-3);
   min-width: 0;
@@ -458,9 +328,9 @@ kbd.kbd-new {
   margin: var(--space-2) 0;
   padding: var(--space-3) var(--space-2) var(--space-2);
   background: var(--bg-editor);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.95rem;
+  border-radius: var(--radius-key);
+  font-family: var(--font-code);
+  font-size: var(--fs-code);
   line-height: 2.1;
   overflow-x: auto;
 }
@@ -537,7 +407,7 @@ kbd.kbd-new {
   margin-bottom: var(--space-4);
 }
 .hints {
-  border-top: 1px dashed var(--border);
+  border-top: var(--border-width) dashed var(--border);
   margin-top: var(--space-2);
   padding-top: var(--space-2);
 }
@@ -576,7 +446,7 @@ kbd.kbd-new {
 .confirm {
   margin-top: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--danger);
+  border: var(--border-width) solid var(--danger);
   border-radius: var(--radius);
 }
 
@@ -589,9 +459,9 @@ kbd.kbd-new {
   gap: var(--space-2);
 }
 .share-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   background: var(--bg-editor);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2) var(--space-3);
   margin: 0;
@@ -617,7 +487,7 @@ kbd.kbd-new {
   height: 0.8rem;
   min-width: 2px;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
 }
 .continue {
   margin: var(--space-3) 0;
@@ -657,19 +527,19 @@ kbd.kbd-new {
   align-items: center;
   justify-self: start;
   padding: 2px;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
 }
 .segmented .btn {
   background: transparent;
   border-color: transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-key);
 }
 .segmented .btn[aria-pressed='true'] {
   background: var(--bg-hover);
   border-color: var(--accent);
   color: var(--accent-strong);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 /* Earlier daily puzzles (replay) */

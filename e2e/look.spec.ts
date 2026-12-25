@@ -62,15 +62,19 @@ test('endless practice goes quiet while typing, and comes back with the mouse or
   await page.goto('/endless');
   await expect(page.locator('.cm-content')).toBeFocused();
   const stats = page.getByTestId('endless-stats');
-  await expect(stats).toHaveCSS('opacity', '1');
+  const READABLE = 0.65; // the small words keep a contrast of 3 to 1
+  const opacity = async () => Number(await stats.evaluate((el) => getComputedStyle(el).opacity));
+  await expect.poll(opacity).toBe(1);
   await page.keyboard.press('l');
-  await expect(stats).toHaveCSS('opacity', '0.65');
+  await expect.poll(opacity).toBeLessThan(1);
+  expect(await opacity()).toBeGreaterThanOrEqual(READABLE);
   await page.mouse.move(40, 40);
   await page.mouse.move(60, 60);
-  await expect(stats).toHaveCSS('opacity', '1');
+  await expect.poll(opacity).toBe(1);
   await page.keyboard.press('l');
-  await expect(stats).toHaveCSS('opacity', '0.65');
-  await expect(stats).toHaveCSS('opacity', '1');
+  await expect.poll(opacity).toBeLessThan(1);
+  expect(await opacity()).toBeGreaterThanOrEqual(READABLE);
+  await expect.poll(opacity).toBe(1);
 });
 
 test('a finished chapter keeps both of its buttons on one line', async ({ page }) => {

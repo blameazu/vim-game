@@ -39,9 +39,9 @@ test('on a phone, a found command keeps its button whole and on the first line',
   await page.goto('/chapters');
   await page.getByTestId('route-search').fill('w');
   const row = page.getByTestId('route-found').locator('li').first();
-  const button = await row.locator('button').evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth, top: b.getBoundingClientRect().top - b.parentElement!.getBoundingClientRect().top }));
+  const button = await row.locator('button').evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth, top: b.getBoundingClientRect().top - b.parentElement!.getBoundingClientRect().top, height: b.getBoundingClientRect().height }));
   expect(button.cut).toBe(false);
-  expect(button.top).toBeLessThan(20);
+  expect(button.top).toBeLessThan(button.height);
 });
 
 test('the menu stands in the same place on every page', async ({ page }) => {

@@ -41,7 +41,7 @@
   grid-template-columns: 2ch 1fr auto;
   gap: var(--space-2);
   padding: 2px 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--border-width) solid var(--rule);
 }
 .level-board-rows li:last-child {
   border-bottom: none;
@@ -62,7 +62,7 @@
 }
 .level-board-rows li[aria-current='true'] {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 @media (prefers-reduced-motion: reduce) {
   .companion .monk[data-pose='cheer'] {
@@ -96,7 +96,7 @@ html[data-terminal='true'] .ach .ach-mark {
 }
 .belt-current .belt-label {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .belt-ahead .belt-label {
   color: var(--text-dim);
@@ -119,8 +119,7 @@ html[data-terminal='true'] .lead-monk {
   .lead-track > span > span,
   .pip-done,
   .bar,
-  .xp-bar span,
-  .score-table > div::after {
+  .xp-bar span {
     forced-color-adjust: none;
     background: CanvasText !important;
   }

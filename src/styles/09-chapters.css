@@ -10,10 +10,10 @@
   align-items: center;
   gap: var(--space-1) var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
 }
 .route-row.here {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: var(--mark);
 }
 .route-can {
   display: block;
@@ -48,7 +48,7 @@
   padding: var(--space-2);
   color: var(--text);
   background: var(--bg-editor);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-small);
   font: inherit;
 }

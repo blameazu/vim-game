@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openLevel, pressKeys, settle, unlockLevels } from './fixtures';
+import { test, expect, contrastOf, openLevel, pressKeys, settle, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
 
 const index = (id: string) => LEVELS.findIndex((l) => l.id === id);
@@ -125,7 +125,9 @@ test('Insert mode has a caret that can be seen, and the frame follows the mode',
   await pressKeys(page, ['a']);
   await expect(page.getByTestId('mode')).toHaveText('-- INSERT --');
   expect(await outline()).not.toBe(normal);
-  expect(await page.locator('.cm-cursorLayer .cm-cursor-primary').evaluate((el) => getComputedStyle(el).borderLeft)).toBe('2px solid rgb(215, 221, 229)');
+  const caret = page.locator('.cm-cursorLayer .cm-cursor-primary');
+  expect(await caret.evaluate((el) => parseFloat(getComputedStyle(el).borderLeftWidth))).toBeGreaterThanOrEqual(2);
+  expect(await contrastOf(caret, 'borderLeftColor')).toBeGreaterThan(7);
 });
 
 test('the status bar shows an unfinished command, and the stars still in reach', async ({ page }) => {

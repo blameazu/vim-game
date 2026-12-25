@@ -1,4 +1,4 @@
-import { test as base, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import { textEquals } from '../src/core/goals';
 import type { Frame } from '../src/core/motions';
@@ -94,6 +94,21 @@ export async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== 'running'),
   );
+}
+
+/** How far a color stands out from what is behind the element, as WCAG counts it (1 to 21). */
+export async function contrastOf(target: Locator, property: 'color' | 'backgroundColor' | 'borderLeftColor'): Promise<number> {
+  return target.first().evaluate((el, prop) => {
+    const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+    const light = (color: string) => {
+      const [r, g, b] = rgb(color).map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    let behind = prop === 'color' ? el : el.parentElement!;
+    while (behind.parentElement && rgb(getComputedStyle(behind).backgroundColor)[3] === 0) behind = behind.parentElement;
+    const [a, b] = [light(getComputedStyle(el)[prop]), light(getComputedStyle(behind).backgroundColor)];
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }, property);
 }
 
 /** Click a level button, unfolding its chapter (and the finished-chapters group) on the home screen first. */

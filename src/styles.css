@@ -1,4 +1,5 @@
 /* Order matters: later files refine earlier ones. */
+@import './styles/00-theme.css';
 @import './styles/01-base.css';
 @import './styles/02-monk.css';
 @import './styles/03-home.css';

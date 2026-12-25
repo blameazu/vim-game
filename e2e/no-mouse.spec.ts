@@ -119,7 +119,8 @@ test("the browser's own text size counts, and the columns make room for it", asy
   await unlockLevels(page, index('word-E'));
   await page.goto('/levels/word-E');
   await expect(editor(page)).toBeFocused();
-  expect(await editor(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(40);
+  // The editor's letters are at least as large as the browser was asked for.
+  expect(await editor(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(32);
   // The words of the mission keep a readable width.
   expect((await page.locator('.mission-words').boundingBox())!.width).toBeGreaterThan(700);
   for (const width of [1280, 390]) {

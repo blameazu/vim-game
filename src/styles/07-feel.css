@@ -1,8 +1,103 @@
+/* The bar under the editor, and the numbers and the coach on the result: the home page needs neither. */
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-1) var(--space-3);
+  background: var(--bar-bg);
+  border: var(--border-width) solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.mode {
+  font-family: var(--font-code);
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+.hint {
+  min-height: 1.5em;
+  color: var(--warn);
+  margin: var(--space-2) 0;
+}
+
+/* Result */
+.result-title {
+  font-size: var(--fs-result);
+  margin-bottom: var(--space-3);
+}
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+.score-stars p {
+  margin: var(--space-1) 0 0;
+}
+.next-star {
+  color: var(--warn);
+}
+.score-table {
+  flex: 1 1 22rem;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.score-table > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) minmax(5em, max-content);
+  align-items: center;
+  gap: var(--space-3);
+}
+.score-table > div::after {
+  content: '';
+  grid-column: 2;
+  grid-row: 1;
+  height: 12px;
+  width: calc(var(--part) * 100%);
+  background: var(--text-dim);
+  border-radius: var(--radius-bar);
+}
+.score-table > .score-you::after {
+  background: var(--accent);
+}
+.score-table dt {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.score-table dd {
+  grid-column: 3;
+  margin: 0;
+  font-weight: var(--fw-bold);
+}
+.score-you dd {
+  font-size: var(--fs-result);
+}
+.coach {
+  border-left: 3px solid var(--coach-mark);
+  background: var(--coach-bg);
+  color: var(--text);
+}
+.coach-why {
+  color: var(--text-dim);
+}
+.replays {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 45em) {
+  .replays {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* The editor: loads with it, not with the home page. */
 .editor-host .cm-editor {
   background: var(--bg-editor);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   font-size: var(--font-size-editor);
   padding: var(--space-2);
@@ -12,7 +107,7 @@
   outline-offset: 2px;
 }
 .editor-host .cm-scroller {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   line-height: var(--line-height-editor);
   cursor: default;
 }
@@ -33,7 +128,7 @@
 .editor-host .cm-gutters {
   background: transparent;
   color: var(--text-dim);
-  border-right: 1px solid var(--border);
+  border-right: var(--border-width) solid var(--border);
 }
 .editor-host .cm-fat-cursor {
   background: var(--cursor-bg) !important;
@@ -68,7 +163,7 @@
 /* Targets: number label + outline, not color alone. */
 .cm-goal {
   position: relative;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
 }
 .cm-goal::after {
   position: absolute;
@@ -86,7 +181,7 @@
 .cm-goal-current {
   outline: 2px solid var(--goal);
   color: var(--goal);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .cm-goal-current::after {
   content: '▼' attr(data-goal);
@@ -134,20 +229,20 @@
   bottom: var(--dock-height, 0px) !important; /* the editor sets its own on the element */
 }
 .editor-host .cm-vim-message {
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-code) !important;
 }
 div.cm-vim-message {
   color: var(--danger) !important; /* an error; "recording @a" is a span */
 }
 .editor-host .cm-panels {
-  background: var(--bg-panel);
+  background: var(--bar-bg);
   color: var(--text);
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 .editor-host .cm-vim-panel input {
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 1rem;
+  font-family: var(--font-code);
+  font-size: var(--fs-body);
 }
 
 /* Typed by the game itself (an input method is on): a button as wide as its text, with a caret at the end. */
@@ -221,7 +316,7 @@ div.cm-vim-message {
 }
 .target-text {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: var(--font-size-editor);
   line-height: 1.6;
   overflow-x: auto;
@@ -308,10 +403,10 @@ div.cm-vim-message {
   margin: var(--space-1) 0 var(--space-2);
   padding: var(--space-2) var(--space-3);
   background: var(--bg-editor);
-  border: 1px dashed var(--border);
+  border: var(--border-width) dashed var(--border);
   border-radius: var(--radius);
-  font-family: var(--font-mono);
-  font-size: 1rem;
+  font-family: var(--font-code);
+  font-size: var(--fs-body);
   line-height: 1.6;
   white-space: pre;
   overflow: hidden;
@@ -393,7 +488,7 @@ div.cm-vim-message {
 }
 .streak {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .streak-pop,
 .hint-bump {
@@ -490,14 +585,14 @@ div.cm-vim-message {
 }
 .waiting {
   color: var(--warn);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 /* One bar under the editor: the monk stands on its left end. */
 .status-row {
   align-items: flex-end;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
+  background: var(--bar-bg);
+  border: var(--border-width) solid var(--border);
   border-top: none;
   border-radius: 0 0 var(--radius) var(--radius);
 }
@@ -524,7 +619,7 @@ div.cm-vim-message {
   margin: var(--space-2) 0;
   max-width: 22rem;
   background: var(--bg-editor);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
 }
 .xp-fill {
   position: absolute;
@@ -669,7 +764,8 @@ div.cm-vim-message {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  background: var(--bg);
+  background: var(--dock-bg);
+  color: var(--text);
 }
 /* A phone on its side, or a tablet with its on-screen keyboard open: the bar would cover the text. */
 @media (max-height: 30em) {
@@ -686,21 +782,21 @@ div.cm-vim-message {
 .budget {
   position: relative;
   height: 5px;
-  background: var(--rule);
+  background: var(--budget-bg);
   overflow: hidden;
 }
 .budget-used {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--budget-used);
   transition: width var(--anim) ease-out;
 }
 /* Stripes, not only another color: green and amber look alike to some players. */
 .budget[data-stars='2'] .budget-used {
-  background: repeating-linear-gradient(90deg, var(--warn) 0 8px, var(--bg-editor) 8px 11px);
+  background: repeating-linear-gradient(90deg, var(--budget-over) 0 8px, var(--bg-editor) 8px 11px);
 }
 .budget[data-stars='1'] .budget-used {
-  background: var(--text-dim);
+  background: var(--budget-far);
 }
 .budget-mark {
   position: absolute;
@@ -708,7 +804,7 @@ div.cm-vim-message {
   bottom: 0;
   width: 3px;
   margin-left: -1px;
-  background: var(--text);
+  background: var(--budget-mark);
 }
 
 /* Windows high contrast: the browser drops background colors, and with them the cursor. These are drawn anyway. */
@@ -755,6 +851,10 @@ div.cm-vim-message {
   .xp-fill {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+  .score-table > div::after {
+    forced-color-adjust: none;
+    background: CanvasText !important;
   }
   .budget-mark {
     width: 4px;

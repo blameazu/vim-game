@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { test, expect, clickLevel, pressKeys, readSave, settle, unlockLevels } from './fixtures';
+import { test, expect, clickLevel, contrastOf, pressKeys, readSave, settle, unlockLevels } from './fixtures';
 import { LEVELS, TASKS, levelById } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
@@ -154,8 +154,11 @@ test('rewards open by rank, change only looks, and are kept; locked ones cannot 
   await page.getByTestId('nav-select').click();
   await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
-  const cursorBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cursor-bg').trim());
-  expect(cursorBg).toBe('#7ee7b0');
+  const color = () => page.locator('.cm-fat-cursor').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  const picked = await color();
+  expect(await contrastOf(page.locator('.cm-fat-cursor'), 'backgroundColor')).toBeGreaterThan(7);
+  await page.evaluate(() => delete document.documentElement.dataset.cursor);
+  expect(await color()).not.toBe(picked);
 });
 
 test('a reward chosen at a higher rank falls back when the progress no longer reaches it', async ({ page }) => {

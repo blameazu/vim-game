@@ -78,8 +78,8 @@
 .pip {
   width: 12px;
   height: 12px;
-  border: 1px solid var(--text-dim);
-  border-radius: 2px;
+  border: var(--border-width) solid var(--text-dim);
+  border-radius: var(--radius-bar);
 }
 .pip-done {
   background: var(--accent);
@@ -124,12 +124,12 @@
 }
 .practice .side-part {
   margin: 0;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-panel);
 }
 .practice .row-btn-lead {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: var(--mark);
 }
 .practice .side-fold > summary,
 .practice .side-part > p {
@@ -170,7 +170,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-small);
   background: var(--bg-panel);
 }
@@ -178,7 +178,7 @@
   display: none;
 }
 .rows > li + li {
-  border-top: 1px solid var(--rule);
+  border-top: var(--border-width) solid var(--rule);
 }
 .row-btn {
   width: 100%;
@@ -200,7 +200,7 @@
 }
 .row-btn-lead > span:first-child {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-title);
 }
 .row-btn:disabled {
   cursor: not-allowed;
@@ -309,11 +309,11 @@ summary.chapter-head:focus-visible .panel-title {
 }
 /* The next level to play: a bar and a marker, not only a color. */
 .level-row[aria-current='step'] {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: var(--mark);
 }
 .level-row[aria-current='step'] .level-num {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .level-row[aria-current='step'] .level-num::before {
   content: '›';
@@ -342,7 +342,7 @@ summary.chapter-head:focus-visible .panel-title {
   font-weight: 400;
 }
 .home-side .row-btn {
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .home-side .row-sub {
   font-size: var(--fs-small);
@@ -372,7 +372,7 @@ summary.chapter-head:focus-visible .panel-title {
   font: inherit;
   color: var(--text);
   background: var(--bg-editor);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-small);
   padding: var(--space-2);
 }
@@ -406,7 +406,7 @@ summary.chapter-head:focus-visible .panel-title {
   color: var(--warn);
 }
 .recovery {
-  border: 1px solid var(--warn);
+  border: var(--border-width) solid var(--warn);
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
   margin: var(--space-3) 0;
@@ -500,7 +500,7 @@ summary.chapter-head:focus-visible .panel-title {
   align-items: center;
   gap: 0 var(--space-2);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--border-width) solid var(--rule);
   color: var(--text);
   text-decoration: none;
 }

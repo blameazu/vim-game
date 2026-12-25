@@ -303,24 +303,25 @@ test('text size can be changed and is kept after a reload', async ({ page }) => 
   const size = () => page.evaluate(() => {
     const probe = document.body.appendChild(document.createElement('i'));
     probe.style.fontSize = 'var(--font-size-editor)';
-    const { fontSize } = getComputedStyle(probe);
+    const sizes = { text: parseFloat(getComputedStyle(document.body).fontSize), editor: parseFloat(getComputedStyle(probe).fontSize) };
     probe.remove();
-    return fontSize;
+    return sizes;
   });
   await expect(page.getByTestId('text-size-m')).toHaveAttribute('aria-pressed', 'true');
-  expect(await size()).toBe('20px');
+  const middle = await size();
   await page.getByTestId('text-size-l').click();
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
-  expect(await size()).toBe('24px');
+  const large = await size();
+  expect(large.text).toBeGreaterThan(middle.text);
+  expect(large.editor).toBeGreaterThan(middle.editor);
   await page.reload();
   // The app starts after the language loads: wait for the page.
   await expect(page.getByTestId('text-size-l')).toHaveAttribute('aria-pressed', 'true');
-  expect(await size()).toBe('24px');
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe('18px');
+  expect(await size()).toEqual(large);
   await page.getByTestId('nav-select').click();
   await clickLevel(page, `level-${LEVELS[0]!.id}`);
   await expect(page.locator('.cm-content')).toBeFocused();
-  expect(await page.locator('.cm-content').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');
+  expect(await page.locator('.cm-content').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(large.editor);
   // Progress is a separate key: changing the size never touches it.
   const progress = (await page.evaluate(() => localStorage.getItem('vim-path-coach/save'))) ?? '';
   expect(progress).not.toContain('textSize');

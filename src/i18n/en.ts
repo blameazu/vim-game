@@ -312,6 +312,8 @@ export const en = {
     trend: (now: number, before: number) => `Last 7 days: ${now} keys/min. The 7 before: ${before}. ${now > before ? `Faster by ${now - before}.` : now === before ? 'Same speed.' : `Slower by ${before - now}: moves that opened lately and days without practice slow you down for a while.`}`,
     dailyIntro: (date: string) => `Daily set ${date}: everyone gets the same 25 rounds today. Who is fastest? Only h j k l w b e 0 $ ^. F2 starts again.`,
     dailyProgress: (n: number, total: number) => `daily set ${n}/${total}`,
+    dailyVs: (kpm: number) => `Your friend did ${kpm} keys/min. Your turn.`,
+    legend: 'Also useful here:',
     vsAhead: (by: number) => `▲ ${by} keys/min ahead of your friend`,
     vsBehind: (by: number) => `▼ ${by} keys/min behind your friend`,
     ownAhead: (by: number) => `▲ ${by} keys/min ahead of your best today`,

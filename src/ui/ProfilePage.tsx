@@ -14,6 +14,7 @@ import { PROFILE_TABS, type ProfileTab } from './routes';
 import { RealVimLink } from './PageRows';
 import { SettingsPanel } from './SettingsPanel';
 import { StatsScreen } from './StatsScreen';
+import { EndlessSpeed } from './EndlessSpeed';
 import { sfx } from './sound';
 import type { Cloud } from './useCloud';
 
@@ -50,6 +51,7 @@ export function ProfilePage({ tab, go, save, today, look, settings, cloud, onSet
       {tab === 'records' && (
         <>
           <StatsScreen save={save} today={today} onPlay={onPlay} canSignIn={cloud.enabled && !cloud.account} />
+          <EndlessSpeed go={go} />
           {hasProgress(save) && <CheatSheet entries={cheatSheet(LEVELS, save)} open />}
           <RealVimLink go={go} />
         </>

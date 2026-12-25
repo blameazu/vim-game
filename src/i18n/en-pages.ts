@@ -330,6 +330,18 @@ export const enPages = {
     practice: 'Practice these next',
     practiceEmpty: 'Nothing stands out: there is no command you keep missing.',
     practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}.`,
+    // Stage 125: speed in endless practice, week by week, on the same moves.
+    speed: 'Speed in endless practice',
+    speedTracks: { move: 'Moves', edit: 'Edits' } as Record<'move' | 'edit', string>,
+    speedNeed: 'After two weeks with at least 10 endless rounds each, this shows whether you got faster.',
+    speedFaster: (pct: number, weeks: number) => `On the same moves you are ${pct}% faster than in your first week here (${plural(weeks, 'week', 'weeks')} shown).`,
+    speedSame: (weeks: number) => `On the same moves your pace is about the same as in your first week here (${plural(weeks, 'week', 'weeks')} shown).`,
+    speedHelp: 'Each week is compared only on moves you also practiced the week before, so a new, harder move does not count against you.',
+    speedWeek: (week: string) => `week of ${week}`,
+    speedNotCompared: 'too few moves in common with the week before',
+    speedSlow: 'Slowest for you now (not missed, only slow):',
+    speedSlowOne: (cmd: string, secs: string) => `${k(cmd)} ${secs} s a key`,
+    speedPractice: 'Practice them',
   },
   achievements: {
     heading: 'Achievements',

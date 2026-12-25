@@ -119,6 +119,10 @@ describe('endless practice in the account', () => {
       expect(all[0]!.totalRounds).toBe(sum);
       expect(Object.values(all[0]!.log).reduce((x, l) => x + (l.m?.r ?? 0) + (l.e?.r ?? 0), 0)).toBe(sum);
       expect(Object.values(all[0]!.asked).reduce((x, y) => x + y, 0)).toBe(sum);
+      // The weeks of the profile's speed chart (stage 125): each round once, whatever the order of syncs.
+      const weekRounds = (d: EndlessData) => Object.values(d.weeks).reduce((x, w) => x + [...Object.values(w.m ?? {}), ...Object.values(w.e ?? {})].reduce((y, [, r]) => y + r, 0), 0);
+      expect(weekRounds(all[0]!)).toBe(sum);
+      expect(all[1]!.weeks).toEqual(all[0]!.weeks);
       expect(counted(all[1]!)).toEqual(counted(all[0]!));
       expect(counted(all[2]!)).toEqual(counted(all[0]!));
     }
@@ -175,6 +179,9 @@ describe('endless practice in the account', () => {
     for (const s of [a, b, a, b]) await sync(api, token, s, s === a ? reset : emptySave());
     expect(loadEndless(a).all.days).toEqual({ [day(1)]: 1, [day(2)]: 1 });
     expect(counted(loadEndless(b).all)).toEqual(counted(loadEndless(a).all));
+    // The week of the reset goes with it (stage 125): nothing from before it, and nothing counted twice.
+    const week = Object.values(loadEndless(a).all.weeks).flatMap((w) => Object.values(w.m ?? {}));
+    expect(week.reduce((x, [, r]) => x + r, 0)).toBeLessThanOrEqual(2);
   });
 
   it('practice from before the account survives a reset the account had earlier', async () => {

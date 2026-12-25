@@ -158,12 +158,6 @@
   margin-top: 0;
   margin-bottom: var(--space-5);
 }
-.home-side .monk-summary {
-  gap: var(--space-3);
-}
-.home-side .dojo-stage {
-  padding: var(--space-2) var(--space-3) 10px;
-}
 
 /* Framed lists of one-line rows (levels, daily puzzles, kata sets). */
 .rows {
@@ -326,14 +320,6 @@ summary.chapter-head:focus-visible .panel-title {
   grid-column: 2 / -1;
   white-space: normal;
 }
-.ach-mark {
-  display: inline-block;
-  width: 1ch;
-  color: var(--text-dim);
-}
-.ach.got .ach-mark {
-  color: var(--accent);
-}
 /* Side blocks read as secondary: body text one step smaller, no bold sentences. */
 .home-side .panel {
   font-size: var(--fs-small);
@@ -353,20 +339,6 @@ summary.chapter-head:focus-visible .panel-title {
 }
 
 /* Account and feedback forms (stage 7). */
-.account-form,
-.account-form label {
-  grid-template-columns: minmax(0, 1fr);
-}
-.account-form {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 28rem;
-  margin-top: var(--space-3);
-}
-.account-form label {
-  display: grid;
-  gap: var(--space-1);
-}
 .account-form input:not([type='radio'], [type='checkbox']),
 .account-form textarea {
   font: inherit;
@@ -376,32 +348,6 @@ summary.chapter-head:focus-visible .panel-title {
   border-radius: var(--radius-small);
   padding: var(--space-2);
 }
-.account-form textarea {
-  resize: vertical;
-}
-.account-form input:focus-visible,
-.account-form textarea:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.feedback-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  border: none;
-  padding: 0;
-  margin: 0;
-}
-.account-form .feedback-kinds label,
-.account-form .check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.feedback-kinds legend {
-  padding: 0;
-  margin-bottom: var(--space-1);
-}
 .form-error {
   color: var(--warn);
 }
@@ -410,11 +356,6 @@ summary.chapter-head:focus-visible .panel-title {
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
   margin: var(--space-3) 0;
-}
-.recovery-code code {
-  font-size: 1.25rem;
-  letter-spacing: 0.05em;
-  user-select: all;
 }
 
 /* A link inside text or under a panel. */

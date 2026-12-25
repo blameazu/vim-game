@@ -3,6 +3,7 @@ import { ApiError } from '../core/cloud';
 import { locale } from '../i18n';
 import { pageStrings } from '../i18n/pages';
 import type { Cloud } from './useCloud';
+import '../styles/10-profile.css';
 
 const t = pageStrings.feedback;
 const MAX = 2000;

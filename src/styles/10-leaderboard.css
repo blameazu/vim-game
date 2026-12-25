@@ -1,0 +1,96 @@
+/* The leaderboard page. Home does not load this. */
+.board-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: var(--space-3);
+}
+.board-table th,
+.board-table td {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+.board-table th {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+.board-table tr[aria-current='true'] td {
+  color: var(--accent);
+  font-weight: 700;
+}
+.board-columns .board-table {
+  margin-top: 0;
+}
+.board-table .board-gap td {
+  color: var(--text-dim);
+  text-align: center;
+}
+.route-stop {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: 3px 0;
+  color: var(--text-dim);
+}
+
+/* A dot on the line: filled when the chapter is done, a ring where the player is. */
+.route-stop::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-4) - 6px);
+  top: 0.7em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--border);
+}
+.route-done {
+  color: var(--text);
+}
+.route-done::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.route-here {
+  color: var(--text);
+  font-weight: 600;
+}
+.route-here::before {
+  border-color: var(--warn);
+  background: var(--bg);
+}
+.route-you {
+  color: var(--warn);
+  font-size: var(--fs-small);
+}
+.route-you::before {
+  content: '◀ ';
+}
+.route-players {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--text);
+  font-weight: 400;
+}
+.board-table td {
+  overflow-wrap: anywhere;
+}
+.board-table td:not(:nth-child(2)),
+.board-table th {
+  overflow-wrap: normal;
+}
+.board-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+@media (max-width: 40em) {
+  /* The map under the table shows the same: each name is at its chapter. */
+  .board-far {
+    display: none;
+  }
+}

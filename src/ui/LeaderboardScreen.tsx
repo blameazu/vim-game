@@ -13,6 +13,7 @@ import { finishedLevels } from '../core/scores';
 import { keyRanks } from '../core/levelBoard';
 import { standing, type StandRow } from '../core/standing';
 import { ACCOUNT_SCREEN, PageLink, type Go } from './NavBar';
+import '../styles/10-leaderboard.css';
 
 const t = strings.board;
 

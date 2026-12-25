@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { STORAGE_KEY } from './src/core/storage';
-import { outlineModule, outlines } from './src/levels/outlineOf';
+import { chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
@@ -112,7 +112,7 @@ function levelOutlines(): Plugin {
   return {
     name: 'level-outlines',
     apply: 'build',
-    load: (id) => (id.endsWith('/src/levels/outlineData.ts') ? outlineModule() : null),
+    load: (id) => (id.endsWith('/src/levels/outlineData.ts') ? outlineModule() : id.endsWith('/src/i18n/zh-TW-outline.ts') ? chineseOutlineModule() : null),
   };
 }
 
@@ -155,7 +155,8 @@ function preloadStart(): Plugin {
           return [...found];
         };
         const first = JSON.stringify(outlines().LEVELS[0]!.id);
-        const chinese = ['/src/i18n/zh-TW.ts', '/src/i18n/zh-TW-levels.ts'].map(fileOf);
+        const chinese = ['/src/i18n/zh-TW.ts', '/src/i18n/zh-TW-outline.ts'].map(fileOf);
+        const chineseLevels = [fileOf('/src/i18n/zh-TW-levels.ts')];
         return [
           { tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: fileOf('/src/App.tsx') }, injectTo: 'head' },
           {
@@ -164,9 +165,11 @@ function preloadStart(): Plugin {
       const path = location.pathname.slice(${base.length});
       const name = (files) => files.forEach((href) => document.head.append(Object.assign(document.createElement('link'), /css$/.test(href) ? { rel: 'preload', as: 'style', crossOrigin: '', href } : { rel: 'modulepreload', crossOrigin: '', href })));
       const played = () => { try { return localStorage.getItem(${JSON.stringify(STORAGE_KEY)}); } catch { return null; } };
-      if (/^zh/i.test(navigator.language)) name(${JSON.stringify(chinese)});
-      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${first} || played()))) name(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
-      if (/^endless(\\/|$)/.test(path)) name(${JSON.stringify(filesOf('/src/ui/EndlessScreen.tsx'))});
+      const zh = /^zh/i.test(navigator.language);
+      const screen = (files) => name(zh ? files.concat(${JSON.stringify(chineseLevels)}) : files);
+      if (zh) name(${JSON.stringify(chinese)});
+      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${first} || played()))) screen(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
+      if (/^endless(\\/|$)/.test(path)) screen(${JSON.stringify(filesOf('/src/ui/EndlessScreen.tsx'))});
     })();`,
             injectTo: 'head',
           },

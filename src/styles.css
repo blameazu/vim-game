@@ -5,4 +5,4 @@
 @import './styles/04-frames.css';
 @import './styles/05-pixel-art.css';
 /* Not here, because the home page does not need them: 06-endless.css loads with endless practice,
-   07-feel.css with the editor and the result screen. */
+   07-feel.css with the editor and the result screen, 10-*.css with the profile page and the leaderboard. */

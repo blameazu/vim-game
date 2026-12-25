@@ -41,16 +41,21 @@ let levelTable: Record<string, string> = {};
 /** Switch the locale (loads its text). Call before any screen module is imported. */
 export async function setLocale(l: Locale): Promise<void> {
   if (l === 'zh-TW') {
-    const [ui, table] = await Promise.all([import('./zh-TW'), import('./zh-TW-levels')]);
+    const [ui, table] = await Promise.all([import('./zh-TW'), import('./zh-TW-outline')]);
     strings = ui.zhTW;
     chinese = ui.zhTW;
-    levelTable = table.ZH_LEVELS;
+    levelTable = table.ZH_OUTLINE;
   } else {
     strings = en;
     chinese = null;
     levelTable = {};
   }
   locale = l;
+}
+
+/** The rest of the levels' text. Every screen beside home waits for it (src/ui/lazyScreen.ts); English comes with the levels. */
+export async function loadLevelText(): Promise<void> {
+  if (locale === 'zh-TW') levelTable = (await import('./zh-TW-levels')).ZH_LEVELS;
 }
 
 /** Pick the locale from the settings and browser, and load it. Falls back to English if loading fails. */

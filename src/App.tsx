@@ -16,7 +16,7 @@ import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
-import { loc, strings } from './i18n';
+import { loadLevelText, loc, strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
 const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
@@ -145,7 +145,7 @@ export function App() {
     if (!atHome) return;
     const id = window.setTimeout(() => {
       performance.mark('home-shows'); // The load size tests count what came before this.
-      void import('./ui/PlayPage').catch(() => {}).then(storeForOffline);
+      void Promise.all([import('./ui/PlayPage'), loadLevelText()]).catch(() => {}).then(storeForOffline);
     }, 50);
     return () => window.clearTimeout(id);
   }, [atHome]);

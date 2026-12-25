@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import { loadLevelText } from '../i18n';
 import { storeForOffline } from './offline';
 import { loadedOk, reloadOnceForUpdate, unlessLeaving } from './reloadOnce';
 
@@ -9,7 +10,7 @@ import { loadedOk, reloadOnceForUpdate, unlessLeaving } from './reloadOnce';
 export function lazyScreen<P>(load: () => Promise<ComponentType<P>>) {
   return lazy(async () => {
     try {
-      const component = await load();
+      const [component] = await Promise.all([load(), loadLevelText()]);
       loadedOk();
       storeForOffline();
       return { default: component };

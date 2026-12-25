@@ -16,7 +16,7 @@ import {
   type SessionStats,
 } from '../../core/endless';
 import { DAILY_ROUNDS, recordDaily, type DailySetResult } from '../../core/endlessDaily';
-import { measure, setAdvice, timingOf, type RoundTiming } from '../../core/endlessPace';
+import { measure, setAdvice, timingOf, type PaceKind, type RoundTiming } from '../../core/endlessPace';
 import type { Key } from '../../core/types';
 import { editsOf, movesOf, type Drill } from './nextRound';
 import type { Daily, DailyEnd, Feedback, Mode, Practice } from './shared';
@@ -56,6 +56,8 @@ export interface Before {
   learned?: ReadonlySet<string>;
   /** Rounds on the player's own text (stage 104): no best set. */
   own?: boolean;
+  /** Pace tips the set ends of this visit gave already (stage 144). */
+  tipsGiven?: readonly PaceKind[];
 }
 
 export type Sound = { kind: 'fanfare' } | { kind: 'clear'; stars: number } | { kind: 'hit'; step: number } | { kind: 'reached' } | { kind: 'gotIt' };
@@ -131,7 +133,13 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
     if (set.rounds >= SET_ROUNDS) {
       const { data: kept, summary } = finishSet(data, track, set, before.set.mastery, before.own, { ...(before.set.speeds ? { speeds: before.set.speeds } : {}), today });
       data = kept;
-      setEnd = { ...summary, advice: setAdvice(summary.accuracy, summary.weakest, timings, track) };
+      // One line per thing (stage 144): not "most improved: e" and "work on e" together.
+      const said = [summary.improved?.command, summary.faster?.command];
+      const weakest = summary.weakest && !said.includes(summary.weakest) ? summary.weakest : null;
+      let advice = setAdvice(summary.accuracy, weakest, timings, track);
+      // A pace tip already given in this visit is not given at every set end again: it is read once, then skipped.
+      if (advice && advice.kind !== 'weakest' && before.tipsGiven?.includes(advice.kind)) advice = weakest ? { kind: 'weakest', command: weakest } : null;
+      setEnd = { ...summary, advice };
       sounds.push(summary.record && summary.best > 0 ? { kind: 'fanfare' } : { kind: 'clear', stars: starsOf(summary.accuracy / 100) });
       over = true;
     }

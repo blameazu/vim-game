@@ -87,9 +87,17 @@ describe('edit rounds for a player who has mastered every edit (stage 116)', () 
     for (const r of choice) expect(r.choice!.ways.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('gives a player still learning one edit exactly the rounds of before', () => {
+  it('gives a player still learning one edit no two-place rounds, but choice rounds still (stage 144)', () => {
     const learning = { ...mastered, skills: { ...mastered.skills, x: [{ e: 0.4, t: 900 }] } };
-    for (const r of play(learning, 9, 30)) {
+    const rounds = play(learning, 9, 60);
+    for (const r of rounds) expect(r.uses.length).toBeLessThanOrEqual(1);
+    expect(rounds.some((r) => r.choice)).toBe(true);
+  });
+
+  it('gives a player still learning several edits exactly the rounds of before', () => {
+    const skills = { ...mastered.skills };
+    for (const c of EDIT_LADDER.slice(0, 8)) skills[c] = [{ e: 0.4, t: 900 }];
+    for (const r of play({ ...mastered, skills }, 9, 30)) {
       expect(r.uses).toHaveLength(1);
       expect(r.choice).toBeUndefined();
     }

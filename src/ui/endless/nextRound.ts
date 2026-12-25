@@ -59,7 +59,7 @@ export interface Wishes {
 /** Two-place edit rounds (stage 116): with this many edits open, all mastered, this share of rounds. */
 const TWO_PLACE_FROM = 6;
 const TWO_PLACE_SHARE = 0.4;
-/** Of the other edit rounds of those players, this share lets them choose the way (stage 141). */
+/** Of the edit rounds that are not two-place, this share lets the player choose the way (stage 141): about one in seven of all edit rounds either way. */
 const CHOICE_SHARE = 0.25;
 
 /**
@@ -70,6 +70,17 @@ export function wantsTwoPlace(d: EndlessData, drill: Drill | null, pinned: strin
   const edits = editsOf(d, drill);
   return !drill && !pinned && !own && edits.length >= TWO_PLACE_FROM && edits.every((e) => settled(d, e));
 }
+
+/**
+ * Whether an edit round may name no command (stage 141): most open edits settled, not all as for two places.
+ * A player on day 30 usually has one or two edits still coming along, and the choice is what they need (stage 144).
+ */
+export function wantsChoice(d: EndlessData, drill: Drill | null, pinned: string | null, own: readonly (readonly string[])[] | null | undefined): boolean {
+  const edits = editsOf(d, drill);
+  return !drill && !pinned && !own && edits.length >= TWO_PLACE_FROM && edits.filter((e) => settled(d, e)).length >= CHOICE_SETTLED * edits.length;
+}
+/** Share of the open edits that must be settled before choice rounds come. */
+const CHOICE_SETTLED = 0.8;
 
 /** An edit round for the weakest edit move (another open one if no text suits it). */
 function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, weak, own, twoPlace }: Wishes): Playing {
@@ -84,10 +95,11 @@ function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned,
   // A player who has mastered every open edit (stage 116): some rounds have two things to fix, in two places.
   // Only then is the random number drawn, so everyone else's rounds stay exactly as they were.
   // In the game the round comes made ahead by the helper (`twoPlace`), so the pause between rounds stays as short.
-  // The same players, now and then (stage 141): a fix with no command named, where they choose the way.
-  // Drawn only when two places were not, so two-place rounds stay as they were.
-  const twoDraw = wantsTwoPlace(d, drill, pin, own) ? random() : 1;
-  if (twoDraw >= TWO_PLACE_SHARE && wantsTwoPlace(d, drill, pin, own) && random() < CHOICE_SHARE) {
+  // Players who know most edits, now and then (stages 141, 144): a fix with no command named, where they choose
+  // the way. Drawn only when two places were not, so two-place rounds stay as they were.
+  const two = wantsTwoPlace(d, drill, pin, own);
+  const twoDraw = two ? random() : 1;
+  if (twoDraw >= TWO_PLACE_SHARE && wantsChoice(d, drill, pin, own) && random() < (two ? CHOICE_SHARE : CHOICE_SHARE * (1 - TWO_PLACE_SHARE))) {
     const r = makeChoiceRound(TEXTS, edits, movesOf(d, drill), random);
     if (r) {
       const uses = r.skill === 'i' ? [] : [r.skill];

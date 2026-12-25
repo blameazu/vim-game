@@ -12,12 +12,18 @@ export interface SetEndProps {
   onStop: () => void;
   onPractice: (kind: PaceKind, before: number) => void;
   againRef: RefObject<HTMLButtonElement | null>;
+  /** A move that opened during the set (stage 144): its notice says it, so no other line names it again. */
+  opened?: string | null;
   /** What the set's last round brought (a beaten pace goal, a new move): told here, not in more boxes under it (stage 90). */
   children?: ReactNode;
 }
 
 /** A finished set: speed, accuracy, what got better, and one thing to work on. */
-export function SetEnd({ end, onAgain, onStop, onPractice, againRef, children }: SetEndProps) {
+export function SetEnd({ end: given, onAgain, onStop, onPractice, againRef, opened, children }: SetEndProps) {
+  // A move that just opened rose from 0%, and gets more rounds anyway: "most improved" and "work on" would repeat the notice.
+  const end = opened
+    ? { ...given, improved: given.improved?.command === opened ? null : given.improved, advice: given.advice?.kind === 'weakest' && given.advice.command === opened ? null : given.advice }
+    : given;
   return (
     <section className="panel endless-sprint-end" data-testid="endless-set-end">
       <h2 className="panel-title">{t.setDone(end.rounds)}</h2>

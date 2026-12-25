@@ -82,3 +82,30 @@ describe('a set on the player\'s own text (stage 104)', () => {
     expect(after.data.skills.w?.length).toBeGreaterThan(0);
   });
 });
+
+describe('what a set end says (stage 144)', () => {
+  const slow = (keys: string[]): RoundPlayed => ({ round, keys, times: keys.map((_, i) => 4000 + 300 * i), used: keys.length, ms: 4000 + 300 * keys.length });
+  const playSet = (b: Before, one: (i: number) => RoundPlayed) => {
+    let state = b;
+    let after = endRound(one(0), state);
+    for (let i = 1; i < SET_ROUNDS; i++) {
+      state = { ...state, data: after.data, session: after.session, timings: after.timings };
+      after = endRound(one(i), state);
+    }
+    return after.setEnd!;
+  };
+
+  it('gives a pace tip once a visit, not at every set end', () => {
+    const first = playSet(before, () => slow(['w', 'w']));
+    expect(first.advice?.kind).not.toBe('weakest');
+    const kind = first.advice!.kind as 'think';
+    const again = playSet({ ...before, tipsGiven: [kind] }, () => slow(['w', 'w']));
+    expect(again.advice?.kind).not.toBe(kind);
+  });
+
+  it('does not name the same move as most improved and as the one to work on', () => {
+    const end = playSet(before, (i) => played(i % 3 === 0 ? ['w', 'l', 'h', 'w'] : ['w', 'w']));
+    const named = [end.improved?.command, end.faster?.command];
+    if (end.advice?.kind === 'weakest') expect(named).not.toContain(end.advice.command);
+  });
+});

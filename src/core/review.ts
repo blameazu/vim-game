@@ -393,6 +393,8 @@ function moveCard(save: SaveData, command: string, record: PlayRecord, now: Date
     const last = lastUses({ ...save, growth: { ...save.growth, uses: {} }, records: save.records.filter((r) => r.startedAt < record.startedAt) }).get(command);
     return last && dayNumber(today) - dayNumber(last) >= FADE_DAYS ? REMEMBERED_BOX : 0;
   };
+  // Known again on the same day says nothing about the days after: a retry must not send the command away for months.
+  if (outcome === 'good' && prev && prev.last.slice(0, 10) === today) return setReviewCard(save, command, { ...prev, last: now.toISOString() });
   const box = outcome === 'good' ? (prev ? Math.min(MAX_BOX, prev.box + 1) : first()) : outcome === 'otherWay' ? (prev?.box ?? 0) : 0;
   // Still known after the longest box: twice as long next time.
   const longer = outcome === 'good' && prev?.box === MAX_BOX ? Math.min(LONGEST_WAIT, 2 * waitOf(prev)) : 0;

@@ -260,6 +260,13 @@ describe('at the end of the path (stage 121)', () => {
     expect(Object.keys(review(done, item, '2026-12-20', Array(60).fill('l')).review)).toEqual([item.command]);
   });
 
+  it('the same review again on the same day does not send the command further away', () => {
+    const item = { command: 'f', levelId: 'find-f', reason: { kind: 'due', daysSince: 14, box: 3 } } as const;
+    const once = review({ ...done, review: { f: { box: 3, due: '2026-12-20', last: at('2026-12-06') } } }, item, '2026-12-20');
+    expect(once.review.f).toMatchObject({ box: 4, due: '2027-01-19' });
+    expect(review(review(once, item, '2026-12-20'), item, '2026-12-20').review.f).toEqual(once.review.f);
+  });
+
   it('a command that is still known after the longest wait waits twice as long, up to four months', () => {
     let save: SaveData = { ...done, review: { f: { box: 4, due: '2026-12-20', last: at('2026-11-20') } } };
     const waits: number[] = [];

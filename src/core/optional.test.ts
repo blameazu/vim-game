@@ -56,6 +56,14 @@ describe('optional chapters', () => {
     expect(LEVELS[firstUnfinished(LEVELS, { ...save, best: { ...save.best, ...done([firstOf(23)]).best } })]).toBe(LEVELS[at(firstOf(23).id) + 1]);
   });
 
+  it('are where the way goes on for a player who chose to start in one, and what comes after them is open', () => {
+    for (const chapter of OPTIONAL_CHAPTERS) {
+      const save = { ...emptySave(), start: { chapter, at: '2026-12-01T00:00:00Z' } };
+      expect(LEVELS[firstUnfinished(LEVELS, save)], `chapter ${chapter}`).toBe(firstOf(chapter));
+      expect(isUnlocked(LEVELS, at(firstOf(23).id), save), `chapter ${chapter}`).toBe(true);
+    }
+  });
+
   it('are not needed for the end of the path or its achievements', () => {
     const save = done(without);
     expect(pathDone(LEVELS, save)).toBe(true);

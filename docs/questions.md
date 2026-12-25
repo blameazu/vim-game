@@ -2,7 +2,7 @@
 
 ## 待決定
 
-- **真人試玩**：找 3–5 個沒用過 Vim 的人玩 15 分鐘，看他們在哪裡卡住。邀請訊息、觀察表和統計讀法都在 `docs/playtest-kit.md`，可以直接用。你要做的是：把邀請訊息傳給幾個人、試玩時照觀察表記，記完丟進 `docs/` 或貼給我。我這台電腦的 wrangler 不能用（Node 版本太舊），所以讀不到目前的匿名統計，請照工具包第 3 節讀一次給我。
+- **真人試玩（兩分鐘）**：把 `docs/playtest-kit.md` 的那則訊息貼給三個沒學過 Vim 的朋友，再把回答原封不動貼給我。不用陪他們玩，也不用記錄。等新外觀上線後再傳，才不用請同一個人玩兩次。
 - **換一個權限更小的 Cloudflare token（建議，不急）**：如果現在的 token 是用「Edit Cloudflare Workers」範本建立的，它可以改你帳號裡所有的 Worker。可以換成只能改 `vim-game-api` 的 token，步驟在 `docs/backend-setup.md`「自動部署伺服器」。換好、確認部署成功後，刪掉舊的。
 - **GitHub 頁面右上角的說明（選做，1 分鐘）**：repo 首頁 About 的齒輪 → Website 填 `https://blameazu.github.io/vim-game/`，Topics 加 `vim`、`learn-vim`、`game`、`education`。現在沒有網址，找到 repo 的人要讀 README 才知道去哪裡玩。
 - **讓 Google 找得到（選做）**：在 [Google Search Console](https://search.google.com/search-console) 新增 `https://blameazu.github.io/vim-game/`，再提交 `sitemap.xml`。驗證方式需要的話我可以加檔案。

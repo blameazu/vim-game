@@ -99,5 +99,5 @@ there; only impossible ones are refused.
 - `docs/assessment.md`: where the project stands and what to do next
 - `docs/decisions.md`: decisions and their reasons, one file per topic in `docs/decisions/`
 - `docs/questions.md`: what is waiting for the owner's decision
-- `docs/playtest-kit.md`: how to watch a beginner play
+- `docs/playtest-kit.md`: one message that asks a friend to try the game, and what to do with the answers
 - `docs/backend-setup.md`, `docs/art.md`; finished plans and proposals in `docs/archive/`

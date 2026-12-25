@@ -74,6 +74,10 @@ class UndoSteps {
     this.step(view, this.undos, this.redos);
   }
 
+  canRedo(): boolean {
+    return this.redos.length > 0;
+  }
+
   redo(view: EditorView): void {
     this.step(view, this.redos, this.undos);
   }
@@ -187,6 +191,8 @@ export interface Engine {
   prompt(): { kind: ':' | '/'; text: string } | null;
   /** The register a macro is being recorded into, or null. */
   recording(): string | null;
+  /** Something undone can be brought back. */
+  canRedo(): boolean;
   /** What a command needs that has not happened yet, like the search before `gn`, or null. */
   missing(command: string): Needs | null;
   cursor(): Pos;
@@ -332,6 +338,18 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
     at.focus({ preventScroll: true });
   };
 
+  /** "recording @a" stays until q, as in Vim. In codemirror-vim a search, a `:` command or an error took it away for good. */
+  const keepRecordingShown = (before: unknown) => {
+    const macro = (Vim as any).getVimGlobalState_().macroModeState;
+    const now = cm.state.dialog as HTMLElement | null;
+    // An error is read first: the next key brings the line back.
+    if (!macro.isRecording || (now && (now !== before || dialogInput() || asking() || now.textContent?.startsWith('recording')))) return;
+    const label = document.createElement('span');
+    label.className = 'cm-vim-message';
+    label.textContent = `recording @${macro.latestRegister}`;
+    macro.onRecordingDone = cm.openDialog(label, () => {}, { bottom: true });
+  };
+
   const engine: Engine = {
     view,
     mode: () => {
@@ -358,6 +376,7 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       const macro = (Vim as any).getVimGlobalState_().macroModeState;
       return macro.isRecording ? macro.latestRegister : null;
     },
+    canRedo: () => undo.canRedo(),
     missing: (command) => {
       const global = (Vim as any).getVimGlobalState_();
       const vim = cm.state.vim;
@@ -397,7 +416,11 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       }
       undo.beforeNormalKey(view);
     },
-    pressCtrl: (key) => handleVimKey(cm, key),
+    pressCtrl: (key) => {
+      const shown = cm.state.dialog;
+      handleVimKey(cm, key);
+      keepRecordingShown(shown);
+    },
     direct: () => directKeys,
     goDirect: () => {
       directKeys = true;
@@ -407,7 +430,9 @@ export function createEngine(parent: HTMLElement, setup: EngineSetup): Engine {
       focusAgain();
     },
     press: (key) => {
+      const shown = cm.state.dialog;
       feedKey(engine, key, pressPrompt);
+      keepRecordingShown(shown);
       const input = directKeys ? dialogInput() : null;
       if (!input || input.type === 'button') return;
       // Not a text field any more, but it still shows its value. WebKit gives a read-only field to the input method.

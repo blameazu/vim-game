@@ -9,7 +9,7 @@
   --accent: #7ee787; /* terminal green */
   --accent-strong: #a5f3a8;
   --warn: #f2cc60; /* amber */
-  --danger: #ff7b72; /* destructive buttons only */
+  --danger: #ff7b72; /* destructive buttons, and what Vim calls an error */
   --goal: var(--warn);
   --goal-done: #6e7681;
   --ghost: #c9d1d9; /* the ghost of your best finish: neutral, shape does the work */

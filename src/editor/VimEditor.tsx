@@ -268,8 +268,10 @@ export function VimEditor(props: VimEditorProps) {
     /** In a small window the cursor may start below the edge, and d or : would seem to do nothing. */
     const showWhereKeysGo = () => {
       if (!host.isConnected) return;
-      // The : line sticks to the bottom of the window, so it always shows, but it covers what is there.
-      const covered = host.querySelector('.cm-vim-panel')?.clientHeight ?? 0;
+      // The bar sticks to the bottom of the window and the : line stands on it, so both always show, but they cover what is there.
+      const dock = host.closest('.game')?.querySelector<HTMLElement>('.dock');
+      const bar = dock && getComputedStyle(dock).position === 'sticky' ? dock.offsetHeight : 0;
+      const covered = bar + (host.querySelector('.cm-vim-panel')?.clientHeight ?? 0);
       const { head } = eng.view.state.selection.main;
       const at = eng.view.coordsAtPos(head);
       if (at && (at.top < 0 || at.bottom > window.innerHeight - covered)) eng.view.dispatch({ effects: EditorView.scrollIntoView(head, { yMargin: covered + 5 }) });

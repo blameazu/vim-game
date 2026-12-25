@@ -1,5 +1,5 @@
 import { textEquals } from '../../core/goals';
-import { ledAway, notFound, startersOf, type Needs } from '../../core/keyAdvice';
+import { ledAway, notFound, onOtherLines, startersOf, type Needs } from '../../core/keyAdvice';
 import type { Key, Level, Pos } from '../../core/types';
 import type { Engine, EngineMode } from '../../editor/engine';
 import { pageStrings } from '../../i18n/pages';
@@ -24,7 +24,7 @@ function silentKey(key: Key, waiting: string, mode: EngineMode, search: string |
     return key === '<CR>' && search && /^[\w ]+$/.test(search) && !lines.some((l) => l.toLowerCase().includes(search.toLowerCase())) ? ta.searchNotFound(search) : null;
   }
   if (mode === 'insert' || mode === 'confirm') return null;
-  if (!waiting && mode === 'normal' && key === 'u') return ta.nothingToUndo;
+  if (!waiting && mode === 'normal' && key === 'u') return ta.nothingToUndo(allowed.includes('<C-r>') && engine.canRedo());
   if (!waiting && key === '<C-r>') return ta.nothingToRedo;
   if (needs) return ta.needsFirst(needs, startersOf(needs, allowed));
   const find = /[fFtT]$/.exec(waiting)?.[0];
@@ -68,6 +68,9 @@ export function afterKey(sent: KeySent, engine: Engine, level: Level, finished: 
     // Later on a player knows u, and a step away can be part of a plan.
     else if (level.chapter === 0 && ledAway(typedFrom, engine.lines(), level.target)) message = ta.ledAway(level.allowed.includes('u'));
   }
-  if (key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) && engine.mode() === 'normal' && textEquals(engine.lines(), lines)) message = t.nothingChanged;
+  if (key === '<CR>' && prompt?.kind === ':' && CHANGES_LINES.test(prompt.text) && engine.mode() === 'normal' && textEquals(engine.lines(), lines)) {
+    const word = onOtherLines(prompt.text, lines, at.line);
+    message = word ? t.otherLines(word, level.allowed.includes(':%s')) : t.nothingChanged;
+  }
   return { message, lacks: !!nothing && !!needs };
 }

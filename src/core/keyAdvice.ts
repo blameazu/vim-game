@@ -1,4 +1,4 @@
-import { isVisual, type CommandGate, type GateMode, type GateResult } from './commands';
+import { isVisual, splitCommands, type CommandGate, type GateMode, type GateResult } from './commands';
 import type { KeyEventClass } from './keys';
 import type { Key, Level } from './types';
 
@@ -221,6 +221,30 @@ function apart(a: string, b: string): number {
 /** Did this typing lead away from the target? Then it was most likely a mistake, and not half of the way. */
 export const ledAway = (before: readonly string[], now: readonly string[], target: readonly string[]): boolean =>
   apart(now.join('\n'), target.join('\n')) > apart(before.join('\n'), target.join('\n'));
+
+/** The kinds of selection the recommended path makes, by the key that starts them. */
+export function selectionsOf(recommended: readonly Key[]): Set<Key> {
+  return new Set(splitCommands(recommended).flatMap((u) => u.parts).filter((p) => p === 'v' || p === 'V' || p === '<C-v>'));
+}
+
+const SELECTS: Partial<Record<GateMode, Key>> = { visual: 'v', 'visual line': 'V', 'visual block': '<C-v>' };
+
+/**
+ * This key works on a selection of another kind than the level is about, like `y` after `vj` where whole lines
+ * are wanted: the key that makes the right kind. `:`, `>` and `J` take whole lines from any selection.
+ */
+export function otherSelection(key: Key, mode: GateMode, recommended: readonly Key[]): Key | null {
+  const used = SELECTS[mode];
+  if (!used || !/^[dcyxsIA]$/.test(key)) return null;
+  const wanted = selectionsOf(recommended);
+  return wanted.size === 1 && !wanted.has(used) ? [...wanted][0]! : null;
+}
+
+/** `:s` without a range found nothing on the cursor's line, but the word stands on another one: the word. */
+export function onOtherLines(command: string, lines: readonly string[], at: number): string | null {
+  const word = /^s\/([\w ]+)\//.exec(command)?.[1];
+  return word && !lines[at]!.includes(word) && lines.some((l) => l.includes(word)) ? word : null;
+}
 
 export interface NotFound {
   letter: Key;

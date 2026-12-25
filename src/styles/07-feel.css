@@ -129,6 +129,16 @@
 .editor-host .cm-line-diff {
   box-shadow: inset 3px 0 0 var(--warn);
 }
+/* What Vim says on its last line (E486, recording @a) stands above the bar and the hint, not over them. */
+.game .editor-host .cm-panels-bottom {
+  bottom: var(--dock-height, 0px) !important; /* the editor sets its own on the element */
+}
+.editor-host .cm-vim-message {
+  font-family: var(--font-mono) !important;
+}
+div.cm-vim-message {
+  color: var(--danger) !important; /* an error; "recording @a" is a span */
+}
 .editor-host .cm-panels {
   background: var(--bg-panel);
   color: var(--text);

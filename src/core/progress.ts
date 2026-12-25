@@ -29,7 +29,7 @@ export function isUnlocked(levels: readonly LevelInfo[], index: number, save: Sa
   const before = levels[index - 1];
   if (!before || !isOptional(before) || before.chapter === levels[index]!.chapter) return false;
   const last = lastIndex(levels, (l, i) => i < index && !isOptional(l));
-  return done(last) || (!!levels[last]?.stop && done(last - 1));
+  return last < startIndex(levels, save) || done(last) || (!!levels[last]?.stop && done(last - 1));
 }
 
 /** Best stars for a level. Stars from an older version of it count too: a change of ours takes nothing away. */
@@ -41,12 +41,13 @@ export function bestStars(level: LevelInfo, save: SaveData): number {
  * The next level on the path: from where the player started, then stops that were added
  * behind them later, and then what they left out. Any other level behind them is next: it may teach
  * something the levels after it need, also when we only moved it. Optional chapters are part of it only
- * while the player is in one: finished no level after them yet, and at least one of theirs.
+ * while the player is in one: finished no level after them yet, and at least one of theirs, or
+ * chose to start there.
  */
 export function firstUnfinished(levels: readonly LevelInfo[], save: SaveData): number {
   const start = startIndex(levels, save);
   const furthest = lastIndex(levels, (l) => !!save.best[l.id]);
-  const inside = furthest >= 0 && isOptional(levels[furthest]!) && furthest >= start;
+  const inside = isOptional(levels[Math.max(furthest, start)]!);
   const wanted = (l: LevelInfo, i: number) => !save.best[l.id] && (!isOptional(l) || (inside && i > furthest));
   const open = (i: number) => i < levels.length && wanted(levels[i]!, i);
   let place = start;

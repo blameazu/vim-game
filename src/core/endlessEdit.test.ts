@@ -226,3 +226,27 @@ describe('everyday edits (stage 120)', () => {
     }
   });
 });
+
+describe('a whole paragraph (stage 148)', () => {
+  it('opens only after the path has taught ap', () => {
+    expect(editLearned('dap', new Set(['d', 'ip']))).toBe(false);
+    expect(editLearned('dap', new Set(['d', 'ap']))).toBe(true);
+  });
+
+  it('adds two or three lines with one empty line, and dap from any of them gives the text back', () => {
+    const random = rng(148);
+    const places = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const r = makeEditRound(KATA_TEXTS, 'dap', EDIT_LADDER, LADDER, random)!;
+      expect(r.text.length - r.target.length).toBeGreaterThanOrEqual(3);
+      expect(r.text.length - r.target.length).toBeLessThanOrEqual(4);
+      expect(r.edit).toEqual(['d', 'a', 'p']);
+      // The added lines and their empty line, at the top, in the middle or at the end.
+      const top = r.text.findIndex((l, j) => l !== r.target[j]);
+      places.add(top === 0 ? 'top' : top === r.target.length ? 'end' : 'middle');
+      expect(r.text[r.at.line]!.trim()).not.toBe('');
+    }
+    expect(places).toEqual(new Set(['top', 'middle', 'end']));
+  });
+});
+

@@ -51,6 +51,8 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
   yyp: ['yy', 'p', 'P'],
   S: ['S', 'cc'],
   'da"': ['d', 'a"'],
+  // Stage 148: a whole block.
+  dap: ['d', 'ap'],
 };
 
 /** Edits whose fix changes several places: the fix may start right where the cursor is. */
@@ -102,6 +104,14 @@ const indentOf = (s: string) => s.length - s.trimStart().length;
 /** Short words to spoil with: unlike any real word at the same letters. */
 const FILLER = ['zap', 'quo', 'vex', 'jib', 'kudo', 'yawn', 'fizz', 'gulp', 'oxbow', 'nymph', 'squib', 'wombat'];
 const JUNK_LINES = ['TODO remove me', 'console.log("here");', 'xxx', 'print(debug)', '# old note'];
+/** Notes of two or three lines left over in a file, written as comments in the text's own language (dap rounds, stage 148). */
+const JUNK_NOTES: readonly (readonly string[])[] = [
+  ['old version below', 'remove after the release'],
+  ['TODO: ask Sam first', 'keep for now', 'see the old ticket'],
+  ['debug only', 'do not ship this'],
+  ['notes from the meeting', 'nothing decided yet'],
+  ['temporary fix', 'delete me', 'really, delete me'],
+];
 
 function unlike(word: string, random: () => number): string | null {
   const ok = FILLER.filter((f) => f.length >= 3 && f.length <= Math.max(3, word.length + 1) && [...f].every((c, i) => c.toLowerCase() !== word[i]?.toLowerCase()) && f.at(-1) !== word.at(-1)?.toLowerCase());
@@ -453,6 +463,23 @@ const MAKERS: Record<EditSkill, Maker> = {
     const text = replaceLine(clean, w.line, line.slice(0, w.start) + quoted + ' ' + line.slice(w.start));
     const end = w.start + quoted.length;
     return { text, target: [...clean], fixes: [{ skill: 'da"', at: (q) => (q.line === w.line && q.ch >= w.start && q.ch < end ? ['d', 'a', '"'] : null) }] };
+  },
+  // A block of lines that should not be there, with its empty line: dap takes both, from any of its lines (stage 148).
+  dap: (clean, random) => {
+    const blank = (i: number) => clean[i] !== undefined && clean[i]!.trim() === '';
+    // Where a block can go: at the top, after a single empty line between two blocks, or at the end.
+    // dap takes the empty line after a block; at the end there is none, so it takes the one before.
+    const places = clean.flatMap((_, i) => (i === 0 ? (blank(0) ? [] : [0]) : blank(i - 1) && !blank(i) && !blank(i - 2) ? [i] : []));
+    if (!blank(clean.length - 1)) places.push(clean.length);
+    const at = pick(places, random);
+    if (at === undefined) return null;
+    // Comments, so the lines fit any code text; texts without a comment mark (HTML, logs) get none.
+    const mark = commentMark(clean);
+    if (!mark) return null;
+    const block = pick(JUNK_NOTES, random)!.map((l) => mark + l);
+    const text = at === clean.length ? [...clean, '', ...block] : [...clean.slice(0, at), ...block, '', ...clean.slice(at)];
+    const first = at === clean.length ? clean.length + 1 : at;
+    return { text, target: [...clean], fixes: [{ skill: 'dap', at: (q) => (q.line >= first && q.line < first + block.length ? ['d', 'a', 'p'] : null) }] };
   },
 };
 

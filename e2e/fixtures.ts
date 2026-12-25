@@ -4,6 +4,7 @@ import { textEquals } from '../src/core/goals';
 import type { Frame } from '../src/core/motions';
 import { STORAGE_KEY } from '../src/core/storage';
 import type { Key, Level } from '../src/core/types';
+import { UNCAUGHT } from './uncaught';
 
 /** Where playwright.config.ts serves the game. */
 export const BASE_URL = `http://localhost:${process.env.E2E_PORT ?? 5199}`;
@@ -28,7 +29,7 @@ export const test = base.extend<{ errors: string[] }>({
         if (m.location().url.startsWith('chrome://juggler/')) return;
         if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
       });
-      page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('pageerror', (e) => errors.push(UNCAUGHT + String(e)));
       // Every level asks for its fewest-keys board, signed in or not. Without a test server, nobody is on it yet.
       // Tests with a server (cloud.spec) route the API after this, so theirs wins.
       await page.route(/^http:\/\/api\.test\/leaderboard\//, (route) =>

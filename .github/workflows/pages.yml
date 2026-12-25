@@ -51,20 +51,73 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
+      # Shared by time, with every Firefox test on the first machine (e2e/shares.ts). A version from before stage 147,
+      # which going back can bring here, has no such script.
+      - run: npx playwright install --with-deps chromium $([ "${{ matrix.shard }}" != 1 ] && [ -f scripts/e2e-share.ts ] || echo firefox)
+      - run: |
+          if [ -f scripts/e2e-share.ts ]; then npx vite-node scripts/e2e-share.ts ${{ matrix.shard }}/8
+          else npm run test:e2e -- --shard=${{ matrix.shard }}/8; fi
+      # Also when a test passed on its second try: what went wrong on the first one is in here.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-results-${{ matrix.shard }}
           path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
+
+  # Players with progress on the version that is live now get this one: nothing of theirs may be lost.
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      # Going back is for a site that is broken: that must not wait for this, nor fail because of it.
+      - id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f scripts/rehearse.ts ] || [ -f .github/server-stays ] || git log -1 --format=%s | grep -q '^Go back to '; then
+            echo "::warning::No rehearsal: this goes back to an earlier version."
+            exit 0
+          fi
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=20" --jq '.[].id'); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
+            if [ "$state" = success ]; then
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id" --jq .sha)
+              git fetch --quiet --depth=1 origin "$sha"
+              echo "Live now: $sha"
+              echo "sha=$sha" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::warning::No rehearsal: nothing is live yet."
+      - if: steps.live.outputs.sha
+        run: npm ci && npx playwright install --with-deps chromium
+      - if: steps.live.outputs.sha
+        run: npx vite-node scripts/rehearse.ts ${{ steps.live.outputs.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: rehearsal
+          path: rehearsals/
+          if-no-files-found: ignore
+          retention-days: 30
 
   # Before the site, so that the server already knows new levels when players reach them.
   # Skipped until the two secrets exist (docs/backend-setup.md). Does not touch the database.
   server:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    needs: [check, e2e]
+    needs: [check, e2e, rehearse]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -146,7 +199,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    needs: [check, e2e, server, site]
+    needs: [check, e2e, rehearse, server, site]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -20,11 +20,14 @@ export default defineConfig({
   timeout: 60_000,
   // The first page of a cold dev server, or a busy machine, takes longer than the default 5 s.
   expect: { timeout: 10_000 },
-  reporter: 'list',
+  // The second one makes a test that needed its second try known (e2e/reporter.ts).
+  reporter: [['list'], ['./e2e/reporter.ts']],
   use: {
     baseURL: `http://localhost:${PORT}`,
     // Recording slows every test down. In CI only the retry of a failed test is recorded.
     trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
+    // The first try has no recording there, and it may be the only one that fails.
+    screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /(offline|update|fonts)\.spec/ },

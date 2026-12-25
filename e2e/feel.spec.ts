@@ -103,7 +103,7 @@ test('the finish: Enter skips the pause, stars are heard, and a new best says wh
   await expect(page.locator('.editor-cleared')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('improved')).toHaveText(`New best for you here: 99 → ${find.recommended.keys.length} keys.`);
+  await expect(page.getByTestId('improved')).toHaveText(`New best: 99 → ${find.recommended.keys.length} keys.`);
   // Enter opened the result once and did not go on to the next level.
   const before = await sounds(page);
   await expect.poll(() => sounds(page)).toBeGreaterThan(before);

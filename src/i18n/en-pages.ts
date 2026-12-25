@@ -33,13 +33,13 @@ export const enPages = {
   share: {
     heading: 'Share your result',
     copy: 'Copy result',
-    copied: 'Copied! Paste it anywhere.',
+    copied: 'Copied.',
     copyFailed: 'Could not copy. Select the text above and copy it yourself.',
-    note: 'The text shows your keys and stars, not your path, so it does not spoil the puzzle.',
+    note: 'It has only your keys and stars, so it does not spoil the puzzle.',
   },
   anonStats: {
-    ask: 'Help make the levels better?',
-    what: 'Send anonymous counts: which levels you start, finish or leave, with your key count and stars. No account, no keys pressed.',
+    ask: 'Send anonymous counts?',
+    what: 'They help us adjust the levels: which ones you start, finish or leave, with your key count and stars. No account, no keys pressed.',
     change: 'You can change this under Me > Settings.',
     yes: 'Yes, send',
     no: 'No thanks',
@@ -62,7 +62,7 @@ export const enPages = {
     stance: 'Press i and Esc to switch stance.',
     stances: { normal: 'Normal stance', insert: 'Insert stance' } as Record<'normal' | 'insert', string>,
     map: 'Commands',
-    mapHelp: 'A command gains mastery when you use it the way the recommended path does, with no extra keys. Each level counts once a day.',
+    mapHelp: 'Mastery grows when you use a command the way the recommended path does, with no extra keys. Each level counts once a day.',
     areas: { garden: 'Garden of moves', bridge: 'Bridge of jumps', tower: 'Tower of verbs', pool: 'Pool of objects', lookout: 'Lookout of far moves', forge: 'Forge of small tools', library: 'Library of many lines' } as Record<string, string>,
     areaDone: (pct: number) => `${pct}% mastered`,
     mastery: (level: number) => `mastery ${level} of 5`,
@@ -79,20 +79,19 @@ export const enPages = {
     } as Record<string, string>,
     lockedAt: (rank: number) => `opens at rank ${rank}`,
     gained: (xp: number) => `+${xp} XP`,
-    noXp: 'No new XP this time: you already earned it here.',
-    rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
+    noXp: 'You already earned the XP here.',
+    rankUp: (rank: number, belt: string | null) => `You reached rank ${rank}${belt ? ` and a ${belt}` : ''}.`,
     masteryUp: (cmd: string, level: number) => `${k(name(cmd))} reached mastery ${level} of 5.`,
-    masteryWhy: 'Mastery grows each time you use a command without extra keys, like the recommended path.',
   },
   /** The end of a chapter, and the page with all of them. */
   chapterEnd: {
     drill: 'Drill this chapter in endless practice',
     title: (ch: number, name: string) => `Chapter ${ch} done: ${name}`,
     next: 'Next:',
-    optional: (names: readonly string[]) => `Optional: ${names.join(' and ')}. Small extras, always open in the list of chapters. Nothing later needs them.`,
-    newTasks: 'Now open, a real task to use it on:',
-    way: (done: number, total: number) => `${done} of ${total} levels done, more than half the way.`,
-    invite: 'You now know every move it starts with. One target after another, no stops: see how fast you get.',
+    optional: (names: readonly string[]) => `Optional: ${names.join(' and ')}. Nothing later needs them. They stay open in the list of chapters.`,
+    newTasks: 'New real task:',
+    way: (done: number, total: number) => `${done} of ${total} levels done, more than half.`,
+    invite: 'You know every move it starts with. One target after another: see how fast you get.',
     inviteGo: 'Try it (E)',
     now: 'You can now:',
     /** By chapter: what it lets the player do, in words a beginner knows. */
@@ -134,15 +133,14 @@ export const enPages = {
     /** What the player can do after each part. */
     parts: [
       'Open a file, move to any place, save and leave.',
-      'After this part you can do everyday edits.',
-      'Shortcuts for edits you can already do. Take them one at a time.',
-      'Small tools for the moments where you still press too much.',
+      'Add, delete, change and copy: everyday edits.',
+      'The same edits in fewer keys.',
+      'Tools for small jobs.',
       'Ctrl commands, tags, the clipboard, and changing many places with care.',
     ],
     partDone: (part: number, name: string) => `That was also the end of part ${part}, ${name}.`,
-    partLeft: (name: string, chapters: number) => `${plural(chapters, 'more chapter', 'more chapters')} in this part, ${name}.`,
     pathDone: (levels: number, commands: number) => `You walked the whole path: ${levels} levels, ${commands} commands.`,
-    pathEnd: 'Now open a file of your own and use a few of them. This page helps with the first day:',
+    pathEnd: 'Now try them on a file of your own. This page helps with the first day:',
     partCount: (done: number, total: number) => (done === total ? 'done' : `${done} of ${total} levels`),
   },
   game: {
@@ -354,8 +352,8 @@ export const enPages = {
     heading: 'Achievements',
     count: (got: number, total: number) => `${got} of ${total} earned`,
     groups: { path: 'Path coach', chapters: 'Chapters', daily: 'Daily and review', dojo: 'Dojo' } as Record<string, string>,
-    newOne: 'New achievement!',
-    newOnes: 'New achievements!',
+    newOne: 'New achievement:',
+    newOnes: 'New achievements:',
     locked: 'locked',
     list: {
       'first-level': ['First steps', 'Finish your first level.'],
@@ -390,7 +388,7 @@ export const enPages = {
   },
   report: {
     open: 'Report a problem with this level',
-    intro: 'Something wrong or confusing? Write it here. Nothing leaves this page until you press the button.',
+    intro: 'Nothing leaves this page until you press the button.',
     message: 'What happened?',
     placeholder: 'What did you expect, and what happened instead?',
     includeKeys: 'Include the keys I pressed',
@@ -426,12 +424,11 @@ export const enPages = {
   },
   feedback: {
     heading: 'Feedback',
-    intro: 'Found a bug or have an idea? Tell me here.',
     kinds: { bug: 'Bug', idea: 'Idea', other: 'Other' } as Record<string, string>,
     kindLabel: 'Kind',
     message: 'Message',
     placeholder: 'What happened, or what would you like?',
-    sent: 'Thank you! Your feedback was sent.',
+    sent: 'Sent, thank you.',
     send: 'Send',
     privacy: 'Sent with it: your browser name and version, the language, the level you just played, and your username if you are signed in. Please do not write personal details.',
     errors: {
@@ -524,7 +521,7 @@ export const enPages = {
       i: 'starts typing before the cursor',
       a: 'starts typing after the cursor',
       A: 'starts typing at the end of the line, wherever the cursor is',
-      I: 'starts typing at the first letter of the line, wherever the cursor is',
+      I: 'starts typing at the first letter of the line',
       D: 'deletes from the cursor to the end of the line',
       C: 'deletes from the cursor to the end of the line, then starts typing',
       J: 'joins the next line onto this one, with one space between',
@@ -778,17 +775,17 @@ export const enPages = {
       sameChange: (mine) => `You made the same change again with ${mine}. ${k('.')} repeats the last change, with the text you typed.`,
     } satisfies Record<InsteadId, InsteadText> as Record<InsteadId, InsteadText>,
     /** When a command the player did not use would have helped, as one sentence. */
-    next: (name: string, when: string): string => `Next time: use ${k(name)} when ${when}.`,
+    next: (name: string, when: string): string => `Use ${k(name)} when ${when}.`,
     /** The technique the better path uses and the player did not, with what it does. */
     missed(names: readonly string[]): string {
       const label = (n: string) => (n === 'count' ? 'a number before a command' : k(n));
       const what = (n: string) => enPages.coach.command[n] ?? '';
-      if (names.length === 1) return `You did not use ${label(names[0]!)}, which ${what(names[0]!)}.`;
+      if (names.length === 1) return `You could have used ${label(names[0]!)}, which ${what(names[0]!)}.`;
       const sentences = names.map((n) => {
         const l = label(n);
         return `${l[0]!.toUpperCase()}${l.slice(1)} ${what(n)}.`;
       });
-      return `You did not use ${names.map(label).join(' or ')}. ${sentences.join(' ')}`;
+      return `You could have used ${names.map(label).join(' and ')}. ${sentences.join(' ')}`;
     },
     why: {
       w: '`w` jumps over a whole word at once.',
@@ -803,11 +800,11 @@ export const enPages = {
       keepColumn: '`j` and `k` remember your column across a short line. An `h` or `l` on the way makes Vim forget it.',
       sticky: 'After `$`, `j` and `k` stay at the end of each line, even when the lines have different lengths.',
       wrapW: 'At the end of a line, `w` goes on to the first word of the next line.',
-      direct: 'Each key should bring you closer. Plan the route before you move.',
+      direct: 'Find the target first, then choose the command that gets you there.',
       find: '`f` plus a letter jumps straight to that letter on the line.',
       till: '`t` plus a letter stops just before that letter.',
-      repeatFind: '`;` repeats your last `f` or `t` jump, so you do not type the letter again.',
-      repeatFindBack: '`,` repeats your last `f` or `t` jump backward, so you can go back without typing the letter again.',
+      repeatFind: '`;` repeats your last `f` or `t` jump.',
+      repeatFindBack: '`,` repeats your last `f` or `t` jump backward.',
       count: 'A number before a command repeats it, so `5j` is 2 keys instead of 5.',
       fileEdge: '`gg` and `G` jump to the first and last line in one go.',
       paragraph: '`{` and `}` jump over a whole paragraph to the next empty line.',
@@ -815,7 +812,7 @@ export const enPages = {
       search: '`/` jumps to the text you type, anywhere in the file.',
       deleteOp: '`d` plus a motion deletes everything the motion moves over.',
       changeOp: '`c` plus a motion deletes and starts typing in one go.',
-      textObject: 'Text objects like `iw` and `i"` work from anywhere inside, so you do not need to move first.',
+      textObject: 'Text objects like `iw` and `i"` work from anywhere inside.',
       dot: '`.` repeats your last change in one key.',
       cInstead: 'Next time, leave Insert mode and use `c` with a motion: it deletes and starts typing in one go.',
       dInstead: 'Next time, press Esc first: in Normal mode, `d` with a motion deletes a lot at once.',
@@ -825,12 +822,12 @@ export const enPages = {
       lineStart: '`+` and `-` go to the first letter of the next or previous line, whatever the indent.',
       column: 'A number and `|` goes straight to that column of the line.',
       deleteThenType: '`c` with a motion, `s`, `cc` and `C` delete and start typing at once, so no `i` is needed after.',
-      redo: '`<C-r>` brings back what `u` undid, so nothing has to be typed again.',
+      redo: '`<C-r>` brings back what `u` undid.',
       halfScreen: '`<C-d>` and `<C-u>` move half a screen at a time, many lines in one key.',
-      number: '`<C-a>` and `<C-x>` find the number on the line and do the sum, so you do not type digits.',
-      jumpBack: '`<C-o>` goes back to the exact place you jumped from, so you do not look for it again.',
-      insertPaste: '`<C-r>` and a register name paste while you are typing, so you do not have to stop.',
-      declaration: '`gd` jumps to where the word under the cursor is defined, without typing it.',
+      number: '`<C-a>` and `<C-x>` find the number on the line and do the sum.',
+      jumpBack: '`<C-o>` goes back to the exact place you jumped from.',
+      insertPaste: '`<C-r>` and a register name paste while you are typing.',
+      declaration: '`gd` jumps to where the word under the cursor is defined.',
       block: '`<C-v>` selects a rectangle, so one change reaches the same columns on every line.',
     } satisfies Record<WhyCode, string>,
   },

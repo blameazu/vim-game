@@ -34,7 +34,7 @@ describe('when to use a command', () => {
     const tip = (missed: string[]) => ({ kind: 'compare' as const, player: 30, recommended: 7, betterKeys: [], missed });
     const at = (id: string) => ALL_LEVELS.find((l) => l.id === id)!;
     // 9G4G14G: the last line is not the point.
-    expect(coachWhy(tip(['G', 'count']), '', at('stop-failed'))).toBe('You did not use `9G`, which goes to line 9: the number is the line number.');
+    expect(coachWhy(tip(['G', 'count']), '', at('stop-failed'))).toBe('You could have used `9G`, which goes to line 9: the number is the line number.');
     expect(coachWhy(tip(['count']), '', at('stop-failed'))).toContain('`9G`');
     expect(coachNext(tip(['G', 'count']), at('stop-failed'), ['j'])).toContain('`9G` when you know the number');
     expect(coachWhy(tip(['|', 'count']), '', at('move-column'))).not.toContain('3w');
@@ -42,8 +42,8 @@ describe('when to use a command', () => {
     expect(coachWhy(tip(['count']), '', at('counts'))).toContain('3w');
   });
 
-  it('puts a space between Chinese and a key', () => {
-    expect(zhTW.coach.next(';', zhTW.coach.when[';']!)).toMatch(/^下次 `f` /);
-    expect(zhTW.coach.next('w', zhTW.coach.when.w!)).toMatch(/^下次要去/);
+  it('reads as one Chinese sentence', () => {
+    expect(zhTW.coach.next(';', zhTW.coach.when[';']!)).toBe('`f` 找到同樣的字母，但還沒到你要的那一個，就用 `;`。');
+    expect(zhTW.coach.next('w', zhTW.coach.when.w!)).toBe('要去的地方在右邊幾個字，就用 `w`。');
   });
 });

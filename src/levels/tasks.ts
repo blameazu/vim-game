@@ -10,7 +10,10 @@ import { LONG_TASKS } from './long-tasks';
 /** Real tasks: everyday edits, unlocked as the needed chapters are done. */
 
 export interface Task {
+  /** Never changes, so that stars stay; some ids name what the task was about in its first version. */
   id: string;
+  /** One more whenever the text, the target or the paths change. 1 when missing. */
+  version?: number;
   title: string;
   story: string;
   after: keyof typeof SETS;
@@ -86,7 +89,7 @@ const SETS = {
 const task = (t: Task): EditLevel => ({
   kind: 'edit',
   id: t.id,
-  version: 1,
+  version: t.version ?? 1,
   chapter: SETS[t.after].chapter,
   title: L(t.title),
   intro: [L(t.story)],
@@ -115,21 +118,20 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Add a comma after "demo". Remove the comma after true.', '`j`, `A`, type `,`, Esc.'],
   }),
   task({
+    id: 'task-commit', title: 'Fix a commit message', after: 'op-challenge',
+    story: 'Git opened Vim for your commit message, and you typed it in a hurry. The first line should start with "Fix" and say "the", without a full stop at the end. The TODO is only for you, so it goes away.',
+    text: ['fixed teh login page.', '', 'The button did nothing on phones.', 'TODO: ask Bo about tablets', '', '# Lines that start with # are not part', '# of the message. Changes in this commit:', '#   modified: login.js'],
+    target: ['Fix the login page', '', 'The button did nothing on phones.', '', '# Lines that start with # are not part', '# of the message. Changes in this commit:', '#   modified: login.js'],
+    rec: 'cwFix<Esc>wlxp$x3jdd', reason: 'cw for a whole word, xp for two letters in the wrong order, $x for the last one and dd for a line: each mistake has its own small command.',
+    hints: ['Three small mistakes in the first line, from left to right. Then the TODO line goes.', '`cw`, type `Fix`, Esc. Then `wl` and `xp`, `$x`, and `3jdd`.'],
+  }),
+  task({
     id: 'task-list', title: 'Tidy a list', after: 'op-challenge',
     story: 'A list has one item indented too far and one item twice. Make every item line up, and keep one "cherry".',
     text: ['fruits = [', '    "apple",', '        "banana",', '  "cherry",', '    "cherry",', ']'],
     target: ['fruits = [', '    "apple",', '    "banana",', '    "cherry",', ']'],
     rec: 'jj4xjdd', reason: 'A count in front of x removes four spaces at once. Delete the badly indented copy with dd.',
     hints: ['"banana" has four spaces too many. One "cherry" line goes away.', '`jj`, then `4x`.'],
-  }),
-  task({
-    id: 'task-param', title: 'Add a parameter', after: 'op-challenge',
-    story: 'greet() needs a second parameter, punct. Add it to the definition, use it in the body, and pass "!" in the call.',
-    text: ['def greet(name):', '    print("Hello, " + name)', '', 'greet("Ada")'],
-    target: ['def greet(name, punct):', '    print("Hello, " + name + punct)', '', 'greet("Ada", "!")'],
-    rec: 'f)i,<Space>punct<Esc>j$i<Space>+<Space>punct<Esc>G$i,<Space>"!"<Esc>',
-    reason: 'f) and $ put you right on the closing parenthesis, and i types before it.',
-    hints: ['Each line gets new text just before its last ). Go to that bracket and type in front of it.', '`f)` then `i`.'],
   }),
   task({
     id: 'task-imports', title: 'Sort imports', after: 'op-challenge',
@@ -148,12 +150,21 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['The i and the e are in the wrong order.', 'On the i, press `x` then `p`.'],
   }),
   task({
-    id: 'task-no-checks', title: 'Drop the checks', after: 'op-challenge',
-    story: 'Both calls should always run. Take the if and its whole condition away, and keep the call.',
-    text: ['if (ready(user) && !busy(user)) start(user);', 'if (old(item, day(1), 0)) drop(item);'],
-    target: ['start(user);', 'drop(item);'],
+    id: 'task-no-checks', version: 2, title: 'Out for everyone', after: 'op-challenge',
+    story: 'So far only some users saw the new cart and the new search. Now everyone gets them. Take away each if with its whole condition, and keep the call.',
+    text: ['if (isOn("cart", user)) showCart(user);', 'if (isOn("search", user.id) || isTester(user)) showSearch(user);'],
+    target: ['showCart(user);', 'showSearch(user);'],
     rec: 'd%xjd%x', reason: '% finds the bracket that closes the condition, however many brackets are inside. So d% takes the if and the condition in one go.',
     hints: ['Each condition ends at the ) that belongs to its first (.', '`d%` on the i of if, then `x` for the space.'],
+  }),
+  task({
+    id: 'task-param', title: 'Add a parameter', after: 'op-challenge',
+    story: 'greet() needs a second parameter, punct. Add it to the definition, use it in the body, and pass "!" in the call.',
+    text: ['def greet(name):', '    print("Hello, " + name)', '', 'greet("Ada")'],
+    target: ['def greet(name, punct):', '    print("Hello, " + name + punct)', '', 'greet("Ada", "!")'],
+    rec: 'f)i,<Space>punct<Esc>j$i<Space>+<Space>punct<Esc>G$i,<Space>"!"<Esc>',
+    reason: 'f) and $ put you right on the closing parenthesis, and i types before it.',
+    hints: ['Each line gets new text just before its last ). Go to that bracket and type in front of it.', '`f)` then `i`.'],
   }),
   task({
     id: 'task-config', title: 'Change the config', after: 'obj-challenge',
@@ -180,12 +191,20 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['"1.2.3" is a text in quotes, true is a word. Get anywhere inside each one and change it.', 'Search for `1`, then `ci"`.'],
   }),
   task({
-    id: 'task-rename', title: 'Rename a variable', after: 'dot-challenge',
-    story: 's is a bad name. Rename it to sum everywhere in the function.',
+    id: 'task-mail', title: 'Before you send it', after: 'obj-challenge',
+    story: 'Read this message once more. One word is there twice, the meeting should be on Thursday, and what you bring is the final version.',
+    text: ['Hi Sam,', 'can we move the the meeting to Monday?', 'I will bring the slides (first draft).', 'See you!'],
+    target: ['Hi Sam,', 'can we move the meeting to Thursday?', 'I will bring the slides (final version).', 'See you!'],
+    rec: 'j3wdawfMciwThursday<Esc>jci(final<Space>version<Esc>', reason: 'aw takes a word and its space, iw only the word, and i( everything in the brackets. They work in a message as well as in code.',
+    hints: ['From top to bottom: a word goes away, a word changes, and so does the text in the brackets.', '`j3w` and `daw`. `fM` and `ciw`. Then `j` and `ci(`.'],
+  }),
+  task({
+    id: 'task-rename', version: 2, title: 'Rename a variable', after: 'dot-challenge',
+    story: 'The name s does not say what it is. Call it price everywhere in the function.',
     text: ['def total(items):', '    s = 0', '    for x in items:', '        s += x', '    return s'],
-    target: ['def total(items):', '    sum = 0', '    for x in items:', '        sum += x', '    return sum'],
-    rec: 'jwciwsum<Esc>jjw.j$.', reason: 'Change the name once with ciw, then . repeats the same change on each other s.',
-    hints: ['Change the first s to sum. The other two need the same change, so go there and repeat it.', '`ciw` once, then `.` on the others.'],
+    target: ['def total(items):', '    price = 0', '    for x in items:', '        price += x', '    return price'],
+    rec: 'jwciwprice<Esc>jj.j$.', reason: 'Change the name once with ciw, then . repeats the same change on each other s.',
+    hints: ['Change the first s to price. The other two need the same change, so go there and repeat it.', '`ciw` once, then `.` on the others.'],
   }),
   task({
     id: 'task-calls', title: 'Swap a function', after: 'dot-challenge',
@@ -199,20 +218,31 @@ export const TASKS: readonly EditLevel[] = [
     ],
   }),
   task({
-    id: 'task-release-notes', title: 'Clean up the notes', after: 'line-challenge',
-    story: 'These notes go out today. The title needs a capital letter, one sentence was broken in two, and what comes after // or a comma was only for the team.',
-    text: ['release notes', '- fix login', '  page', '- faster start // TODO: measure', '- icons drawn by hand, thanks Bo'],
-    target: ['Release notes', '- fix login page', '- faster start ', '- icons drawn by hand'],
-    rec: '~jJjf/Djf,D', reason: 'Four small commands, one for each kind of mistake: the case of a letter, a broken line, and twice the rest of a line.',
-    hints: ['From top to bottom: one letter, one line break, two line ends.', '`~`, then `jJ`, then `jf/D`.'],
+    id: 'task-route', title: 'One more page', after: 'dot-challenge',
+    story: 'The app gets a page for items. It needs a line like the two above it, with "/items" and listItems.',
+    text: ['app.get("/users", listUsers);', 'app.get("/orders", listOrders);', '', 'app.listen(3000);'],
+    target: ['app.get("/users", listUsers);', 'app.get("/orders", listOrders);', 'app.get("/items", listItems);', '', 'app.listen(3000);'],
+    rec: 'jyypci"/items<Esc>wwciwlistItems<Esc>', reason: 'Copy a line that is nearly right and change what is different. That is less to type, and the rest of the line can not get a typo.',
+    hints: ['The line above is nearly the new one. Copy it, then change two things in the copy.', '`j`, `yyp`, `ci"`, type `/items`, Esc. Then `ww` and `ciw`.'],
   }),
   task({
-    id: 'task-log-level', title: 'Quieter logs', after: 'sub-challenge',
-    story: 'Too much DEBUG output. Change every DEBUG to INFO.',
-    text: ['log("DEBUG", "start")', 'if ok: log("DEBUG", "ok")', 'log("DEBUG", "done")', 'retry(log("DEBUG", "fail"))', 'log("DEBUG", "end")'],
-    target: ['log("INFO", "start")', 'if ok: log("INFO", "ok")', 'log("INFO", "done")', 'retry(log("INFO", "fail"))', 'log("INFO", "end")'],
-    rec: ':%s/DEBUG/INFO<CR>', reason: ':%s changes it on every line at once, wherever it is on the line.',
-    hints: ['Five lines, one DEBUG each, all in different places. Do not go there: one replacement can cover the whole file.', 'One `:%s` command does all five.'],
+    id: 'task-release-notes', version: 2, title: 'Clean up the notes', after: 'line-challenge',
+    story: 'These notes go out today. The title needs a capital letter, one sentence was broken in two, and what comes from // or a comma on was only for the team. Leave no space at the end of a line.',
+    text: ['release notes', '- fix login', '  page', '- faster start // TODO: measure', '- icons drawn by hand, thanks Bo'],
+    target: ['Release notes', '- fix login page', '- faster start', '- icons drawn by hand'],
+    rec: '~jJjt/Djf,D', reason: 'Four small commands, one for each kind of mistake: the case of a letter, a broken line, and twice the rest of a line. t/ stops on the space before the //, so the space goes too.',
+    hints: ['From top to bottom: one letter, one line break, two line ends.', '`~`, then `jJ`, then `jt/D`.'],
+  }),
+  task({
+    id: 'task-log-level', version: 2, title: 'Another room', after: 'sub-challenge',
+    story: 'This invitation goes out tonight, and the book club just got another room: 117 and not 204.',
+    text: ['Welcome to the book club!', 'We meet on Friday at seven in room 204.', 'Coming by bike? The door next to 204 is open.', 'Coming late? Knock at the window of 204.', 'Please leave room 204 as you found it.', 'See you there!'],
+    target: ['Welcome to the book club!', 'We meet on Friday at seven in room 117.', 'Coming by bike? The door next to 117 is open.', 'Coming late? Knock at the window of 117.', 'Please leave room 117 as you found it.', 'See you there!'],
+    rec: ':%s/204/117<CR>', reason: ':%s changes it on every line at once, wherever it is on the line. No old number is forgotten.',
+    hints: ['Four lines, one 204 each, all in different places. Do not go there: one replacement can cover the whole file.', 'One `:%s` command does all four.'],
+    ways: [
+      { name: 'Search and repeat', keys: '/204<CR>cw117<Esc>n.n.n.', when: 'Good when some places should stay as they are: you see each one before you change it.' },
+    ],
   }),
   task({
     id: 'task-html-list', title: 'Make a web list', after: 'macro-challenge',
@@ -255,24 +285,24 @@ export const TASKS: readonly EditLevel[] = [
     ],
   }),
   task({
-    id: 'task-rename-all', title: 'Rename everywhere', after: 'search-challenge', allowed: [...challenge(CH18).allowed, ':%s'],
-    story: 'tmp is a bad name. Rename every tmp to total. The cursor is on the first one.',
+    id: 'task-rename-all', version: 2, title: 'Rename everywhere', after: 'search-challenge', allowed: [...challenge(CH18).allowed, ':%s'],
+    story: 'The name tmp does not say what is in it. Rename every tmp to users. The cursor is on the first one.',
     text: ['tmp = load()', 'tmp = clean(tmp)', 'save(tmp)'],
-    target: ['total = load()', 'total = clean(total)', 'save(total)'],
-    rec: '*cgntotal<Esc>...', reason: '* searches for the word, cgn changes the next match, and each . changes the next one after that.',
+    target: ['users = load()', 'users = clean(users)', 'save(users)'],
+    rec: '*cgnusers<Esc>...', reason: '* searches for the word, cgn changes the next match, and each . changes the next one after that.',
     hints: ['Four tmp, two on the same line. Search for the word first, then change one match and repeat.', '`*`, then `cgn`, then `.`.'],
     ways: [
-      { name: 'Replace in the whole file', keys: ':%s/tmp/total/g<CR>', when: 'Good when every place has to change. With `*` and `.` you look at each one first.' },
+      { name: 'Replace in the whole file', keys: ':%s/tmp/users/g<CR>', when: 'Good when every place has to change. With `*` and `.` you look at each one first.' },
     ],
   }),
   task({
-    id: 'task-functions', title: 'Start before stop', after: 'obj-more-challenge',
-    story: 'start() should be above stop(). On the way: stop() halts later, not right now, and there is a gate now where the door was.',
-    text: ['function stop() {', "  halt('right now');", '}', '', 'function start() {', '  open<Oak, Door>("front");', '}', '', 'start();'],
-    target: ['function start() {', '  open<Gate>("front");', '}', '', 'function stop() {', "  halt('later');", '}', '', 'start();'],
+    id: 'task-functions', version: 2, title: 'Ready for review', after: 'obj-more-challenge',
+    story: 'Three things before you ask for a review: the message says "Done!", load() comes before save() as in the other files, and load() promises a User, not any.',
+    text: ['function save(user: User) {', "  show('It worked');", '}', '', 'function load(): Promise<any> {', "  return get('/user');", '}', '', 'load().then(save);'],
+    target: ['function load(): Promise<User> {', "  return get('/user');", '}', '', 'function save(user: User) {', "  show('Done!');", '}', '', 'load().then(save);'],
     start: { line: 1, ch: 9 },
-    rec: "ci'later<Esc>dap}pkkkf<ci<Gate<Esc>", reason: "Each change is one piece of text with a name: i' the text in quotes, ap a block with its empty line, i< the text in < >.",
-    hints: ['Change the text in the quotes first: you are standing in it. Then the block, then the < >.', "`ci'`, type later, Esc. Then `dap}p`, and `ci<` at the < >."],
+    rec: "ci'Done!<Esc>dap}pggf<ci<User<Esc>", reason: "Each change is one piece of text with a name: i' the text in quotes, ap a block with its empty line, i< the text in < >.",
+    hints: ['Change the text in the quotes first: you are standing in it. Then the block, then the < >.', "`ci'`, type Done!, Esc. Then `dap}p`, and `ci<` at the < >."],
   }),
   task({
     id: 'task-sort-deps', title: 'Sort the dependencies', after: 'ex-challenge',
@@ -283,12 +313,15 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['Do not move the names one by one. Vim can put all the lines in order.', 'One `:` command does it.'],
   }),
   task({
-    id: 'task-messages', title: 'Only the messages', after: 'ex-challenge', allowed: EVERY,
-    story: 'You only need what the log says, not when or how bad. Drop the time and the level from every line, end it with a full stop, and put the messages in order from a to z.',
-    text: ['9:58 INFO start server', '10:02 WARN low memory', '10:07 ERROR lost database', '10:07 INFO retry database', '10:31 INFO back online', '11:00 WARN slow disk', '12:45 INFO stop server'],
-    target: ['back online.', 'lost database.', 'low memory.', 'retry database.', 'slow disk.', 'start server.', 'stop server.'],
-    rec: ':%norm<Space>d2WA.<CR>:sort<CR>', reason: 'You know how to do it on one line: d2W, then A and the full stop. :%norm presses the same keys on every line, however long the words are.',
-    hints: ['What would you press on one line? Do that on every line at once.', '`:%norm d2WA.`, Enter, then `:sort`.'],
+    id: 'task-messages', version: 2, title: 'A class list', after: 'ex-challenge', allowed: EVERY,
+    story: 'You copied this class list from a web page, and the numbers came along. For the grades you need only the names, from a to z, with a colon after each.',
+    text: ['3 Noor Bakker', '7 Emil Lund', '12 Ana Costa', '15 Yuki Mori', '104 Ben Okoro', '118 Lea Roth', '121 Carl Weiss'],
+    target: ['Ana Costa:', 'Ben Okoro:', 'Carl Weiss:', 'Emil Lund:', 'Lea Roth:', 'Noor Bakker:', 'Yuki Mori:'],
+    rec: ':%norm<Space>dWA:<CR>:sort<CR>', reason: 'You know how to do it on one line: dW, then A and the colon. :%norm presses the same keys on every line, however long the number is.',
+    hints: ['What would you press on one line? Do that on every line at once.', '`:%norm dWA:`, Enter, then `:sort`.'],
+    ways: [
+      { name: 'Record the first line', keys: 'qa0dWA:<Esc>jq6@a:sort<CR>', when: 'Good when you want to try the keys on one line first and see that they are right.' },
+    ],
   }),
   task({
     id: 'task-caps', title: 'Fix the invitation', after: 'tool-challenge',
@@ -327,6 +360,17 @@ export const TASKS: readonly EditLevel[] = [
     hints: ['First the lines, then the columns, then the order.', '`:v/ERROR/d`. Then a block over the times, `d`, and `:sort`.'],
     ways: [
       { name: 'Words instead of a block', keys: ':v/ERROR/d<CR>:%norm<Space>dW<CR>:sort<CR>', when: 'Good when the first part is not equally long on every line.' },
+    ],
+  }),
+  task({
+    id: 'task-table', title: 'Move a column', after: 'ctrl-challenge',
+    story: 'In this Markdown timetable the topic matters more than the room. Move the room column to the end.',
+    text: ['| Day | Room | Topic   |', '| --- | ---- | ------- |', '| Mon | 204  | Grammar |', '| Tue | 117  | Reading |', '| Wed | 204  | Writing |'],
+    target: ['| Day | Topic   | Room |', '| --- | ------- | ---- |', '| Mon | Grammar | 204  |', '| Tue | Reading | 117  |', '| Wed | Writing | 204  |'],
+    rec: 'tR<C-v>4jf|d$p', reason: 'A block cuts the same columns out of every line, and p puts the block back as a block, one piece on each line.',
+    hints: ['Select the column from the space before Room to the next |, on all five lines. Cut it and paste it at the end.', '`tR`, `<C-v>4j`, `f|`, `d`. Then `$p`.'],
+    ways: [
+      { name: 'The same keys on every line', keys: ':%norm<Space>f|ldf|$p<CR>', when: 'Good when the columns are not straight: each line finds its own |.' },
     ],
   }),
   task({

@@ -87,6 +87,8 @@ describe('edit rounds', () => {
     // Taught, or not known: it opens.
     expect(master(before, new Set(['.'])).opened).toBe('.');
     expect(master(before).opened).toBe('.');
+    // Nothing learned on the path at all: someone who came straight here and masters the edits is not held (stage 131).
+    expect(master(before, new Set()).opened).toBe('.');
     // n with . needs both; cgn needs gn.
     expect(master({ ...before, editOpen: at + 1 }, new Set(['.'])).d.editOpen).toBe(at + 1);
     expect(master({ ...before, editOpen: at + 1 }, new Set(['.', 'n'])).opened).toBe('n.');

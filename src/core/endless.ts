@@ -72,8 +72,17 @@ export function mastery(samples: readonly Sample[] | undefined, target = TARGET_
   const e = samples.reduce((a, s) => a + s.e, 0) / n;
   const t = samples.reduce((a, s) => a + s.t, 0) / n;
   const score = Math.min(1, e / TARGET_EFFICIENCY) * Math.min(1, target / Math.max(1, t));
-  return score * Math.min(1, n / MIN_SAMPLES);
+  // A round in the fewest keys at twice the needed speed or better says more than one round (stage 131): someone
+  // who already knows Vim is not held for five rounds on every move they know. Few learners play like that early.
+  // Measured against the game's own target, not one raised for a slow player: their quick rounds are not this.
+  const clear = Math.min(target, TARGET_MS_PER_KEY_EDIT) / CLEAR_SPEED;
+  const weight = samples.reduce((a, s) => a + (s.e >= 1 && s.t <= clear ? CLEAR_WEIGHT : 1), 0);
+  return score * Math.min(1, weight / MIN_SAMPLES);
 }
+
+/** A sample at this many times the target speed, in the fewest keys, counts as CLEAR_WEIGHT rounds (stage 131). */
+const CLEAR_SPEED = 2;
+const CLEAR_WEIGHT = 2.5;
 
 export interface SkillView {
   command: string;
@@ -369,7 +378,8 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   let opened: string | null = null;
   if (round.target) {
     // An edit the main path has not taught yet waits until it has (stage 87): `learned` is what it taught so far.
-    if (data.editOpen < EDIT_LADDER.length && editLearned(EDIT_LADDER[data.editOpen]!, learned) && openEdits(data).every((c) => settled(data, c))) {
+    // Someone who never started the path (nothing learned there) and mastered every edit so far knows Vim: no wait (stage 131).
+    if (data.editOpen < EDIT_LADDER.length && editLearned(EDIT_LADDER[data.editOpen]!, learned?.size ? learned : undefined) && openEdits(data).every((c) => settled(data, c))) {
       opened = EDIT_LADDER[data.editOpen]!;
       data = { ...data, editOpen: data.editOpen + 1 };
     }

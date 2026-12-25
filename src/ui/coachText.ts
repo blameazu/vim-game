@@ -51,7 +51,7 @@ export function coachInstead(tip: CoachTip, level: Level, played: readonly Key[]
   return found && (tip.kind !== 'habit' || tip.missed.includes(found.better)) ? found : null;
 }
 
-export const insteadText = ({ id, mine, better }: Instead): string => pageStrings.coach.instead[id](mine.map((m) => asCode(m)).join(' '), asCode(better));
+export const insteadText = ({ id, mine, better }: Instead): string => pageStrings.coach.instead[id](mine.map((m) => asCode(m)).join(' '), better);
 
 /**
  * The third line: when to reach for the command the player did without. The one the tip names, else the

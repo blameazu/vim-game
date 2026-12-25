@@ -6,7 +6,8 @@ import { ACCOUNT_KEY } from '../src/core/cloud';
 import { STORAGE_KEY } from '../src/core/storage';
 import { OWNER_KEY } from '../src/core/whoPlayed';
 import { SYNC_KEY, loadEndless } from '../src/core/endlessSync';
-import { STORAGE_KEY as ENDLESS_KEY, readEndless } from '../src/core/endlessData';
+import { STORAGE_KEY as ENDLESS_KEY, readEndless, type EndlessData } from '../src/core/endlessData';
+import { weekOf } from '../src/core/endlessWeeks';
 import { starsFor } from '../src/core/scoring';
 import { handle } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
@@ -129,8 +130,18 @@ interface Seen {
   best: Record<string, { stars: number; keys: number }>;
   records: { levelId: string; startedAt: string }[];
   rounds: number;
+  /** Weeks of endless practice that count more rounds of a command than the days of that week hold. */
+  weeksTooFull: string[];
 }
-const EMPTY: Seen = { best: {}, records: [], rounds: 0 };
+const EMPTY: Seen = { best: {}, records: [], rounds: 0, weeksTooFull: [] };
+
+function weeksTooFull(d: EndlessData): string[] {
+  const played: Record<string, number> = {};
+  for (const [day, log] of Object.entries(d.log)) for (const k of ['m', 'e'] as const) played[weekOf(day) + k] = (played[weekOf(day) + k] ?? 0) + (log[k]?.r ?? 0);
+  return Object.entries(d.weeks).flatMap(([week, w]) =>
+    (['m', 'e'] as const).flatMap((k) => Object.entries(w[k] ?? {}).flatMap(([c, [, n]]) => (n > (played[week + k] ?? 0) ? [`${week} ${c}: ${n} of ${played[week + k] ?? 0}`] : []))),
+  );
+}
 
 export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () => undefined }: FuzzOptions): Promise<void> {
   const random = rng(seed);
@@ -248,15 +259,16 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
   async function seenOn(d: Device): Promise<Seen> {
     const s = await stored(d);
     const save = JSON.parse(s.save ?? 'null');
-    return { best: save?.best ?? {}, records: save?.records ?? [], rounds: loadEndless(memory(s)).all.totalRounds };
+    const { all } = loadEndless(memory(s));
+    return { best: save?.best ?? {}, records: save?.records ?? [], rounds: all.totalRounds, weeksTooFull: weeksTooFull(all) };
   }
   async function seenBy(p: Player): Promise<Seen> {
     const user = await server.userByName(p.name);
     const row = user && (await server.getSave(user.id));
     if (!row) return EMPTY;
     const save = JSON.parse(row.data);
-    const entries = Object.values((save.endless?.devices ?? {}) as Record<string, { data: unknown }>);
-    return { best: save.best ?? {}, records: save.records ?? [], rounds: entries.reduce((n, e) => n + readEndless(e.data).totalRounds, 0) };
+    const entries = Object.values((save.endless?.devices ?? {}) as Record<string, { data: unknown }>).map((e) => readEndless(e.data));
+    return { best: save.best ?? {}, records: save.records ?? [], rounds: entries.reduce((n, e) => n + e.totalRounds, 0), weeksTooFull: entries.flatMap(weeksTooFull) };
   }
 
   const covers = (b: { stars: number; keys: number } | undefined, p: Play) => !!b && (b.stars > p.stars || (b.stars === p.stars && b.keys <= p.keys));
@@ -277,6 +289,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       if (![...may.plays].some((p) => p.level === level && p.stars === b.stars && p.keys === b.keys)) out.push(`not theirs: ${level} with ${b.stars} stars and ${b.keys} keys`);
     if (seen.rounds < must.rounds.size) out.push(`lost practice: ${seen.rounds} rounds of ${must.rounds.size}`);
     if (seen.rounds > may.rounds.size + may.unsure.size) out.push(`too much practice: ${seen.rounds} rounds, at most ${may.rounds.size + may.unsure.size}`);
+    for (const w of seen.weeksTooFull) out.push(`week counted twice: ${w}`);
     return out;
   }
   const bestOf = (s: Seen) =>

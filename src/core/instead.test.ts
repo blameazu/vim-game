@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { enPages } from '../i18n/en-pages';
 import { zhTW } from '../i18n/zh-TW';
 import { LEVELS } from '../levels';
-import { insteadOf } from './instead';
+import { insteadText } from '../ui/coachText';
+import { insteadOf, type InsteadId } from './instead';
 import { parseKeys } from './keys';
 import type { Level } from './types';
 
@@ -43,15 +44,28 @@ describe('insteadOf', () => {
 
   it('says nothing when the player used the command', () => expect(pair('Ax<Esc>', '$ax<Esc>Ay<Esc>')).toBeNull());
 
+  it('leaves out what the player took back', () => {
+    // The same change again only because the first one was undone; then a real repetition.
+    expect(pair('dwj.', 'dwudw')).toBeNull();
+    expect(pair('dwj.', 'dwu<C-r>jdw')).toEqual(['sameChange', '.', 'dw']);
+    expect(pair('qadwjq@a', 'cwlet<Esc>ucwlet<Esc>ucwlet<Esc>')).toBeNull();
+    expect(pair('dwj.', 'xx2udwjdw')).toEqual(['sameChange', '.', 'dw']);
+    expect(pair('dwj.', 'xudwjdw')).toEqual(['sameChange', '.', 'dw']);
+  });
+
   it('looks at the taught command first', () => {
     const l = level('Ix<Esc>A;<Esc>');
     expect(insteadOf(l, parseKeys('^ix<Esc>$a;<Esc>'))?.better).toBe('I');
     expect(insteadOf(l, parseKeys('^ix<Esc>$a;<Esc>'), ['A'])?.better).toBe('A');
   });
 
+  it('shows every command once between backticks', () => {
+    for (const id of Object.keys(enPages.coach.instead) as InsteadId[]) expect(insteadText({ id, better: 'iw', mine: ['b', 'cw'] }), id).not.toContain('``');
+  });
+
   it('both languages have a text for every pair, and name both commands', () => {
     expect(Object.keys(zhTW.coach.instead).sort()).toEqual(Object.keys(enPages.coach.instead).sort());
     for (const texts of [enPages.coach.instead, zhTW.coach.instead])
-      for (const text of Object.values(texts)) expect(text('`MINE`', '`BETTER`')).toMatch(/`MINE`.*`(BETTER|[^`]+)`|`[^`]+`.*`MINE`/);
+      for (const text of Object.values(texts)) expect(text('`MINE`', 'BETTER')).toMatch(/`MINE`.*`(BETTER|[^`]+)`|`[^`]+`.*`MINE`/);
   });
 });

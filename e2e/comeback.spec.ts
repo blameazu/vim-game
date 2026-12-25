@@ -108,6 +108,7 @@ test('a review on a level that does not teach the command says what it does', as
 test('at the end of the path: real tasks first, then the reviews of the day, then a real editor', async ({ page }) => {
   const save = finished(LEVELS.length, '2026-12-19');
   save.best[LEVELS[9]!.id] = { levelVersion: LEVELS[9]!.version, stars: 2, keys: 99 };
+  Object.assign(save.records[9]!, { stars: 2, totalKeys: 99 });
   await open(page, save);
   await expect(page.getByTestId('path-done')).toContainText('in your own editor');
   await expect(page.getByTestId('continue')).toContainText('Real task:');

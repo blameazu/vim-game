@@ -1,4 +1,4 @@
-import { splitCommands } from './commands';
+import { BY_NUMBER, splitCommands } from './commands';
 import type { Key, Level } from './types';
 
 /**
@@ -41,6 +41,26 @@ const shown = (...uses: readonly Use[]): string[] => uses.map((u) => u.keys.join
 const changes = (use: Use): boolean => use.rest.includes('<Esc>') || ['x', 'X', 'dd', 'D', 'J', 'p', 'P', '~', 'r', 'd'].includes(use.parts[0]!);
 const same = (a: Use, b: Use): boolean => a.keys.join() === b.keys.join() && a.rest.join() === b.rest.join();
 const typed = (use: Use): Key[] => use.rest.filter((k) => k !== '<Esc>');
+
+const MORE_CHANGES = new Set(['>>', '<<', '>', '<', '=', '==', '.', '@', '@@', '@:', '&', 'g~', 'g~~', 'gu', 'guu', 'gU', 'gUU', '<C-a>', '<C-x>', ':s', ':%s', ':norm', ':g', ':v', ':sort', BY_NUMBER]);
+const canUndo = (use: Use): boolean => changes(use) || use.parts.some((p) => MORE_CHANGES.has(p));
+/** The commands without those that `u` took back. A redo brings the last one back. */
+function withoutUndone(uses: readonly Use[]): Use[] {
+  const kept: Use[] = [];
+  const undone: Use[] = [];
+  for (const use of uses) {
+    const step = use.parts.at(-1);
+    if (step !== 'u' && step !== '<C-r>') {
+      kept.push(use);
+      continue;
+    }
+    for (let n = Number.parseInt(use.keys.join(''), 10) || 1; n > 0; n--) {
+      if (step === '<C-r>') kept.push(...undone.splice(-1));
+      else undone.push(...kept.splice(kept.map(canUndo).lastIndexOf(true) >>> 0, 1));
+    }
+  }
+  return kept;
+}
 
 /** The letter a text object ends at, for a player who changed up to it. */
 const CLOSING: Record<string, string> = { 'i"': '"', "i'": "'", 'i`': '`', 'i(': ')', 'i[': ']', 'i{': '}', 'i<': '>', it: '<' };
@@ -117,8 +137,9 @@ const RULES: readonly Rule[] = [
 export function insteadOf(level: Level, played: readonly Key[], first: readonly string[] = []): Instead | null {
   const commands = splitCommands(played);
   const used = new Set(commands.flatMap((c) => c.parts));
+  // What the player took back is not what they did: a second try after u is no repetition.
+  const uses = withoutUndone(commands.map((c, i): Use => ({ parts: c.parts, keys: played.slice(c.from, c.to), rest: played.slice(c.to, commands[i + 1]?.from ?? played.length) })));
   const missing = [...new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts))].filter((c) => !used.has(c));
-  const uses = commands.map((c, i): Use => ({ parts: c.parts, keys: played.slice(c.from, c.to), rest: played.slice(c.to, commands[i + 1]?.from ?? played.length) }));
   for (const better of [...first.filter((c) => missing.includes(c)), ...missing])
     for (const rule of RULES) {
       if (!rule.better.includes(better)) continue;

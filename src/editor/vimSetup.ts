@@ -7,10 +7,10 @@ import { leaveMark, patchJumps, stepping } from './vim/jumpList';
 import { patchKeys } from './vim/keys';
 import { mapMotions, patchMotions } from './vim/motions';
 import { patchOperators } from './vim/operators';
-import { dropNeedlessEscapes } from './vim/patterns';
+import { dropNeedlessEscapes, searchBack } from './vim/patterns';
 import { patchLineCommands } from './vim/lineCommands';
 import { patchPrompts } from './vim/prompts';
-import { V, live, proto, viewOf } from './vim/shared';
+import { Pos, V, live, proto, viewOf } from './vim/shared';
 import { patchTextObjects } from './vim/textObjects';
 
 export { hasChanged, hasTyped, noteChange, noteTyped, noteTyping } from './vim/changeList';
@@ -26,6 +26,8 @@ let patched = false;
 /** The command being run ends in a text object. */
 export const textObjectRuns = (): boolean => live.textObject;
 /** True while Vim itself handles a key, so a text change now is Vim's own, not typed text. */
+/** The `:` command that is changing the text, :s or :d. */
+export const runningEx = (): 's' | 'd' | null => live.exChange;
 export const vimHandling = (): boolean => live.handling > 0;
 
 /** Per-editor hooks that the global Vim patches call back into. */
@@ -93,7 +95,9 @@ export function patchVim(): void {
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (this: any, query: RegExp, pos: unknown) {
     const source = dropNeedlessEscapes(query.source);
-    return getSearchCursor.call(this, source === query.source ? query : new RegExp(source, query.flags), pos);
+    const pattern = source === query.source ? query : new RegExp(source, query.flags);
+    const cursor = getSearchCursor.call(this, pattern, pos);
+    return live.selectsMatch ? cursor : searchBack(this, cursor, pos, () => getSearchCursor.call(this, pattern, new Pos(0, 0)));
   };
 
   patchKeys();

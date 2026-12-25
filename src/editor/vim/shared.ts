@@ -31,6 +31,10 @@ export const live = {
   macroTypes: false,
   /** Which way `n` went before a / or ? prompt opened (the prompt changes it at once). */
   wasReversed: false,
+  /** gn is looking for its match. */
+  selectsMatch: false,
+  /** The `:` command that is changing the text: u goes back to the start of the first line it changed. */
+  exChange: null as 's' | 'd' | null,
   /** The `:` command a macro is typing while it plays: its text so far, and what runs it. */
   macroEx: null as { text: string; run: (text: string) => void } | null,
 };

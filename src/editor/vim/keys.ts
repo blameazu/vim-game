@@ -1,3 +1,4 @@
+import { CodeMirror } from '@replit/codemirror-vim';
 import { Annotation, EditorSelection } from '@codemirror/state';
 import { wordUnderCursor } from '../../core/motions';
 import { noteTyped } from './changeList';
@@ -159,11 +160,25 @@ export function patchKeys(): void {
         from.ch = Math.max(0, (cm.getLine(from.line) as string).search(/\S|$/));
         cm.setSelection(from, to);
       };
+      // The register gets the whole lines, also their indent.
+      const ends = [state.sel.anchor.line, state.sel.head.line].sort((a: number, b: number) => a - b);
+      const lines: string = cm.getRange(new Pos(ends[0], 0), new Pos(ends[1], cm.getLine(ends[1]).length));
+      const registers = V.getRegisterController();
+      const { pushText } = registers;
+      registers.pushText = (name: string, operator: string) => pushText.call(registers, name, operator, lines, true, false);
       try {
         return handleKey.call(this, cm, 'R', origin);
       } finally {
         delete cm.setSelection;
+        registers.pushText = pushText;
       }
+    }
+    if (key === '<Esc>' && state?.visualMode && /\D/.test(state.inputState.keyBuffer.join(''))) {
+      // vi and then Esc gives up the i. The selection stays until the next Esc.
+      if (macro.isRecording && !macro.isPlaying) registerText(macro, key);
+      state.inputState = new state.inputState.constructor();
+      (CodeMirror as any).signal(cm, 'vim-command-done', '');
+      return true;
     }
     const again = key === '.' && !state?.visualMode && !state?.insertMode ? state?.lastEditInputState : null;
     const toMatch = key === 'n' && !/\D/.test(state?.inputState.keyBuffer.join('') ?? '') ? state?.inputState.operator : again?.motion === 'findNext' && again.motionArgs?.forward ? again.operator : null;

@@ -217,8 +217,8 @@ function moveToCharacter(line: string, pos: Pos, repeat: number, forward: boolea
   return ch === -1 ? null : { line: pos.line, ch };
 }
 
-/** Forward paragraph motion, patched like real Vim: past the last paragraph goes to the end of the document. */
-function paragraph(lines: readonly string[], head: Pos, repeatIn: number, dir: 1 | -1): Pos {
+/** Forward paragraph motion, patched like real Vim: past the last paragraph goes to the end of the document, but a count that asks for more fails. */
+function paragraph(lines: readonly string[], head: Pos, repeatIn: number, dir: 1 | -1): Pos | null {
   const isEmpty = (i: number) => !lines[i];
   const isBoundary = (i: number) => !isEmpty(i) && isEmpty(i + dir);
   let repeat = repeatIn;
@@ -228,6 +228,8 @@ function paragraph(lines: readonly string[], head: Pos, repeatIn: number, dir: 1
     if (isBoundary(i)) repeat--;
     i += dir;
   }
+  // The last step may end at the edge of the text.
+  if (repeat > 1 || (repeat === 1 && !isEmpty(dir > 0 ? max : 0))) return null;
   if (dir > 0 && i > max) return { line: max, ch: lines[max]!.length };
   return { line: i, ch: 0 };
 }
@@ -314,7 +316,7 @@ export function wordUnderCursor(text: string, ch: number): { start: number; word
 // codemirror-vim's escapeRegex (it leaves `^` alone; its `\-` is undone in src/editor/vimSetup.ts).
 const escapeRegex = (s: string) => s.replace(/[.?*+$[\]/\\(){}|]/g, '\\$&');
 
-/** codemirror-vim's findNext backward: the last match starting before the cursor, wrapping to the end. */
+/** Backward: the last match starting before the cursor, wrapping to the end. */
 // Searches on a text the solver froze, remembered (stage 72): each one scans the whole text.
 const searchCache = new WeakMap<readonly string[], Map<string, Pos | null>>();
 function cachedSearch(lines: readonly string[], dir: string, head: Pos, pattern: string, repeat: number, ignoreCase: boolean, now: () => Pos | null): Pos | null {
@@ -338,14 +340,12 @@ function searchBackwardNow(lines: readonly string[], head: Pos, pattern: string,
   const re = makeRegExp(pattern, ignoreCase);
   if (!re) return null;
   const doc = lines.join('\n');
-  // codemirror-vim searches the text cut off at the cursor: a match must end
-  // before it, and the cut counts as the end of the text (for \b and $).
+  // The match starts before the cursor. It may go on past it.
   const lastBefore = (limit: number): number | null => {
-    const part = doc.slice(0, limit);
     let last: number | null = null;
-    for (let at = 0; at <= part.length; ) {
-      const m = matchFrom(part, re, at);
-      if (!m) break;
+    for (let at = 0; at <= doc.length; ) {
+      const m = matchFrom(doc, re, at);
+      if (!m || m[0] >= limit) break;
       last = m[0];
       at = Math.max(m[1], m[0] + 1);
     }
@@ -353,7 +353,7 @@ function searchBackwardNow(lines: readonly string[], head: Pos, pattern: string,
   };
   let pos = toOffset(lines, head);
   for (let i = 0; i < repeat; i++) {
-    const found = lastBefore(pos) ?? lastBefore(doc.length);
+    const found = lastBefore(pos) ?? lastBefore(Infinity);
     if (found === null) return null;
     pos = found;
   }

@@ -4,7 +4,7 @@ import { Vim, getCM, vim } from '@replit/codemirror-vim';
 import type { Before, EditHistory, Key, Level, Pos } from '../core/types';
 import type { Frame } from '../core/motions';
 import type { Needs } from '../core/keyAdvice';
-import { ASK_LABEL, clipboardText, deleteBefore, hasChanged, hasJumped, hasTyped, moveJumps, noteChange, noteTyped, noteTyping, patchVim, registerHooks, resetVimGlobals, textObjectRuns, vimHandling } from './vimSetup';
+import { ASK_LABEL, clipboardText, deleteBefore, hasChanged, hasJumped, hasTyped, moveJumps, noteChange, noteTyped, noteTyping, patchVim, registerHooks, resetVimGlobals, runningEx, textObjectRuns, vimHandling } from './vimSetup';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -112,6 +112,12 @@ function cursorBeforeChange(u: ViewUpdate, pressedAt: Pos, typing: boolean, chan
   const line = doc.lineAt(from);
   const at = { line: line.number - 1, ch: from - line.from };
   const removed = doc.lines - u.state.doc.lines;
+  if (runningEx() === 's') return { line: at.line, ch: 0 };
+  if (runningEx() === 'd') {
+    // The last lines go together with the line break before them.
+    const first = to === doc.length && from > 0 && from === line.to ? at.line + 1 : at.line;
+    return { line: first, ch: Math.max(0, doc.line(first + 1).text.search(/\S/)) };
+  }
   // cj empties the first line and deletes the others, which leaves the cursor on the second one.
   if (changeLines && (removed > 0 || textObjectRuns())) return { line: at.line + (removed > 0 ? 1 : 0), ch: textObjectRuns() ? 0 : pressedAt.ch };
   // Ctrl-u or Backspace as the first key in Insert mode: back to where they were pressed.

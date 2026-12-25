@@ -7,6 +7,9 @@ import { Emblem } from './Emblem';
 
 const t = pageStrings.chapterEnd;
 
+/** After this part ("Change text") a player can add, delete, change, copy and undo: enough for a file of their own. */
+const EVERYDAY_PART = 1;
+
 const Keys = ({ list }: { list: readonly string[] }) => (
   <>
     {list.map((c) => (
@@ -66,9 +69,9 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }
           {done.pathDone ? <strong>{t.pathDone(done.levels.done, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
         </p>
       )}
-      {done.pathDone && (
+      {(done.pathDone || (endsPart && part === EVERYDAY_PART)) && (
         <p data-testid="path-end">
-          {t.pathEnd}{' '}
+          {done.pathDone ? t.pathEnd : t.ownFile}{' '}
           <button type="button" className="btn" onClick={onRealVim} data-testid="end-real-vim">
             {strings.realVim.link}
           </button>

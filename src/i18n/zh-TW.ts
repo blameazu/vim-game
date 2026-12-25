@@ -250,6 +250,7 @@ export const zhTW: Strings & PageStrings = {
     ],
     partDone: (part, name) => `第 ${part} 部分「${name}」也走完了。`,
     pathDone: (levels, commands) => `整條路都走完了：${levels} 關，學過 ${commands} 個指令。`,
+    ownFile: '日常修改要用的指令都有了，可以在真正的編輯器裡用用看。第一天先看這一頁：',
     pathEnd: '接下來打開自己的檔案用用看。第一天可以先看這一頁：',
     partCount: (done, total) => (done === total ? '已完成' : `${done} / ${total} 關`),
   },

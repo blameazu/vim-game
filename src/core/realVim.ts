@@ -1,15 +1,16 @@
 /**
- * What a player needs on the first day in a real editor. Every line here was checked in Vim 9.1 and
- * Neovim 0.13, or in the documentation or source code of the VS Code extension VSCodeVim 1.33
- * (docs/decisions.md). The page loads this file on its own, so both languages are written here.
+ * What a player needs on the first day in a real editor. The rows were checked in Vim 9.1, Neovim 0.13
+ * and VS Code with VSCodeVim 1.33 (stage 145). For the JetBrains editors only the documentation and the source
+ * code of IdeaVim 2.50 were read. The page loads this file on its own, so both languages are written here.
  */
 import type { Localized } from './types';
 
-export type EditorId = 'vim' | 'nvim' | 'vscode';
+export type EditorId = 'vim' | 'nvim' | 'vscode' | 'jetbrains';
 export const EDITORS: readonly { id: EditorId; name: string }[] = [
   { id: 'vim', name: 'Vim' },
   { id: 'nvim', name: 'Neovim' },
   { id: 'vscode', name: 'VS Code' },
+  { id: 'jetbrains', name: 'JetBrains' },
 ];
 
 const T = (en: string, zh: string): Localized => ({ en, 'zh-TW': zh });
@@ -24,8 +25,9 @@ export interface GuideRow {
   text: Localized;
 }
 
-const ALL: readonly EditorId[] = ['vim', 'nvim', 'vscode'];
+const ALL: readonly EditorId[] = ['vim', 'nvim', 'vscode', 'jetbrains'];
 const TERMINAL: readonly EditorId[] = ['vim', 'nvim'];
+const WINDOW: readonly EditorId[] = ['vscode', 'jetbrains'];
 
 /** Getting in and out, in the order it is needed. */
 export const FIRST_STEPS: readonly GuideRow[] = [
@@ -57,6 +59,12 @@ export const FIRST_STEPS: readonly GuideRow[] = [
     ),
   },
   {
+    id: 'get-jetbrains',
+    editors: ['jetbrains'],
+    title: T('Get it', '安裝'),
+    text: T('For IntelliJ IDEA, PyCharm, WebStorm and the others: open Settings, then Plugins, and install IdeaVim. Start the editor again. From then on every file opens in Normal mode.', 'IntelliJ IDEA、PyCharm、WebStorm 等等都一樣：打開 Settings 的 Plugins，安裝 IdeaVim，再重新啟動編輯器。之後每個檔案打開都是 Normal 模式。'),
+  },
+  {
     id: 'open-vim',
     editors: ['vim'],
     title: T('Open a file', '打開檔案'),
@@ -76,15 +84,27 @@ export const FIRST_STEPS: readonly GuideRow[] = [
   },
   {
     id: 'leave',
-    editors: ALL,
+    editors: TERMINAL,
     title: T('Save and leave', '存檔並離開'),
     text: T('`:wq` and Enter, as in the game.', '`:wq` 再按 Enter，和遊戲裡一樣。'),
   },
   {
+    id: 'leave-window',
+    editors: WINDOW,
+    title: T('Save and close the file', '存檔並關掉檔案'),
+    text: T('`:wq` and Enter. Only this file closes, the editor stays open.', '`:wq` 再按 Enter。只會關掉這個檔案，編輯器還開著。'),
+  },
+  {
     id: 'leave-without',
-    editors: ALL,
+    editors: ['vim', 'nvim', 'vscode'],
     title: T('Leave without saving', '不存檔離開'),
     text: T('`:q!` and Enter. Your changes since the last save are gone, so this is also the way out when everything went wrong.', '`:q!` 再按 Enter。上次存檔之後的修改都會消失，所以改到一團亂時，也可以這樣離開。'),
+  },
+  {
+    id: 'leave-without-jetbrains',
+    editors: ['jetbrains'],
+    title: T('Close without saving', '不存檔關掉'),
+    text: T('Does not work here. `:q!` closes the file, but the editor saves by itself. Take your changes back with `u` first.', '這裡做不到。`:q!` 會關掉檔案，但編輯器會自動存檔。不要的修改先按 `u` 復原。'),
   },
   {
     id: 'practice-vim',
@@ -104,6 +124,12 @@ export const FIRST_STEPS: readonly GuideRow[] = [
     title: T('Take a break from Vim', '暫時不用 Vim'),
     text: T('Open the Command Palette and run `Vim: Toggle Vim Mode`. Run it again to come back.', '打開命令選擇區，執行 `Vim: Toggle Vim Mode`。再執行一次就回來。'),
   },
+  {
+    id: 'off-jetbrains',
+    editors: ['jetbrains'],
+    title: T('Take a break from Vim', '暫時不用 Vim'),
+    text: T('Choose Vim in the Tools menu. Choose it again to come back.', '在 Tools 選單裡選 Vim。再選一次就回來。'),
+  },
 ];
 
 /** Where a real editor does not do what the game does. */
@@ -116,7 +142,7 @@ export const DIFFERENCES: readonly GuideRow[] = [
   },
   {
     id: 'search-case',
-    editors: TERMINAL,
+    editors: ['vim', 'nvim', 'jetbrains'],
     needs: ['/', '?', ':%s', ':s'],
     title: T('Search sees capital letters', '搜尋會分大小寫'),
     text: T('Here `/name` finds Name too. A real editor finds only name, until you add the settings below.', '在遊戲裡，`/name` 也會找到 Name。真正的編輯器只會找到 name，加上下面的設定才會和遊戲一樣。'),
@@ -157,13 +183,6 @@ export const DIFFERENCES: readonly GuideRow[] = [
     text: T('The extension does not have these two. `:%s`, `:sort` and `:norm` work.', '這個擴充功能沒有這兩個指令。`:%s`、`:sort` 和 `:norm` 都可以用。'),
   },
   {
-    id: 'half-screen',
-    editors: ALL,
-    needs: ['<C-d>', '<C-u>'],
-    title: T('Half a screen is longer', '半個畫面比較長'),
-    text: T('Ctrl-D and Ctrl-U move by half of your window. The window in the game is only 12 lines high.', 'Ctrl-D 和 Ctrl-U 移動的是你視窗的一半。遊戲的視窗只有 12 行高。'),
-  },
-  {
     id: 'block-key',
     editors: TERMINAL,
     needs: ['<C-v>'],
@@ -171,10 +190,23 @@ export const DIFFERENCES: readonly GuideRow[] = [
     text: T('Some programs on Windows keep Ctrl-V for pasting. Ctrl-Q starts the same block selection.', '在 Windows 上，有些程式會把 Ctrl-V 拿去貼上。按 Ctrl-Q 一樣可以開始選取矩形。'),
   },
   {
+    id: 'last-line',
+    editors: WINDOW,
+    needs: ['G'],
+    title: T('An empty line at the end', '檔案最後多一行空行'),
+    text: T('Most files show one more, empty line here, and `G` stops on it. Press `k` to reach the last line with text.', '大部分的檔案在這裡會多顯示一行空行，`G` 會停在那裡。按 `k` 就到最後一行文字。'),
+  },
+  {
     id: 'ctrl-vscode',
     editors: ['vscode'],
     title: T('Ctrl keys belong to Vim', 'Ctrl 鍵歸 Vim 用'),
-    text: T('Ctrl-F no longer opens the search box and Ctrl-A no longer selects everything. Use `/` and `ggVG`, or give single keys back in the settings below.', 'Ctrl-F 不再打開搜尋框，Ctrl-A 也不再全選。可以改用 `/` 和 `ggVG`，或在下面的設定裡把個別的鍵還給 VS Code。'),
+    text: T('In Normal mode Ctrl-F does not open the search box, Ctrl-A does not select everything and Ctrl-V does not paste. Use `/` and `ggVG`, and paste in Insert mode. The settings below give Ctrl-F back.', '在 Normal 模式，Ctrl-F 不會打開搜尋框，Ctrl-A 不會全選，Ctrl-V 也不會貼上。可以改用 `/` 和 `ggVG`，貼上則先進 Insert 模式。下面的設定會把 Ctrl-F 還給 VS Code。'),
+  },
+  {
+    id: 'ctrl-jetbrains',
+    editors: ['jetbrains'],
+    title: T('A message about a Ctrl key', '跳出 Ctrl 鍵的訊息'),
+    text: T('Keys such as Ctrl-R and Ctrl-V mean something to Vim and to the editor. Vim gets them, and a message the first time lets you give the key back. Leave the ones you learned here with Vim. To change it later: Settings, Editor, Vim.', 'Ctrl-R、Ctrl-V 這些鍵，Vim 和編輯器都有用到。按下去會歸 Vim，第一次會跳出訊息，讓你把鍵還給編輯器。在這裡學過的就留給 Vim。之後要改，到 Settings 的 Editor、Vim。'),
   },
   {
     id: 'clipboard-vim',
@@ -216,8 +248,8 @@ export const BEYOND: readonly GuideRow[] = [
     ),
   },
   {
-    id: 'complete-word-vscode',
-    editors: ['vscode'],
+    id: 'complete-word-window',
+    editors: WINDOW,
     title: T('Pick a suggestion: Ctrl-N while typing', '打字時選提示：Ctrl-N'),
     text: T('When the suggestion box is open, Ctrl-N goes down in it and Ctrl-P goes up. Enter takes the marked one. Your hands stay on the letters.', '提示框打開時，Ctrl-N 往下選，Ctrl-P 往上選，Enter 用選到的那一個。手不用離開字母鍵。'),
   },
@@ -238,45 +270,27 @@ export const BEYOND: readonly GuideRow[] = [
   },
   {
     id: 'back-to-file',
-    editors: ALL,
+    editors: ['vim', 'nvim', 'jetbrains'],
     title: T('Back to the file before: Ctrl-^', '回到上一個檔案：Ctrl-^'),
     text: T('For work that goes back and forth between two files. Open both once with `:e`, then this key switches between them. On most keyboards it is Ctrl-6.', '要在兩個檔案之間來回時用。先用 `:e` 各打開一次，之後按這個鍵就會互相切換。在大部分鍵盤上就是 Ctrl-6。'),
   },
   {
     id: 'open-files',
-    editors: TERMINAL,
+    editors: ['vim', 'nvim', 'jetbrains'],
     title: T('A file you opened earlier: `:b`', '回到之前開過的檔案：`:b`'),
     text: T('With three files or more. `:ls` lists what is open. `:b` and a part of the name goes there: `:b todo`. A part is enough when only one file has it.', '開了三個以上的檔案時用。`:ls` 列出開過的檔案，`:b` 加上檔名的一部分就會過去，例如 `:b todo`。只要那一部分不會和別的檔案重複就行。'),
   },
   {
     id: 'file-under-cursor',
-    editors: ALL,
+    editors: ['vim', 'nvim', 'vscode'],
     title: T('Open the file that is named here: `gf`', '打開游標上寫的檔案：`gf`'),
     text: T('For a path in the text, as in an import or a log. Put the cursor on it and press `gf`. Ctrl-O brings you back.', '文字裡寫著檔案路徑時用，例如 import 或 log。把游標移到路徑上再按 `gf`，就會打開那個檔案。Ctrl-O 可以回來。'),
   },
   {
-    id: 'definition-vim',
-    editors: ['vim'],
+    id: 'definition',
+    editors: WINDOW,
     title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
-    text: T(
-      'With the cursor on a function name, it goes to the place that defines it, also in another file. Vim needs a list of names for that: run `ctags -R` in the project first. In `:help` it follows links without any list.',
-      '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。Vim 需要一份名稱清單，所以要先在專案裡執行 `ctags -R`。在 `:help` 裡不用清單，它會直接打開連結。',
-    ),
-  },
-  {
-    id: 'definition-nvim',
-    editors: ['nvim'],
-    title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
-    text: T(
-      'With the cursor on a function name, it goes to the place that defines it, also in another file. Set up a language server first, or run `ctags -R` in the project. In `:help` it follows links without either.',
-      '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。要先設定好 language server，或在專案裡執行 `ctags -R`。在 `:help` 裡都不用，它會直接打開連結。',
-    ),
-  },
-  {
-    id: 'definition-vscode',
-    editors: ['vscode'],
-    title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
-    text: T('With the cursor on a function name, it goes to the place that defines it, also in another file. VS Code needs support for your language. Ctrl-O brings you back.', '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。VS Code 要支援你的程式語言才行。Ctrl-O 可以回來。'),
+    text: T('With the cursor on a function name, it goes to the place that defines it, also in another file. The editor needs support for your language. Ctrl-O brings you back.', '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。編輯器要支援你的程式語言才行。Ctrl-O 可以回來。'),
   },
 ];
 
@@ -334,7 +348,7 @@ export const TROUBLE: readonly GuideRow[] = [
     id: 'swap',
     editors: TERMINAL,
     title: T('`Swap file … already exists!`', '`Swap file … already exists!`'),
-    text: T('The file is already open somewhere else, or the editor crashed last time. Press `q` and look for that window. After a crash, open it again, press `r` to get your unsaved text back, and save it.', '這個檔案在另一個視窗開著，或是上次編輯器當掉了。先按 `q` 離開，找找另一個視窗。如果是當掉，再打開一次，按 `r` 救回還沒存的內容，然後存檔。'),
+    text: T('The editor crashed last time, or Vim has the file open in another window. Press `q` and look for that window. After a crash, open the file again, press `r` to get your unsaved text back, and save it.', '上次編輯器當掉了，或是 Vim 在另一個視窗開著這個檔案。先按 `q` 離開，找找另一個視窗。如果是當掉，再打開一次，按 `r` 救回還沒存的內容，然後存檔。'),
   },
   {
     id: 'git',
@@ -343,16 +357,10 @@ export const TROUBLE: readonly GuideRow[] = [
     text: T('Press `i`, type the message, press Esc, then `:wq`. To stop the commit, type `:cq`.', '按 `i` 打訊息，按 Esc，再 `:wq`。不想 commit 了就輸入 `:cq`。'),
   },
   {
-    id: 'suggestions',
-    editors: ['vscode'],
-    title: T('Esc does not close a suggestion box', 'Esc 關不掉提示框'),
-    text: T('Press Shift-Esc.', '按 Shift-Esc。'),
-  },
-  {
     id: 'mac-repeat',
     editors: ['vscode'],
     title: T('On a Mac, holding `j` moves only once', '在 Mac 按住 `j` 只會動一次'),
-    text: T('Run this in a terminal, then start VS Code again: `defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false`', '在終端機執行這一行，再重新打開 VS Code：`defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false`'),
+    text: T('Run this in a terminal, log out of the Mac and in again: `defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false`', '在終端機執行這一行，再登出 Mac 重新登入：`defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false`'),
   },
 ];
 
@@ -413,6 +421,19 @@ nnoremap Y yy
 "vim.handleKeys": {
   "<C-f>": false
 }
+`,
+  },
+  jetbrains: {
+    file: T('`~/.ideavimrc`, or `_ideavimrc` in your user folder on Windows', '`~/.ideavimrc`；Windows 是使用者資料夾裡的 `_ideavimrc`'),
+    why: T('The indent comes from the editor itself. These lines make the search work as in the game and give Ctrl-F back to the editor.', '縮排由編輯器自己決定。這幾行讓搜尋和遊戲一樣，並把 Ctrl-F 還給編輯器。'),
+    text: `" Line numbers
+set number
+" /name finds Name too, /Name finds only Name
+set ignorecase smartcase
+" Show the match while you type it
+set incsearch
+" Ctrl-F searches as in the editor
+sethandler <C-F> a:ide
 `,
   },
 };

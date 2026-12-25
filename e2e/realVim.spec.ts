@@ -65,7 +65,7 @@ for (const locale of ['en-US', 'zh-TW']) {
     test('the page is accessible and fits a narrow window', async ({ page }) => {
       await unlockLevels(page, LEVELS.length);
       await page.goto('/real-vim');
-      for (const id of ['vim', 'nvim', 'vscode']) {
+      for (const id of ['vim', 'nvim', 'vscode', 'jetbrains']) {
         await page.getByTestId(`editor-${id}`).check();
         expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join()}`)).toEqual([]);
         if (process.env.SHOTS) await page.screenshot({ path: `/tmp/rv-${locale}-${id}.png`, fullPage: true });

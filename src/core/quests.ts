@@ -78,8 +78,14 @@ export function ensureWeek(c: QuestContext, today: string): SaveData {
 
 /** Finished plays inside a week. */
 function weekPlays(save: SaveData, weekId: string): PlayRecord[] {
+  // A year of plays has far fewer days than plays.
+  const inWeek = new Map<string, boolean>();
+  const isIn = (date: string) => {
+    if (!inWeek.has(date)) inWeek.set(date, isoWeek(date).id === weekId);
+    return inWeek.get(date)!;
+  };
   // Kata rounds have their own daily XP and do not count toward quests.
-  return save.records.filter((r) => r.completed && r.mode?.kind !== 'kata' && r.mode?.kind !== 'golf' && r.startedAt && isoWeek(r.startedAt.slice(0, 10)).id === weekId);
+  return save.records.filter((r) => r.completed && r.mode?.kind !== 'kata' && r.mode?.kind !== 'golf' && r.startedAt && isIn(r.startedAt.slice(0, 10)));
 }
 
 /** A quest id's kind and argument. Splits at the first colon only: a skill can start with one (`skill::s`). */

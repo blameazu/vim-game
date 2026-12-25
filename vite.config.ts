@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { STORAGE_KEY } from './src/core/storage';
-import { chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
+import { chineseLevelsModule, chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
@@ -107,12 +107,19 @@ self.addEventListener('fetch', (event) => {
 `;
 }
 
+/** Files the build writes from the levels, in place of the ones the tests and the development server read. */
+const MODULES: [string, () => string][] = [
+  ['/src/levels/outlineData.ts', outlineModule],
+  ['/src/i18n/zh-TW-outline.ts', chineseOutlineModule],
+  ['/src/i18n/zh-TW-levels.ts', chineseLevelsModule],
+];
+
 /** The home screen gets the list of levels, without their texts and hints, instead of every level (src/levels/outline.ts). */
 function levelOutlines(): Plugin {
   return {
     name: 'level-outlines',
     apply: 'build',
-    load: (id) => (id.endsWith('/src/levels/outlineData.ts') ? outlineModule() : id.endsWith('/src/i18n/zh-TW-outline.ts') ? chineseOutlineModule() : null),
+    load: (id) => MODULES.find(([file]) => id.endsWith(file))?.[1]() ?? null,
   };
 }
 

@@ -1,6 +1,6 @@
 import type { LevelInfo, PlayRecord } from './types';
 import type { Growth, SaveData } from './storage';
-import { splitCommands } from './commands';
+import { commandsUsed, splitCommands } from './commands';
 import { playedOnDay, utcDate } from './daily';
 
 /**
@@ -39,7 +39,7 @@ const dayOf = (r: PlayRecord) => utcDate(new Date(r.startedAt || 0));
 export function goodUses(record: PlayRecord, level: LevelInfo): string[] {
   if (!record.completed || record.levelVersion !== level.version) return [];
   if (record.totalKeys > level.recommended.keys.length) return [];
-  const used = new Set(splitCommands(record.keys.map((k) => k.key)).flatMap((c) => c.parts));
+  const used = commandsUsed(record);
   const needed = new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts));
   return [...needed].filter((c) => used.has(c) && !NOT_A_SKILL.has(c));
 }

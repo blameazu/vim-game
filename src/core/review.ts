@@ -1,6 +1,6 @@
 import type { LevelInfo, PlayMode, PlayRecord } from './types';
 import { setReviewCard, type ReviewCard, type SaveData } from './storage';
-import { missedCommands, splitCommands } from './commands';
+import { commandsUsed, missedCommands, splitCommands } from './commands';
 import { COMEBACK_DAYS } from './comeback';
 import { addDays, dayNumber, utcDate } from './daily';
 import { drillOf } from './endlessData';
@@ -56,11 +56,7 @@ export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo 
     if (!level || level.version !== r.levelVersion) continue;
     // Another sensible way leaves commands out on purpose.
     if (r.totalKeys <= parOf(level)) continue;
-    for (const c of missedCommands(
-      r.keys.map((k) => k.key),
-      level.recommended.keys,
-      3,
-    )) {
+    for (const c of missedCommands(commandsUsed(r), level.recommended.keys, 3)) {
       if (SKIP.has(c) || r.startedAt <= (since?.(c) ?? '')) continue;
       const w = out.get(c) ?? { command: c, misses: 0, lastLevelId: r.levelId, lastAt: r.startedAt };
       w.misses++;
@@ -90,13 +86,11 @@ function hinted(save: SaveData, levels: readonly LevelInfo[], levelById: (id: st
       const topic = new Set(level.newCommands.length > 0 ? introduced(level) : levels.filter((l) => l.chapter === level.chapter).flatMap(introduced));
       for (const c of new Set(splitCommands(level.recommended.keys).flatMap((u) => u.parts))) if (topic.has(c) && !SKIP.has(c)) out.set(c, { levelId: r.levelId, at: r.startedAt });
     } else if (r.completed && r.hintsUsed === 0) {
-      for (const c of usedCommands(r)) if ((out.get(c)?.at.slice(0, 10) ?? '9') < r.startedAt.slice(0, 10)) out.delete(c);
+      for (const c of commandsUsed(r)) if ((out.get(c)?.at.slice(0, 10) ?? '9') < r.startedAt.slice(0, 10)) out.delete(c);
     }
   }
   return out;
 }
-
-const usedCommands = (r: PlayRecord): Set<string> => new Set(splitCommands(r.keys.map((k) => k.key)).flatMap((c) => c.parts));
 
 export type ReviewReason =
   | { kind: 'missed'; misses: number; levelId: string }
@@ -145,7 +139,7 @@ function lastUses(save: SaveData): Map<string, string> {
   for (const r of save.records) {
     if (!r.completed) continue;
     const date = r.startedAt.slice(0, 10);
-    for (const c of splitCommands(r.keys.map((k) => k.key))) for (const p of c.parts) if (date > (out.get(p) ?? '')) out.set(p, date);
+    for (const p of commandsUsed(r)) if (date > (out.get(p) ?? '')) out.set(p, date);
   }
   return out;
 }
@@ -354,7 +348,7 @@ export type ReviewOutcome = 'good' | 'otherWay' | 'again';
 export function reviewOutcome(record: PlayRecord): ReviewOutcome {
   if (record.mode?.kind !== 'review' || record.stars !== 3 || record.hintsUsed > 0) return 'again';
   const { command } = record.mode;
-  const used = usedCommands(record);
+  const used = commandsUsed(record);
   return used.has(command) || used.has(TWINS[command] ?? '') ? 'good' : 'otherWay';
 }
 
@@ -371,7 +365,7 @@ export function applyReview(save: SaveData, record: PlayRecord, now: Date, level
   const level = levelById?.(record.levelId);
   if (!level || record.stars < 3 || record.hintsUsed > 0) return next;
   // The other commands this play used well, if they were waiting for a review as well.
-  const used = new Set(splitCommands(record.keys.map((k) => k.key)).flatMap((c) => c.parts));
+  const used = commandsUsed(record);
   const weak = weaknesses(save, levelById!);
   const before = lastUses({ ...save, growth: { ...save.growth, uses: {} }, records: save.records.filter((r) => r.startedAt < record.startedAt) });
   const waiting = (c: string) => {

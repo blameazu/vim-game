@@ -1,5 +1,6 @@
-import { test, expect, clickLevel, pressKeys, readSave } from './fixtures';
+import { test, expect, clickLevel, pressKeys, readSave, saveWith } from './fixtures';
 import { LEVELS } from '../src/levels';
+import { STORAGE_KEY } from '../src/core/storage';
 import { STAGE1_LEVELS } from '../src/levels/stage1';
 
 test('installs as an app and keeps working offline, with progress kept', async ({ page, context }) => {
@@ -108,6 +109,25 @@ test('the home screen loads within its size budget and without the editor', asyn
   expect(css).toBeLessThanOrEqual(HOME_CSS_BUDGET);
 });
 
+test('every screen opened from a Chinese home has its text in Chinese', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ locale: 'zh-TW', baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, saveWith(LEVELS.length)]);
+  // The files of the level screen come late: a screen must wait for its text, not show English meanwhile.
+  await page.route(/zh-TW-levels/, async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await route.continue();
+  });
+  const level = LEVELS[20]!;
+  await page.goto('/');
+  await page.getByTestId('continue').waitFor();
+  await page.goto(`/levels/${level.id}`);
+  await expect(page.locator('.cm-content')).toBeVisible();
+  const text = await page.getByTestId('game').innerText();
+  for (const line of level.intro) expect(text).not.toContain(line.en.replaceAll('`', ''));
+  await context.close();
+});
+
 for (const locale of ['en-US', 'zh-TW']) {
   test(`the page names every file the ${locale} home screen needs, so they download together`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ locale, baseURL, serviceWorkers: 'block' });
@@ -131,6 +151,8 @@ for (const locale of ['en-US', 'zh-TW']) {
     const start = (files: string[]) => [...new Set(files)].filter((f) => early.includes(f)).sort();
     expect(start(loaded)).toEqual(start(named));
     expect(named.some((f) => f.includes('zh-TW')), 'Chinese text only for a Chinese browser').toBe(locale === 'zh-TW');
+    // Home needs the names of levels and commands only: their texts are three times as long (stage 123).
+    expect(early.filter((f) => f.includes('zh-TW-levels')), 'the texts of the levels come later').toEqual([]);
     await context.close();
   });
 }

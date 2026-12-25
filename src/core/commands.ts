@@ -1,5 +1,5 @@
 import { lineCommand } from './lineCommand';
-import type { Key } from './types';
+import type { Key, PlayRecord } from './types';
 
 export type GateMode = 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
 
@@ -442,12 +442,20 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
 
 const STEPS = new Set(['h', 'j', 'k', 'l']);
 
+const usedIn = new WeakMap<PlayRecord['keys'], ReadonlySet<string>>();
+/** The commands used in a stored play. Kept: home asks several times about up to a thousand plays that never change. */
+export function commandsUsed(r: PlayRecord): ReadonlySet<string> {
+  let used = usedIn.get(r.keys);
+  if (!used) usedIn.set(r.keys, (used = new Set(splitCommands(r.keys.map((k) => k.key)).flatMap((c) => c.parts))));
+  return used;
+}
+
 /**
  * Commands the better keys use that the player's keys do not, in the order they
  * appear. Single steps (h j k l) come last: they are rarely the missing idea.
  */
-export function missedCommands(player: readonly Key[], better: readonly Key[], max = 2): string[] {
-  const used = new Set(splitCommands(player).flatMap((c) => c.parts));
+export function missedCommands(player: readonly Key[] | ReadonlySet<string>, better: readonly Key[], max = 2): string[] {
+  const used = player instanceof Set ? (player as ReadonlySet<string>) : new Set(splitCommands(player as readonly Key[]).flatMap((c) => c.parts));
   const missed: string[] = [];
   for (const c of splitCommands(better)) for (const p of c.parts) if (!used.has(p) && !missed.includes(p)) missed.push(p);
   // h j k l only matter when nothing better was missed.

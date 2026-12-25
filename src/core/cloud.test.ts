@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Api, ApiError, sameSave } from './cloud';
+import { Api, ApiError, equal, sameSave } from './cloud';
 import { addRecord, emptySave, type SaveData } from './storage';
 import { handle } from '../../server/src/app';
 import { MemoryStore } from '../../server/src/store';
@@ -131,5 +131,39 @@ describe('cloud sync', () => {
     await api.levelBoard(LEVELS[0]!.id);
     await api.levelBoard(LEVELS[1]!.id);
     expect(asked).toHaveLength(2);
+  });
+});
+
+describe('comparing saves', () => {
+  it('equal says what comparing the JSON with sorted fields says', () => {
+    const json = (v: unknown): string =>
+      Array.isArray(v) ? `[${v.map(json).join()}]`
+      : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => `${JSON.stringify(k)}:${json(x)}`).join()}}`
+      : JSON.stringify(v);
+    let seed = 7;
+    const below = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const leaves = [0, 1, '1', '', 'a', true, false, null, undefined];
+    const make = (depth: number): unknown => {
+      const kind = below(depth > 0 ? 4 : 2);
+      if (kind < 2) return leaves[below(leaves.length)];
+      if (kind === 2) return Array.from({ length: below(3) }, () => make(depth - 1) ?? null);
+      return Object.fromEntries(['a', 'b', 'c'].filter(() => below(2)).sort(() => below(3) - 1).map((k) => [k, make(depth - 1)]));
+    };
+    let same = 0;
+    for (let i = 0; i < 20_000; i++) {
+      const [a, b] = [make(3), make(3)];
+      if (equal(a, b) !== (json(a) === json(b))) expect([a, b, equal(a, b)]).toEqual('the same answer as the JSON');
+      if (equal(a, b)) same++;
+      expect(equal(a, structuredClone(a))).toBe(true);
+    }
+    expect(same).toBeGreaterThan(500);
+  });
+
+  it('the order of growth lists does not matter, what is in them does', () => {
+    const s = emptySave();
+    const save = (dailies: string[], uses: string[]): SaveData => ({ ...s, growth: { ...s.growth, dailies, uses: { w: uses } } });
+    expect(sameSave(save(['a', 'b'], ['x', 'y']), save(['b', 'a'], ['y', 'x']))).toBe(true);
+    expect(sameSave(save(['a', 'b'], ['x', 'y']), save(['a', 'b'], ['x', 'z']))).toBe(false);
+    expect(sameSave(save(['a'], []), save(['a', 'b'], []))).toBe(false);
   });
 });

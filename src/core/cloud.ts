@@ -1,5 +1,5 @@
 import type { StatEvent } from './anonStats';
-import { migrate, type KeyValueStore, type SaveData } from './storage';
+import { migrate, type Growth, type KeyValueStore, type SaveData } from './storage';
 import { knowingReset, mergeSaves } from './merge';
 import type { ScorePlay } from './scores';
 import type { EndlessSync } from './endlessMerge';
@@ -168,7 +168,7 @@ export class Api {
       const merged = remote ? mergeSaves(joining ? knowingReset(local, remote.reset) : local, remote) : local;
       const before: unknown = got.save?.endless;
       const practice = endless ? endless.upload(before, merged.reset?.at, joining) : before;
-      if (remote && sameSave(merged, remote) && canonical(practice) === canonical(before)) {
+      if (remote && sameSave(merged, remote) && equal(practice, before)) {
         // Nothing to send. Compared with an earlier copy, ask whether another device sent something since.
         if (!known || (await this.unchanged(token, known.tag))) return merged;
         known = this.seen;
@@ -208,37 +208,33 @@ export class Api {
   }
 }
 
-/** Equal saves, ignoring the order of growth lists. */
+/** Equal saves, ignoring the order of growth lists: they are sets, and their order differs between devices. */
 export function sameSave(a: SaveData, b: SaveData): boolean {
-  return canonical(setsSorted(a)) === canonical(setsSorted(b));
+  return equal({ ...a, growth: null }, { ...b, growth: null }) && equal(setsSorted(a.growth), setsSorted(b.growth));
 }
 
-/** Growth lists are sets: their order differs between devices and does not matter. */
-function setsSorted(s: SaveData): SaveData {
-  const g = s.growth;
+function setsSorted(g: Growth): Growth {
   const sorted = (x: readonly string[]) => [...x].sort();
   return {
-    ...s,
-    growth: {
-      ...g,
-      dailies: sorted(g.dailies),
-      reviews: sorted(g.reviews),
-      achieved: sorted(g.achieved),
-      quests: sorted(g.quests),
-      uses: Object.fromEntries(Object.entries(g.uses).map(([k, v]) => [k, sorted(v)])),
-    },
+    ...g,
+    dailies: sorted(g.dailies),
+    reviews: sorted(g.reviews),
+    achieved: sorted(g.achieved),
+    quests: sorted(g.quests),
+    uses: Object.fromEntries(Object.entries(g.uses).map(([k, v]) => [k, sorted(v)])),
   };
 }
 
-/** JSON with object keys sorted, so two equal values give the same text. */
-function canonical(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  if (v && typeof v === 'object') {
-    const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
-    return `{${entries
-      .sort(([x], [y]) => (x < y ? -1 : 1))
-      .map(([k, x]) => `${JSON.stringify(k)}:${canonical(x)}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(v);
+/**
+ * Equal once stored as JSON, whatever the order of the fields; a field that is undefined is not there. It compares
+ * the values themselves: writing out two saves with a year of plays stopped a slow computer for half a second.
+ */
+export function equal(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return JSON.stringify(a) === JSON.stringify(b);
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => equal(x, b[i]));
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  for (const k in x) if (!equal(x[k], y[k])) return false;
+  for (const k in y) if (y[k] !== undefined && x[k] === undefined) return false;
+  return true;
 }

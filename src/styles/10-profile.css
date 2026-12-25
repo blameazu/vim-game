@@ -1,0 +1,450 @@
+/* The profile page and what the result screen shares with it (src/ui/Dojo.tsx, FeedbackForm.tsx). Home does not load this. */
+.btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.bar-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bar-table th,
+.bar-table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+}
+.bar-table th {
+  width: 4rem;
+}
+.bar-cell {
+  width: 60%;
+}
+.bar {
+  display: block;
+  height: 0.8rem;
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: var(--radius-bar);
+}
+
+.monk-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.monk-stats {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.monk-rank {
+  margin: 0 0 var(--space-2);
+}
+.xp-bar {
+  height: 8px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-editor);
+}
+.xp-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Dojo backdrops: CSS only, behind the monk. */
+.dojo-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5) 10px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background-color: #10182b;
+  overflow: hidden;
+}
+.dojo-stage::after {
+  /* tatami floor */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, #6b6a3a 0 22px, #57562f 22px 24px);
+}
+.dojo-stage .monk {
+  position: relative;
+  z-index: 1;
+}
+.dojo-night {
+  background: radial-gradient(circle at 80% 22%, #e9e4c8 0 7px, transparent 8px), linear-gradient(#0d1426, #1b2540);
+}
+.dojo-dawn {
+  background: radial-gradient(circle at 22% 70%, #ffd27a 0 12px, transparent 13px), linear-gradient(#3a2a4a, #b0604a);
+}
+.dojo-bamboo {
+  background: repeating-linear-gradient(90deg, transparent 0 18px, #2f6b3c 18px 22px, transparent 22px 40px), linear-gradient(#173222, #22452e);
+}
+.dojo-snow {
+  background: radial-gradient(#ffffff 1px, transparent 1.5px) 0 0 / 14px 14px, linear-gradient(#56657a, #8796aa);
+}
+
+.area-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+.area-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1em;
+}
+.skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.skill-key {
+  display: inline-block;
+  min-width: 2.5em;
+  /* Commands are read letter by letter: no joined == or ~~. */
+  font-variant-ligatures: none;
+}
+.skill-dots {
+  color: var(--warn);
+  letter-spacing: 1px;
+}
+.dim .skill-dots {
+  color: var(--text-dim);
+}
+.skill-later {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.skill-later code {
+  color: var(--text-dim);
+  border-style: dashed;
+}
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.stat-tiles > div {
+  padding: var(--space-3);
+  background: var(--bg-panel);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.stat-tiles dt {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.stat-tiles dd {
+  margin: 0;
+}
+.stat-tiles .xp-bar {
+  display: block;
+  margin-top: var(--space-2);
+}
+.stat-tiles strong {
+  font-size: var(--fs-title);
+}
+
+.reward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.reward-kind {
+  min-width: 9em;
+}
+.reward-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.reward[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border: var(--border-width) solid var(--border);
+  vertical-align: -0.05em;
+}
+.reward-gi-indigo .swatch { background: #3b4a9c; }
+.reward-gi-crimson .swatch { background: #a3303a; }
+.reward-gi-forest .swatch { background: #2f7a4a; }
+.reward-gi-sky .swatch { background: #3b8fc4; }
+.reward-gi-violet .swatch { background: #7a4cb0; }
+.reward-gi-gold .swatch { background: #c9a227; }
+.reward-gi-ink .swatch { background: #3a3f48; }
+.reward-dojo-night .swatch { background: #1b2540; }
+.reward-dojo-dawn .swatch { background: #b0604a; }
+.reward-dojo-bamboo .swatch { background: #2f6b3c; }
+.reward-dojo-snow .swatch { background: #8796aa; }
+.reward-cursor-classic .swatch { background: var(--cursor-classic); }
+.reward-cursor-jade .swatch { background: var(--cursor-jade); }
+.reward-cursor-ember .swatch { background: var(--cursor-ember); }
+
+.growth-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.growth-note p {
+  margin: 0;
+}
+.xp-gain {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+.ach-group + .ach-group {
+  margin-top: var(--space-3);
+}
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+}
+.ach {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+.ach.got {
+  border-color: var(--warn);
+}
+.ach-how {
+  display: block;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.achievement-new strong {
+  color: var(--warn);
+}
+.celebrate {
+  animation: celebrate-in 200ms ease-out both;
+  animation-delay: 250ms;
+}
+.monk-cheer {
+  animation: monk-cheer 240ms steps(2, end) 1 both;
+  animation-delay: 250ms;
+}
+.xp-gain {
+  display: inline-block;
+  animation: xp-rise 250ms ease-out both;
+}
+.home-side .monk-summary {
+  gap: var(--space-3);
+}
+.home-side .dojo-stage {
+  padding: var(--space-2) var(--space-3) 10px;
+}
+.ach-mark {
+  display: inline-block;
+  width: 1ch;
+  color: var(--text-dim);
+}
+.ach.got .ach-mark {
+  color: var(--accent);
+}
+.account-form,
+.account-form label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 28rem;
+  margin-top: var(--space-3);
+}
+.account-form label {
+  display: grid;
+  gap: var(--space-1);
+}
+.account-form textarea {
+  resize: vertical;
+}
+.account-form input:focus-visible,
+.account-form textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.account-form .feedback-kinds label,
+.account-form .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.feedback-kinds legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+.recovery-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  user-select: all;
+}
+
+/* Settings: a label column and a control column. */
+.setting {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.setting-name {
+  color: var(--text-dim);
+}
+.monk-block .first-step {
+  margin-top: var(--space-4);
+}
+
+/* Growth tab: where the XP came from, in a row under the bar it filled. */
+.xp-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: var(--space-3) 0;
+  font-size: var(--fs-small);
+}
+.xp-from div {
+  display: flex;
+  gap: var(--space-2);
+}
+.xp-from dt {
+  color: var(--text-dim);
+}
+.xp-from dd {
+  margin: 0;
+}
+.dojo .area-grid {
+  gap: var(--space-4) var(--space-6);
+}
+.dojo .ach-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-1) var(--space-6);
+}
+.dojo .ach {
+  border: 0;
+  padding: var(--space-1) 0;
+}
+.dojo .ach:not(.got) strong {
+  font-weight: 400;
+}
+.dojo .ach-how {
+  font-size: var(--fs-small);
+  margin-left: 2ch;
+}
+.ach-group h3 {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: var(--fs-small);
+}
+@media (max-width: 30em) {
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.first-step {
+  max-width: 34rem;
+}
+@media (max-width: 40em) {
+  .bar-cell {
+    width: 40%;
+  }
+}
+/* Achievement badges replace the text mark; pure terminal mode shows the mark again. */
+.badge {
+  vertical-align: middle;
+  margin-right: var(--space-1);
+}
+.ach .ach-mark {
+  display: none;
+}
+html[data-terminal='true'] .ach .ach-mark {
+  display: inline;
+}
+
+/* The belt path: one belt per step, in a row that wraps. */
+.belt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(8rem, 25% - var(--space-3)), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+.belt-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.belt-current .belt-label {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+.belt-ahead .belt-label {
+  color: var(--text-dim);
+}
+
+@keyframes celebrate-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes monk-cheer {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes xp-rise {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebrate,
+  .monk-cheer,
+  .xp-gain {
+    animation: none;
+  }
+}
+html[data-terminal='true'] .celebrate,
+html[data-terminal='true'] .xp-gain {
+  animation: none;
+}

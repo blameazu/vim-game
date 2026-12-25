@@ -161,40 +161,6 @@ summary.chapter-head .chapter-title::before {
   border-bottom-color: var(--accent);
 }
 
-/* Settings: a label column and a control column. */
-.setting {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-3) 0;
-}
-.setting-name {
-  color: var(--text-dim);
-}
-
-/* Growth tab: where the XP came from, in a row under the bar it filled. */
-.monk-block .first-step {
-  margin-top: var(--space-4);
-}
-.xp-from {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  margin: var(--space-3) 0;
-  font-size: var(--fs-small);
-}
-.xp-from div {
-  display: flex;
-  gap: var(--space-2);
-}
-.xp-from dt {
-  color: var(--text-dim);
-}
-.xp-from dd {
-  margin: 0;
-}
-
 /* Leaderboard: where you stand and today's shortest, beside the route of chapters. */
 .board-columns {
   display: grid;
@@ -206,67 +172,11 @@ summary.chapter-head .chapter-title::before {
     align-items: start;
   }
 }
-.board-columns .board-table {
-  margin-top: 0;
-}
-.board-table .board-gap td {
-  color: var(--text-dim);
-  text-align: center;
-}
 .route {
   list-style: none;
   margin: 0;
   padding: 0 0 0 var(--space-4);
   border-left: 2px solid var(--border);
-}
-.route-stop {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
-  padding: 3px 0;
-  color: var(--text-dim);
-}
-/* A dot on the line: filled when the chapter is done, a ring where the player is. */
-.route-stop::before {
-  content: '';
-  position: absolute;
-  left: calc(-1 * var(--space-4) - 6px);
-  top: 0.7em;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--bg);
-  border: 2px solid var(--border);
-}
-.route-done {
-  color: var(--text);
-}
-.route-done::before {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.route-here {
-  color: var(--text);
-  font-weight: var(--fw-title);
-}
-.route-here::before {
-  border-color: var(--warn);
-  background: var(--bg);
-}
-.route-you {
-  color: var(--warn);
-  font-size: var(--fs-small);
-}
-.route-you::before {
-  content: '◀ ';
-}
-.route-players {
-  flex-basis: 100%;
-  font-size: var(--fs-small);
-  color: var(--text);
-  font-weight: 400;
 }
 .done-group {
   border-bottom: var(--border-width) solid var(--rule);
@@ -292,29 +202,6 @@ summary.chapter-head .chapter-title::before {
 .dojo .area {
   border: 0;
   padding: 0;
-}
-.dojo .area-grid {
-  gap: var(--space-4) var(--space-6);
-}
-.dojo .ach-list {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: var(--space-1) var(--space-6);
-}
-.dojo .ach {
-  border: 0;
-  padding: var(--space-1) 0;
-}
-.dojo .ach:not(.got) strong {
-  font-weight: 400;
-}
-.dojo .ach-how {
-  font-size: var(--fs-small);
-  margin-left: 2ch;
-}
-.ach-group h3 {
-  color: var(--text-dim);
-  font-weight: 400;
-  font-size: var(--fs-small);
 }
 /* A hidden page title comes first: the first visible section still gets no rule. */
 .visually-hidden + .block {
@@ -399,9 +286,6 @@ details.side-fold > summary .side-note {
     flex-basis: 100%;
     margin-left: 0;
   }
-  .setting {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Stage 81: a touch screen without a keyboard. The word that a key was seen takes the same room, so nothing under it moves. */
@@ -481,19 +365,6 @@ details.side-fold > summary .side-note {
 }
 
 /* Stage 83: long names, and states with nothing in them. */
-.board-table td {
-  overflow-wrap: anywhere;
-}
-.board-table td:not(:nth-child(2)),
-.board-table th {
-  overflow-wrap: normal;
-}
-.board-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-4);
-}
 [aria-disabled='true'].btn {
   color: var(--text-dim);
 }
@@ -507,17 +378,10 @@ details.side-fold > summary .side-note {
 .bar-table th {
   white-space: nowrap;
 }
-.first-step {
-  max-width: 34rem;
-}
 [tabindex='-1']:focus {
   outline: none;
 }
 @media (max-width: 40em) {
-  /* The map under the table shows the same: each name is at its chapter. */
-  .board-far {
-    display: none;
-  }
   /* A long name gives way, the other pages keep their words. */
   .app-header .nav {
     flex-wrap: nowrap;
@@ -531,9 +395,6 @@ details.side-fold > summary .side-note {
     flex: 0 1 auto;
     min-width: 0;
     max-width: 16ch;
-  }
-  .bar-cell {
-    width: 40%;
   }
   .route-count {
     display: block;

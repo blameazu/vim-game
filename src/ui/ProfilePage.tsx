@@ -17,6 +17,7 @@ import { StatsScreen } from './StatsScreen';
 import { EndlessSpeed } from './EndlessSpeed';
 import { sfx } from './sound';
 import type { Cloud } from './useCloud';
+import '../styles/10-profile.css';
 
 export interface ProfilePageProps {
   tab: ProfileTab;

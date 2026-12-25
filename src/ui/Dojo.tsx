@@ -14,6 +14,7 @@ import { openLevels } from './Home';
 import { CodeText } from './CodeText';
 import { questText } from './WeekQuests';
 import { Badge, BeltPath } from './Badges';
+import '../styles/10-profile.css';
 
 const t = { ...strings.growth, ...pageStrings.dojo };
 const a = pageStrings.achievements;

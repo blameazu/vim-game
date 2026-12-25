@@ -33,6 +33,7 @@
   background: var(--bg-editor);
   color: var(--text);
   font: inherit;
+  font-family: var(--font-plain);
   resize: vertical;
 }
 .report-form textarea:focus-visible,

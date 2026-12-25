@@ -12,6 +12,8 @@ export function lazyScreen<P>(load: () => Promise<ComponentType<P>>) {
     try {
       const [component] = await Promise.all([load(), loadLevelText()]);
       loadedOk();
+      // Now the page may ask for its typefaces: vite.config.ts, preloadStart.
+      document.documentElement.classList.remove('waiting');
       storeForOffline();
       return { default: component };
     } catch (err) {

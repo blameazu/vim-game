@@ -29,6 +29,8 @@
   --font-ui: var(--font-mono);
   --font-title: var(--font-ui);
   --font-code: var(--font-mono);
+  /* Only typefaces of the player's computer: for what they type, which may have any character, and before a screen is there. */
+  --font-plain: var(--font-mono);
   --fw-bold: 700;
   --fw-title: 600;
   --font-size: 100%;

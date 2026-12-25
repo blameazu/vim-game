@@ -76,6 +76,11 @@ body {
 .dim {
   color: var(--text-dim);
 }
+/* The files of a screen come first: its own typeface must not take their place on the line. */
+.waiting {
+  --font-ui: var(--font-plain);
+  font-family: var(--font-plain);
+}
 .small {
   font-size: 0.85em;
 }

@@ -16,6 +16,7 @@ import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, syncQuests } from './core/quests';
 import { DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
+import { loadStartLetters } from './fonts/ahead';
 import { loadLevelText, loc, strings } from './i18n';
 import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
@@ -145,7 +146,8 @@ export function App() {
     if (!atHome) return;
     const id = window.setTimeout(() => {
       performance.mark('home-shows'); // The load size tests count what came before this.
-      void Promise.all([import('./ui/PlayPage'), loadLevelText()]).catch(() => {}).then(storeForOffline);
+      document.documentElement.classList.remove('waiting'); // A link to a level that is still locked ends here.
+      void Promise.all([import('./ui/PlayPage'), loadLevelText()]).then(loadStartLetters).catch(() => {}).then(storeForOffline);
     }, 50);
     return () => window.clearTimeout(id);
   }, [atHome]);
@@ -572,7 +574,7 @@ export function App() {
         </p>
       )}
       <ErrorBoundary onHome={toSelect} page={screen.name === 'profile' ? `profile-${screen.tab}` : screen.name}>
-        <Suspense fallback={<p className="dim" role="status">{strings.loading}</p>}>{body}<PageFocus key={pathOf(screen)} /></Suspense>
+        <Suspense fallback={<p className="dim waiting" role="status">{strings.loading}</p>}>{body}<PageFocus key={pathOf(screen)} /></Suspense>
       </ErrorBoundary>
     </div>
   );

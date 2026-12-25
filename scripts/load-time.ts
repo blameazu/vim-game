@@ -4,6 +4,8 @@
  * The connection is slowed down in this script's own server, not in the browser, so that the files the service
  * worker fetches take their share of it too, as on a real line. Each run is a first visit, versions take turns, and
  * the numbers are the middle and the longest of the runs, in milliseconds.
+ * For a version with typefaces of its own (src/fonts) it also says when the last of their files that the screen needs
+ * was there, counted from opening the page. "moved" is how far things jumped on the way (layout shift: 0.1 is the usual limit).
  * Settings: KBPS=1600, DELAY=150 (ms), SLOW=4 (times slower computer), ONLY=text in the name of a case.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -128,7 +130,20 @@ function watch(c: { press?: string; look?: number; ready: string }) {
   requestAnimationFrame(look);
 }
 
-async function once(browser: Browser, url: string, c: Case, locale: string): Promise<number> {
+interface Took {
+  ms: number;
+  /** 0 without typefaces of the site's own. */
+  letters: number;
+  moved: number;
+}
+
+function watchMoves() {
+  const w = window as unknown as { moved: number };
+  w.moved = 0;
+  new PerformanceObserver((list) => list.getEntries().forEach((e) => (w.moved += (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+}
+
+async function once(browser: Browser, url: string, c: Case, locale: string): Promise<Took> {
   const context = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
   try {
     const page = await context.newPage();
@@ -140,9 +155,16 @@ async function once(browser: Browser, url: string, c: Case, locale: string): Pro
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
     await page.addInitScript(watch, { press: c.press, look: c.look, ready: c.ready });
+    await page.addInitScript(watchMoves);
     await page.goto(url + c.from, { waitUntil: 'commit' });
     const took = await page.waitForFunction(() => (window as unknown as { took?: number }).took, null, { timeout: 60_000, polling: 250 });
-    return Number(await took.jsonValue());
+    const [letters, moved] = await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((done) => setTimeout(done, 200));
+      const files = performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.woff2') && e.name.startsWith(location.origin));
+      return [Math.max(0, ...files.map((e) => (e as PerformanceResourceTiming).responseEnd)), (window as unknown as { moved: number }).moved] as const;
+    });
+    return { ms: Number(await took.jsonValue()), letters, moved };
   } finally {
     await context.close();
   }
@@ -155,11 +177,13 @@ const servers = await Promise.all(versions.map(async ([name, dist]) => ({ name, 
 const browser = await chromium.launch();
 for (const locale of (process.env.LOCALES ?? 'zh-TW,en-US').split(',')) {
   for (const c of CASES.filter((x) => x.name.includes(process.env.ONLY ?? ''))) {
-    const times = servers.map(() => [] as number[]);
+    const times = servers.map(() => [] as Took[]);
     for (let i = 0; i < runs; i++) for (const [n, s] of servers.entries()) times[n]!.push(await once(browser, s.url, c, locale));
     const text = times.map((t, n) => {
-      const sorted = [...t].sort((a, b) => a - b);
-      return `${servers[n]!.name} ${Math.round(sorted[Math.floor(sorted.length / 2)]!)} (${Math.round(sorted.at(-1)!)})`;
+      const sorted = (of: keyof Took) => t.map((x) => x[of]).sort((a, b) => a - b);
+      const middle = (of: keyof Took) => sorted(of)[Math.floor(t.length / 2)]!;
+      const letters = `${middle('letters') ? `letters ${Math.round(middle('letters'))}, ` : ''}moved ${sorted('moved').at(-1)!.toFixed(3)}`;
+      return `${servers[n]!.name} ${Math.round(middle('ms'))} (${Math.round(sorted('ms').at(-1)!)}) [${letters}]`;
     });
     console.log(`${locale}  ${c.name.padEnd(38)} ${text.join('   ')}`);
   }

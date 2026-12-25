@@ -342,6 +342,7 @@ summary.chapter-head:focus-visible .panel-title {
 .account-form input:not([type='radio'], [type='checkbox']),
 .account-form textarea {
   font: inherit;
+  font-family: var(--font-plain);
   color: var(--text);
   background: var(--bg-editor);
   border: var(--border-width) solid var(--border);

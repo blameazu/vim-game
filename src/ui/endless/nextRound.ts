@@ -1,6 +1,7 @@
 import { ROUNDS_PER_TEXT, LENGTH_BANDS, makeRound, settled, masteryOf, needsLongText, openCommands, openEdits, pickFocus, type EndlessData, type Round, type Track } from '../../core/endless';
 import { DAILY_MOVES, dailyRound } from '../../core/endlessDaily';
 import { OWN_TEXTS, editAllowed, makeEditRound, makeTwoPlaceRound, type EditRound, type EditSkill } from '../../core/endlessEdit';
+import { makeChoiceRound } from '../../core/endlessChoice';
 import { SCREEN_ROWS } from '../../core/motions';
 import type { Level } from '../../core/types';
 import { LONG_TEXTS, MORE_TEXTS } from '../../levels/endlessTexts';
@@ -58,6 +59,8 @@ export interface Wishes {
 /** Two-place edit rounds (stage 116): with this many edits open, all mastered, this share of rounds. */
 const TWO_PLACE_FROM = 6;
 const TWO_PLACE_SHARE = 0.4;
+/** Of the other edit rounds of those players, this share lets them choose the way (stage 141). */
+const CHOICE_SHARE = 0.25;
 
 /**
  * Whether the next edit round may have two places (stage 116): every open edit mastered, no chapter drill or pinned
@@ -81,7 +84,18 @@ function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned,
   // A player who has mastered every open edit (stage 116): some rounds have two things to fix, in two places.
   // Only then is the random number drawn, so everyone else's rounds stay exactly as they were.
   // In the game the round comes made ahead by the helper (`twoPlace`), so the pause between rounds stays as short.
-  if (wantsTwoPlace(d, drill, pin, own) && random() < TWO_PLACE_SHARE) {
+  // The same players, now and then (stage 141): a fix with no command named, where they choose the way.
+  // Drawn only when two places were not, so two-place rounds stay as they were.
+  const twoDraw = wantsTwoPlace(d, drill, pin, own) ? random() : 1;
+  if (twoDraw >= TWO_PLACE_SHARE && wantsTwoPlace(d, drill, pin, own) && random() < CHOICE_SHARE) {
+    const r = makeChoiceRound(TEXTS, edits, movesOf(d, drill), random);
+    if (r) {
+      const uses = r.skill === 'i' ? [] : [r.skill];
+      const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses, focus: r.skill, choice: { ways: r.ways } };
+      return { round, onText: 0, long: false, textIndex: 0, ...(prev?.recent ? { recent: prev.recent } : {}), id: (prev?.id ?? 0) + 1, shownAt: performance.now() };
+    }
+  }
+  if (twoDraw < TWO_PLACE_SHARE) {
     const r = twoPlace ? twoPlace() : makeTwoPlaceRound(TEXTS, first, edits, movesOf(d, drill), random);
     if (r && edits.includes(r.skill) && r.also && edits.includes(r.also)) {
       const round: Round = { text: r.text, start: r.start, goal: r.at, target: r.target, best: r.best, uses: [r.skill, r.also], focus: r.skill };

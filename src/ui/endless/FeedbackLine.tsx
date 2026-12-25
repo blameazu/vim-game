@@ -21,10 +21,10 @@ export function FeedbackLine({ hint, bump, feedback, ended }: FeedbackLineProps)
         </span>
       ) : feedback && !ended ? (
         feedback.used <= feedback.bestLength ? (
-          <span className="endless-perfect">{feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
+          <span className="endless-perfect">{feedback.choice ? t.choiceGood(feedback.used) : feedback.edit ? (feedback.used < feedback.bestLength ? t.beatSuggested(feedback.used) : t.matchSuggested(feedback.used)) : t.perfect(feedback.used)}</span>
         ) : (
           <>
-            <CodeText text={feedback.edit ? t.longerEdit(feedback.used, feedback.best) : t.longer(feedback.used, feedback.best)} />
+            <CodeText text={feedback.choice ? t.choiceLonger(feedback.used, feedback.choice === 'i' ? 'i' : label(feedback.choice), feedback.best, feedback.bestLength, t.choiceWhy[feedback.choice] ?? '') : feedback.edit ? t.longerEdit(feedback.used, feedback.best) : t.longer(feedback.used, feedback.best)} />
             {feedback.retry && (
               <span className="endless-retry" data-testid="endless-retry">
                 {' '}

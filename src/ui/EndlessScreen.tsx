@@ -692,10 +692,17 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               {(dailyRef.current.vs ?? 0) > 0 && <span data-testid="endless-daily-vs"> {t.dailyVs(dailyRef.current.vs!)}</span>}
             </p>
           )}
-          <p className="endless-focus" data-testid="endless-focus">
-            <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
-            {/* The very first rounds say what to do (stage 90); it stays on this line, so nothing below moves when it goes. */}
-            {!isEdit && data.totalRounds < 3 && <span className="dim"> · {t.firstRounds}</span>}
+          <p className="endless-focus" data-testid="endless-focus" {...(playing.round.choice ? { 'data-choice': '' } : {})}>
+            {playing.round.choice ? (
+              // A choice round names no command (stage 141).
+              <span className="dim">{t.choiceFocus}</span>
+            ) : (
+              <>
+                <span className="dim">{t.focus}</span> <kbd className={focusUsed ? 'kbd-new' : undefined}>{label(focusCmd)}</kbd> <span className="dim">{describe(focusCmd)}</span>
+                {/* The very first rounds say what to do (stage 90); it stays on this line, so nothing below moves when it goes. */}
+                {!isEdit && data.totalRounds < 3 && <span className="dim"> · {t.firstRounds}</span>}
+              </>
+            )}
           </p>
           {/* Kept for the whole first set, even empty, so the editor does not move between rounds. */}
           {newcomer && (

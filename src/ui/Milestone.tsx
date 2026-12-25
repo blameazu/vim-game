@@ -66,7 +66,7 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }
       {(endsPart || done.pathDone || done.levels.half) && (
         <p className="dim" data-testid="way-done">
           {endsPart && <><strong>{t.partDone(part + 1, partName)}</strong> </>}
-          {done.pathDone ? <strong>{t.pathDone(done.levels.done, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
+          {done.pathDone ? <strong>{done.startedAt ? t.startDone(done.startedAt) : t.pathDone(done.levels.done, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
         </p>
       )}
       {done.pathDone && (

@@ -67,6 +67,7 @@ export function learnedLastTime(levels: readonly LevelInfo[], save: SaveData, to
   const skipped = neverUsed(save, levels);
   const keysOf = (of: readonly LevelInfo[]) => of.flatMap((l) => l.newCommands.map((c) => c.keys));
   // A count is introduced twice, for moves and for `.`: only the first time is it something new.
-  const known = new Set(keysOf(own.filter((l) => first.get(l.id)! < last)));
+  // What came before the chapter they started at is not new either.
+  const known = new Set(keysOf([...own.filter((l) => first.get(l.id)! < last), ...levels.filter((l) => l.chapter < (save.start?.chapter ?? 0))]));
   return keysOf(own.filter((l) => first.get(l.id) === last && !l.stop)).filter((c) => !known.has(c) && !skipped(c)).slice(-max);
 }

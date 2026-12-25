@@ -1,4 +1,4 @@
-import { pathDone } from '../core/optional';
+import { allPlayed, pathDone } from '../core/optional';
 import type { DailyTier, LevelInfo, PlayMode } from '../core/types';
 import type { SaveData } from '../core/storage';
 import { dailyCounts, dailyPuzzle, dailyResult, replayDates } from '../core/daily';
@@ -27,8 +27,15 @@ export function extraOpen(level: LevelInfo, save: SaveData): boolean {
   return !level.unlockAfter || isPast(LEVELS, level.unlockAfter, save);
 }
 
-/** The real tasks the player can open but has not finished, in order. */
-export const tasksToDo = (save: SaveData): LevelInfo[] => TASKS.filter((l) => extraOpen(l, save) && !save.best[l.id]);
+/**
+ * The real tasks the player can open but has not finished, in order. What played levels opened comes first: the
+ * easy ones are little use to someone who started further on because they know those commands.
+ */
+export function tasksToDo(save: SaveData): LevelInfo[] {
+  const open = TASKS.filter((l) => extraOpen(l, save) && !save.best[l.id]);
+  const earned = (l: LevelInfo) => !!save.best[l.unlockAfter ?? ''];
+  return [...open.filter(earned), ...open.filter((l) => !earned(l))];
+}
 
 /** One thing to do today: a review, a daily puzzle or the daily shortest. */
 export interface TodayStep {
@@ -162,7 +169,7 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
       <div className="continue">
         {allDone && !comeback && (
           <div data-testid="path-done">
-            <p className="all-done">{LEVELS.every((l) => save.best[l.id]) ? t.allDone : t.pathDone}</p>
+            <p className="all-done">{LEVELS.every((l) => save.best[l.id]) ? t.allDone : allPlayed(LEVELS, save) ? t.pathDone : t.startDone(save.start!.chapter)}</p>
             <p>{t.whatNow}</p>
           </div>
         )}

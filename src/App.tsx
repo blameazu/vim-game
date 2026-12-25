@@ -335,9 +335,13 @@ export function App() {
       inFuture || (mainIndex >= 0 && !isUnlocked(LEVELS, mainIndex, save)) || (practiceLevel && isNewcomer(save)) || golfClosed);
   // Without a server there is no leaderboard.
   const noBoard = screen.name === 'leaderboard' && !cloud.enabled;
+  // Whoever followed a link to a locked level hears why they are at home (stage 146).
+  const [lockedLink, setLockedLink] = useState(-1);
   useEffect(() => {
+    if (badAddress) setLockedLink(mainIndex);
+    else if (screen.name !== 'select') setLockedLink(-1);
     if (badAddress || noBoard) go({ name: 'select' }, 'replace');
-  }, [badAddress, noBoard, go]);
+  }, [badAddress, noBoard, go, mainIndex, screen.name]);
   const level = badAddress || loadingSecond ? undefined : found;
   // Reviews from memory do not say which command they are about.
   const memoryOf = screen.name === 'play' && screen.mode?.kind === 'review' && screen.mode.blind ? screen.mode.command : null;
@@ -571,6 +575,14 @@ export function App() {
       {!storageOk && (
         <p className="notice" role="note">
           ⓘ {strings.storageNotice}
+        </p>
+      )}
+      {screen.name === 'select' && lockedLink >= 0 && (
+        <p className="notice" role="status" data-testid="link-locked">
+          ⓘ {strings.home.linkLocked(lockedLink + 1, loc(LEVELS[lockedLink]!.title))}{' '}
+          <PageLink to={{ name: 'chapters' }} go={go} current={false} testId="link-chapters" className="btn small">
+            {strings.chaptersPage.link}
+          </PageLink>
         </p>
       )}
       <ErrorBoundary onHome={toSelect} page={screen.name === 'profile' ? `profile-${screen.tab}` : screen.name}>

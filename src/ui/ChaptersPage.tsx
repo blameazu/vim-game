@@ -12,6 +12,7 @@ import { CodeText } from './CodeText';
 import { Emblem } from './Emblem';
 import type { Go } from './NavBar';
 import { RealVimLink } from './PageRows';
+import { whenToUse } from './whenToUse';
 import '../styles/09-chapters.css';
 
 const end = pageStrings.chapterEnd;
@@ -29,7 +30,7 @@ export interface ChaptersPageProps {
 /** The whole way on one page: every chapter with its commands, a search, and a start further on for those who know some Vim. */
 export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPageProps) {
   const [query, setQuery] = useState('');
-  const found = useMemo(() => findCommand(LEVELS, query, (l, c) => `${loc(c.description)} ${c.description.en} ${loc(l.title)}`), [query]);
+  const found = useMemo(() => findCommand(LEVELS, query, (l, c) => `${loc(c.description)} ${c.description.en} ${loc(l.title)}`, (c) => whenToUse(c.keys)), [query]);
   const parts = partProgress(LEVELS, save);
   // With the whole path done this page is for picking a chapter to drill: nothing is folded then.
   const allDone = parts.every((p) => p.done === p.total);
@@ -132,6 +133,12 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
                   <kbd>{command.keys}</kbd> <CodeText text={loc(command.description)} />
                 </span>
                 <span className="dim small route-where">
+                  {whenToUse(command.keys) && (
+                    <>
+                      <CodeText text={whenToUse(command.keys)} />
+                      {' · '}
+                    </>
+                  )}
                   {chapterName(level.chapter)} · {LEVELS.indexOf(level) + 1}. {loc(level.title)}
                 </span>
                 {open(level.id) ? (

@@ -20,7 +20,7 @@ export const CH30: EditLevel[] = [
     chapter: 30,
     title: L('From the browser'),
     intro: [
-      L('`p` does not paste text you copied in another program. That is in the clipboard, and Vim calls that register `+`.'),
+      L('Did you copy something in another program? `p` does not paste it. It is in the clipboard, and Vim calls that register `+`.'),
       L('`"+p` pastes it. In this chapter the game shows its own clipboard here and leaves your real one alone.'),
     ],
     newCommands: [cmd('"+', 'the clipboard: "+p pastes what another program copied')],
@@ -39,7 +39,7 @@ export const CH30: EditLevel[] = [
     version: 1,
     chapter: 30,
     title: L('In the middle of a sentence'),
-    intro: [L('Halfway through a sentence you need what you copied in another program? While you type, `<C-r>` pastes a register, and the clipboard is one: `<C-r>+`.')],
+    intro: [L('Halfway through a sentence you need what you copied in another program? You do not have to leave Insert mode: `<C-r>` pastes a register, and the clipboard is one: `<C-r>+`.')],
     newCommands: [cmd('<C-r>+', 'while typing: paste the clipboard')],
     text: notes,
     start: at(notes, 2, 'fix'),

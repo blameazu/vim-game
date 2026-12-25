@@ -15,7 +15,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 1,
     title: { en: 'Four directions' },
     intro: [
-      { en: '`h` `j` `k` `l` do what the arrow keys do, but your fingers stay on the middle row of the keyboard.' },
+      { en: 'To move the cursor, use `h` `j` `k` `l`. They do what the arrow keys do, but your fingers stay on the middle row of the keyboard.' },
       { en: 'They move the cursor one step: left, down, up, right.' },
       { en: 'Land on each target in order: 1, 2, 3.' },
     ],
@@ -47,7 +47,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Jump by words' },
     intro: [
-      { en: 'Moving one letter at a time is slow.' },
+      { en: 'The place is a few words away? Moving one letter at a time is slow.' },
       { en: '`w` jumps forward to the start of the next word.' },
       { en: '`b` jumps back to the start of a word.' },
     ],
@@ -77,7 +77,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Word ends' },
     intro: [
-      { en: 'Sometimes you need the last letter of a word.' },
+      { en: 'Sometimes you need the last letter of a word, and `w` goes past it.' },
       { en: '`e` jumps to the end of the word.' },
       { en: 'Press it again to reach the end of the next word.' },
     ],
@@ -104,7 +104,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Line edges' },
     intro: [
-      { en: 'A long line, and you want to be at its end? `$` jumps there in one key. `0` (zero) jumps to the start.' },
+      { en: 'A long line, and you do not want to walk to its end? `$` jumps there in one key. `0` (zero) jumps to the start.' },
       { en: 'After `$`, `j` and `k` keep you at the end of each line.' },
     ],
     newCommands: [

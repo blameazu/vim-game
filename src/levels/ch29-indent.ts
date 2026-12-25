@@ -61,7 +61,7 @@ export const CH29: EditLevel[] = [
     chapter: 29,
     title: L('Where it belongs'),
     intro: [
-      L('`>>` moves a line by one step, so you count the steps. `==` looks at the code around the line and puts it where it belongs.'),
+      L('One line has the wrong indent? With `>>` you have to count the steps. `==` looks at the code around the line and puts it where it belongs.'),
       L('It works in both directions, and `.` repeats it.'),
     ],
     newCommands: [cmd('==', 'give the line the indent it should have')],
@@ -81,7 +81,7 @@ export const CH29: EditLevel[] = [
     title: L('The whole function'),
     intro: [
       L('Several lines have the wrong indent, each by a different amount? `=` is a verb, like `d` and `>`. Add a motion or text object, and it fixes the indent of all those lines.'),
-      L('`=ip` straightens the paragraph around the cursor.'),
+      L('`=ip` straightens the whole paragraph. `==` would do one line at a time.'),
     ],
     newCommands: [cmd('=', 'straighten the lines of a motion: =j, =ip')],
     text: cart,

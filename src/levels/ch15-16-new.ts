@@ -39,7 +39,7 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Indent several lines'),
     intro: [
-      L('Are several lines indented too far, or not far enough? `>` and `<` are verbs like `d`: give them a motion. `<}` unindents every line down to the end of the paragraph.'),
+      L('Are several lines indented too far, or not far enough? `<<` takes one line at a time. `>` and `<` are verbs like `d`: `<}` unindents every line down to the end of the paragraph.'),
       L('A line with no indent stays as it is, so you can include it.'),
     ],
     newCommands: [cmd('<', 'unindent over a motion: <j, <}'), cmd('>', 'indent over a motion: >j, >}')],
@@ -61,8 +61,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Upper case'),
     intro: [
-      L('`gU` is a verb that makes text upper case, and `gu` makes it lower case.'),
-      L('`gUiw` makes the word under the cursor upper case, from anywhere in the word.'),
+      L('A name has to be all capitals, like a constant? `gU` is a verb that makes text upper case, and `gu` makes it lower case.'),
+      L('`gUiw` does it to the word under the cursor. You do not type the word again.'),
     ],
     newCommands: [cmd('gU', 'make upper case: gUiw, gUw'), cmd('gu', 'make lower case: guiw, guw')],
     text: cs1,
@@ -83,7 +83,7 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Fix the shouting'),
     intro: [
-      L('A whole line in the wrong case? `guu` makes it lower case, and `gUU` upper case.'),
+      L('A whole line in the wrong case? For `~` you would have to count the letters. `guu` makes it lower case, and `gUU` upper case.'),
       L('For one word, go to its first letter: `gUw` makes upper case up to the next word.'),
     ],
     newCommands: [cmd('guu', 'whole line lower case'), cmd('gUU', 'whole line upper case')],
@@ -192,7 +192,7 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('The copy is still there'),
     intro: [
-      L('A register is a place that holds copied text. Pasting over a selection (`vep`) puts the text you replaced into the register, so the next `p` pastes that, not your copy.'),
+      L('Did you paste over a selection (`vep`)? The text you replaced goes into the register, the place for copied text. So the next `p` pastes that, not your copy.'),
       L('Register 0 keeps your last copy, whatever you deleted since: `"0p` pastes it.'),
     ],
     newCommands: [cmd('"', 'pick a register: "0p pastes your last copy')],

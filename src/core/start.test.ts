@@ -139,6 +139,13 @@ describe('finding a command', () => {
     expect(find(q).sort()).toEqual([...keys].sort());
   });
 
+  it('finds when a command is useful, after what the others do', () => {
+    const uses: Record<string, string> = { X: 'when you want to paste over a typo' };
+    const found = findCommand(LEVELS, 'paste', (_, c) => c.description.en, (c) => uses[c.keys] ?? '').map((f) => f.command.keys);
+    expect(found).toContain('p');
+    expect(found.at(-1)).toBe('X');
+  });
+
   it('finds words, and never throws on half a command', () => {
     expect(find('paste')).toContain('p');
     expect(find('clipboard')).toContain('"+');

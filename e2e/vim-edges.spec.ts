@@ -552,6 +552,75 @@ const REAL_VIM: { name: string; cases: [text: string[], start: [number, number],
       [['one two', 'three four', 'five'], [0, 4], 'ccx<Esc>u', ['one two', 'three four', 'five'], [0, 0]],
     ],
   },
+  {
+    name: 'gn looks forward also after ? and #',
+    cases: [
+      [['ab a', 'cd a', 'x a b'], [1, 3], '?a<CR>cgnQ<Esc>', ['ab Q', 'cd a', 'x a b'], [0, 3]],
+      [['ab a', 'cd a', 'x a b'], [1, 3], '?a<CR>cgnQ<Esc>.', ['ab Q', 'cd Q', 'x a b'], [1, 3]],
+      [['one two one', 'x one'], [1, 2], '#cgnZ<Esc>.', ['one two Z', 'x Z'], [1, 2]],
+      [['one two', 'x'], [1, 0], '?tw<CR>gnd', ['one o', 'x'], [0, 4]],
+    ],
+  },
+  {
+    name: '? and N find the match the cursor stands in',
+    cases: [
+      [['one two', 'line x'], [1, 2], '?ine<CR>x', ['one two', 'lne x'], [1, 1]],
+      [['line a', 'line b'], [1, 3], '/line<CR>llNx', ['ine a', 'line b'], [0, 0]],
+      [['a foo', 'foo'], [1, 1], 'd?foo<CR>', ['a foo', 'oo'], [1, 0]],
+    ],
+  },
+  {
+    name: 'a count on i( or 3aw that asks for more than there is does nothing',
+    cases: [
+      [['f(g(1, 2))'], [0, 5], 'd2i(', ['f()'], [0, 2]],
+      [['f(g(1, 2))'], [0, 5], 'd2a(', ['f'], [0, 0]],
+      [['f(g(1, 2))'], [0, 5], 'd3i(', ['f(g(1, 2))'], [0, 5]],
+      [['a {', '  b {', '    c', '  }', '}'], [2, 4], 'd2i{', ['a {', '}'], [1, 0]],
+      [['f([1], 2)'], [0, 3], 'd2i[', ['f([1], 2)'], [0, 3]],
+      [['x[a[1], 2]'], [0, 4], 'v2i[d', ['x[]'], [0, 2]],
+    ],
+  },
+  {
+    name: '{ and } with a count larger than the paragraphs left do not move',
+    cases: [
+      [['a', '', 'b', '', 'c'], [2, 0], '2}', ['a', '', 'b', '', 'c'], [4, 0]],
+      [['a', '', 'b', '', 'c'], [2, 0], '3}', ['a', '', 'b', '', 'c'], [2, 0]],
+      [['a', '', 'b', '', 'c'], [4, 0], '3{', ['a', '', 'b', '', 'c'], [0, 0]],
+      [['a', '', 'b', '', 'c'], [4, 0], '4{', ['a', '', 'b', '', 'c'], [4, 0]],
+      [['a', '', 'b', '', 'c'], [2, 0], 'd3}', ['a', '', 'b', '', 'c'], [2, 0]],
+    ],
+  },
+  {
+    name: 'Vc keeps the indent of the lines in the register',
+    cases: [
+      [['  one', 'two', 'x'], [0, 3], 'Vcz<Esc>p', ['  z', '  one', 'two', 'x'], [1, 2]],
+      [['  one', '    two', 'x'], [0, 3], 'VjSz<Esc>p', ['  z', '  one', '    two', 'x'], [1, 2]],
+    ],
+  },
+  {
+    name: '3O ends on the last line it opened',
+    cases: [
+      [['x', 'y'], [1, 0], '3Oab<Esc>', ['x', 'ab', 'ab', 'ab', 'y'], [3, 1]],
+      [['x', '  y'], [1, 2], '2Oab<Esc>', ['x', '  ab', '  ab', '  y'], [2, 3]],
+    ],
+  },
+  {
+    name: 'Esc after vi or v" gives up that key and keeps the selection',
+    cases: [
+      [['one two'], [0, 0], 'vi<Esc>ed', [' two'], [0, 0]],
+      [['one two'], [0, 0], 'v"<Esc>ld', ['e two'], [0, 0]],
+      [['one two'], [0, 0], 'v2<Esc>lx', ['oe two'], [0, 1]],
+    ],
+  },
+  {
+    name: 'the cursor after undoing :s and :d',
+    cases: [
+      [['a', '  b1', '  b2', 'c'], [3, 0], ':2,3d<CR>u', ['a', '  b1', '  b2', 'c'], [1, 2]],
+      [['a', '  b1', '  b2', 'c'], [3, 0], ':%s/b/X/<CR>u', ['a', '  b1', '  b2', 'c'], [1, 0]],
+      [['a', '  b1', '  b2', 'c'], [0, 0], ':3,4d<CR>u', ['a', '  b1', '  b2', 'c'], [2, 2]],
+      [['a b', 'c'], [0, 2], ':s/a/X/<CR>u', ['a b', 'c'], [0, 0]],
+    ],
+  },
 ];
 
 for (const { name, cases } of REAL_VIM) {

@@ -85,12 +85,16 @@ export function patchActions(): void {
     const opened = args.after ? line + 1 : line;
     cm.setCursor(new Pos(opened, indent.length));
     this.enterInsertMode(cm, { repeat: args.repeat }, vim);
-    if (!indent) return;
+    const more = args.after ? 0 : (args.repeat || 1) - 1;
+    if (!indent && !more) return;
     // With nothing typed, Esc takes the indent away again.
     const { doc } = viewOf(cm).state;
     const onMode = (e: { mode: string }) => {
       if (e.mode !== 'normal') return;
       cm.off('vim-mode-change', onMode);
+      // 3O opens its lines one below the other, and ends on the last one.
+      const { line: at, ch } = cm.getCursor();
+      if (more && at === opened) cm.setCursor(new Pos(Math.min(opened + more, cm.lastLine()), ch));
       if (viewOf(cm).state.doc.eq(doc)) cm.replaceRange('', new Pos(opened, 0), new Pos(opened, indent.length));
     };
     cm.on('vim-mode-change', onMode);

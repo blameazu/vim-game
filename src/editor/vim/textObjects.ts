@@ -45,7 +45,7 @@ export function patchTextObjects(): void {
     const [selected] = inLinesMode ? cm.listSelections() : [];
     // codemirror-vim looks for the word at the end of what is drawn as selected, which for V is another place.
     if (inLinesMode) cm.setSelection(head, head);
-    const found = this.textObjectManipulation(cm, head, motionArgs, vim);
+    const found = counted(cm, head, motionArgs, (at) => this.textObjectManipulation(cm, at, motionArgs, vim));
     if (inLinesMode && !found) cm.setSelection(selected.anchor, selected.head);
     if (inLinesMode && found) leaveLines(cm);
     // A selection that has grown already keeps its start.
@@ -98,6 +98,43 @@ export function patchTextObjects(): void {
     return tag && { open: span(tag.open), close: span(tag.close) };
   };
   (CodeMirror as any).findEnclosingTag = () => null;
+}
+
+const BRACKETS: Record<string, string> = { '(': '()', ')': '()', b: '()', '{': '{}', '}': '{}', B: '{}', '[': '[]', ']': '[]', '<': '<>', '>': '<>' };
+
+/**
+ * A text object with a count. 2i( is the pair around the pair around the cursor, which codemirror-vim did not know.
+ * When there are not enough pairs, or not enough words left in the text for 3aw, nothing happens.
+ */
+function counted(cm: any, head: At, args: any, find: (at: At) => any): any {
+  const repeat: number = args.repeat || 1;
+  const kind: string = args.selectedCharacter;
+  if (repeat === 1) return find(head);
+  const pair = BRACKETS[kind];
+  if (pair) {
+    const text: string = cm.getValue();
+    let at = cm.indexFromPos(head);
+    if (text[at] !== pair[0]) at = opening(text, at, pair);
+    for (let left = repeat - 1; left > 0 && at >= 0; left--) at = opening(text, at, pair);
+    return at < 0 ? null : find(cm.posFromIndex(at));
+  }
+  if (!/[wW]/.test(kind) || cm.state.vim.visualMode) return find(head);
+  const all = find(head);
+  args.repeat = repeat - 1;
+  const fewer = find(head);
+  args.repeat = repeat;
+  const same = Array.isArray(all) && Array.isArray(fewer) && all[1].line === fewer[1].line && all[1].ch === fewer[1].ch;
+  return same ? null : all;
+}
+
+/** Where the pair begins that has `at` inside it, or -1. */
+function opening(text: string, at: number, pair: string): number {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    if (text[i] === pair[1]) depth++;
+    else if (text[i] === pair[0] && depth-- === 0) return i;
+  }
+  return -1;
 }
 
 /**

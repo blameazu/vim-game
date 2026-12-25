@@ -1,6 +1,6 @@
 import { HALF_SCREEN, findCharacter } from '../../core/motions';
 import { leaveMark } from './jumpList';
-import { Pos, V, takeLines, type At } from './shared';
+import { Pos, V, live, takeLines, type At } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -49,8 +49,9 @@ export function patchMotions(): void {
   });
 
   V.defineMotion('moveByParagraph', function (cm: any, head: any, motionArgs: any, vim: any, input: any) {
-    leaveMark(cm, head);
     const to: any = paragraphMotion(cm, head, motionArgs);
+    if (!to) return null;
+    leaveMark(cm, head);
     motionArgs.toJumplist = true;
     if (vim.visualMode || !input?.operator) return to;
     // Between two starts of lines { and } take the lines, without the last one (`:help exclusive-linewise`).
@@ -111,6 +112,20 @@ export function patchMotions(): void {
     const ch = findCharacter(cm.getLine(head.line), head.ch - increment, args.repeat, forward, last.selectedCharacter);
     return ch === -1 ? null : new Pos(head.line, ch + increment);
   });
+  // gn looks forward also after ? and #, and takes no count: 3. after cgn changes one match.
+  V.defineMotion('selectMatch', function (this: any, cm: any, head: any, args: any, vim: any, input: any) {
+    const search = V.getVimGlobalState_();
+    const { isReversed } = search;
+    search.isReversed = false;
+    live.selectsMatch = true;
+    try {
+      return this.findAndSelectNextInclusive(cm, head, { ...args, repeat: 1 }, vim, input);
+    } finally {
+      search.isReversed = isReversed;
+      live.selectsMatch = false;
+    }
+  });
+  V.mapCommand('gn', 'motion', 'selectMatch', { forward: true });
   V.defineMotion('moveToMatchedSymbol', (cm: any, head: any) => {
     const ahead = (cm.getLine(head.line) as string).slice(head.ch).search(/[()[\]{}]/);
     const to = ahead === -1 ? null : cm.findMatchingBracket(new Pos(head.line, head.ch + ahead)).to;
@@ -175,6 +190,8 @@ function paragraphMotion(cm: any, head: any, motionArgs: any) {
     if (isBoundary(i)) repeat--;
     i += dir;
   }
+  // The last step may end at the edge of the text. With more steps left Vim does not move at all.
+  if (repeat > 1 || (repeat === 1 && !isEmpty(dir > 0 ? max : 0))) return null;
   if (dir > 0 && i > max) return new Pos(max, cm.getLine(max).length);
   return new Pos(Math.max(i, cm.firstLine()), 0);
 }

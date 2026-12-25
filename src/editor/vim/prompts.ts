@@ -15,12 +15,26 @@ export const ASK_LABEL = 'replace with ';
 /** Puts the cursor where Vim leaves it after a `:` command that changed the text. */
 let settleEx: (cm: any, name: string, from: number, text: string, before: string) => void = () => {};
 
+const verbOf = (text: string) => lineCommand(text)?.verb ?? lineCommand(`%${text.trim()}`)?.verb;
+
+/** After :s and :d, `u` puts the cursor at the start of the first line they changed, and not where `:` was pressed. */
+function undoToChange<T>(text: string, run: () => T): T {
+  const verb = verbOf(text);
+  const { exChange } = live;
+  live.exChange = verb === 's' || verb === 'd' ? verb : null;
+  try {
+    return run();
+  } finally {
+    live.exChange = exChange;
+  }
+}
+
 /** `@:` runs the last `:` command again. codemirror-vim does that without the prompt, so the cursor is put right here. */
 export function repeatEx(cm: any, repeat: () => boolean): boolean {
   const { line } = cm.getCursor();
   const before: string = cm.getValue();
-  const handled = repeat();
   const last: string | undefined = V.getVimGlobalState_().lastEx;
+  const handled = undoToChange(last ?? '', repeat);
   if (last && cm.getValue() !== before) settleEx(cm, exName(last), line, last, before);
   return handled;
 }
@@ -89,10 +103,10 @@ export function patchPrompts(): void {
         const before = this.getValue();
         const { vim } = this.state;
         const { lastSelection } = vim;
-        const verb = lineCommand(text)?.verb ?? lineCommand(`%${text.trim()}`)?.verb;
+        const verb = verbOf(text);
         const command = () => {
           try {
-            callback?.(byNumber(text) ?? jsExCommand(text));
+            undoToChange(text, () => callback?.(byNumber(text) ?? jsExCommand(text)));
           } catch {
             // Already shown under the editor: a broken pattern, or :s// with no pattern before it.
           }

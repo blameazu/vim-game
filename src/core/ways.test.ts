@@ -15,9 +15,9 @@ describe('other sensible ways', () => {
 
   it('knows a way with other moves and a slip, and leaves the recommended one and an own one alone', () => {
     const level = task('task-rename-all');
-    expect(wayTaken(level, parseKeys('jkk:%s/tmp/total/g<CR>'))?.name.en).toBe('Replace in the whole file');
+    expect(wayTaken(level, parseKeys('jkk:%s/tmp/users/g<CR>'))?.name.en).toBe('Replace in the whole file');
     expect(wayTaken(level, level.recommended.keys)).toBeNull();
-    expect(wayTaken(level, parseKeys('xxxitotal<Esc>jxxxitotal<Esc>'))).toBeNull();
+    expect(wayTaken(level, parseKeys('xxxiusers<Esc>jxxxiusers<Esc>'))).toBeNull();
   });
 });
 

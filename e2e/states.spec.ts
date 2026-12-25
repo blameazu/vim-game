@@ -47,6 +47,8 @@ test('Try again keeps the focus while it tries, and hands it on when it worked',
   await retry.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Cannot reach the leaderboard.')).toBeVisible();
+  // The first message is there from the start: a press while the try still runs would be ignored.
+  await expect(retry).toHaveAttribute('aria-disabled', 'false');
   await expect(retry).toBeFocused();
   state.down = false;
   await page.keyboard.press('Enter');

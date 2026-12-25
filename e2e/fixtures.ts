@@ -15,6 +15,12 @@ export const BASE_URL = `http://localhost:${process.env.E2E_PORT ?? 5199}`;
  */
 const SLOW = Number(process.env.E2E_SLOW ?? 1);
 
+/**
+ * Firefox logs a typeface that was still loading when the page was left (NS_BINDING_ABORTED). Nothing is missing on the
+ * page that comes next; a file that is really gone has another status.
+ */
+export const CUT_OFF_FONT = /downloadable font: download failed.*status=2152398850/;
+
 /** Fails the test on any console error or uncaught page error. */
 export const test = base.extend<{ errors: string[] }>({
   errors: [
@@ -27,7 +33,7 @@ export const test = base.extend<{ errors: string[] }>({
       page.on('console', (m) => {
         // Playwright's own Firefox code logs a page load that the next one cuts off. That is not the game's.
         if (m.location().url.startsWith('chrome://juggler/')) return;
-        if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim());
+        if (m.type() === 'error' && !CUT_OFF_FONT.test(m.text())) errors.push(`${m.text()} ${m.location().url}`.trim());
       });
       page.on('pageerror', (e) => errors.push(UNCAUGHT + String(e)));
       // Every level asks for its fewest-keys board, signed in or not. Without a test server, nobody is on it yet.

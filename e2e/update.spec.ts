@@ -195,6 +195,8 @@ test('only the version before stays stored; older ones, and those from before st
 
 test('in the middle of a deploy, the old page is never stored with the new files', async ({ page }) => {
   await visit(page);
+  // Firefox logs files that are still on their way when the page is left.
+  await page.waitForLoadState('networkidle');
   site = { version: 'v2', page: 'v1' };
   const failed = await page.evaluate(async () => {
     const reg = (await navigator.serviceWorker.getRegistration())!;
@@ -208,10 +210,12 @@ test('in the middle of a deploy, the old page is never stored with the new files
   await page.goto(`${base}/`);
   await expect(page.getByTestId('continue')).toBeVisible();
   expect(await versionOf(page)).toBe('v1');
+  await page.waitForLoadState('networkidle');
   // The rest of the deploy arrives.
   site = { version: 'v2' };
   await page.goto(`${base}/`);
   await expect.poll(() => stored(page)).toBe(2);
+  await page.waitForLoadState('networkidle');
   site.trouble = 503;
   await page.goto(`${base}/`);
   await expect(page.getByTestId('continue')).toBeVisible();

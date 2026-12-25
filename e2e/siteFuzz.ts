@@ -3,7 +3,7 @@ import { LEVELS, TASKS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
 import { SETTINGS_KEY } from '../src/core/settings';
 import { MemoryStore } from '../server/src/store';
-import { BASE_URL, pressKeys } from './fixtures';
+import { BASE_URL, CUT_OFF_FONT, pressKeys } from './fixtures';
 import { account, serve } from './server';
 
 /**
@@ -87,7 +87,7 @@ export async function fuzzSite(browser: Browser, { seed, steps, log = () => unde
   });
   page.on('console', (m) => {
     // Refused passwords and links that lead outside are part of the game.
-    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fail(`console: ${m.text().slice(0, 400)}`);
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text()) && !CUT_OFF_FONT.test(m.text())) fail(`console: ${m.text().slice(0, 400)}`);
   });
   page.on('pageerror', (e) => fail(`the page threw ${e.stack ?? e}`.slice(0, 600)));
   page.on('dialog', (d) => void d.accept().catch(() => undefined));

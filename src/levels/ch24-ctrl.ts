@@ -120,7 +120,7 @@ export const CH24: Level[] = [
     title: L('Select a block'),
     intro: [
       L('Do many lines have something to remove in the same place? `<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
-      L('Move down to add lines and right to add columns. Then `d` deletes only the rectangle.'),
+      L('Move down to add lines and right to add columns. Then `d` deletes the rectangle in one go, not line by line.'),
     ],
     newCommands: [cmd('<C-v>', 'select a block of columns, then d, c or y')],
     text: mail,
@@ -138,7 +138,7 @@ export const CH24: Level[] = [
     chapter: 24,
     title: L('Half a screen at a time'),
     intro: [
-      L('This file is longer than the window. `<C-d>` goes down half a screen and `<C-u>` goes up half a screen.'),
+      L('You want to read down a file that is longer than the window? `j` is slow. `<C-d>` goes down half a screen and `<C-u>` goes up half a screen.'),
       L('Here half a screen is 6 lines. You land on the first letter of the line.'),
     ],
     newCommands: [cmd('<C-d>', 'half a screen down'), cmd('<C-u>', 'half a screen up')],

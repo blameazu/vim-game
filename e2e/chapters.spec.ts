@@ -40,6 +40,9 @@ test('a command is found by its keys or by a word, with the level that teaches i
   await expect(page.getByTestId('found-start-24')).toBeVisible();
   await page.getByTestId('route-search').fill('paste');
   await expect(page.getByTestId('route-found').locator('kbd').filter({ hasText: /^p$/ }).first()).toBeVisible();
+  // By the situation too.
+  await page.getByTestId('route-search').fill('caps lock');
+  await expect(page.getByTestId('route-found')).toContainText('g~~');
   await page.getByTestId('route-search').fill('zzz');
   await expect(page.getByTestId('route-none')).toBeVisible();
   await page.getByTestId('route-search').fill('w');

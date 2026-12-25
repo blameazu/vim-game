@@ -21,7 +21,7 @@ export const CH28: EditLevel[] = [
     chapter: 28,
     title: L('Ask me first'),
     intro: [
-      L('`:%s/plan/trip/g` would also turn "planet" into "tripet". Add a `c`, for confirm: `:%s/plan/trip/gc`.'),
+      L('Only some of the matches should change? `:%s/plan/trip/g` would also turn "planet" into "tripet". Add a `c`, for confirm: `:%s/plan/trip/gc`.'),
       L('Now Vim stops at every match and asks. Press `y` for yes, replace it, or `n` for no, leave it.'),
     ],
     newCommands: [cmd(ASK, 'replace, but ask at every match: :%s/old/new/gc then y or n')],
@@ -44,7 +44,7 @@ export const CH28: EditLevel[] = [
     chapter: 28,
     title: L('Only in these lines'),
     intro: [
-      L('Select lines with `V`, then press `:`. Vim writes `\'<,\'>` for you: from the first selected line to the last.'),
+      L('Only a few lines should change? `:%s` would change them all. Select the lines with `V`, then press `:`. Vim writes `\'<,\'>` for you: from the first selected line to the last.'),
       L('Type `s/,/;/g` after it. Only the selected lines change.'),
     ],
     newCommands: [cmd(":'<,'>s", "replace in the selected lines: select, then :s/old/new/g")],
@@ -81,7 +81,7 @@ export const CH28: EditLevel[] = [
     version: 1,
     chapter: 28,
     title: L('Sort just this part'),
-    intro: [L('Like `:s`, other `:` commands can work on just the selected lines. `:sort` alone sorts the whole file; after `V` it sorts only the lines you picked.')],
+    intro: [L('Only a part of the file has to be sorted? `:sort` alone sorts all of it. Select the lines with `V` first, and it sorts only those.')],
     newCommands: [cmd(":'<,'>sort", 'sort the selected lines: select, then :sort')],
     text: code,
     start: { line: 0, ch: 0 },

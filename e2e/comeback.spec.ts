@@ -39,6 +39,7 @@ test('after a long break: welcome, a warm-up of three, then on with the next lev
   // The commands learned so far are one click away.
   await page.getByTestId('cheat-sheet').locator('summary').click();
   await expect(page.getByTestId('cheat-sheet')).toContainText('inner word');
+  await expect(page.getByTestId('cheat-sheet')).toContainText('when you want to change a word');
   await page.getByTestId('cheat-sheet').locator('summary').click();
 
   await page.getByTestId('warm-up').click();

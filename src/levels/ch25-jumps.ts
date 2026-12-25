@@ -151,8 +151,8 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Where does it come from?'),
     intro: [
-      L('`gd` means go to definition: it jumps to where the word under the cursor first appears. Here that is the line that sets it.'),
-      L('It is a jump too. So `gd` to look, and `<C-o>` to come back.'),
+      L('Where is this value set? `gd` means go to definition: it jumps to where the word under the cursor first appears. Here that is the line that sets it.'),
+      L('`#` would stop at every use on the way. `<C-o>` brings you back.'),
       L('In many editors `gd` finds definitions in other files too.'),
     ],
     newCommands: [cmd('gd', 'go to the definition of this word')],
@@ -212,7 +212,7 @@ export const CH25: Level[] = [
     title: L('Back to what you changed'),
     intro: [
       L('You just changed three numbers: the price of the cups, the price of the bowls, and the end of Ana\'s phone number. But the bowls cost 36 euros.'),
-      L('Vim remembers each place you changed. `g;` goes to the last one, and pressing it again goes to the one before.'),
+      L('You do not have to look for it: `g;` goes to the last place you changed, and pressing it again goes to the one before.'),
     ],
     newCommands: [cmd('g;', 'back to the last place you changed')],
     text: party,

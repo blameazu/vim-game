@@ -19,7 +19,7 @@ export const CH27: EditLevel[] = [
     chapter: 27,
     title: L('Paste in the middle of a sentence'),
     intro: [
-      L('You are typing, and the next word is one you copied. Stay in Insert mode: hold Ctrl and press `r`, let go, then press `0`.'),
+      L('You are typing, and the next word is one you copied? No need for Esc and `p`: hold Ctrl and press `r`, let go, then press `0`.'),
       L('Vim writes these two keys as `<C-r>0`. `0` is the register with your last copy.'),
       L('In Normal mode, `<C-r>` is still redo.'),
     ],
@@ -58,7 +58,7 @@ export const CH27: EditLevel[] = [
     chapter: 27,
     title: L('Put something around it'),
     intro: [
-      L('`<C-r>"` pastes what you deleted or changed last. So you can change some text, type around it, and put it back in the middle.'),
+      L('To put something around a piece of text, take the text out, type the new part, and paste it back in the middle: `<C-r>"` pastes what you deleted or changed last. You do not type it again.'),
       L('`ci(` takes the text out of the brackets. Type `round(`, then `<C-r>"`, then `)`.'),
     ],
     newCommands: [cmd('<C-r>"', 'while typing: paste the text you just deleted or changed')],

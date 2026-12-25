@@ -5,6 +5,7 @@ import { BEYOND, DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, t
 import { loc, say as T, strings } from '../i18n';
 import { LEVELS } from '../levels/outline';
 import { CodeText } from './CodeText';
+import { whenToUse } from './whenToUse';
 import '../styles/08-real-vim.css';
 
 const EDITOR_KEY = 'vim-path-coach-editor';
@@ -158,7 +159,16 @@ export function RealVimPage({ save, onBack }: { save: SaveData; onBack: () => vo
                         <dt>
                           <kbd>{e.keys}</kbd>
                         </dt>
-                        <dd>{loc(e.description)}</dd>
+                        <dd>
+                          {loc(e.description)}
+                          {/* On paper the list stays short. */}
+                          {whenToUse(e.keys) && (
+                            <span className="dim no-print">
+                              {' · '}
+                              <CodeText text={whenToUse(e.keys)} />
+                            </span>
+                          )}
+                        </dd>
                       </div>
                     ))}
                 </dl>

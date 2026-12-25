@@ -1,4 +1,4 @@
-/** Three weeks of the middle path by a learner who forgets (stage 111): which reviews come on which day. Args: seed, levels a day, and "q" for one line of totals. */
+/** Three weeks of the middle path by a learner who forgets (stage 111): which reviews come on which day. Args: seed, levels a day, and "q" for one line of totals. ENDLESS=1: 25 endless rounds a day over learned commands it has rounds for (stage 135; EFF=0.5 is how much a round refreshes memory, a guess), WEAK=1 asks missed ones 3x. */
 // @ts-nocheck
 import { LEVELS, levelById } from '../src/levels';
 import { emptySave } from '../src/core/storage';
@@ -18,7 +18,15 @@ const date=(d:number,m:number)=>new Date(Date.UTC(2027,0,4+d,11,m));
 let save:any=(ST as any).emptySave();
 // Chapters 0 to 7 are finished in the eight days before.
 const mem=new Map<string,{know:number,S:number,last:number}>();
-const P=(c:string,day:number)=>{if(process.env.GOOD)return Number(process.env.GOOD);const m=mem.get(c);if(!m)return .5;return m.know*(.4+.6*Math.exp(-(day-m.last)/m.S));};
+const lastE=new Map<string,number>(); const elsewhere:Record<string,string>={};
+const P=(c:string,day:number)=>{if(process.env.GOOD)return Number(process.env.GOOD);const m=mem.get(c);if(!m)return .5;const e=lastE.has(c)?EFF*Math.exp(-(day-lastE.get(c)!)/m.S):0;return m.know*(.4+.6*Math.max(Math.exp(-(day-m.last)/m.S),e));};
+const EFF=Number(process.env.EFF??.5), ENDLESS=!!process.env.ENDLESS, WEAK=process.env.WEAK==='1';
+const {drillOf}=await import('../src/core/endlessData'); const RV=await import('../src/core/review');
+function endlessDay(day:number){ if(!ENDLESS)return; const learned=[...new Set(LEVELS.filter((l:any)=>save.best[l.id]).flatMap((l:any)=>l.newCommands.flatMap((c:any)=>c.keys.split(' '))))] as string[];
+  const pool=learned.filter(c=>{const d=drillOf([c]);return d.moves.length+d.edits.length>0;}); if(!pool.length)return;
+  const weak=WEAK&&RV.missedLately?RV.missedLately(save,levelById as any,iso(day)):new Map();
+  const w=pool.map(c=>weak.has(c)?3:1); const sum=w.reduce((a,b)=>a+b,0);
+  for(let k=0;k<25;k++){let x=r()*sum,i=0;for(;i<pool.length-1;i++){x-=w[i];if(x<0)break;} const c=pool[i]; lastE.set(c,day); elsewhere[c]=iso(day);} }
 let n=0; const seen:Record<string,number>={};
 function play(level:any,day:number,min:number,mode:any,hintOk=true){
   const units=splitCommands(level.recommended.keys); const teach=new Set(level.newCommands.flatMap((c:any)=>c.keys.split(' ')));
@@ -42,21 +50,25 @@ if(process.env.DUMP){(await import('node:fs')).writeFileSync('/root/w/start-save
 /** AFTER=60: the path is walked to its end without a break, then this many days of reviews and one real task a day (stage 121). */
 if(process.env.AFTER){ const N=Number(process.env.AFTER), {TASKS}=await import('../src/levels'); const {tasksToDo}=await import('../src/core/tasks').catch(()=>({tasksToDo:null})) as any;
   let d=0,lead=-1; const rows:any[]=[]; const skip=Number(process.env.EVERY??1);
-  const Q=(max?:number)=>reviewQueue(save,open() as any,levelById as any,iso(d),null,max);
+  const Q=(max?:number)=>reviewQueue(save,open() as any,levelById as any,iso(d),null,max,elsewhere);
   const recall=()=>{const l=[...new Set(LEVELS.flatMap((l:any)=>l.newCommands.flatMap((c:any)=>c.keys.split(' '))))] as string[]; const p=l.map(c=>P(c,d)); return p.reduce((a,b)=>a+b,0)/p.length;};
   for(;;d++){ const over=LEVELS.every((l:any)=>save.best[l.id]); if(over&&lead<0)lead=d; if(over&&d>=lead+N)break;
-    const back=Q(999).length, kinds:any={}; let m=0; if(over&&(d-lead)%skip)continue;
+    endlessDay(d-1); const back=Q(999).length, kinds:any={}; let m=0; if(over&&(d-lead)%skip)continue;
     const q=Q(); for(const it of q){play(all(it.levelId),d,m++,reviewMode(it)); kinds[it.reason.kind]=(kinds[it.reason.kind]??0)+1;}
     if(!over)for(let k=0;k<perDay;k++){const i=firstUnfinished(LEVELS as any,save);if(save.best[LEVELS[i].id])break;play(LEVELS[i],d,20+k,undefined);}
     else{const t=(TASKS as any[]).find(l=>!save.best[l.id]); if(t)play(t,d,30,{kind:'task'}); rows.push({day:d-lead+1,waiting:back,did:q.length,kinds,task:t?.id??'-',recall:+recall().toFixed(2)});}}
   if(verbose)for(const x of rows)console.log(x.day,'waiting',x.waiting,'did',x.did,JSON.stringify(x.kinds),x.task,'recall',x.recall);
   const w=(a:number,b:number)=>{const y=rows.filter(x=>x.day>a&&x.day<=b);return [y.reduce((n,x)=>n+x.did,0),+(y.reduce((n,x)=>n+x.waiting,0)/Math.max(1,y.length)).toFixed(1),y.at(-1)?.recall];};
+  {const l=[...new Set(LEVELS.flatMap((l:any)=>l.newCommands.flatMap((c:any)=>c.keys.split(' '))))] as string[]; const isD=(c:string)=>{const x=drillOf([c]);return x.moves.length+x.edits.length>0;};
+   const av=(a:string[])=>+(a.map(c=>P(c,d)).reduce((x,y)=>x+y,0)/a.length).toFixed(3); const low=(a:string[])=>a.filter(c=>P(c,d)<.5).length;
+   const reviewsD=rows.reduce((n,x)=>n+x.did,0);
+   console.log('END drillable',av(l.filter(isD)),'low',low(l.filter(isD)),'other',av(l.filter(c=>!isD(c))),'low',low(l.filter(c=>!isD(c))),'reviews',reviewsD);}
   console.log(JSON.stringify({pathDays:lead,'d1-10 [did,waiting,recall]':w(0,10),'d11-30':w(10,30),'d31-60':w(30,60),'d61-120':w(60,120)})); process.exit(0);}
 let tot=0; const cnt:Record<string,number>={},cmds:Record<string,number>={}; const x3=(x:any)=>x.stars===3;
 for(const d of played){ const away=daysAway(save,iso(d)); const nextL=LEVELS[firstUnfinished(LEVELS as any,save)];
   const back=away!==null&&away>=5?{daysAway:away,next:nextL}:null;
-  const bl=reviewQueue(save,open() as any,levelById as any,iso(d),back as any,999);
-  const q=reviewQueue(save,open() as any,levelById as any,iso(d),back as any);
+  const bl=reviewQueue(save,open() as any,levelById as any,iso(d),back as any,999,elsewhere);
+  endlessDay(d-1);const q=reviewQueue(save,open() as any,levelById as any,iso(d),back as any,undefined,elsewhere);
   if(verbose)console.log(`\nDAY ${d+1} away ${away} backlog ${bl.length}: ${bl.map(x=>x.command+'/'+x.reason.kind[0]+((x.reason as any).daysSince??'')).join(' ')}`);
   let m=0; for(const it of q){const l=all(it.levelId); if(!l){console.log('NO LEVEL',it.levelId);continue;} const x=play(l,d,m++,reviewMode(it)); tot++; cnt[it.reason.kind]=(cnt[it.reason.kind]??0)+1; if(it.blind)cnt.blind=(cnt.blind??0)+1; if(it.levelId.endsWith('~2'))cnt.fresh=(cnt.fresh??0)+1; if(x3(x))cnt.good=(cnt.good??0)+1; cmds[it.command]=(cmds[it.command]??0)+1; seen[it.levelId]=(seen[it.levelId]??0)+1; if(verbose)console.log('  review',it.command,it.reason.kind,(it.reason as any).box??'',it.levelId,it.blind?'blind':'',x.stars+'★');}
   const did:string[]=[]; for(let k=0;k<perDay;k++){const i=firstUnfinished(LEVELS as any,save);if(save.best[LEVELS[i].id])break;const x=play(LEVELS[i],d,20+k,undefined);did.push(LEVELS[i].id+(LEVELS[i].stop?'(stop)':'')+x.stars+(x.hintsUsed?'h':''));}

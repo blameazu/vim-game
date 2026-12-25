@@ -47,6 +47,8 @@ export interface Wishes {
   retry?: string | null;
   /** Commands the main path has taught so far: rounds ask for those first (stage 90). */
   learned?: ReadonlySet<string> | undefined;
+  /** Moves and edits left out lately on the path (stage 135), in endless names, with the day. */
+  weak?: ReadonlyMap<string, string> | undefined;
   /** The player's own texts (stage 104): rounds are made on them instead. */
   own?: readonly (readonly string[])[] | null;
   /** A two-place edit round made ahead (stage 116), taken once; without it the round is made here. */
@@ -67,12 +69,12 @@ export function wantsTwoPlace(d: EndlessData, drill: Drill | null, pinned: strin
 }
 
 /** An edit round for the weakest edit move (another open one if no text suits it). */
-function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, own, twoPlace }: Wishes): Playing {
+function nextEdit(prev: Playing | null, { data: d, random, today, drill, pinned, retry, learned, weak, own, twoPlace }: Wishes): Playing {
   const pin = pinned as EditSkill | null;
   const again = (retry ?? null) as EditSkill | null;
   const edits = editsOf(d, drill);
   const among = drill?.edits;
-  const first = pin && edits.includes(pin) ? pin : again && edits.includes(again) ? again : (pickFocus(d, random, 'edit', today, among, learned) as EditSkill);
+  const first = pin && edits.includes(pin) ? pin : again && edits.includes(again) ? again : (pickFocus(d, random, 'edit', today, among, learned, weak) as EditSkill);
   const order = [first, ...(among && among.length > 0 ? among : edits).filter((e) => e !== first), ...edits.filter((e) => e !== first && !among?.includes(e))];
   // On the player's own text, edits that need texts of their own are asked for last, so they come only when nothing else can.
   const sorted = own ? [...order.filter((e) => !OWN_TEXTS.has(e)), ...order.filter((e) => OWN_TEXTS.has(e))] : order;
@@ -108,8 +110,8 @@ export function nextRound(prev: Playing | null, wishes: Wishes): Playing {
   // The player's own texts are short: half-screen moves have nowhere to go there (stage 104).
   const fits = (c: string) => !own || !needsLongText(c, moves);
   const among = own ? (drill?.moves ?? moves).filter(fits) : drill?.moves;
-  const chosen = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, among, wishes.learned);
-  const focus = fits(chosen) ? chosen : pickFocus(d, random, 'move', today, among, wishes.learned);
+  const chosen = pin && moves.includes(pin) ? pin : known && moves.includes(known) ? known : retry && moves.includes(retry) ? retry : pickFocus(d, random, 'move', today, among, wishes.learned, wishes.weak);
+  const focus = fits(chosen) ? chosen : pickFocus(d, random, 'move', today, among, wishes.learned, wishes.weak);
   // Half-screen moves need a text longer than the window; other moves stay on the long text until it changes anyway.
   const long = !own && (needsLongText(focus, moves) || (!!prev?.long && !prev.round.target && prev.onText + 1 < ROUNDS_PER_TEXT));
   const texts = own ?? (long ? LONG_TEXTS : TEXTS);

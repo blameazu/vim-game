@@ -395,8 +395,11 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
           {!comeback && (
             <ul className="rows review-list">
               {queue.map((item) => {
+                // After endless practice, "not used" or "last practiced" would not be true (stage 135).
                 const why =
-                  item.reason.kind === 'missed'
+                  (item.reason.kind === 'due' || item.reason.kind === 'rusty') && item.reason.drilled
+                    ? t.reviewDrilled
+                    : item.reason.kind === 'missed'
                     ? t.reviewMissed(item.command, item.reason.misses, loc(levelById(item.reason.levelId)?.title ?? { en: '' }))
                     : item.reason.kind === 'rusty'
                       ? r.rusty(item.reason.daysSince)

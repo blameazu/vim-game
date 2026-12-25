@@ -62,6 +62,33 @@ describe('commands that nobody asks for', () => {
     expect(all({ t: '2026-12-08', T: '2026-12-08' })).toContain('f');
   });
 
+  it('endless practice puts them off by one week at most, and the row says why (stage 135)', () => {
+    const save = playedTo('repeat-find', '2026-12-01');
+    const till = (today: string, last: Record<string, string>) => reviewQueue(save, open(save), levelById, today, null, 99, last).filter((i) => i.command === 't' || i.command === 'T');
+    // Drilled every day: still away two weeks after the path used it last, then back.
+    const daily = (today: string) => ({ t: addDays(today, -1), T: addDays(today, -1) });
+    expect(till(addDays('2026-12-01', 2 * FADE_DAYS - 1), daily(addDays('2026-12-01', 2 * FADE_DAYS - 1)))).toEqual([]);
+    const back = till(addDays('2026-12-01', 2 * FADE_DAYS), daily(addDays('2026-12-01', 2 * FADE_DAYS)));
+    expect(back).toHaveLength(1);
+    expect(back[0]!.reason).toMatchObject({ kind: 'rusty', drilled: true });
+    // Without endless practice the row keeps its old reason.
+    expect(till('2026-12-10', {})[0]!.reason).not.toHaveProperty('drilled');
+  });
+
+  it('a due card waits one more wait for endless practice, not for ever (stage 135)', () => {
+    let save = playedTo('repeat-find', '2026-12-01');
+    const item = queue(save, '2026-12-10')[0]!;
+    save = review(save, item, '2026-12-10');
+    const card = save.review[item.command]!;
+    const wait = dayNumber(card.due) - dayNumber('2026-12-10');
+    const ask = (today: string) => reviewQueue(save, open(save), levelById, today, null, 99, { [item.command]: addDays(today, -1) }).find((i) => i.command === item.command);
+    expect(ask(card.due)).toBeUndefined();
+    expect(ask(addDays(card.due, wait - 1))).toBeUndefined();
+    expect(ask(addDays(card.due, wait))?.reason).toMatchObject({ kind: 'due', drilled: true });
+    // Only the box is kept: nothing taken away.
+    expect(save.review[item.command]!.box).toBe(card.box);
+  });
+
   it('wait longer when they are still known, and start over when they are not', () => {
     const save = playedTo('repeat-find', '2026-12-01');
     const item = queue(save, '2026-12-10')[0]!;

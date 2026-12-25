@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseQuests, ensureWeek, isoWeek, questDone, questProgress, syncQuests, type QuestContext } from './quests';
+import { chooseQuests, ensureWeek, isoWeek, keepWeek, questDone, questProgress, syncQuests, type QuestContext } from './quests';
 import { syncGrowth, xpOf } from './growth';
 import { addRecord, emptySave, type SaveData } from './storage';
 import { learnedSoFar } from './progress';
@@ -22,6 +22,24 @@ describe('ISO weeks', () => {
     expect(isoWeek('2026-12-14').id).toBe('2026-W51');
     expect(isoWeek('2027-01-01')).toEqual({ id: '2026-W53', monday: '2026-12-28' });
     expect(isoWeek('2021-01-04').id).toBe('2021-W01');
+  });
+});
+
+describe('goals after a merge', () => {
+  const at = (id?: string): SaveData => {
+    const s = emptySave();
+    return id ? { ...s, growth: { ...s.growth, week: { id, quests: [{ id: 'levels', target: id.length }] } } } : s;
+  };
+  it('a later week from a clock that is ahead does not replace this week', () => {
+    const mine = at('2026-W52');
+    expect(keepWeek(at('2026-W53'), mine, '2026-12-27').growth.week).toBe(mine.growth.week);
+  });
+  it('everything else stays as merged', () => {
+    const merged = at('2026-W52');
+    // This week from both, a new week that began, progress put aside for another player.
+    expect(keepWeek(merged, at('2026-W52'), '2026-12-27')).toBe(merged);
+    expect(keepWeek(merged, at('2026-W51'), '2026-12-27')).toBe(merged);
+    expect(keepWeek(at(), at('2026-W52'), '2026-12-27').growth.week).toBeUndefined();
   });
 });
 

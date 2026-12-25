@@ -72,6 +72,12 @@ interface RequestOptions {
   ifMatch?: number;
 }
 
+/**
+ * A request without an answer after this long is given up: one that hangs would keep every later sync waiting
+ * until the page is loaded again. Long enough for a save of a megabyte on a slow connection.
+ */
+export const REQUEST_MS = 60_000;
+
 /** Boards seen this recently are shown again: a level and its result each show the same one. */
 const BOARD_MS = 5 * 60_000;
 
@@ -97,20 +103,58 @@ export class Api {
     if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
     if (opts.ifMatch !== undefined) headers['If-Match'] = `"${opts.ifMatch}"`;
     let res: Response;
+    let body: Record<string, any> | null;
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), REQUEST_MS);
     try {
-      res = await this.fetchFn(this.base + path, { method, headers, ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}) });
+      res = await this.fetchFn(this.base + path, { method, headers, signal: giveUp.signal, ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}) });
+      body = await res.json().catch(() => null);
     } catch {
       throw new ApiError(0, 'offline');
+    } finally {
+      clearTimeout(timer);
     }
-    const body = (await res.json().catch(() => null)) as Record<string, any> | null;
     if (!res.ok) throw new ApiError(res.status, typeof body?.error === 'string' ? body.error : 'server', body ?? {});
     // The server always answers with an object: without one, the connection broke halfway.
     if (!body) throw new ApiError(0, 'offline');
     return { body, tag: (res.headers.get('ETag') ?? '').replace(/^W\/|"/g, '') };
   }
 
+  /**
+   * Requests about an account that got no answer. The server may have done them, and then refuses the same one the
+   * next time: the name is taken (by this player), the recovery code or the old password is no longer right.
+   * So after such a refusal `otherwise` looks whether it was done.
+   */
+  private unanswered = new Set<string>();
+  private async once<T>(what: readonly string[], refusal: string, work: () => Promise<T>, otherwise: () => Promise<T>): Promise<T> {
+    const key = JSON.stringify(what);
+    let answer: T;
+    try {
+      answer = await work();
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'offline') this.unanswered.add(key);
+      if (code !== refusal || !this.unanswered.has(key)) throw e;
+      answer = await otherwise().catch((e2: unknown) => {
+        throw e2 instanceof ApiError && e2.code === 'badLogin' ? e : e2;
+      });
+    }
+    this.unanswered.delete(key);
+    return answer;
+  }
+  /** Into an account that this password opens, with a new recovery code: nobody saw the last one. */
+  private async loginWithCode(username: string, password: string) {
+    const r = await this.login(username, password);
+    return { ...r, ...(await this.newRecovery(r.token, password)) };
+  }
+
   signup(username: string, password: string) {
-    return this.request('POST', '/signup', { body: { username, password } }) as Promise<{ token: string; username: string; recovery: string }>;
+    return this.once(
+      ['signup', username, password],
+      'usernameTaken',
+      () => this.request('POST', '/signup', { body: { username, password } }) as Promise<{ token: string; username: string; recovery: string }>,
+      () => this.loginWithCode(username, password),
+    );
   }
   login(username: string, password: string) {
     return this.request('POST', '/login', { body: { username, password } }) as Promise<{ token: string; username: string }>;
@@ -119,13 +163,19 @@ export class Api {
     return this.request('POST', '/logout', { token });
   }
   changePassword(token: string, password: string, newPassword: string) {
-    return this.request('POST', '/password', { token, body: { password, newPassword } });
+    const change = (from: string) => this.request('POST', '/password', { token, body: { password: from, newPassword } });
+    return this.once(['password', token, newPassword], 'badLogin', () => change(password), () => change(newPassword));
   }
   newRecovery(token: string, password: string) {
     return this.request('POST', '/password', { token, body: { password, newRecovery: true } }) as Promise<{ recovery: string }>;
   }
   recover(username: string, recovery: string, newPassword: string) {
-    return this.request('POST', '/password', { body: { username, recovery, newPassword } }) as Promise<{ token: string; username: string; recovery: string }>;
+    return this.once(
+      ['recover', username, newPassword],
+      'badRecovery',
+      () => this.request('POST', '/password', { body: { username, recovery, newPassword } }) as Promise<{ token: string; username: string; recovery: string }>,
+      () => this.loginWithCode(username, newPassword),
+    );
   }
   deleteAccount(token: string, password: string) {
     return this.request('DELETE', '/account', { token, body: { password } });

@@ -97,7 +97,18 @@ for (const [trouble, says] of [
     let asked = 0;
     page.on('request', (r) => {
       if (r.url().startsWith('http://api.test/save')) asked++;
+      open.add(r);
     });
+    // The page's clock runs ahead of the real one: let each answer arrive, or the page gives up waiting for it.
+    const open = new Set<unknown>();
+    page.on('requestfinished', (r) => open.delete(r));
+    page.on('requestfailed', (r) => open.delete(r));
+    const minutes = async (n: number) => {
+      for (let i = 0; i < n * 4; i++) {
+        await page.clock.runFor(15_000);
+        await expect.poll(() => open.size, { intervals: [5, 10, 20, 50] }).toBe(0);
+      }
+    };
     await serve(page, store, state);
     await page.clock.install();
     await page.goto('/profile/settings');
@@ -119,11 +130,11 @@ for (const [trouble, says] of [
     // Still signed in, and an open tab does not keep asking every few seconds.
     await expect(page.getByTestId('signed-in')).toContainText('bob');
     asked = 0;
-    for (let i = 0; i < 60; i++) await page.clock.runFor(60_000);
+    await minutes(60);
     expect(asked).toBeGreaterThan(5);
     expect(asked).toBeLessThan(25);
     state.trouble = null;
-    for (let i = 0; i < 6; i++) await page.clock.runFor(60_000);
+    await minutes(6);
     await expect(page.getByTestId('sync-status')).toHaveText(/synced/);
     expect(Object.keys(JSON.parse((await store.getSave(1))!.data).best).sort()).toEqual([LEVELS[0]!.id, LEVELS[1]!.id].sort());
     expect(await store.scores(1)).toHaveLength(2);

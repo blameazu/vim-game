@@ -95,6 +95,17 @@ export function ensureWeek(c: QuestContext, today: string): SaveData {
   return { ...c.save, growth: { ...c.save.growth, week } };
 }
 
+/**
+ * The goals of this week, when another device's clock is ahead and the merged save holds a later week's:
+ * choosing them again after every sync would change them all week (stage 142).
+ */
+export function keepWeek(merged: SaveData, before: SaveData, today: string): SaveData {
+  const { id } = isoWeek(today);
+  const week = before.growth.week;
+  if (week?.id !== id || !merged.growth.week || merged.growth.week.id <= id) return merged;
+  return { ...merged, growth: { ...merged.growth, week } };
+}
+
 /** Finished plays inside a week. */
 function weekPlays(save: SaveData, weekId: string): PlayRecord[] {
   // A year of plays has far fewer days than plays.

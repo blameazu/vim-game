@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LEVELS } from '../src/levels';
 import { ACCOUNT_KEY } from '../src/core/cloud';
-import { STORAGE_KEY } from '../src/core/storage';
+import { STORAGE_KEY, emptySave, type Growth } from '../src/core/storage';
 import { OWNER_KEY } from '../src/core/whoPlayed';
 import { SYNC_KEY, loadEndless } from '../src/core/endlessSync';
 import { STORAGE_KEY as ENDLESS_KEY, readEndless, type EndlessData } from '../src/core/endlessData';
 import { weekOf } from '../src/core/endlessWeeks';
 import { starsFor } from '../src/core/scoring';
 import { handle } from '../server/src/app';
+import { sha256 } from '../server/src/crypto';
 import { MemoryStore } from '../server/src/store';
 import { BASE_URL, pressKeys } from './fixtures';
 
@@ -89,6 +90,8 @@ interface Player {
   resetFrom: Device | null;
   /** Played without this account, and brought to it at this step: earlier resets of it are not about that. */
   joined: Map<Play | Round, number>;
+  /** Everything they earned on any device, as long as nobody ever reset the account. */
+  earned: Set<string>;
   /** Reset on a device without a connection: by its time it also takes what joins the account before the server hears of it. */
   resetUnsent: boolean;
 }
@@ -110,6 +113,8 @@ interface Device {
   aside: Map<Player, Done>;
   /** The resets it has heard of. */
   knows: Set<number>;
+  /** The server ended its session while it was offline: it hears of it when it is back. */
+  ended: boolean;
 }
 
 const PLAYABLE = [0, 1, 2, 7, 11, 14, 19, 31, 37, 43, 48, 58, 66, 76, 95, 118, 129, 130].map((i) => LEVELS[i]!).filter((l) => l);
@@ -132,8 +137,25 @@ interface Seen {
   rounds: number;
   /** Weeks of endless practice that count more rounds of a command than the days of that week hold. */
   weeksTooFull: string[];
+  /** XP for goals, reviews and the rest, achievements and command uses: what was once earned, sorted. */
+  earned: string[];
 }
-const EMPTY: Seen = { best: {}, records: [], rounds: 0, weeksTooFull: [] };
+const EMPTY: Seen = { best: {}, records: [], rounds: 0, weeksTooFull: [], earned: [] };
+
+/**
+ * What a device brings from long ago: its plays are gone from the records, so the game cannot count these again,
+ * as it does with most of what a merge might lose.
+ */
+const longAgo = (name: string) =>
+  JSON.stringify({ ...emptySave(), growth: { dailies: [`2026-02-01|${name}`], reviews: [`${name}|2026-02-01`], uses: {}, achieved: [`old-${name}`], quests: [`2026-W05|${name}`], kata: {} } });
+
+/** Everything in `growth` that only grows. This week's goals are not: they change every Monday. */
+function earnedIn(save: { growth?: Growth } | null): string[] {
+  const g = save?.growth;
+  if (!g) return [];
+  const uses = Object.entries(g.uses).flatMap(([c, list]) => list.map((x) => `use ${c} ${x}`));
+  return [...uses, ...(['dailies', 'reviews', 'achieved', 'quests'] as const).flatMap((k) => g[k].map((x) => `${k} ${x}`))].sort();
+}
 
 function weeksTooFull(d: EndlessData): string[] {
   const played: Record<string, number> = {};
@@ -154,22 +176,24 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     log(line);
   };
   const net = { flaky: false };
-  const players: Player[] = ['ada', 'bob', 'cleo'].map((name) => ({ name, password: `${name} correct horse`, exists: false, ever: nothing(), resetAt: '', resetStep: -1, resetAtStep: -1, resetFrom: null, resetUnsent: false, joined: new Map() }));
+  const players: Player[] = ['ada', 'bob', 'cleo'].map((name) => ({ name, password: `${name} correct horse`, exists: false, ever: nothing(), resetAt: '', resetStep: -1, resetAtStep: -1, resetFrom: null, resetUnsent: false, joined: new Map(), earned: new Set() }));
   const devices: Device[] = [];
   let step = 0;
 
   async function makeDevice(name: string, clock: number): Promise<Device> {
-    const context = await browser.newContext({ baseURL: BASE_URL, serviceWorkers: 'block' });
-    const d: Device = { name, context, tabs: [], clock, offline: false, full: false, old: !!old && chance(0.6), account: null, owner: null, here: nothing(), may: nothing(), aside: new Map(), knows: new Set() };
-    await context.addInitScript((off) => {
+    const context = await browser.newContext({ baseURL: BASE_URL, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: BASE_URL, localStorage: [{ name: STORAGE_KEY, value: longAgo(name) }] }] } });
+    const d: Device = { name, context, tabs: [], clock, offline: false, full: false, old: !!old && chance(0.6), account: null, owner: null, here: nothing(), may: nothing(), aside: new Map(), knows: new Set(), ended: false };
+    await context.addInitScript((clock) => {
+      const w = window as { clockOff?: number };
+      w.clockOff ??= clock;
       const Real = Date;
       const shifted = class extends Real {
         constructor(...a: [] | [number]) {
           if (a.length) super(...a);
-          else super(Real.now() + off);
+          else super(Real.now() + w.clockOff!);
         }
         static now() {
-          return Real.now() + off;
+          return Real.now() + w.clockOff!;
         }
       };
       (globalThis as { Date: unknown }).Date = shifted;
@@ -260,7 +284,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     const s = await stored(d);
     const save = JSON.parse(s.save ?? 'null');
     const { all } = loadEndless(memory(s));
-    return { best: save?.best ?? {}, records: save?.records ?? [], rounds: all.totalRounds, weeksTooFull: weeksTooFull(all) };
+    return { best: save?.best ?? {}, records: save?.records ?? [], rounds: all.totalRounds, weeksTooFull: weeksTooFull(all), earned: earnedIn(save) };
   }
   async function seenBy(p: Player): Promise<Seen> {
     const user = await server.userByName(p.name);
@@ -268,7 +292,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     if (!row) return EMPTY;
     const save = JSON.parse(row.data);
     const entries = Object.values((save.endless?.devices ?? {}) as Record<string, { data: unknown }>).map((e) => readEndless(e.data));
-    return { best: save.best ?? {}, records: save.records ?? [], rounds: entries.reduce((n, e) => n + e.totalRounds, 0), weeksTooFull: entries.flatMap(weeksTooFull) };
+    return { best: save.best ?? {}, records: save.records ?? [], rounds: entries.reduce((n, e) => n + e.totalRounds, 0), weeksTooFull: entries.flatMap(weeksTooFull), earned: earnedIn(save) };
   }
 
   const covers = (b: { stars: number; keys: number } | undefined, p: Play) => !!b && (b.stars > p.stars || (b.stars === p.stars && b.keys <= p.keys));
@@ -317,6 +341,10 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     }
   }
 
+  /** Command uses are left out: past the highest step the game drops some. */
+  function remember(p: Player, s: Seen) {
+    if (p.resetStep < 0) for (const x of s.earned) if (!x.startsWith('use ')) p.earned.add(x);
+  }
   async function check(d: Device, when: string) {
     // Storing anything new, also from the account, may push old plays out. Never stars.
     if (d.full) for (const x of d.here.plays) x.recordMayGo = true;
@@ -324,7 +352,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     let found: string[] = [];
     for (let i = 0; i < 12; i++) {
       found = wrong(await seenOn(d), d.here, d.may);
-      if (found.length === 0) return;
+      if (found.length === 0) return d.account && remember(d.account, await seenOn(d));
       await new Promise((r) => setTimeout(r, 150));
     }
     fail(`${d.name} ${when}: ${found.slice(0, 5).join('; ')}`);
@@ -430,6 +458,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
 
   async function enter(d: Device, page: Page) {
     const p = pick(players);
+    const had = await seenOn(d);
     await go(page, SETTINGS);
     const wasFlaky = net.flaky;
     net.flaky = false;
@@ -452,6 +481,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       const bring = chance(0.35);
       await page.getByTestId(bring ? 'mixed-bring' : 'mixed-apart').click();
       await page.getByTestId('signed-in').waitFor();
+      if (bring) remember(p, had);
       say(`  ${p.name} ${bring ? 'brings along' : 'keeps apart'} the progress of ${before?.name}`);
       if (!bring) {
         const aside = d.aside.get(before!) ?? nothing();
@@ -460,7 +490,16 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
         d.here = nothing();
         d.may = nothing();
       }
-    } else say(`  signed in as ${p.name}`);
+    } else {
+      remember(p, had);
+      say(`  signed in as ${p.name}`);
+    }
+    // A reset the server has not heard of, because the device that made it is offline or its request got lost.
+    const row = await server.userByName(p.name).then((u) => u && server.getSave(u.id));
+    if (p.resetFrom && (row && JSON.parse(row.data).reset?.at) !== p.resetAt) {
+      p.resetUnsent = true;
+      say(`  the server does not know the reset of step ${p.resetAtStep} yet`);
+    }
     // What was played here before is new to this account.
     // Versions before stage 74 let an earlier reset take it.
     if (d.owner !== p && !d.old && !p.resetUnsent) for (const x of [...d.here.plays, ...d.here.rounds]) p.joined.set(x, step);
@@ -483,6 +522,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     await page.getByTestId('sign-out').click();
     await page.getByTestId('account-tab-in').waitFor();
     d.account = null;
+    d.ended = false;
     // Versions before stage 64 did not remember whose progress is here.
     if (d.old && !(await page.evaluate((k) => localStorage.getItem(k), OWNER_KEY))) d.owner = null;
   }
@@ -504,7 +544,58 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
       if (d.offline) d.account.resetUnsent = true;
       d.knows.add(step);
       for (const e of devices) if (e.account === d.account) applyReset(e.here, d.account);
-    } else d.may = nothing();
+    } else {
+      d.may = nothing();
+      // The browser remembers one reset: one that was still waiting for its player to come back is forgotten.
+      for (const p of players) if (p.resetFrom === d) p.resetFrom = null;
+    }
+  }
+
+  /** Hours or days go by for everybody, often over midnight or into another week. Open tabs stay open. */
+  async function wait() {
+    const hour = 3_600_000;
+    const now = Date.now() + devices[0]!.clock;
+    const midnight = Math.ceil(now / (24 * hour)) * 24 * hour;
+    const monday = midnight + ((8 - new Date(midnight).getUTCDay()) % 7) * 24 * hour;
+    // To shortly before midnight, so that the next steps cross it, or well past it.
+    const by = pick([midnight - 20_000 - now, midnight + hour - now, monday - 20_000 - now, monday + hour - now, 30 * hour]);
+    if (by <= 0) return;
+    for (const d of devices) {
+      d.clock += by;
+      await d.context.addInitScript((c) => void ((window as { clockOff?: number }).clockOff = c), d.clock);
+      for (const t of d.tabs)
+        for (let i = 0; ; i++)
+          try {
+            await t.evaluate((c) => void ((window as { clockOff?: number }).clockOff = c), d.clock);
+            break;
+          } catch (e) {
+            // A reset in another tab: this one is loading again.
+            if (i > 20) throw e;
+            await t.waitForTimeout(100);
+          }
+    }
+    say(`  ${Math.round(by / hour)} hours later: ${new Date(now + by).toISOString()}`);
+  }
+
+  /** The sign-in runs out on the server: this device is signed out when it next asks, and keeps its progress. */
+  async function end(d: Device) {
+    const { token } = JSON.parse((await stored(d)).account!) as { token: string };
+    await server.deleteSession(await sha256(token));
+    d.ended = true;
+    if (!d.offline) await hearOfEnd(d);
+  }
+  async function hearOfEnd(d: Device) {
+    if (!d.ended) return;
+    for (let i = 0; i < 100; i++) {
+      for (const t of d.tabs) await comeBack(t);
+      if (!(await stored(d)).account) {
+        d.ended = false;
+        d.account = null;
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    fail(`${d.name}: still signed in with a session that ended`);
   }
 
   async function fill(d: Device, page: Page) {
@@ -531,12 +622,19 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
   const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))).catch(() => undefined);
 
   async function oneStep() {
+    if (chance(0.08)) {
+      say(`${step} time goes by`);
+      return await wait();
+    }
     const d = pick(devices);
     if (d.tabs.length === 0) await openTab(d);
     const page = pick(d.tabs);
     const n = random() * 100;
     const name = `${step} ${d.name}${d.tabs.length > 1 ? `.${d.tabs.indexOf(page)}` : ''}${d.old ? ' (old)' : ''}${d.account ? ` ${d.account.name}` : ''}${d.offline ? ' offline' : ''}${d.full ? ' full' : ''}:`;
-    if (n < 34) {
+    if (d.account && !d.ended && !d.full && chance(0.05)) {
+      say(`${name} the session ends`);
+      await end(d);
+    } else if (n < 34) {
       say(`${name} play`);
       await play(d, page);
     } else if (n < 44 && !d.full && !d.old) {
@@ -555,6 +653,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     } else if (n < 72) {
       d.offline = !d.offline;
       say(`${name} ${d.offline ? 'goes offline' : 'online again'}`);
+      if (!d.offline) await hearOfEnd(d);
     } else if (n < 78 && d.tabs.length < 3 && !d.old) {
       say(`${name} new tab`);
       await openTab(d);
@@ -589,6 +688,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
         for (const t of d.tabs) await home(t);
       }
       d.offline = false;
+      await hearOfEnd(d);
       if (d.old) {
         d.old = false;
         for (const t of d.tabs) await home(t);
@@ -613,6 +713,12 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
           const s = await seenOn(d);
           found.push(...wrong(s, must, p.ever).map((x) => `${d.name} ${p.name}: ${x}`));
           if (s.rounds !== cloud.rounds) found.push(`${d.name} shows ${s.rounds} rounds, the account of ${p.name} has ${cloud.rounds}`);
+          const gone = p.resetStep < 0 ? [...p.earned].filter((x) => !s.earned.includes(x)) : [];
+          if (gone.length) found.push(`${d.name} ${p.name}: no longer earned: ${gone.slice(0, 4).join(', ')}`);
+          if (s.earned.join() !== cloud.earned.join()) {
+            const [a, b] = [new Set(s.earned), new Set(cloud.earned)];
+            found.push(`${d.name} and the account of ${p.name} earned different things: ${[...s.earned.filter((x) => !b.has(x)), '/', ...cloud.earned.filter((x) => !a.has(x))].slice(0, 6).join(', ')}`);
+          }
           if (bestOf(s) !== bestOf(cloud)) found.push(`${d.name} and the account of ${p.name} differ: ${bestOf(s)} / ${bestOf(cloud)}`);
         }
         if (found.length === 0) break;

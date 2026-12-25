@@ -13,7 +13,7 @@ import { applyReview, missedForEndless, missedLately, reviewMode, oneMore, revie
 import { freshOf } from './core/fresh';
 import { effectiveLook, growthChange, rankIn, syncGrowth } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
-import { ensureWeek, syncQuests } from './core/quests';
+import { ensureWeek, keepWeek, syncQuests } from './core/quests';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById, nextLevel } from './levels/outline';
 import { kataFromId, newKataSeed, type KataSetId } from './levels/kata';
 import { loadStartLetters } from './fonts/ahead';
@@ -168,11 +168,16 @@ export function App() {
     },
     [settings, store],
   );
-  // Ticks every 30 s so the daily puzzles and countdown change at UTC midnight.
+  // Ticks every 30 s so the daily puzzles and countdown change at UTC midnight, and at once in a tab left open overnight.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   useUpdate(screen, storageOk);
@@ -238,7 +243,7 @@ export function App() {
       document.removeEventListener('visibilitychange', again);
     };
   }, [store, storageOk]);
-  const cloud = useCloud(store, saveRef, (next) => commit(grow(next, todayNow())));
+  const cloud = useCloud(store, saveRef, (next) => commit(grow(keepWeek(next, saveRef.current, todayNow()), todayNow())));
   const stat = useAnonStats(cloud.api, store, cloud.enabled && settings.stats === true);
   const answerStats = (on: boolean) => {
     if (!on) clearStats(store);

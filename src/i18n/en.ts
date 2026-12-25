@@ -83,6 +83,7 @@ export const en = {
   } as Record<number, string>,
 
   select: {
+    map: 'Map of the chapters',
     doneChapters: (from: number, to: number) => `Chapters ${from}–${to} done`,
     locked: 'Locked',
     /** Some of them were skipped, not finished. */

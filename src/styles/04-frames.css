@@ -22,7 +22,6 @@ summary.chapter-head .chapter-title::before {
 }
 .home-path .chapter {
   margin: 0;
-  border-bottom: var(--border-width) solid var(--rule);
 }
 .home-path summary.chapter-head {
   margin: 0;
@@ -46,9 +45,6 @@ summary.chapter-head .chapter-title::before {
 }
 .home-path .level-row {
   border-radius: var(--radius-small);
-}
-.home-lead {
-  padding-bottom: var(--space-4);
 }
 
 /* Side column: two titled groups, no boxes. */
@@ -97,18 +93,20 @@ summary.chapter-head .chapter-title::before {
   white-space: nowrap;
 }
 
-/* Pages other than home: sections separated by a rule. */
+/* Pages other than home: each section is a window of its own. */
+.block,
+.route {
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent; /* seen in Windows high contrast */
+  margin: 0 4px var(--space-5);
+}
 .block {
-  border-top: var(--border-width) solid var(--border);
-  padding: var(--space-4) 0 var(--space-2);
-  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
 }
-.block:first-child {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
-.block-title {
+.block-title,
+.profile .panel-title {
+  color: var(--text);
   font-size: var(--fs-lead);
   font-weight: var(--fw-title);
   margin: 0 0 var(--space-3);
@@ -116,49 +114,34 @@ summary.chapter-head .chapter-title::before {
 .block p {
   margin: var(--space-2) 0;
 }
-.profile .panel,
-.settings .panel {
-  background: transparent;
-  border: 0;
-  border-top: var(--border-width) solid var(--border);
-  border-radius: 0;
-  padding: var(--space-4) 0 var(--space-2);
-  margin: var(--space-4) 0 0;
-}
-.settings > .panel:first-child {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
-.profile .panel-title,
-.settings .panel-title {
-  color: var(--text);
-  font-size: var(--fs-lead);
+.profile .panel {
+  padding: var(--space-4) var(--space-5);
+  margin: 0 4px var(--space-5);
 }
 
-/* Tabs on the player's page. */
+/* Tabs on the player's page, marked like the pages in the header. */
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
-  border-bottom: var(--border-width) solid var(--border);
-  margin-bottom: var(--space-5);
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 .tab {
-  color: var(--text-dim);
+  color: var(--text);
+  font-family: var(--font-title);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-tight);
   text-decoration: none;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  transition: color var(--anim), border-color var(--anim);
+  padding: var(--space-1) var(--space-3);
 }
 .tab:hover,
 .tab:focus-visible {
-  color: var(--text);
+  background: var(--bg-hover);
 }
 .tab[aria-current='page'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+  color: var(--key-text);
+  background: var(--ink);
+  outline: 1px solid transparent;
 }
 
 /* Leaderboard: where you stand and today's shortest, beside the route of chapters. */
@@ -175,11 +158,7 @@ summary.chapter-head .chapter-title::before {
 .route {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 var(--space-4);
-  border-left: 2px solid var(--border);
-}
-.done-group {
-  border-bottom: var(--border-width) solid var(--rule);
+  padding: var(--space-4) var(--space-5);
 }
 .done-group[open] > summary.chapter-head .chapter-title::before {
   content: '▾ ';
@@ -202,12 +181,6 @@ summary.chapter-head .chapter-title::before {
 .dojo .area {
   border: 0;
   padding: 0;
-}
-/* A hidden page title comes first: the first visible section still gets no rule. */
-.visually-hidden + .block {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
 }
 
 /* Stage 14: the motion trail. The text the cursor jumped over lights up, then fades. */
@@ -324,6 +297,9 @@ details.side-fold > summary .side-note {
   .text-link,
   summary {
     min-height: 44px;
+  }
+  .sound-button {
+    margin-block: 0;
   }
   /* As high as the sound button, which only some pages have. */
   .app-title {

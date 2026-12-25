@@ -17,7 +17,7 @@ test('home has one filled button, and says how far the end of the chapter is', a
   await expect(page.locator('.pip-done')).toHaveCount(1);
 });
 
-test('practice is under the path on a wide screen, and before it on a narrow one', async ({ page }) => {
+test('practice is under the path on a wide screen, and after today on a narrow one', async ({ page }) => {
   await unlockLevels(page, 20);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
@@ -27,7 +27,9 @@ test('practice is under the path on a wide screen, and before it on a narrow one
   expect(practice.x).toBe(path.x);
   expect(side.y).toBe(path.y);
   await page.setViewportSize({ width: 700, height: 768 });
-  expect((await box('.practice')).y).toBeLessThan((await box('.home-path')).y);
+  const [first, today, last] = [await box('.home-path'), await box('.home-side'), await box('.practice')];
+  expect(today.y).toBeGreaterThanOrEqual(first.y + first.height);
+  expect(last.y).toBeGreaterThanOrEqual(today.y + today.height);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 

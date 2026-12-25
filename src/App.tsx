@@ -28,7 +28,7 @@ const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.Pr
 const RealVimPage = lazyScreen(() => import('./ui/RealVimPage').then((m) => m.RealVimPage));
 const ChaptersPage = lazyScreen(() => import('./ui/ChaptersPage').then((m) => m.ChaptersPage));
 const LeaderboardScreen = lazyScreen(() => import('./ui/LeaderboardScreen').then((m) => m.LeaderboardScreen));
-import { ContinueBar, Home, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo } from './ui/Home';
+import { ContinueBar, Home, SoFar, Tasks, extraOpen, nextOfToday, openLevels, tasksToDo } from './ui/Home';
 import { Intro } from './ui/Intro';
 import { commandText, endlessText } from './ui/commandText';
 import { COMEBACK_DAYS, daysAway, settledIn } from './core/comeback';
@@ -49,6 +49,7 @@ import { SWAP_KEY } from './core/whoPlayed';
 import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
 import { NavBar, PageLink } from './ui/NavBar';
+import { Horizon } from './ui/WayMap';
 import { pathOf } from './ui/routes';
 import { PageFocus } from './ui/focus';
 import { KeyboardNote, useNeedsKeyboard } from './ui/KeyboardNote';
@@ -323,6 +324,7 @@ export function App() {
   }, [loadingSecond, secondId]);
 
   let body: React.ReactNode = null;
+  let isHome = false;
   const found = screen.name === 'play' || screen.name === 'result' ? (practiceLevel ?? findLevel(screen.levelId) ?? (secondId ? second : undefined)) : undefined;
   // An address for a level that does not exist, or one that is still locked, goes home.
   const mainIndex = found ? LEVELS.indexOf(found) : -1;
@@ -423,12 +425,15 @@ export function App() {
   } else if (loadingSecond) {
     body = null;
   } else if (!level) {
+    isHome = true;
     const comeback = back !== null && !settledIn(LEVELS, save, today);
     body = (
       <LevelSelect
         levels={LEVELS}
         save={save}
         onPlay={(id) => play(id)}
+        {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
+        soFar={isNewcomer(save) ? undefined : <SoFar save={save} />}
         lead={
           <ContinueBar
             save={save}
@@ -451,7 +456,6 @@ export function App() {
               </KeyboardNote>
             }
             {...(queue[0] ? { warmUp: queue[0], warmUps: queue.length } : {})}
-            {...(settings.terminal ? {} : { monk: <Monk gi={look.gi} belt={rankInfo.belt} scale={3} label={strings.growth.monkLabel(rank, strings.growth.belts[rankInfo.belt] ?? rankInfo.belt)} /> })}
           />
         }
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
@@ -566,6 +570,7 @@ export function App() {
 
   return (
     <div className="app">
+      {!isHome && <Horizon land={level ? Math.min(2, Math.floor(level.chapter / 11)) : 0} />}
       <header className="app-header">
         <span className="logo" aria-hidden="true">
           &gt;_

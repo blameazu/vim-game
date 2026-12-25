@@ -52,20 +52,17 @@ test('the menu stands in the same place on every page', async ({ page }) => {
   for (const path of ['', 'leaderboard', 'profile', 'profile/settings', ...PAGES]) {
     await page.goto(`/${path}`);
     await expect(page.locator('main').first()).toBeVisible();
+    // Its own typeface is a pixel wider or narrower than the one shown until it is there.
+    await page.evaluate(() => document.fonts.ready);
     const now = await page.locator('.app-header').evaluate((el) => [el, el.querySelector('.nav')!].flatMap((x) => [x.getBoundingClientRect().left, x.getBoundingClientRect().right].map(Math.round)));
     first ??= now;
     expect(now, path).toEqual(first);
   }
 });
 
-test('progress on home is as wide as the column under it, and the records show it as bars', async ({ page }) => {
+test('the records show progress as bars', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await unlockLevels(page, 40);
-  await page.goto('/');
-  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
-  const [lead, side] = [await box('.lead-way'), await box('.home-side')];
-  expect(Math.abs(lead.x - side.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(lead.width - side.width)).toBeLessThanOrEqual(1);
   await page.goto('/profile/records');
   const bar = page.getByTestId('stat-levels').locator('.xp-bar');
   const [whole, done] = await bar.evaluate((el) => [el, el.firstElementChild!].map((x) => x.getBoundingClientRect().width));

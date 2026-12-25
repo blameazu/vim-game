@@ -28,9 +28,6 @@
 .lead-monk {
   line-height: 0;
 }
-.lead-monk + .continue {
-  margin-right: auto;
-}
 .level-board-rows {
   list-style: none;
   padding: 0;
@@ -80,11 +77,9 @@ html[data-terminal='true'] .lead-monk {
 
 /* Windows high contrast drops background colors: progress drawn with them is drawn anyway. */
 @media (forced-colors: active) {
-  .lead-track > span,
   .bar-cell {
     border: 1px solid CanvasText;
   }
-  .lead-track > span > span,
   .pip-done,
   .bar,
   .xp-bar span {

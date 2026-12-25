@@ -119,7 +119,6 @@ export function untilNextDay(now: number): { h: number; m: number } {
 }
 
 export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'onPlay'> {
-  monk?: React.ReactNode;
   onRealVim: () => void;
   /** Back after a break: say what came last, and offer a warm-up first. */
   comeback: boolean;
@@ -132,7 +131,7 @@ export interface ContinueBarProps extends Pick<HomeProps, 'save' | 'today' | 'on
 }
 
 /** Across the top of the home screen: where to go next, and how far the player is. */
-export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
+export function ContinueBar({ save, today, onPlay, onRealVim, comeback, noKeys = false, keyboardNote, warmUp, warmUps = 0 }: ContinueBarProps) {
   const allDone = pathDone(LEVELS, save);
   // With the path done: the real tasks, then today's reviews, then a real editor (stage 121). Stars are left to who wants them.
   const task = allDone ? tasksToDo(save)[0] : undefined;
@@ -140,16 +139,11 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
   const next = allDone ? undefined : LEVELS[firstUnfinished(LEVELS, save)]!;
   const starless = allDone && !task ? LEVELS.find((l) => bestStars(l, save) < 3) : undefined;
   const started = LEVELS.some((l) => save.best[l.id]);
-  const done = LEVELS.filter((l) => save.best[l.id]).length;
-  const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
   const isNew = isNewcomer(save);
   const warm = comeback ? warmUp : undefined;
   // The chapter the next level is in: how close its end is.
   const chapter = next ? LEVELS.filter((l) => l.chapter === next.chapter) : [];
   const left = chapter.filter((l) => !save.best[l.id]).length;
-  const parts = partProgress(LEVELS, save);
-  const part = currentPart(LEVELS, save);
-  const count = commandCount(LEVELS, save);
   const lastTime = isNew || comeback || allDone ? [] : learnedLastTime(LEVELS, save, today);
   const label = !started ? t.start : t.continue;
   const wayOn = (
@@ -159,7 +153,6 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
   );
   return (
     <div className={isNew ? 'home-lead home-lead-new' : 'home-lead'}>
-      {monk && <div className="lead-monk">{monk}</div>}
       {isNew && (
         <div className="lead-intro">
           <h1 className="lead-title">{strings.intro.title}</h1>
@@ -212,29 +205,29 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
         )}
         {comeback && <CheatSheet entries={cheatSheet(LEVELS, save)} />}
       </div>
-      {/* Zero of everything says nothing to someone who just arrived. */}
-      {!isNew && (
-        <div className="lead-way">
-          {part !== null && (
-            <p className="lead-part" data-testid="lead-part">
-              <strong>{t.leadPart(part + 1, strings.parts[part]!)}</strong> <span className="dim small">{t.leadPartWay(parts[part]!.done, parts[part]!.total)}</span>
-            </p>
-          )}
-          {/* One stretch per part, as long as its levels. */}
-          <span className="lead-track" aria-hidden="true">
-            {parts.map((p) => (
-              <span key={p.part} className={p.part === part ? 'here' : undefined} style={{ flexGrow: p.total }}>
-                <span style={{ width: `${(p.done / p.total) * 100}%` }} />
-              </span>
-            ))}
-          </span>
-          <p className="lead-stats" data-testid="lead-stats">
-            <span className="lead-commands">{t.leadCommands(count.learned, count.practiced)}</span>
-            <span>{t.leadTotal(done, LEVELS.length, stars)}</span>
-          </p>
-        </div>
-      )}
     </div>
+  );
+}
+
+/** On the map: how far the player is. Zero of everything says nothing to someone who just arrived. */
+export function SoFar({ save }: { save: SaveData }) {
+  if (isNewcomer(save)) return null;
+  const parts = partProgress(LEVELS, save);
+  const part = currentPart(LEVELS, save);
+  const count = commandCount(LEVELS, save);
+  const done = LEVELS.filter((l) => save.best[l.id]).length;
+  const stars = LEVELS.reduce((n, l) => n + bestStars(l, save), 0);
+  return (
+    <>
+      {part !== null && (
+        <p className="lead-part" data-testid="lead-part">
+          <span>{t.leadPart(part + 1, strings.parts[part]!)}</span> {t.leadPartWay(parts[part]!.done, parts[part]!.total)}
+        </p>
+      )}
+      <p data-testid="lead-stats">
+        {t.leadTotal(done, LEVELS.length, stars)} · {t.leadCommands(count.learned, count.practiced)}
+      </p>
+    </>
   );
 }
 

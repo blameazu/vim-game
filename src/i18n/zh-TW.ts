@@ -97,6 +97,7 @@ export const zhTW: Strings & PageStrings = {
   } as Record<number, string>,
 
   select: {
+    map: '章節地圖',
     doneChapters: (from: number, to: number) => `第 ${from}–${to} 章已完成`,
     locked: '未解鎖',
     earlierChapters: (from: number, to: number) => `第 ${from}–${to} 章，已經過了`,

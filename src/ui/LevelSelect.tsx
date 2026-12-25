@@ -6,6 +6,7 @@ import { bestStars, firstUnfinished, isUnlocked, startIndex } from '../core/prog
 import { loc, strings } from '../i18n';
 import { Stars } from './Stars';
 import { Emblem } from './Emblem';
+import { WayMap } from './WayMap';
 
 const t = strings.select;
 
@@ -13,7 +14,10 @@ export interface LevelSelectProps {
   levels: readonly LevelInfo[];
   save: SaveData;
   onPlay: (id: string) => void;
-  /** Across the top: the Continue button and overall progress. */
+  /** The player on the map, and what stands in its corner. */
+  monk?: ReactNode;
+  soFar?: ReactNode;
+  /** Above the chapters: the Continue button. */
   lead?: ReactNode;
   /** Under the path on a wide screen, between today and the path on a narrow one: practice. */
   practice?: ReactNode;
@@ -26,7 +30,7 @@ export interface LevelSelectProps {
   bottom?: ReactNode;
 }
 
-export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
+export function LevelSelect({ levels, save, onPlay, monk, soFar, lead, practice, side, sideLabel, chaptersLink, bottom }: LevelSelectProps) {
   const chapters = [...new Set(levels.map((l) => l.chapter))];
   const allDone = pathDone(levels, save);
   const nextIndex = allDone ? -1 : firstUnfinished(levels, save);
@@ -84,7 +88,7 @@ export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLa
                     <span className="level-num">{i + 1}</span>
                     <span className="level-title">
                       {loc(level.title)}
-                      <span className="level-keys">
+                      <span className={level.newCommands.length > 0 ? 'level-keys' : 'level-keys level-tag'}>
                         {level.newCommands.map((c) => c.keys).join(' ') ||
                           (levels[i + 1]?.chapter !== ch ? t.challenge : t.practice)}
                       </span>
@@ -127,11 +131,22 @@ export function LevelSelect({ levels, save, onPlay, lead, practice, side, sideLa
   later.shift();
   const folded = later.length >= 2 ? later : [];
 
+  /** From the map: unfold a chapter, and the row of finished ones around it. */
+  const showChapter = (ch: number) => {
+    const chapter = document.querySelector<HTMLDetailsElement>(`[data-testid="chapter-${ch}"]`);
+    for (let d: Element | null | undefined = chapter; d; d = d.parentElement?.closest('details')) (d as HTMLDetailsElement).open = true;
+    chapter?.querySelector('summary')?.focus({ preventScroll: true });
+    chapter?.scrollIntoView({ block: 'center' });
+  };
+
   return (
     <main className="select home" data-testid="level-select">
-      {lead}
+      <WayMap levels={levels} save={save} onChapter={showChapter} monk={monk}>
+        {soFar}
+      </WayMap>
       <div className="home-grid">
         <div className="home-path">
+      {lead}
       {grouped.length > 0 && (
         <details className="done-group" data-testid="done-chapters">
           <summary className="chapter-head">

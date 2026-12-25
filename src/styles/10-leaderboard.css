@@ -31,36 +31,34 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-2);
-  padding: 3px 0;
+  padding: 3px 0 3px var(--space-5);
+  background: linear-gradient(var(--border), var(--border)) 6px 0 / 2px 100% no-repeat;
   color: var(--text-dim);
 }
 
-/* A dot on the line: filled when the chapter is done, a ring where the player is. */
+/* A sign on the way, as on the map: filled when the chapter is done, red where the player is. */
 .route-stop::before {
   content: '';
   position: absolute;
-  left: calc(-1 * var(--space-4) - 6px);
+  left: 0;
   top: 0.7em;
   width: 10px;
   height: 10px;
-  border-radius: 50%;
-  background: var(--bg);
+  background: var(--bg-panel);
   border: 2px solid var(--border);
 }
 .route-done {
   color: var(--text);
 }
 .route-done::before {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--next);
 }
 .route-here {
   color: var(--text);
   font-weight: var(--fw-title);
 }
 .route-here::before {
-  border-color: var(--warn);
-  background: var(--bg);
+  background: var(--here);
 }
 .route-you {
   color: var(--warn);
@@ -93,4 +91,7 @@
   .board-far {
     display: none;
   }
+}
+.board-status {
+  margin-bottom: var(--space-4);
 }

@@ -19,7 +19,14 @@ test('home names the part of the path, the commands learned and those of last ti
   await page.goto('/');
   await expect(page.getByTestId('lead-part')).toContainText('Part 2, Change text');
   await expect(page.getByTestId('lead-stats')).toContainText(/\d+ commands learned/);
-  await expect(page.locator('.lead-track > .here')).toHaveCount(1);
+  // The map: one sign for each chapter in sight, the player at the one to go on with, and the list opens there.
+  const here = page.getByTestId('way-map').locator('[aria-current="step"]');
+  await expect(here).toHaveAttribute('data-testid', `sign-${LEVELS[n]!.chapter}`);
+  await expect(page.getByTestId('sign-0')).toHaveAccessibleName(/^0\. Survival, /);
+  const folded = page.getByTestId('sign-1');
+  await folded.click();
+  await expect(page.getByTestId(`level-${LEVELS.find((l) => l.chapter === 1)!.id}`)).toBeInViewport();
+  await expect(page.getByTestId('way-map').getByRole('button').last()).toBeDisabled();
   const last = LEVELS.slice(0, n).filter((l) => l.newCommands.length > 0).at(-1)!;
   await expect(page.getByTestId('last-time')).toContainText(last.newCommands.at(-1)!.keys);
   // Back in: after a level of today the line has done its work.

@@ -2,61 +2,125 @@
 .home {
   max-width: var(--max-width-home);
   margin: 0 auto;
+  display: flow-root; /* the map's own margin stays inside, so the page's top can be measured */
+}
+/* The land across the whole window, under the header. Its size comes from the picture (WayMap.tsx). */
+.way-map {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  overflow: hidden;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.way-map canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.app:has(.way-map) > :not(main) {
+  position: relative;
+  z-index: 1;
+}
+body:has(.way-map) {
+  background: var(--sea);
+}
+.sign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  /* A finger needs more room than the sign itself. */
+  width: 46px;
+  height: 46px;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  font: 400 min(1.5rem, 28px) / 30px var(--font-title); /* the picture does not grow with the text */
+  color: var(--ink);
+  cursor: pointer;
+}
+.sign-face {
+  display: block;
+  position: relative;
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent;
+}
+.sign-done .sign-face {
+  background: var(--next);
+}
+.sign-here .sign-face {
+  background: var(--here);
+  color: var(--bg-panel);
+}
+.sign-later {
+  --ink: var(--star-off);
+  color: var(--text-dim);
+  cursor: default;
+}
+.sign:focus-visible {
+  z-index: 1;
+}
+.sign:hover:enabled .sign-face,
+.sign:focus-visible .sign-face {
+  background: var(--ink);
+  color: var(--bg-panel);
+}
+.sign-full {
+  position: absolute;
+  top: -20px;
+  left: 12px;
+  width: 18px;
+  height: 18px;
+  background: var(--star-on-art) center / contain no-repeat;
+}
+.lead-monk {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 18px));
+  pointer-events: none;
+}
+/* What you have done so far: on the sky, in the corner. */
+.way-so-far {
+  position: absolute;
+  left: max(var(--space-4), calc(50vw - var(--max-width-home) / 2 + var(--space-4)));
+  background: var(--ink);
+  color: var(--bg-panel);
+  padding: 2px var(--space-3) 4px;
+  font-size: var(--fs-small);
+}
+.way-so-far p {
+  margin: 0;
+}
+.lead-part > span {
+  font: 400 1.25rem var(--font-title);
+  color: var(--next);
+  margin-right: var(--space-2);
+}
+.home-grid > :is(section, div, aside) {
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  outline: 1px solid transparent;
+  margin: 4px;
+  padding: var(--space-4) var(--space-5);
 }
 .home-lead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-2) 0 var(--space-5);
+  padding-bottom: var(--space-3);
 }
 .home-lead .continue {
   margin: 0;
 }
+.home-lead .continue > * + *,
+.home-lead > * + .continue {
+  margin-top: var(--space-3);
+}
+/* The line of a menu that is chosen: the way on. */
 .btn-big {
-  font-size: var(--fs-lead);
-  line-height: var(--lh-tight);
-  padding: var(--space-3) var(--space-5);
-}
-.lead-way {
-  flex: 0 1 24rem;
-}
-.lead-part {
-  margin: 0;
-}
-.lead-stats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--space-4);
-  margin: var(--space-2) 0 0;
-  color: var(--text-dim);
-  font-size: var(--fs-small);
-}
-.lead-commands {
-  color: var(--text);
-}
-.lead-track {
-  display: flex;
-  gap: 3px;
-  margin-top: var(--space-2);
-}
-.lead-track > span {
-  flex-basis: 0;
-  height: 6px;
-  background: var(--rule);
-  border-radius: var(--radius-small);
-  overflow: hidden;
-}
-.lead-track > .here {
-  outline: 1px solid var(--text-dim);
-  outline-offset: 1px;
-}
-.lead-track > span > span {
   display: block;
-  height: 100%;
-  background: var(--accent);
+  width: calc(100% - 6px);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-lead);
+  text-align: left;
+}
+.btn-big::before {
+  content: '▶ ';
+  color: var(--here);
 }
 .lead-last {
   margin: var(--space-2) 0 0;
@@ -67,40 +131,33 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  margin: var(--space-3) 0 0;
-  color: var(--text-dim);
-  font-size: var(--fs-small);
+  margin: var(--space-3) 3px 0;
 }
 .lead-pips {
   display: flex;
   gap: 3px;
 }
 .pip {
-  width: 12px;
-  height: 12px;
-  border: var(--border-width) solid var(--text-dim);
-  border-radius: var(--radius-bar);
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--ink);
 }
 .pip-done {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--next);
 }
 .pip-next {
-  border: 2px solid var(--warn);
-}
-/* First visit: the button follows the sentence it answers. */
-.home-lead-new .continue {
-  flex-basis: 100%;
+  background: var(--here);
 }
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-5);
+  margin-top: var(--space-5);
 }
 @media (min-width: 65em) {
   .home-grid {
     grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 1fr);
-    gap: var(--space-6) 48px;
+    gap: var(--space-5);
     align-items: start;
     grid-template-rows: auto 1fr;
   }
@@ -111,10 +168,6 @@
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  /* As wide as the column under it. */
-  .lead-way {
-    flex: 0 0 max(18rem, (100% - 48px) / 2.65);
-  }
 }
 /* Practice: cards of the same size. */
 .practice .practice-list {
@@ -124,32 +177,27 @@
 }
 .practice .side-part {
   margin: 0;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-panel);
-}
-.practice .row-btn-lead {
-  box-shadow: var(--mark);
+  background: var(--well);
 }
 .practice .side-fold > summary,
 .practice .side-part > p {
   margin: 0;
   padding: var(--space-3);
 }
-.practice .side-fold .rows {
-  border-width: 1px 0 0;
-}
 .practice .side-part > .row-btn {
   padding: var(--space-3);
   border-radius: var(--radius);
 }
-/* On one column, today's blocks come first, then the path. */
+/* On one column: the way on and the chapters, today, practice. */
 @media (max-width: 64.9375em) {
-  .home-side {
-    order: -2;
-  }
   .practice {
-    order: -1;
+    order: 1;
+  }
+  /* No room on the map: under it. */
+  .way-so-far {
+    position: static;
+    margin: var(--space-5) 4px 0;
+    box-shadow: var(--frame);
   }
 }
 
@@ -164,15 +212,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--bg-panel);
 }
 .rows:empty {
   display: none;
-}
-.rows > li + li {
-  border-top: var(--border-width) solid var(--rule);
 }
 .row-btn {
   width: 100%;
@@ -303,11 +345,10 @@ summary.chapter-head:focus-visible .panel-title {
 }
 /* The next level to play: a bar and a marker, not only a color. */
 .level-row[aria-current='step'] {
-  box-shadow: var(--mark);
+  background: var(--bg-hover);
 }
 .level-row[aria-current='step'] .level-num {
-  color: var(--accent);
-  font-weight: var(--fw-bold);
+  color: var(--warn);
 }
 .level-row[aria-current='step'] .level-num::before {
   content: '›';
@@ -422,18 +463,11 @@ summary.chapter-head:focus-visible .panel-title {
 .welcome-back {
   margin: 0 0 var(--space-2);
 }
-.continue:has(.welcome-back) {
-  flex: 1 1 0;
-}
 .review-what {
   color: var(--text);
 }
 .continue .cheat {
   margin: var(--space-3) 0 0;
-}
-/* The list of commands may open here: the monk and the numbers stay at the top. */
-.home-lead:has(.welcome-back) {
-  align-items: flex-start;
 }
 
 .page-row {

@@ -3,7 +3,7 @@
  *   npx vite build && npx vite preview --port 4199 --strictPort   (in another terminal)
  *   npx vite-node scripts/shots.ts
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium, type Locator, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import { dailyRound } from '../src/core/endlessDaily';
@@ -18,7 +18,7 @@ const press = async (page: Page, keys: readonly string[]) => {
 mkdirSync('shots', { recursive: true });
 const browser = await chromium.launch();
 
-async function open(locale: string, width = 1100, height = 760): Promise<Page> {
+async function open(locale: string, width = 1100, height = 900): Promise<Page> {
   const context = await browser.newContext({ locale, viewport: { width, height }, deviceScaleFactor: 1.5, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(`${DATE}T12:00:00Z`));
@@ -27,19 +27,24 @@ async function open(locale: string, width = 1100, height = 760): Promise<Page> {
   return page;
 }
 
+const font = (file: string) => `url(data:font/woff2;base64,${readFileSync(`src/fonts/${file}`).toString('base64')})`;
+
 /** A 1200x630 link preview: a line in each language over a real piece of the screen. */
 async function card(from: Page, name: string, title: string, sub: string, part: Locator): Promise<void> {
   const piece = (await part.screenshot()).toString('base64');
   const context = await browser.newContext({ viewport: { width: 1200, height: 630 } });
   const page = await context.newPage();
   await page.setContent(`<style>
-    body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 48px 56px; background: #0f1216; color: #d7dde5; font-family: 'JetBrains Mono', 'Noto Sans Mono CJK TC', monospace; display: flex; flex-direction: column; }
-    .logo { font-size: 30px; } .logo b { color: #7ee787; }
-    h1 { margin: 26px 0 8px; font-size: 62px; line-height: 1.15; }
-    p { margin: 0 0 30px; font-size: 27px; color: #a9b3c0; }
+    @font-face { font-family: Title; src: ${font('Cubic_11.woff2')}; }
+    @font-face { font-family: Words; src: ${font('Huninn-Regular.woff2')}; }
+    body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 48px 56px; background: linear-gradient(#8ecbe6 78%, #7dbb4e 78%); color: #23213d; font-family: Words; display: flex; flex-direction: column; }
+    .logo { font: 36px Title; } .logo b { color: #17633f; }
+    h1 { margin: 26px 0 8px; font: 72px/1.15 Title; }
+    p { margin: 0 0 30px; font-size: 27px; }
     img { width: 1088px; max-height: 330px; object-fit: contain; object-position: top left; }
   </style><div class="logo"><b>&gt;_</b> Vim Path Coach</div><h1>${title}</h1><p>${sub}</p><img src="data:image/png;base64,${piece}">`);
   await page.waitForFunction(() => document.images[0]!.complete);
+  await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `public/${name}.png` });
   await context.close();
   await from.bringToFront();

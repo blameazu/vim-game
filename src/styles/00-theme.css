@@ -1,38 +1,44 @@
 /* Every value that makes the look: colors, type, spacing, corners, borders. The other files only use them (stage 129). */
 :root {
-  --bg: #0f1216;
-  --bg-panel: #161b22;
-  --bg-editor: #0b0e12;
-  --border: #2a313c;
-  --text: #d7dde5;
-  --text-dim: #8b95a3;
-  /* One main color (actions, progress) and one accent (targets, stars). Everything else is neutral. */
-  --accent: #7ee787; /* terminal green */
-  --accent-strong: #a5f3a8;
-  --warn: #f2cc60; /* amber */
-  --danger: #ff7b72; /* destructive buttons, and what Vim calls an error */
+  /* Daylight: the land, and windows of paper with a line of ink around them. */
+  --bg: #cfe5cc;
+  --bg-panel: #fffdf2;
+  --bg-editor: #fffdf2;
+  --ink: #23213d;
+  --border: #23213d;
+  --text: #23213d;
+  --text-dim: #575372;
+  --accent: #17633f; /* progress, and what is right */
+  --accent-strong: #17633f;
+  --warn: #ab2319; /* targets, and what is still wrong */
+  --danger: #ab2319;
   --goal: var(--warn);
-  --goal-done: #6e7681;
-  --ghost: #c9d1d9; /* the ghost of your best finish: neutral, shape does the work */
-  --focus: #e6edf3;
-  --rule: #222833; /* hairlines inside a frame */
-  --bg-hover: #1c222b;
-  --selection: #34404f; /* Visual mode selection */
-  --cursor-classic: #d7dde5; /* the three cursors a player can pick */
-  --cursor-jade: #7ee7b0;
-  --cursor-ember: #ffb38a;
+  --goal-done: #77748f;
+  --ghost: #575372;
+  --focus: #23213d;
+  --rule: #d9d2b8;
+  --bg-hover: #ffe9a3;
+  --selection: #ffd45c;
+  --cursor-classic: #23213d; /* the three cursors a player can pick */
+  --cursor-jade: #17633f;
+  --cursor-ember: #ab2319;
   --cursor-bg: var(--cursor-classic);
-  --cursor-fg: #0b0e12;
+  --cursor-fg: #fffdf2;
+  --next: #ffd23f; /* the one thing to do next */
+  --here: #c9302c;
+  --sky: #8ecbe6;
+  --sea: #4fb3cf;
+  --well: #f1ead2; /* a text to look at, not to type in */
 
+  /* The typefaces' own grid is 12 pixels: 1.5rem, 2.25rem and 3rem are sharp. */
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', ui-monospace, Consolas, 'Courier New', 'Noto Sans Mono CJK TC', 'Microsoft JhengHei', 'PingFang TC', monospace;
-  /* Three jobs: words, headings, and anything the player types or reads as code. */
-  --font-ui: var(--font-mono);
-  --font-title: var(--font-ui);
+  --font-plain: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', Arial, sans-serif;
+  /* Three jobs: words to read, titles and buttons in pixels, and anything the player types or reads as code. */
+  --font-ui: Huninn, 'Huninn Fallback', var(--font-plain);
+  --font-title: 'Cubic 11', 'Cubic 11 Fallback', var(--font-plain);
   --font-code: var(--font-mono);
-  /* Only typefaces of the player's computer: for what they type, which may have any character, and before a screen is there. */
-  --font-plain: var(--font-mono);
   --fw-bold: 700;
-  --fw-title: 600;
+  --fw-title: 400;
   --font-size: 100%;
   --font-size-editor: 1.25rem;
   --line-height-editor: 2;
@@ -43,48 +49,52 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --radius: 6px;
-  --radius-small: 3px;
-  --radius-key: 4px; /* a key, a line of code */
-  --radius-bar: 2px;
-  --border-width: 1px;
-  --mark: inset 3px 0 0 var(--accent); /* the row to go on with */
-  --max-width: 920px;
-  --max-width-home: 1160px;
-  --anim: 150ms;
+  --radius: 0px;
+  --radius-small: 0px;
+  --radius-key: 0px;
+  --radius-bar: 0px;
+  --border-width: 2px;
+  /* A window: a thick line of ink with its corners cut. A button has a thinner one. */
+  --frame: 0 -4px 0 var(--ink), 0 4px 0 var(--ink), -4px 0 0 var(--ink), 4px 0 0 var(--ink);
+  --frame-thin: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink);
+  --max-width: 1000px;
+  --max-width-home: 1200px;
+  --anim: 0ms;
 
   /* Type scale. */
-  --fs-label: 0.75rem;
-  --fs-small: 0.85rem;
+  --fs-label: 0.875rem;
+  --fs-small: 0.95rem;
   --fs-code: 0.95rem;
-  --fs-body: 1rem;
-  --fs-result: 1.2rem;
-  --fs-lead: 1.125rem;
-  --fs-title: 1.375rem;
-  --lh-body: 1.55;
+  --fs-body: 1.0625rem;
+  --fs-result: 1.5rem;
+  --fs-lead: 1.5rem;
+  --fs-title: 1.5rem;
+  --fs-big: 2.25rem;
+  --lh-body: 1.6;
   --lh-tight: 1.25;
 
   /* Parts with a color of their own. Text inside the dock and the coach follows --text and --text-dim set there. */
   --btn-bg: var(--bg-panel);
-  --btn-primary-bg: var(--accent);
-  --btn-primary-text: var(--bg-editor);
-  --btn-primary-hover: var(--accent-strong);
-  --veil: rgb(11 14 18 / 0.75); /* over the editor when it is not listening */
-  --key-bg: var(--bg-editor);
-  --key-text: var(--accent);
-  --chip-bg: var(--bg-editor);
-  --chip-text: var(--text);
-  --coach-bg: var(--bg-panel);
-  --coach-mark: var(--accent);
-  --dock-bg: var(--bg);
+  --btn-primary-bg: var(--next);
+  --btn-primary-text: var(--ink);
+  --btn-primary-hover: #ffe07a;
+  --veil: rgb(255 253 242 / 0.85); /* over the editor when it is not listening */
+  --key-bg: var(--ink);
+  --key-text: #fffdf2;
+  --chip-bg: var(--ink);
+  --chip-text: #fffdf2;
+  --coach-bg: #fff1bd;
+  --dock-bg: var(--bg-panel);
   --bar-bg: var(--bg-panel); /* the status bar, and Vim's own line */
-  --star: var(--warn);
-  --star-off: var(--text-dim);
+  --star: #a35c00;
+  --star-off: #77748f;
+  --star-on-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2323213d' d='M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM7 3h4v1h-4zM0 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM9 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM1 10h2v1h-2zM8 10h2v1h-2z'/%3E%3Cpath fill='%23ffc21f' d='M5 1h1v1h-1zM5 2h1v1h-1zM4 3h3v1h-3zM1 4h9v1h-9zM2 5h7v1h-7zM3 6h5v1h-5zM3 7h5v1h-5zM2 8h3v1h-3zM6 8h3v1h-3zM2 9h2v1h-2zM7 9h2v1h-2z'/%3E%3C/svg%3E");
+  --star-off-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2377748f' d='M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM7 3h4v1h-4zM0 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM9 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM1 10h2v1h-2zM8 10h2v1h-2z'/%3E%3Cpath fill='%23efe8cf' d='M5 1h1v1h-1zM5 2h1v1h-1zM4 3h3v1h-3zM1 4h9v1h-9zM2 5h7v1h-7zM3 6h5v1h-5zM3 7h5v1h-5zM2 8h3v1h-3zM6 8h3v1h-3zM2 9h2v1h-2zM7 9h2v1h-2z'/%3E%3C/svg%3E");
   --budget-bg: var(--rule);
-  --budget-used: var(--accent);
-  --budget-over: var(--warn);
-  --budget-far: var(--text-dim);
-  --budget-mark: var(--text);
+  --budget-used: #3f9b4f;
+  --budget-over: #c9302c;
+  --budget-far: #77748f;
+  --budget-mark: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

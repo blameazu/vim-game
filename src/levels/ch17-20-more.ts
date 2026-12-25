@@ -154,7 +154,7 @@ export const CH18: EditLevel[] = [
     title: L('Change the next match'),
     intro: [
       L('Use `gn` when the same word needs the same change in several places.'), L('Search first: put the cursor on the word and press `*`. Then `cgn` changes one match: type the new word and press Esc.'),
-      L('Each `.` now goes to the next match and changes it too. After `cw` you would press `n` and `.` every time.'),
+      L('Each `.` now changes the next match too, and after the last one goes on from the top. With `cw` you need `n` and `.` every time.'),
     ],
     newCommands: [cmd('gn', 'the next match of your last search: cgn changes it, dgn deletes it')],
     text: sg1,
@@ -291,7 +291,7 @@ export const CH19: EditLevel[] = [
     version: 1,
     chapter: 19,
     title: L('Inside angle brackets'),
-    intro: [L('`i<` is the text inside < >, like the types in Map<string, number>.')],
+    intro: [L('`i<` is the text inside < >. To write other types in Map<string, number>, go inside the < > and press `ci<`.')],
     newCommands: [cmd('i<', 'inside < >, after d, c, y or v')],
     text: og1,
     start: { line: 0, ch: 0 },

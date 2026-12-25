@@ -80,7 +80,7 @@ export const CH29: EditLevel[] = [
     chapter: 29,
     title: L('The whole function'),
     intro: [
-      L('`=` is a verb, like `d` and `>`. It straightens every line that the motion or text object covers.'),
+      L('Several lines are off, each by a different amount? `=` is a verb, like `d` and `>`: it gives every line the motion or text object covers the right indent.'),
       L('`=ip` straightens the paragraph around the cursor.'),
     ],
     newCommands: [cmd('=', 'straighten the lines of a motion: =j, =ip')],

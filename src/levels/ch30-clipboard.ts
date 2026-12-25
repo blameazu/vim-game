@@ -39,7 +39,7 @@ export const CH30: EditLevel[] = [
     version: 1,
     chapter: 30,
     title: L('In the middle of a sentence'),
-    intro: [L('While you type, `<C-r>` pastes a register, and the clipboard is one: `<C-r>+`.')],
+    intro: [L('Halfway through a sentence you need what you copied in another program? While you type, `<C-r>` pastes a register, and the clipboard is one: `<C-r>+`.')],
     newCommands: [cmd('<C-r>+', 'while typing: paste the clipboard')],
     text: notes,
     start: at(notes, 2, 'fix'),

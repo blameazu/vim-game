@@ -78,7 +78,7 @@ export const CH31: EditLevel[] = [
     chapter: 31,
     title: L('The same lines again'),
     intro: [L('Another command for the same lines? The selection is gone after the first one, but Vim remembers it: `gv` selects the same text again.')],
-    newCommands: [cmd('gv', 'select the same text again')],
+    newCommands: [cmd('gv', 'select the same text again, then d, c or y')],
     text: menu,
     start: { line: 2, ch: 0 },
     target: ['Menu', '', 'tea - 2 - warm', 'juice - 3 - cold', 'cake - 4 - cold', 'soup - 5 - warm', 'milk - 2 - cold', '', 'Cash only, no cards.'],

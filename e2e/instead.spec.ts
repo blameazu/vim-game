@@ -42,8 +42,8 @@ test('each way finishes its level, and the coach finds the pair', async ({ page 
 });
 
 for (const [locale, why, next] of [
-  ['en-US', 'You looked for the same letter again: f, f,. ; repeats the last one, whatever the letter was.', 'use ;'],
-  ['zh-TW', '你把同一個字母又找了一次：f, f,。; 會重複上一次找的，不用再打那個字母。', '用 ;'],
+  ['en-US', 'You looked for the same letter again: f, f,. ; repeats the last one, whatever the letter was.', 'Use ;'],
+  ['zh-TW', '你把同一個字母又找了一次：f, f,。; 會重複上一次找的，不用再打那個字母。', '就用 ;'],
 ] as const)
   test.describe(locale, () => {
     test.use({ locale });

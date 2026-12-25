@@ -292,7 +292,6 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           />
         </div>
       )}
-      {report.playerRange && !goodWay && <p className="dim small">{t.replayHint}</p>}
 
       {ways.length > 0 && (
         <details className="panel ways" data-testid="ways">

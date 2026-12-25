@@ -163,7 +163,7 @@ describe('coach', () => {
       bestProven: true,
     });
     expect(never.tip).toMatchObject({ missed: ['w'] });
-    expect(coachWhy(never.tip, '')).toBe('You did not use `w`, which jumps to the start of the next word.');
+    expect(coachWhy(never.tip, '')).toBe('You could have used `w`, which jumps to the start of the next word.');
   });
 
   it('on edit levels names the commands the recommended path uses and the player skipped', () => {
@@ -181,7 +181,7 @@ describe('coach', () => {
     });
     expect(r.tip).toMatchObject({ kind: 'compare', missed: ['c', 't'] });
     expect(coachWhy(r.tip, '')).toBe(
-      'You did not use `c` or `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
+      'You could have used `c` and `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
     );
   });
 
@@ -203,7 +203,7 @@ describe('coach', () => {
     const r = run(l, 'f,;;F,');
     expect(r.tip).toMatchObject({ kind: 'segment', goal: 4, betterKeys: [','], why: 'repeatFindBack', missed: [','] });
     const why = coachWhy(r.tip, '');
-    expect(why).toBe('You did not use `,`, which repeats your last `f` or `t` jump backward.');
+    expect(why).toBe('You could have used `,`, which repeats your last `f` or `t` jump backward.');
     expect(why).toContain('backward');
     expect(enPages.coach.why.repeatFindBack).toContain('backward');
     // f, on its own is a find, not a repeat.
@@ -228,7 +228,7 @@ describe('coach', () => {
     // (not dfg, which teaches nothing this level is about).
     expect(r.tip).toMatchObject({ kind: 'compare', missed: ['c', 't'] });
     expect(coachWhy(r.tip, '')).toBe(
-      'You did not use `c` or `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
+      'You could have used `c` and `t`. `c` deletes what the motion after it moves over, then starts typing. `t` stops just before the letter you type after it.',
     );
   });
 });

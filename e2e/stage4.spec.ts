@@ -92,7 +92,7 @@ test('a finished level shows the XP it gave; replaying the same way gives none',
   await pressKeys(page, first.recommended.keys);
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('xp-gain')).toHaveCount(0);
-  await expect(page.getByTestId('growth-note')).toContainText('No new XP');
+  await expect(page.getByTestId('growth-note')).toContainText('You already earned the XP here');
   await expect(page.getByTestId('mastery-up')).toHaveCount(0);
 });
 

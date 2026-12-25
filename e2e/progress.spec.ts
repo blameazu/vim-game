@@ -33,15 +33,16 @@ test('home names the part of the path, the commands learned and those of last ti
 });
 
 // The last chapter of a part, then one before it.
-for (const [chapter, part] of [[8, /end of part 2, Change text/], [3, /1 more chapter in this part/]] as const) {
-  test(`the end of chapter ${chapter} says what the player can do now, and how far the part is`, async ({ page }) => {
+for (const [chapter, part] of [[8, /end of part 2, Change text/], [3, null]] as const) {
+  test(`the end of chapter ${chapter} says what the player can do now, and when it ends a part`, async ({ page }) => {
     const i = LEVELS.findIndex((l) => l.chapter > chapter) - 1;
     await unlockLevels(page, i);
     await page.goto(`/levels/${LEVELS[i]!.id}`);
     await expect(page.locator('.cm-content')).toBeFocused();
     await pressKeys(page, LEVELS[i]!.recommended.keys);
     await expect(page.getByTestId('can-do')).toContainText('You can now:');
-    await expect(page.getByTestId('way-done')).toContainText(part);
+    if (part) await expect(page.getByTestId('way-done')).toContainText(part);
+    else await expect(page.getByTestId('way-done')).toHaveCount(0);
     // Every earlier try took 99 keys, so there is nothing to boast about.
     await expect(page.getByTestId('chapter-saved')).toHaveCount(0);
   });

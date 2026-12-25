@@ -42,7 +42,6 @@ export function FeedbackForm({ cloud, level }: { cloud: Cloud; level?: string })
               .finally(() => setBusy(false));
           }}
         >
-          <p className="dim small">{t.intro}</p>
           <fieldset className="feedback-kinds">
             <legend>{t.kindLabel}</legend>
             {(['bug', 'idea', 'other'] as const).map((k) => (

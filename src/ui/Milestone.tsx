@@ -30,6 +30,7 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }
   const drill = drillOf(done.commands);
   const part = partOf(done.chapter);
   const partName = strings.parts[part]!;
+  const endsPart = !!done.next && done.partLeft === 0;
   return (
     <section className="panel milestone" aria-labelledby="milestone-h" data-testid="chapter-done">
       <h2 id="milestone-h" className="milestone-title">
@@ -59,10 +60,12 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }
           </button>
         </p>
       )}
-      <p className="dim" data-testid="way-done">
-        {done.next && <>{done.partLeft > 0 ? t.partLeft(partName, done.partLeft) : <strong>{t.partDone(part + 1, partName)}</strong>} </>}
-        {done.pathDone ? <strong>{t.pathDone(done.levels.done, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
-      </p>
+      {(endsPart || done.pathDone || done.levels.half) && (
+        <p className="dim" data-testid="way-done">
+          {endsPart && <><strong>{t.partDone(part + 1, partName)}</strong> </>}
+          {done.pathDone ? <strong>{t.pathDone(done.levels.done, learned)}</strong> : done.levels.half && t.way(done.levels.done, done.levels.total)}
+        </p>
+      )}
       {done.pathDone && (
         <p data-testid="path-end">
           {t.pathEnd}{' '}

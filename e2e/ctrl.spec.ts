@@ -89,7 +89,7 @@ test('the coach names the Ctrl command that was missed', async ({ page }) => {
   // Retype each number by hand.
   await pressKeys(page, parseKeys('$r4j$hr9j$xs29<Esc>'));
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.locator('.coach')).toContainText('You did not use <C-x>');
+  await expect(page.locator('.coach')).toContainText('You could have used <C-x>');
 });
 
 test('u and Ctrl-r put the cursor where Vim does', async ({ page }) => {

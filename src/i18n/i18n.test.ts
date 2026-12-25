@@ -68,7 +68,7 @@ describe('Traditional Chinese interface', () => {
       zhTW.modeLabel.daily('初學', '2026-12-01'),
     ];
     for (const l of lines) expect(l).not.toMatch(/undefined|NaN/);
-    expect(zhTW.coach.missed(['w'])).toBe('你沒有用 `w`，它會往右跳到下一個字的開頭。');
+    expect(zhTW.coach.missed(['w'])).toBe('這裡可以用 `w`，它會往右跳到下一個字的開頭。');
   });
 });
 

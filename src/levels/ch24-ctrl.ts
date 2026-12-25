@@ -119,7 +119,7 @@ export const CH24: Level[] = [
     chapter: 24,
     title: L('Select a block'),
     intro: [
-      L('Many lines have the same letters to remove in the same place? `<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
+      L('Do many lines have something to remove in the same place? `<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
       L('Move down to add lines and right to add columns. Then `d` deletes only the rectangle.'),
     ],
     newCommands: [cmd('<C-v>', 'select a block of columns, then d, c or y')],
@@ -129,7 +129,7 @@ export const CH24: Level[] = [
     allowed: [...LINE, 'count', 'i', 'x', 'd', 'u', '.', '<C-v>'],
     recommended: { keys: keys('<C-v>4jld'), reason: L('The quote marks form a rectangle, 5 lines high and 2 wide. One selection takes them all.') },
     best: known('<C-v>4jld'),
-    hints: [L('The two columns stand straight below each other. Select them as one rectangle, then delete it.'), L('`<C-v>`, `4j`, `l`, then `d`.')],
+    hints: [L('Both columns line up from the first row to the last. Select them as one rectangle, then delete it.'), L('`<C-v>`, `4j`, `l`, then `d`.')],
   },
   {
     kind: 'move',

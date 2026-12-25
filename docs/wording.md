@@ -17,13 +17,16 @@
 | `"a`、`"0` | 暫存器（第 16 章解釋） | register | |
 | `ma` | 標記 | mark | 記號 |
 | `/` 找到的東西 | 搜尋結果；`:s`、`:g` 是「符合的地方」「符合的行」 | match | 匹配 |
-| `Ctrl-v` 選的範圍 | 矩形 | block, rectangle | 區塊選取 |
-| `ip` `ap` 的範圍 | 一段 | paragraph | |
+| `Ctrl-v` 選的範圍 | 矩形 | block, rectangle（block 只用在這裡） | 區塊選取 |
+| `ip` `ap` `{` `}` 的範圍 | 一段 | paragraph | block |
 | 只有空白算分隔的 `W` | 大字 | big word | |
 | 一個字母或符號 | 字母（密碼長度用「字元」） | letter | 「字」只用來指 word |
 | space | 空白 | space | 空格 |
 | 沒有字的行 | 空行 | empty line | blank line |
-| `~` `g~` | 切換大小寫 | switch case | 互換 |
+| `~` `g~` | 切換大小寫 | switch case | 互換、turn around |
+| `gU` `gu` | 改成大寫、改成小寫 | make upper case, lower case | |
+| `(` `[` `{` | 括號（分開說時：小括號、中括號、大括號） | bracket（`{` 可以說 brace） | parenthesis |
+| `.` 這個符號 | 句點 | period | full stop |
 | `xp` `ddp` | 交換 | swap | 對調 |
 | port、log | port、log | port, log | 連接埠、紀錄檔 |
 | 遊戲裡的走法 | 推薦解、最短解、已知最佳 | recommended, shortest, best known | |
@@ -41,3 +44,4 @@
 - 和真正的 Vim 不同的地方，直接說「在這裡…，真正的 Vim…」。
 - 英文用簡單的字、短句、一般現在式。標題只有第一個字大寫。
 - 中文引號用「」；英文的程式碼、按鍵和檔名照原樣。
+- 英文說游標在哪裡，用 the cursor is 或 you are，不用 stand。文字不可數：some text、a piece of text，不寫 a text。

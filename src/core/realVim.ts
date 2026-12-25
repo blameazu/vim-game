@@ -34,7 +34,7 @@ export const FIRST_STEPS: readonly GuideRow[] = [
     editors: ['vim'],
     title: T('Get it', '安裝'),
     text: T(
-      'Type `vim --version` in a terminal first: you may have it already. If not: `sudo apt install vim` on Ubuntu and Debian, `winget install vim.vim` on Windows.',
+      'Type `vim --version` in a terminal first, because you may have it already. If not: `sudo apt install vim` on Ubuntu and Debian, `winget install vim.vim` on Windows.',
       '先在終端機輸入 `vim --version`，說不定已經有了。沒有的話：Ubuntu 和 Debian 用 `sudo apt install vim`，Windows 用 `winget install vim.vim`。',
     ),
   },
@@ -291,7 +291,7 @@ export const TROUBLE: readonly GuideRow[] = [
   {
     id: 'ime',
     editors: ALL,
-    title: T('Keys do nothing, or a word box opens', '按鍵沒反應，或跳出選字框'),
+    title: T('Keys do nothing, or a box with characters opens', '按鍵沒反應，或跳出選字框'),
     text: T('Your keyboard is set to Chinese or another language with an input method. Switch to English before you use commands.', '輸入法還在中文。用指令之前先切換成英文。'),
   },
   {
@@ -321,7 +321,7 @@ export const TROUBLE: readonly GuideRow[] = [
   {
     id: 'command-window',
     editors: TERMINAL,
-    title: T('A list of old commands: `[Command Line]`', '出現一排舊指令：`[Command Line]`'),
+    title: T('A list of your earlier commands: `[Command Line]`', '出現一排舊指令：`[Command Line]`'),
     text: T('You typed `q:` and not `:q`. Close the list with `:q`.', '你把 `:q` 打成了 `q:`。用 `:q` 關掉這個視窗。'),
   },
   {
@@ -334,7 +334,7 @@ export const TROUBLE: readonly GuideRow[] = [
     id: 'swap',
     editors: TERMINAL,
     title: T('`Swap file … already exists!`', '`Swap file … already exists!`'),
-    text: T('The file is open in another window, or the editor crashed last time. Press `q` and look for the other window. After a crash, open it again, press `r` to get your unsaved text back, and save it.', '這個檔案在另一個視窗開著，或是上次編輯器當掉了。先按 `q` 離開，找找另一個視窗。如果是當掉，再打開一次，按 `r` 救回還沒存的內容，然後存檔。'),
+    text: T('The file is already open somewhere else, or the editor crashed last time. Press `q` and look for that window. After a crash, open it again, press `r` to get your unsaved text back, and save it.', '這個檔案在另一個視窗開著，或是上次編輯器當掉了。先按 `q` 離開，找找另一個視窗。如果是當掉，再打開一次，按 `r` 救回還沒存的內容，然後存檔。'),
   },
   {
     id: 'git',

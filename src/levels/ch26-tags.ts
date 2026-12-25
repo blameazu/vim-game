@@ -24,7 +24,7 @@ export const CH26: EditLevel[] = [
     chapter: 26,
     title: L('Between the tags'),
     intro: [
-      L('In HTML, text stands between a start tag like `<p>` and an end tag like `</p>`. `it` means that text: inner tag.'),
+      L('In HTML, text is between a start tag like `<p>` and an end tag like `</p>`. `it` means that text: inner tag.'),
       L('`cit` changes it, from anywhere inside.'),
     ],
     newCommands: [cmd('it', 'the text between two tags, after d, c, y or v')],
@@ -43,8 +43,8 @@ export const CH26: EditLevel[] = [
     chapter: 26,
     title: L('Tags and all'),
     intro: [
-      L('`at` is the text together with its tags (short for "a tag"). `dat` deletes a whole link, button or list item.'),
-      L('Tags can stand inside other tags. `it` and `at` take the closest pair around the cursor.'),
+      L('`at` is short for "a tag": the text together with its tags. `dat` deletes a whole link, button or list item.'),
+      L('Tags can be inside other tags. `it` and `at` take the closest pair around the cursor.'),
     ],
     newCommands: [cmd('at', 'a tag with everything in it, after d, c, y or v')],
     text: site,

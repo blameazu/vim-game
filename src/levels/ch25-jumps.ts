@@ -172,7 +172,7 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Fetch a name'),
     intro: [
-      L('The name of the constant is missing between the two spaces in the last line. It is long, and it stands at the top of the file.'),
+      L('The name of the constant is missing between the two spaces in the last line. It is long, and it is at the top of the file.'),
       L('Go there, copy it, come back with `<C-o>` and paste. The cursor returns to the same letter, so `p` puts it in the right place.'),
     ],
     newCommands: [],
@@ -191,7 +191,7 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Go on typing'),
     intro: [
-      L('You were typing in line 3, right after "weekdays". Then you pressed Esc and went down to look at the old sign.'),
+      L('You were typing on line 3, right after "weekdays". Then you pressed Esc and went down to look at the old sign.'),
       L('`gi` goes back to where you stopped typing and starts Insert mode there. Add Saturday.'),
     ],
     newCommands: [cmd('gi', 'go on typing where you stopped')],
@@ -211,7 +211,7 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Back to what you changed'),
     intro: [
-      L('You just changed three numbers: the price of the cups, the price of the bowls, and the end of the phone number of Ana. But the bowls cost 36 euro.'),
+      L('You just changed three numbers: the price of the cups, the price of the bowls, and the end of Ana\'s phone number. But the bowls cost 36 euros.'),
       L('Vim remembers each place you changed. `g;` goes to the last one, and pressing it again goes to the one before.'),
     ],
     newCommands: [cmd('g;', 'back to the last place you changed')],

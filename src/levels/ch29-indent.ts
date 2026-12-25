@@ -80,7 +80,7 @@ export const CH29: EditLevel[] = [
     chapter: 29,
     title: L('The whole function'),
     intro: [
-      L('Several lines are off, each by a different amount? `=` is a verb, like `d` and `>`: it gives every line the motion or text object covers the right indent.'),
+      L('Several lines have the wrong indent, each by a different amount? `=` is a verb, like `d` and `>`. Add a motion or text object, and it fixes the indent of all those lines.'),
       L('`=ip` straightens the paragraph around the cursor.'),
     ],
     newCommands: [cmd('=', 'straighten the lines of a motion: =j, =ip')],
@@ -141,7 +141,7 @@ export const CH29: EditLevel[] = [
     version: 2,
     chapter: 29,
     title: L('Challenge: a crooked door'),
-    intro: [L('No new commands. Nobody should wait here any more, so that line goes. When the door is not locked, the whole line becomes welcome(); instead of push. And everything should stand straight.')],
+    intro: [L('No new commands. Nobody should wait here any more, so that line goes. When the door is not locked, the whole line becomes welcome(); instead of push. At the end, every line should have the right indent.')],
     newCommands: [],
     text: door,
     start: { line: 0, ch: 0 },

@@ -79,7 +79,7 @@ export const CH27: EditLevel[] = [
     title: L('Start the line again'),
     intro: [
       L('You are typing, and the line goes wrong. `<C-u>` in Insert mode deletes what you typed on this line, and you just go on typing.'),
-      L('If you have not typed anything yet, it takes everything to the left of the cursor but keeps the indent. In Normal mode, `<C-u>` still moves half a screen.'),
+      L('If you have not typed anything yet, it deletes everything to the left of the cursor but keeps the indent. In Normal mode, `<C-u>` still moves half a screen.'),
       L('The second line should say: check(order)'),
     ],
     newCommands: [cmd('i<C-u>', 'while typing: delete what is to the left on this line')],
@@ -98,7 +98,7 @@ export const CH27: EditLevel[] = [
     version: 2,
     chapter: 27,
     title: L('Challenge: a page from a draft'),
-    intro: [L('No new commands. The heading gets the title of the page, the text says it too, with a period, and "Read more" goes inside a `b` tag.')],
+    intro: [L('No new commands. The heading gets the title of the page, the text says it too, with a period at the end, and "Read more" goes inside a `b` tag.')],
     newCommands: [],
     text: post,
     start: at(post, 0, 'bread'),

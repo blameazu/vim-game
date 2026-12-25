@@ -118,7 +118,7 @@ test('a skill quest names the command and opens a level to practice it', async (
   await seed_(page, { version: 3, records: [missed], best, personalBest: {}, review: {} });
   await page.goto('/');
   await page.getByTestId('quests-summary').click();
-  await expect(page.getByTestId('quest-skill')).toContainText('Use f like the recommended path in 3 levels');
+  await expect(page.getByTestId('quest-skill')).toContainText('Use f where the recommended path does, in 3 levels');
   await page.getByTestId('quest-practice').click();
   await expect(page.locator('.cm-content')).toBeFocused();
   const id = await page.getByTestId('game').getAttribute('data-level');

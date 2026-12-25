@@ -37,9 +37,9 @@ export const CH15: EditLevel[] = [
     id: 'shift-motion',
     version: 1,
     chapter: 15,
-    title: L('Indent a block'),
+    title: L('Indent several lines'),
     intro: [
-      L('`>` and `<` are verbs like `d`: give them a motion. `<}` unindents every line down to the end of the paragraph.'),
+      L('Are several lines indented too far, or not far enough? `>` and `<` are verbs like `d`: give them a motion. `<}` unindents every line down to the end of the paragraph.'),
       L('A line with no indent stays as it is, so you can include it.'),
     ],
     newCommands: [cmd('<', 'unindent over a motion: <j, <}'), cmd('>', 'indent over a motion: >j, >}')],
@@ -49,7 +49,7 @@ export const CH15: EditLevel[] = [
     allowed: [...JUMP, ...BASIC_EDIT, '>>', '<<', '>', '<', '.'],
     recommended: {
       keys: keys('<}.'),
-      reason: L('<} shifts the whole block at once; the lines with no indent do not move. The block is two steps too far, so . does it once more.'),
+      reason: L('<} moves the whole paragraph at once; the lines with no indent stay. The paragraph is two steps too far, so . does it once more.'),
     },
     best: known('<}.'),
     hints: [L('Shift the whole paragraph, twice.'), L('`<}` then `.`.')],
@@ -170,7 +170,7 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('Mark the spot'),
     intro: [
-      L('To delete a long block without counting its lines, mark one end first. `ma` puts mark a on the cursor\'s line, and `\'a` jumps back to that line from anywhere.'),
+      L('To delete many lines without counting them, mark one end first. `ma` puts mark a on the cursor\'s line, and `\'a` jumps back to that line from anywhere.'),
       L('Then go to the other end. `\'a` is a motion, so `d\'a` deletes every line from here to the mark.'),
     ],
     newCommands: [cmd('m', 'set a mark: ma'), cmd("'", "jump to a mark's line: 'a")],
@@ -192,7 +192,7 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('The copy is still there'),
     intro: [
-      L('A register is a place that holds copied text. Pasting over a selection (`vep`) puts the old text there, so the next `p` pastes that, not your copy.'),
+      L('A register is a place that holds copied text. Pasting over a selection (`vep`) puts the text you replaced into the register, so the next `p` pastes that, not your copy.'),
       L('Register 0 keeps your last copy, whatever you deleted since: `"0p` pastes it.'),
     ],
     newCommands: [cmd('"', 'pick a register: "0p pastes your last copy')],

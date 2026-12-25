@@ -15,12 +15,13 @@ it('every kind of button in the code has a style', () => {
 });
 
 it('colors and typefaces are written in the theme only, so one file changes the look', () => {
-  // The pixel art and the sheet for the printer have colors of their own.
+  // The pixel art (its scenes are gradients), the rewards that show its colors, and the sheet for the printer have colors of their own.
   const files = readdirSync('src/styles').filter((f) => f.endsWith('.css') && !['00-theme.css', '02-monk.css', '08-real-vim.css'].includes(f));
   const wrong = files.flatMap((f) =>
     readFileSync(`src/styles/${f}`, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
+      .filter((line) => !/gradient\(|\.swatch \{/.test(line))
       .filter((line) => /:.*(#[0-9a-f]{3,8}\b|\b(rgb|hsl|oklch)a?\()/i.test(line) || /font-family:(?! *(var\(|inherit))/.test(line))
       .map((line) => `${f}: ${line.trim()}`),
   );

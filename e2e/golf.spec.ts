@@ -78,7 +78,7 @@ test('daily shortest: shown on the home screen, played from there, best kept and
   expect(save.best[level.id]).toBeUndefined();
 
   await page.goto('/');
-  await expect(page.getByTestId('golf')).toContainText(`✓ Best ${n} keys of ${n} · 2 tries`);
+  await expect(page.getByTestId('golf')).toContainText(`✓ Your best: ${n} keys · shortest: ${n} · 2 tries`);
   await page.screenshot({ path: 'test-results/golf-home.png', fullPage: true });
 });
 

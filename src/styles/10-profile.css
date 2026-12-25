@@ -61,7 +61,7 @@
   padding: var(--space-3) var(--space-5) 10px;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
-  background-color: #10182b;
+  background-color: var(--dojo-sky);
   overflow: hidden;
 }
 .dojo-stage::after {

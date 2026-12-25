@@ -408,3 +408,16 @@ describe('slow moves once everything is mastered (stage 116)', () => {
     expect(count(data(450))).toBeGreaterThan(count(data(300)) * 1.6);
   });
 });
+
+describe('moves left out on the path (stage 135)', () => {
+  const samples = Array.from({ length: 12 }, () => ({ e: 1, t: 300 }));
+  const d: EndlessData = { ...emptyEndless(), open: 6, skills: Object.fromEntries(['h', 'j', 'k', 'l', 'w', 'b'].map((c) => [c, samples])), last: { w: '2027-01-03', b: '2027-01-03' } };
+  const share = (weak?: ReadonlyMap<string, string>) => Array.from({ length: 600 }, (_, i) => pickFocus(d, rng(i), 'move', '2027-01-05', undefined, undefined, weak)).filter((c) => c === 'w').length / 600;
+
+  it('are asked more until practiced here on a later day', () => {
+    const before = share();
+    expect(share(new Map([['w', '2027-01-04']]))).toBeGreaterThan(before * 2);
+    // Practiced here since the miss: as before.
+    expect(share(new Map([['w', '2027-01-02']]))).toBeCloseTo(before, 5);
+  });
+});

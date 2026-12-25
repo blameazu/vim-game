@@ -90,6 +90,8 @@ export interface EndlessScreenProps {
   onDrillEnd?: () => void;
   /** Commands the main path has taught so far: rounds ask for these first, and an edit that needs others waits (stages 87, 90). */
   learned?: ReadonlySet<string>;
+  /** Moves and edits left out lately on the path, in endless names, with the day (stage 135). */
+  weak?: ReadonlyMap<string, string>;
   /** Whether the daily set is open on the main path yet (as on the home screen). */
   dailyOpen?: boolean;
   /** Practice on the player's own text (stage 104): it is pasted here first. */
@@ -100,10 +102,12 @@ export interface EndlessScreenProps {
   onOwn?: () => void;
 }
 
-export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned, dailyOpen, own: ownProp, onOwnEnd, onOwn }: EndlessScreenProps) {
+export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp, onDaily, drill: drillProp, onDrillEnd, learned, weak, dailyOpen, own: ownProp, onOwnEnd, onOwn }: EndlessScreenProps) {
   const typing = useTyping();
   const learnedRef = useRef(learned);
   learnedRef.current = learned;
+  const weakRef = useRef(weak);
+  weakRef.current = weak;
   const random = useMemo(() => rng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), []);
   const { data, dataRef, setData, latest, storeOk } = useEndlessData(store);
 
@@ -159,6 +163,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         practice: practiceRef.current,
         difficulty: difficultyRef.current.level,
         learned: learnedRef.current,
+        weak: weakRef.current,
         own: ownRef.current,
         twoPlace: () => takeTwoPlace(prev?.id ?? 0),
         ...opts,
@@ -473,7 +478,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     // A player who has mastered every edit: a round with two places, made ahead for one of the next rounds (stage 116).
     const drill = drillRef.current;
     if (trackRef.current === 'edit' && !dailyRef.current && wantsTwoPlace(d, drill, pinnedRef.current, ownRef.current))
-      prepareTwoPlace({ kind: 'two', focus: pickFocus(d, Math.random, 'edit', today, undefined, learnedRef.current) as EditSkill, edits: editsOf(d, drill), motions: movesOf(d, drill) });
+      prepareTwoPlace({ kind: 'two', focus: pickFocus(d, Math.random, 'edit', today, undefined, learnedRef.current, weakRef.current) as EditSkill, edits: editsOf(d, drill), motions: movesOf(d, drill) });
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Edit rounds end when the text matches the target, back in Normal mode.

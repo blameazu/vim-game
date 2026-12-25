@@ -145,6 +145,14 @@ export const staleBoost = (last: string | undefined, today: string | undefined) 
   return days >= 2 ? Math.min(3, 1 + (days - 1) / 2) : 1;
 };
 
+/** A move left out on the path lately is asked this much more often (stage 135). */
+const WEAK_BOOST = 3;
+/** Until it has been practiced here on a day after the miss: endless practice knows only days. */
+const weakBoost = (d: EndlessData, c: string, weak: ReadonlyMap<string, string> | undefined) => {
+  const missed = weak?.get(c);
+  return missed && (d.last[c] ?? '') <= missed ? WEAK_BOOST : 1;
+};
+
 /** How mastered every move must be before the slow ones are asked more. */
 const SLOW_FROM = 0.8;
 
@@ -165,7 +173,16 @@ export function slowBoost(d: EndlessData, c: string, pool: readonly string[]): n
   return Math.min(4, Math.max(0.5, (timeOf(d, c) / median) ** 2));
 }
 
-export function pickFocus(d: EndlessData, random: () => number, track: Track = 'move', today?: string, among?: readonly string[], learned?: ReadonlySet<string>): string {
+export function pickFocus(
+  d: EndlessData,
+  random: () => number,
+  track: Track = 'move',
+  today?: string,
+  among?: readonly string[],
+  learned?: ReadonlySet<string>,
+  /** Moves and edits left out lately on the path, with the day (stage 135): asked more until practiced here on a later day. */
+  weak?: ReadonlyMap<string, string>,
+): string {
   // A chapter drill (stage 65) picks among that chapter's moves, open in endless practice or not.
   // Otherwise the open ones the main path has taught come first (stage 90): a player early on the path
   // is not asked for w before the level that teaches it. With none taught yet, all of them.
@@ -177,7 +194,7 @@ export function pickFocus(d: EndlessData, random: () => number, track: Track = '
   // A move with no rounds yet (just opened) comes first; a new player's first moves in the ladder's order (stage 90).
   const fresh = pool.filter((c) => !d.skills[c]?.length);
   if (fresh.length > 0) return fresh[0]!;
-  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today) * slowBoost(d, c, pool));
+  const raw = pool.map((c) => focusWeight(mastery(d.skills[c], msTargetOf(d, c))) * staleBoost(d.last[c], today) * slowBoost(d, c, pool) * weakBoost(d, c, weak));
   const sum = raw.reduce((a, w) => a + w, 0);
   const weights = raw.map((w) => Math.min(w, sum - w));
   let x = random() * weights.reduce((a, w) => a + w, 0);

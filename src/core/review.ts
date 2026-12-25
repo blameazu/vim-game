@@ -96,9 +96,10 @@ export type ReviewReason =
   | { kind: 'missed'; misses: number; levelId: string }
   /** Finished, or tried, with the hint that shows the keys. */
   | { kind: 'hinted'; levelId: string }
-  | { kind: 'due'; daysSince: number; box: number }
-  /** Learned, and not used since then. */
-  | { kind: 'rusty'; daysSince: number };
+  /** `drilled`: it went well in endless practice since; the review asks for it in an edit (stage 135). */
+  | { kind: 'due'; daysSince: number; box: number; drilled?: true }
+  /** Learned, and not used since then on a level (`drilled`: only in endless practice). */
+  | { kind: 'rusty'; daysSince: number; drilled?: true };
 
 export interface ReviewItem {
   command: string;
@@ -165,6 +166,31 @@ function thoughtOf(save: SaveData, levelById: (id: string) => LevelInfo | undefi
     const date = r.startedAt.slice(0, 10);
     if (date > today) continue;
     for (const c of goodUses(r, level)) if (c !== asked && date > (out.get(c) ?? '') && !teaches(level, c)) out.set(c, date);
+  }
+  return out;
+}
+
+/**
+ * Commands left out lately on levels or reviews, with the day of the latest miss: the same ones a "missed" review
+ * would ask for, without those used well unasked since (stage 111). Endless practice asks for them more (stage 135).
+ */
+export function missedLately(save: SaveData, levelById: (id: string) => LevelInfo | undefined, today: string): Map<string, string> {
+  const thought = thoughtOf(save, levelById, today);
+  const out = new Map<string, string>();
+  for (const w of weaknesses(save, levelById, (command) => save.review[command]?.last).values()) {
+    const day = w.lastAt.slice(0, 10);
+    if ((thought.get(w.command) ?? '') > day || day > today) continue;
+    out.set(w.command, day);
+  }
+  return out;
+}
+
+/** The same in endless practice's names (`dw` for `d`); commands it has no rounds for are left out. */
+export function missedForEndless(missed: ReadonlyMap<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [command, day] of missed) {
+    const d = drillOf([command]);
+    for (const c of [...d.moves, ...d.edits]) if (day > (out.get(c) ?? '')) out.set(c, day);
   }
   return out;
 }
@@ -248,25 +274,36 @@ export function reviewQueue(
   }
   for (const [command, card] of Object.entries(save.review)) {
     if (card.due > today || items.some((i) => i.command === command)) continue;
-    const other = [wentWellOn(elsewhere, command), thought.get(command) ?? ''].sort().at(-1);
-    if (other && other > card.last.slice(0, 10) && dayNumber(today) - dayNumber(other) < waitOf(card)) continue;
+    const since = card.last.slice(0, 10);
+    const thoughtOn = thought.get(command) ?? '';
+    const drilledOn = wentWellOn(elsewhere, command);
+    // Thought of unasked on a level: a real choice, so the card waits its days again.
+    if (thoughtOn > since && dayNumber(today) - dayNumber(thoughtOn) < waitOf(card)) continue;
+    // Quick single moves in endless practice do not show the player picks the command in an edit: they put the
+    // review off by one more wait at most, never for good (stage 135).
+    const drilled = drilledOn > since;
+    if (drilled && dayNumber(today) - dayNumber(drilledOn) < waitOf(card) && dayNumber(today) < dayNumber(card.due) + waitOf(card)) continue;
     const blind = card.box >= BLIND_BOX;
     const levelId = card.box >= 2 ? pickMixed(command) : pick(command);
     if (!levelId) continue;
     const daysSince = days(card.last);
-    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - waitOf(card) });
+    items.push({ command, levelId, reason: { kind: 'due', daysSince, box: card.box, ...(drilled ? { drilled } : {}) }, ...(blind ? { blind } : {}), rank: 500 + Math.min(daysSince, 399), late: daysSince - waitOf(card) });
   }
   const away = !!back && back.daysAway >= COMEBACK_DAYS;
   const used = lastUses(save);
   const finished = levels.filter((l) => save.best[l.id]);
   [...new Set(finished.flatMap(introduced))].forEach((command, i) => {
     if (SKIP.has(command) || save.review[command] || items.some((it) => it.command === command)) return;
-    const last = [used.get(command) ?? '', wentWellOn(elsewhere, command)].sort().at(-1);
+    const usedOn = used.get(command) ?? '';
+    const drilledOn = wentWellOn(elsewhere, command);
+    // Endless practice puts it off by FADE_DAYS at most after its last use in an edit (stage 135).
+    const last = usedOn ? [usedOn, [drilledOn, addDays(usedOn, FADE_DAYS)].sort()[0]!].sort().at(-1)! : drilledOn;
     // A save with results but no dates says nothing about when, except after a break.
     if (!last && !away) return;
     const daysSince = last ? dayNumber(today) - dayNumber(last) : back!.daysAway;
     const levelId = practiceLevels(finished, command)[0]?.id;
-    if (daysSince >= (away ? COMEBACK_DAYS : FADE_DAYS) && levelId) items.push({ command, levelId, reason: { kind: 'rusty', daysSince }, rank: away ? i : Math.min(daysSince, 499), late: daysSince - FADE_DAYS });
+    const drilled = !!usedOn && drilledOn > usedOn;
+    if (daysSince >= (away ? COMEBACK_DAYS : FADE_DAYS) && levelId) items.push({ command, levelId, reason: { kind: 'rusty', daysSince, ...(drilled ? { drilled } : {}) }, rank: away ? i : Math.min(daysSince, 499), late: daysSince - FADE_DAYS });
   });
   if (away) {
     const needed = new Set(back!.next ? splitCommands(back!.next.recommended.keys).flatMap((c) => c.parts) : []);

@@ -23,6 +23,8 @@ export default defineConfig({
   // The second one makes a test that needed its second try known (e2e/reporter.ts).
   reporter: [['list'], ['./e2e/reporter.ts']],
   use: {
+    // Like most players, and unlike the CI machines: not in UTC, by which the game counts its days.
+    timezoneId: 'Asia/Taipei',
     baseURL: `http://localhost:${PORT}`,
     // Recording slows every test down. In CI only the retry of a failed test is recorded.
     trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',

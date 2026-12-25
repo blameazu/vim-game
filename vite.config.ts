@@ -306,6 +306,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Days are counted in UTC. On a machine set to UTC, as in CI, a mistake with the player's own clock would not show.
+    env: { TZ: 'Asia/Taipei' },
     include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     environment: 'node',
     setupFiles: ['src/test-setup.ts'],

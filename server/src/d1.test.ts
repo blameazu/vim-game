@@ -12,7 +12,7 @@ const sqlite: any = await import(/* @vite-ignore */ ['node', 'sqlite'].join(':')
 const QUERIES_PER_REQUEST = 50;
 
 function setup() {
-  const db = new sqlite.DatabaseSync(':memory:');
+  const db = new sqlite.DatabaseSync(':memory:', { enableForeignKeyConstraints: false }); // Nothing may count on the database to delete the rest.
   db.exec(readFileSync('server/schema.sql', 'utf8'));
   let queries = 0;
   let written = 0;
@@ -72,6 +72,8 @@ describe.skipIf(!sqlite)('the database queries', () => {
     expect((await call('PUT', '/save', { v: 1 }, a.token, { 'If-Match': '0' })).body.version).toBe(1);
     expect((await call('PUT', '/save', { v: 1 }, a.token, { 'If-Match': '0' })).status).toBe(409);
     expect((await call('PUT', '/save', { v: 2 }, a.token, { 'If-Match': '1' })).body.version).toBe(2);
+    // Another device that still has version 1: it must merge first, not write over the newer save.
+    expect((await call('PUT', '/save', { v: 'old' }, a.token, { 'If-Match': '1' })).status).toBe(409);
     expect((await call('GET', '/save', undefined, a.token)).body).toEqual({ version: 2, save: { v: 2 } });
     for (let i = 0; i < LIMITS.feedbackPerHour; i++) expect((await call('POST', '/feedback', { kind: 'idea', message: 'hi' }, a.token)).status).toBe(200);
     expect((await call('POST', '/feedback', { kind: 'idea', message: 'hi' }, a.token)).status).toBe(429);
@@ -79,6 +81,8 @@ describe.skipIf(!sqlite)('the database queries', () => {
     expect((await call('POST', '/feedback', { kind: 'idea', message: 'hi' }, a.token)).status).toBe(200);
     expect((await call('DELETE', '/account', { password: 'correct horse' }, a.token)).status).toBe(200);
     expect(await store.userByName('ada')).toBeNull();
+    expect(await store.getSave(1)).toBeNull();
+    expect((await call('GET', '/save', undefined, a.token)).status).toBe(401);
   });
 
   it('keeps the best play per level, within the queries one request may make', async () => {

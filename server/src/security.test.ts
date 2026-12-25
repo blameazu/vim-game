@@ -127,4 +127,11 @@ describe('the deployment', () => {
     expect(toml).toMatch(/^preview_urls = false$/m);
     expect(toml).toMatch(/^\[observability\]\nenabled = false$/m);
   });
+
+  it('lets the site in', () => {
+    // Otherwise the browser throws every answer away, and accounts and boards look as if there were no connection.
+    const origins = /^ORIGINS = "(.*)"$/m.exec(readFileSync('server/wrangler.toml', 'utf8'))![1]!.split(',');
+    const site = /https:\/\/[a-z]+\.github\.io/.exec(readFileSync('README.md', 'utf8'))![0];
+    expect(origins).toContain(site);
+  });
 });

@@ -39,6 +39,8 @@ for (const chapter of new Set(LEVELS.map((l) => l.chapter))) {
 
 // The tests above go from one level to the next: this one opens each from its row at home.
 test('every level opens from its row on the home screen', async ({ page }) => {
+  // 161 levels: about a minute in Firefox.
+  test.slow();
   await unlockLevels(page, LEVELS.length);
   await page.goto('/');
   for (const level of LEVELS) {

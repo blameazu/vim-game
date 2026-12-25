@@ -65,10 +65,14 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
-/** Weeks with enough rounds, oldest first, each with its speed on the same moves as the weeks before. */
-export function speedTrend(d: EndlessData, track: Track): SpeedTrend {
+/**
+ * Weeks with enough rounds, oldest first, each with its speed on the same moves as the weeks before.
+ * Weeks after `today` come from a clock that was ahead: as the last point they would be the answer for months.
+ */
+export function speedTrend(d: EndlessData, track: Track, today = '9999-12-31'): SpeedTrend {
   const k = key(track);
   const weeks = Object.keys(d.weeks)
+    .filter((week) => week <= today)
     .sort()
     .flatMap((week) => {
       const w = d.weeks[week]?.[k];

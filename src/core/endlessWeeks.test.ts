@@ -62,6 +62,15 @@ describe('speed over weeks (stage 125)', () => {
     expect(t.change).toBe(0);
   });
 
+  it('a week from a clock that was ahead is not the answer', () => {
+    let d = playWeek(emptyEndless(), '2027-01-04', { h: 600, j: 600, k: 600 });
+    d = playWeek(d, '2027-01-11', { h: 500, j: 500, k: 500 });
+    d = playWeek(d, '2028-06-05', { h: 1500, j: 1500, k: 1500 });
+    const t = speedTrend(d, 'move', '2027-01-15');
+    expect(t.points.map((p) => p.week)).toEqual(['2027-01-04', '2027-01-11']);
+    expect(t.change).toBe(20);
+  });
+
   it('is read back, survives a save without it, and adds up across devices', () => {
     const a = playWeek(emptyEndless(), '2027-01-04', { h: 600, j: 600, k: 600 });
     expect(readEndless(JSON.parse(JSON.stringify(a))).weeks).toEqual(a.weeks);

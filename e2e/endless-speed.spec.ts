@@ -7,7 +7,7 @@ const log = (monday: string) => ({ [monday]: { m: { r: 25, k: 75, u: 80, ms: 60_
 
 test('weeks of endless practice show the speed on the same moves; one week only says when there will be more', async ({ page }) => {
   await unlockLevels(page, 10);
-  const one = { ...emptyEndless(), open: 6, totalRounds: 25, weeks: week('2027-01-04', { h: 600, j: 600, k: 600 }), log: log('2027-01-04') };
+  const one = { ...emptyEndless(), open: 6, totalRounds: 25, weeks: week('2026-11-02', { h: 600, j: 600, k: 600 }), log: log('2026-11-02') };
   await page.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [ENDLESS_KEY, JSON.stringify(one)]);
   await page.goto('/profile/records');
   await expect(page.getByTestId('speed-need')).toBeVisible();
@@ -20,8 +20,8 @@ test('a new, slower move in the second week does not make the player look slower
     ...emptyEndless(),
     open: 7,
     totalRounds: 50,
-    weeks: { ...week('2027-01-04', { h: 600, j: 600, k: 600 }), ...week('2027-01-11', { h: 500, j: 500, k: 500, w: 1500 }) },
-    log: { ...log('2027-01-04'), ...log('2027-01-11') },
+    weeks: { ...week('2026-11-02', { h: 600, j: 600, k: 600 }), ...week('2026-11-09', { h: 500, j: 500, k: 500, w: 1500 }) },
+    log: { ...log('2026-11-02'), ...log('2026-11-09') },
   };
   await page.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [ENDLESS_KEY, JSON.stringify(data)]);
   await page.goto('/profile/records');

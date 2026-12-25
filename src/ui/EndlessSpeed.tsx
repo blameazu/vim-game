@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { EDIT_LADDER, LADDER, type EndlessData, type Track } from '../core/endlessData';
+import { utcDate } from '../core/daily';
 import { loadEndless } from '../core/endlessSync';
 import { speedTrend, type SpeedTrend } from '../core/endlessWeeks';
 import { browserStore } from '../core/storage';
@@ -73,7 +74,7 @@ function TrackSpeed({ track, trend, d, go }: { track: Track; trend: SpeedTrend; 
  */
 export function EndlessSpeed({ go }: { go: Go }) {
   const d = useMemo(() => loadEndless(browserStore()).all, []);
-  const tracks = (['move', 'edit'] as const).map((track) => ({ track, trend: speedTrend(d, track) })).filter((x) => x.trend.points.length >= 2);
+  const tracks = (['move', 'edit'] as const).map((track) => ({ track, trend: speedTrend(d, track, utcDate(new Date())) })).filter((x) => x.trend.points.length >= 2);
   if (d.totalRounds === 0) return null;
   return (
     <section className="block" aria-labelledby="speed-h" data-testid="stats-speed">

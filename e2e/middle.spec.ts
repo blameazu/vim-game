@@ -60,7 +60,7 @@ test('after the last chapter the card names no tasks: the big button leads to th
   await pressKeys(page, LEVELS.at(-1)!.recommended.keys);
   await expect(page.getByTestId('path-end')).toBeVisible();
   await expect(page.getByTestId('new-tasks')).toHaveCount(0);
-  await expect(page.getByTestId('next')).toContainText('real task');
+  await expect(page.getByTestId('next')).toContainText('Next task');
   // Keys are read one by one, so a coding font must not draw >= as one sign.
   for (const sel of ['kbd', 'code']) expect(await page.locator(sel).first().evaluate((el) => getComputedStyle(el).fontVariantLigatures)).toBe('none');
 });

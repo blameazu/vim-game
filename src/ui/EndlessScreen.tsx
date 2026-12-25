@@ -202,7 +202,12 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const beginSet = useCallback((t: Track) => {
     setStartRef.current = { stats: sessionRef.current, mastery: masteryOf(dataRef.current, t), speeds: speedsOf(dataRef.current, t) };
     setTimingsRef.current = [];
+    // What the last set end told (a beaten pace goal, a new move) is not told again at the next one (stage 144).
+    setOpened(null);
+    setPaceBeat(null);
   }, []);
+  /** Pace tips given at set ends of this visit (stage 144): each once. */
+  const tipsGivenRef = useRef<PaceKind[]>([]);
   const ended = sprintEnd !== null || setEnd !== null || dailyEnd !== null;
   const sprintLeft = sprintStart === null ? SPRINT_SECONDS : Math.max(0, SPRINT_SECONDS - Math.floor((now - sprintStart) / 1000));
 
@@ -442,8 +447,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
         timings: setTimingsRef.current,
         learned: learnedRef.current,
         own: ownRef.current !== null,
+        tipsGiven: tipsGivenRef.current,
       },
     );
+    const tip = after.setEnd?.advice;
+    if (tip && tip.kind !== 'weakest') tipsGivenRef.current = [...tipsGivenRef.current, tip.kind];
     setTimingsRef.current = after.timings;
     if (practiceRef.current && !after.practice) setPracticing(null);
     practiceRef.current = after.practice;
@@ -634,7 +642,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       {dailyEnd ? (
         <DailyEndPanel end={dailyEnd} onAgain={again} onBack={() => switchMode('endless')} againRef={againButton} />
       ) : setEnd ? (
-        <SetEnd end={setEnd} onAgain={again} onStop={onExit} onPractice={startPractice} againRef={againButton}>
+        <SetEnd end={setEnd} onAgain={again} onStop={onExit} onPractice={startPractice} againRef={againButton} opened={opened}>
           {notices}
         </SetEnd>
       ) : sprintEnd ? (

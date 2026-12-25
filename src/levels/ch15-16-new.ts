@@ -17,7 +17,7 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Indent a line'),
     intro: [
-      L('`>>` moves a line one step to the right, and `<<` one step to the left. Here one step is 2 spaces.'),
+      L('The indent is too small or too big? `>>` moves the line one step to the right, `<<` one step to the left. Here one step is 2 spaces.'),
       L('The cursor can be anywhere on the line.'),
     ],
     newCommands: [cmd('>>', 'indent the line'), cmd('<<', 'unindent the line')],
@@ -83,8 +83,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Fix the shouting'),
     intro: [
-      L('`guu` makes the whole line lower case, and `gUU` the whole line upper case.'),
-      L('`gUw` makes upper case up to the next word: a whole word when you start at its beginning.'),
+      L('A whole line in the wrong case? `guu` makes it lower case, and `gUU` upper case.'),
+      L('For one word, go to its first letter: `gUw` makes upper case up to the next word.'),
     ],
     newCommands: [cmd('guu', 'whole line lower case'), cmd('gUU', 'whole line upper case')],
     text: cs2,
@@ -192,7 +192,7 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('The copy is still there'),
     intro: [
-      L('A register is a place that holds copied text. Pasting over a selection (`vep`) puts the old text there, so the next `p` pastes TODO again.'),
+      L('A register is a place that holds copied text. Pasting over a selection (`vep`) puts the old text there, so the next `p` pastes that, not your copy.'),
       L('Register 0 keeps your last copy, whatever you deleted since: `"0p` pastes it.'),
     ],
     newCommands: [cmd('"', 'pick a register: "0p pastes your last copy')],

@@ -33,7 +33,7 @@ export const CH0: Level[] = [
     version: 1,
     chapter: 0,
     title: L('Delete a letter'),
-    intro: [L('In Normal mode, `x` deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.'), L('Deleted too much? Restart (F2) brings the text back.')],
+    intro: [L('One letter too many? In Normal mode, `x` deletes the letter under the cursor.'), L('Remove the extra marks so only one ! is left.'), L('Deleted too much? Restart (F2) brings the text back.')],
     newCommands: [cmd('x', 'delete the letter under the cursor')],
     text: t2,
     start: at(t2, 0, '!', 1),
@@ -70,7 +70,7 @@ export const CH0: Level[] = [
     chapter: 0,
     title: L('Save and quit'),
     intro: [
-      L('To save and close a file, type `:wq` in Normal mode and press Enter.'),
+      L('To save and close a file, type `:wq` in Normal mode and press Enter. The demo shows Enter as `<CR>`.'),
       L('The `:` opens a command line at the bottom. `w` means write, `q` means quit.'),
       L('Fix the text first, then save.'),
     ],

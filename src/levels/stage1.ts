@@ -15,8 +15,8 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 1,
     title: { en: 'Four directions' },
     intro: [
-      { en: 'In Vim, your fingers stay on the middle row of the keyboard.' },
-      { en: '`h` `j` `k` `l` move the cursor one step at a time.' },
+      { en: '`h` `j` `k` `l` do what the arrow keys do, but your fingers stay on the middle row of the keyboard.' },
+      { en: 'They move the cursor one step: left, down, up, right.' },
       { en: 'Land on each target in order: 1, 2, 3.' },
     ],
     newCommands: [
@@ -104,7 +104,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Line edges' },
     intro: [
-      { en: '`$` jumps to the end of the line. `0` (zero) jumps to the start.' },
+      { en: 'A long line, and you want to be at its end? `$` jumps there in one key. `0` (zero) jumps to the start.' },
       { en: 'After `$`, `j` and `k` keep you at the end of each line.' },
     ],
     newCommands: [

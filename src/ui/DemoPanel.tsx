@@ -81,7 +81,16 @@ export const DemoPanel = memo(function DemoPanel({ levelId, demo, newCommands, a
     const steps = demoSteps(demo.groups, frames);
     const commands = demoCommands(demo.groups, frames);
     const own = new Map(newCommands.map((c) => [c.keys === '1-9' ? 'count' : c.keys, loc(c.description)]));
-    const captions = commands.map((parts) => {
+    // d, c and y on a selection: say what they do, not once more what selected it.
+    const onSelection: Record<string, string> = {
+      d: say('deletes what is selected', '刪掉選取的文字'),
+      c: say('deletes what is selected and starts Insert mode', '刪掉選取的文字，進入 Insert 模式'),
+      y: say('copies what is selected', '複製選取的文字'),
+    };
+    const captions = commands.map((parts, i) => {
+      const before = frames[demo.groups.slice(0, i).flat().length]!;
+      const said = before.mode.startsWith('visual') && onSelection[demo.groups[i]!.join('')];
+      if (said) return said;
       const part = parts.find((p) => own.has(p)) ?? parts.find((p) => p !== 'count' && commandText(p) !== '');
       return part ? (own.get(part) ?? commandText(part)) : '';
     });

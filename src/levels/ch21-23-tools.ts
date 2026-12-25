@@ -27,7 +27,7 @@ export const CH21: MoveLevel[] = [
     title: L('Back to the end of a word'),
     intro: [
       L('Gone one word too far? `e` goes forward to the end of a word, and `ge` goes back to the end of the previous one.'),
-      L('From the middle of a word, `ge` gets there in one move. With `b` and `e` it takes three.'),
+      L('From the middle of a word, `ge` gets there in one move. With `b` and `e` it takes three. `gE` does the same for big words.'),
     ],
     newCommands: [cmd('ge', 'end of the previous word'), cmd('gE', 'end of the previous big word')],
     text: ge1,
@@ -46,7 +46,7 @@ export const CH21: MoveLevel[] = [
     title: L('Next line, first letter'),
     intro: [
       L('`+` goes down one line and lands on its first letter, after the spaces. `-` does the same going up.'),
-      L('In indented code that is one key instead of `j` and `^`. `_` is the first letter of this line, like `^`.'),
+      L('In indented code `+` is one key instead of `j` and `^`. `_` is the first letter of this line. `^` does the same: use the one you like.'),
     ],
     newCommands: [cmd('+', 'first letter of the next line'), cmd('-', 'first letter of the line above'), cmd('_', 'first letter of this line')],
     text: pm1,

@@ -132,8 +132,8 @@ export const CH25: Level[] = [
     chapter: 25,
     title: L('Back twice, forward once'),
     intro: [
-      L('Vim remembers many jumps, not only the last one. Each `<C-o>` goes one jump further back.'),
-      L('`<C-i>` goes the other way, like the forward button of a browser.'),
+      L('Looked at several places? Vim remembers many jumps, not only the last one. Each `<C-o>` goes one jump further back.'),
+      L('Gone back too far? `<C-i>` goes the other way, like the forward button of a browser.'),
     ],
     newCommands: [cmd('<C-i>', 'forward again after <C-o>')],
     text: recipe,
@@ -153,7 +153,7 @@ export const CH25: Level[] = [
     intro: [
       L('`gd` means go to definition: it jumps to where the word under the cursor first appears. Here that is the line that sets it.'),
       L('It is a jump too. So `gd` to look, and `<C-o>` to come back.'),
-      L('Many editors can find definitions in other files with the same two keys.'),
+      L('In many editors `gd` finds definitions in other files too.'),
     ],
     newCommands: [cmd('gd', 'go to the definition of this word')],
     text: shop,

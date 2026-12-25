@@ -43,7 +43,7 @@ export const CH26: EditLevel[] = [
     chapter: 26,
     title: L('Tags and all'),
     intro: [
-      L('`at` is the text together with its tags: a tag. `dat` deletes a whole link, button or list item.'),
+      L('`at` is the text together with its tags (short for "a tag"). `dat` deletes a whole link, button or list item.'),
       L('Tags can stand inside other tags. `it` and `at` take the closest pair around the cursor.'),
     ],
     newCommands: [cmd('at', 'a tag with everything in it, after d, c, y or v')],

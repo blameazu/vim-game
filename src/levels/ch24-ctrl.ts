@@ -100,7 +100,7 @@ export const CH24: Level[] = [
     chapter: 24,
     title: L('Change a number'),
     intro: [
-      L('`<C-a>` adds 1 to the number under the cursor, or to the next number on the line. `<C-x>` subtracts 1.'),
+      L('A number has to go up by one? `<C-a>` adds 1 to the number under the cursor, or to the next one on the line, so you do not have to go there. `<C-x>` subtracts 1.'),
       L('With a number first, it adds that much: `10<C-a>` adds 10.'),
     ],
     newCommands: [cmd('<C-a>', 'add to a number'), cmd('<C-x>', 'subtract from a number')],
@@ -122,7 +122,7 @@ export const CH24: Level[] = [
       L('Many lines have the same letters to remove in the same place? `<C-v>` starts Visual block mode: it selects a rectangle, not whole lines.'),
       L('Move down to add lines and right to add columns. Then `d` deletes only the rectangle.'),
     ],
-    newCommands: [cmd('<C-v>', 'select a block of columns')],
+    newCommands: [cmd('<C-v>', 'select a block of columns, then d, c or y')],
     text: mail,
     start: { line: 0, ch: 0 },
     target: ['Hi Ana,', 'the build is green again.', 'Can you try it?', 'Thanks,', 'Bo'],

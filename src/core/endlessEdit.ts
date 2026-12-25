@@ -57,13 +57,13 @@ export const EDIT_ALLOWED: Record<EditSkill, readonly string[]> = {
 const SEVERAL: ReadonlySet<EditSkill> = new Set(['.', 'n.', 'q', 'cgn']);
 
 /** One way to fix a spoiled text: where it can start and the keys from there. */
-interface Fix {
+export interface Fix {
   skill: EditSkill;
   /** Keys for the edit at a position, or null where this fix does not work. */
   at: (p: Pos) => Key[] | null;
 }
 
-interface Task {
+export interface Task {
   text: string[];
   target: string[];
   fixes: Fix[];
@@ -72,7 +72,7 @@ interface Task {
 type Maker = (clean: readonly string[], random: () => number) => Task | null;
 
 const pick = <T>(list: readonly T[], random: () => number): T | undefined => list[Math.floor(random() * list.length)];
-const typed = (s: string): Key[] => [...s].map((c) => (c === ' ' ? '<Space>' : c));
+export const typed = (s: string): Key[] => [...s].map((c) => (c === ' ' ? '<Space>' : c));
 
 interface Word {
   line: number;
@@ -167,6 +167,9 @@ export function renamed(random: () => number): { text: string[]; target: string[
 
 /** Edits whose rounds bring their own texts (a repeated name, a list): they cannot be made on the player's text (stage 104). */
 export const OWN_TEXTS: ReadonlySet<EditSkill> = new Set(['.', 'n.', 'q', 'cgn']);
+
+/** A spoiled text and the fixes its own maker knows (stage 141 adds other ways to it). */
+export const spoil = (skill: EditSkill, clean: readonly string[], random: () => number): Task | null => MAKERS[skill](clean, random);
 
 const MAKERS: Record<EditSkill, Maker> = {
   // The same sign is missing at the end of three or four lines in a row: A once, then j and . (stage 87).

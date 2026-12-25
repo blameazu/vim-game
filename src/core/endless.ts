@@ -217,6 +217,8 @@ export interface Round {
   /** Commands the shortest path uses (names as in the allowed list). */
   uses: string[];
   focus: string;
+  /** A choice round (stage 141): no command named; every way that works, fewest keys first. */
+  choice?: { ways: readonly { skill: string; keys: readonly Key[] }[] };
 }
 
 /** Places worth landing on: every non-space character. */
@@ -386,11 +388,13 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   // A move the shorter path needed and the player did not use is the real weakness: it counts as half as efficient.
   const missed = new Set(r.keys ? missedCommands(r.keys, round.best, 3) : []);
   const skills = { ...d.skills };
-  for (const c of round.uses) skills[c] = [...(skills[c] ?? []), missed.has(c) ? { ...sample, e: sample.e / 2 } : sample].slice(-SAMPLES);
-  const misses = round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
-  const asked = { ...d.asked, [round.focus]: (d.asked[round.focus] ?? 0) + 1 };
+  // A choice round (stage 141) asked for no command: it counts for the one it took only when the player found a way as short.
+  const counts = !round.choice || r.used <= round.best.length;
+  if (counts) for (const c of round.uses) skills[c] = [...(skills[c] ?? []), missed.has(c) ? { ...sample, e: sample.e / 2 } : sample].slice(-SAMPLES);
+  const misses = round.choice || round.uses.includes(round.focus) ? d.misses : { ...d.misses, [round.focus]: (d.misses[round.focus] ?? 0) + 1 };
+  const asked = round.choice ? d.asked : { ...d.asked, [round.focus]: (d.asked[round.focus] ?? 0) + 1 };
   const last = { ...d.last };
-  for (const c of new Set([...round.uses, round.focus])) last[c] = date;
+  if (counts) for (const c of new Set([...round.uses, round.focus])) last[c] = date;
   let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), weeks: recordWeek(d.weeks, date, round.target ? 'edit' : 'move', round.uses, sample.t), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {

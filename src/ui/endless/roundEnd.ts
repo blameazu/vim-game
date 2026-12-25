@@ -142,6 +142,6 @@ export function endRound({ round, keys, times, used, ms }: RoundPlayed, before: 
   if (opened) sounds.push({ kind: 'fanfare' });
   // Not when a move is pinned: the next round asks for that one anyway.
   const retry = before.pinned || daily ? null : retryFocus(round, keys, round.target ? editsOf(data, drill) : movesOf(data, drill), before.retried);
-  const feedback: Feedback = { edit: !!round.target, used, best: round.best.join(''), bestLength: round.best.length, retry, ...(practiced ? { practice: practiced } : {}) };
+  const feedback: Feedback = { edit: !!round.target, used, best: round.best.join(''), bestLength: round.best.length, retry, ...(round.choice ? { choice: round.focus } : {}), ...(practiced ? { practice: practiced } : {}) };
   return { data, session, difficulty: adjustDifficulty(before.difficulty, perfect), daily, practice, timings, feedback, retry, opened, paceBeat, dailyEnd, setEnd, sounds };
 }

@@ -46,6 +46,8 @@ export interface Feedback {
   used: number;
   best: string;
   bestLength: number;
+  /** A choice round (stage 141): the command of the fewest-keys way. */
+  choice?: string;
   /** The move the next round asks for because this one missed it. */
   retry: string | null;
   /** A practice round after the set's advice (stage 70): its number, the set's, and rounds left. */

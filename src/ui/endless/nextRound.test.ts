@@ -73,15 +73,25 @@ describe('edit rounds for a player who has mastered every edit (stage 116)', () 
   const twoPlaces = (r: { text: readonly string[]; target?: readonly string[] }) => r.text.filter((l, j) => l !== r.target![j]).length === 2 && r.text.length === r.target!.length;
 
   it('sometimes asks for two fixes in two places, and the round practices both', () => {
-    const rounds = play(mastered, 9, 30);
+    const rounds = play(mastered, 9, 60);
     const two = rounds.filter((r) => r.uses.length === 2);
-    expect(two.length).toBeGreaterThan(4);
-    expect(two.length).toBeLessThan(25);
+    expect(two.length).toBeGreaterThan(8);
+    expect(two.length).toBeLessThan(50);
     for (const r of two) expect(twoPlaces(r), r.text.join('\n')).toBe(true);
+  });
+
+  it('now and then names no command and lets them choose (stage 141)', () => {
+    const choice = play(mastered, 9, 60).filter((r) => r.choice);
+    expect(choice.length).toBeGreaterThan(3);
+    expect(choice.length).toBeLessThan(25);
+    for (const r of choice) expect(r.choice!.ways.length).toBeGreaterThanOrEqual(2);
   });
 
   it('gives a player still learning one edit exactly the rounds of before', () => {
     const learning = { ...mastered, skills: { ...mastered.skills, x: [{ e: 0.4, t: 900 }] } };
-    for (const r of play(learning, 9, 30)) expect(r.uses).toHaveLength(1);
+    for (const r of play(learning, 9, 30)) {
+      expect(r.uses).toHaveLength(1);
+      expect(r.choice).toBeUndefined();
+    }
   });
 });

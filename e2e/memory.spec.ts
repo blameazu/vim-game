@@ -90,3 +90,25 @@ test('after two good reviews the command is asked for in a text the player has n
   expect(save.review.gv).toMatchObject({ box: 3, due: '2027-01-03' });
   expect(save.best['select-again~2']).toBeUndefined();
 });
+
+// Stage 135: endless practice puts a review off, but not for good, and the row says so.
+test('commands drilled every day in endless practice still come back, and the rows do not say they were unused', async ({ page }) => {
+  const { STORAGE_KEY: ENDLESS_KEY, emptyEndless, LADDER } = await import('../src/core/endless');
+  const samples = Array.from({ length: 12 }, () => ({ e: 1, t: 400 }));
+  const endless = { ...emptyEndless(), open: LADDER.length, skills: Object.fromEntries(LADDER.map((c) => [c, samples])), last: Object.fromEntries(LADDER.map((c) => [c, '2026-12-19'])), days: { '2026-12-19': 25 } };
+  await page.addInitScript(([key, value]) => localStorage.getItem(key!) || localStorage.setItem(key!, value!), [ENDLESS_KEY, JSON.stringify(endless)]);
+  await open(page, finished(LEVELS.findIndex((l) => l.id === 'repeat-find') + 1, '2026-12-01'));
+  const rows = page.locator('.review-list > li > button');
+  await expect(rows).toHaveCount(3);
+  let drilled = 0;
+  for (const row of await rows.all()) {
+    const command = (await row.getAttribute('data-testid'))!.slice('review-'.length);
+    // Commands endless practice has no rounds for were really not used.
+    if ((LADDER as readonly string[]).includes(command)) {
+      drilled++;
+      await expect(row).toContainText('Quick in endless practice');
+      await expect(row).not.toContainText('Not used');
+    } else await expect(row).toContainText('Not used');
+  }
+  expect(drilled).toBeGreaterThan(0);
+});

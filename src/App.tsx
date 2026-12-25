@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings
 import { coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
-import { applyReview, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
+import { applyReview, missedForEndless, missedLately, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
 import { freshOf } from './core/fresh';
 import { effectiveLook, growthChange, rankIn, syncGrowth } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
@@ -295,6 +295,10 @@ export function App() {
     };
   }, [listsReviews, save, today, store]);
 
+  // What the path saw left out lately, for endless practice to ask more (stage 135).
+  const onEndless = screen.name === 'endless';
+  const endlessWeak = useMemo(() => (onEndless ? missedForEndless(missedLately(save, levelById, today)) : undefined), [onEndless, save, today]);
+
   // The second texts for reviews load when one is played. Without them the review uses the level that teaches the command.
   const secondId = (screen.name === 'play' || screen.name === 'result') && screen.mode?.kind === 'review' && freshOf(screen.levelId) ? screen.levelId : null;
   const [second, setSecond] = useState<Level>();
@@ -385,7 +389,7 @@ export function App() {
       />
     );
   } else if (screen.name === 'endless') {
-    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} {...(screen.own ? { own: true } : {})} onOwn={() => go({ name: 'endless', own: true }, 'push')} onOwnEnd={() => go({ name: 'endless' }, 'replace')} />;
+    body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} weak={endlessWeak} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} {...(screen.own ? { own: true } : {})} onOwn={() => go({ name: 'endless', own: true }, 'push')} onOwnEnd={() => go({ name: 'endless' }, 'replace')} />;
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'chapters') {

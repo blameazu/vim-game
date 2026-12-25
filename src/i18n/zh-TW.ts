@@ -298,6 +298,7 @@ export const zhTW: Strings & PageStrings = {
     reviewItem: (cmd: string) => `練習 ${k(name(cmd))}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
       `有 ${n} 次用 ${k(name(cmd))} 會更省鍵，但你沒有用。最近一次是在「${title}」。`,
+    reviewDrilled: '在無限練習裡很順。這裡看你在真正的編輯裡會不會自己想到它。',
     reviewDue: (days: number) => `上次練習是${days === 0 ? '今天' : days === 1 ? '昨天' : ` ${days} 天前`}。`,
     tasks: '實際情境',
     tasksMeta: (done: number, total: number, open: number) => `${open > 0 ? `${open} 題可以玩 · ` : ''}${done}/${total}`,

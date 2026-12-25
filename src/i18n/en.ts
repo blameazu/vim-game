@@ -162,6 +162,7 @@ export const en = {
     reviewItem: (cmd: string) => `Practice ${k(name(cmd))}`,
     reviewMissed: (cmd: string, n: number, title: string) =>
       `You left out ${k(name(cmd))} ${n === 1 ? 'once' : `${n} times`} when it would have helped, last in "${title}".`,
+    reviewDrilled: 'Quick in endless practice. Here you choose it yourself, in a real edit.',
     reviewDue: (days: number) => `Last practiced ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`,
     tasks: 'Real tasks',
     tasksMeta: (done: number, total: number, open: number) => `${open > 0 ? `${open} to play · ` : ''}${done}/${total}`,

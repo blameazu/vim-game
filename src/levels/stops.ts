@@ -162,7 +162,7 @@ export const STOPS: Readonly<Record<string, MoveLevel>> = {
     stop: true,
     title: L('Only looking: the plan'),
     intro: [
-      L('A short stop: nothing to change, only moving, with commands you know from before.'),
+      L('A short stop: only moving, with commands you know.'),
       L('Look through the plan: the empty line after each day, then the very end, and back to the top.'),
     ],
     newCommands: [],
@@ -322,7 +322,7 @@ export const STOPS: Readonly<Record<string, MoveLevel>> = {
     stop: true,
     title: L('Only looking: sold out'),
     intro: [
-      L('A short stop: nothing to change, only moving, with commands you know from before.'),
+      L('A short stop: only moving, with commands you know.'),
       L('Which dishes are sold out? Go to every other place with this word, and then back by one.'),
     ],
     newCommands: [],

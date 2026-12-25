@@ -17,8 +17,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Indent a line'),
     intro: [
-      L('The indent is too small or too big? `>>` moves the line one step to the right, `<<` one step to the left. Here one step is 2 spaces.'),
-      L('The cursor can be anywhere on the line.'),
+      L('Press `>>` when a line needs more indent, and `<<` when it has too much.'),
+      L('Here one step is 2 spaces, and you can be anywhere on the line.'),
     ],
     newCommands: [cmd('>>', 'indent the line'), cmd('<<', 'unindent the line')],
     text: in1,
@@ -27,7 +27,7 @@ export const CH15: EditLevel[] = [
     allowed: [...LINE, ...BASIC_EDIT, 'a', '>>', '<<'],
     recommended: {
       keys: keys('j>>j<<'),
-      reason: L('Typing spaces means going to the line start and leaving Insert mode. >> and << fix the indent in two keys from anywhere on the line.'),
+      reason: L('By hand you would go to the line start, type spaces and press Esc.'),
     },
     best: known('j>>j<<'),
     hints: [L('Line 2 needs more indent, line 3 less. You do not have to go to the start of the line or type spaces.'), L('`j` then `>>`. Then `j` and `<<`.')],
@@ -39,8 +39,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Indent several lines'),
     intro: [
-      L('Are several lines indented too far, or not far enough? `<<` takes one line at a time. `>` and `<` are verbs like `d`: `<}` unindents every line down to the end of the paragraph.'),
-      L('A line with no indent stays as it is, so you can include it.'),
+      L('When a whole paragraph is indented too far, you could press `<<` on each line.'),
+      L('`<` and `>` are verbs: `<}` takes one step of indent off every line, to the end of the paragraph. Lines with no indent stay.'),
     ],
     newCommands: [cmd('<', 'unindent over a motion: <j, <}'), cmd('>', 'indent over a motion: >j, >}')],
     text: in2,
@@ -49,7 +49,7 @@ export const CH15: EditLevel[] = [
     allowed: [...JUMP, ...BASIC_EDIT, '>>', '<<', '>', '<', '.'],
     recommended: {
       keys: keys('<}.'),
-      reason: L('<} moves the whole paragraph at once; the lines with no indent stay. The paragraph is two steps too far, so . does it once more.'),
+      reason: L('It was two steps too far, so . does it once more.'),
     },
     best: known('<}.'),
     hints: [L('Shift the whole paragraph, twice.'), L('`<}` then `.`.')],
@@ -61,8 +61,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Upper case'),
     intro: [
-      L('A name has to be all capitals, like a constant? `gU` is a verb that makes text upper case, and `gu` makes it lower case.'),
-      L('`gUiw` does it to the word under the cursor. You do not type the word again.'),
+      L('To write a constant in capitals, press `gUiw`: `gU` is the verb, `iw` the word.'),
+      L('`gu` makes lower case.'),
     ],
     newCommands: [cmd('gU', 'make upper case: gUiw, gUw'), cmd('gu', 'make lower case: guiw, guw')],
     text: cs1,
@@ -71,7 +71,7 @@ export const CH15: EditLevel[] = [
     allowed: [...JUMP, ...BASIC_EDIT, 'd', 'c', 'iw', 'aw', 'gU', 'gu', '.'],
     recommended: {
       keys: keys('gUiwj.j.'),
-      reason: L('gUiw changes the whole word wherever the cursor is in it. Each name starts in the same column, so j and . do the next one.'),
+      reason: L('No retyping. The names start in the same column, so j and . do the next one.'),
     },
     best: known('gUiwj.j.'),
     hints: [L('Make one name upper case, then repeat it on the next lines.'), L('`gUiw`, then `j.` twice.')],
@@ -83,8 +83,8 @@ export const CH15: EditLevel[] = [
     chapter: 15,
     title: L('Fix the shouting'),
     intro: [
-      L('A whole line in the wrong case? For `~` you would have to count the letters. `guu` makes it lower case, and `gUU` upper case.'),
-      L('For one word, go to its first letter: `gUw` makes upper case up to the next word.'),
+      L('When a whole line is in the wrong case, `~` would make you count the letters. `guu` makes it lower case, `gUU` upper case.'),
+      L('For one word, go to its first letter and press `gUw`.'),
     ],
     newCommands: [cmd('guu', 'whole line lower case'), cmd('gUU', 'whole line upper case')],
     text: cs2,
@@ -93,7 +93,7 @@ export const CH15: EditLevel[] = [
     allowed: [...JUMP, ...BASIC_EDIT, 'iw', 'gU', 'gu', 'guu', 'gUU', '.', '~'],
     recommended: {
       keys: keys('guujgUwww.j0.'),
-      reason: L('guu fixes the comment in one go. In SQL only the keywords are upper case: gUw does one, and . repeats it on the others.'),
+      reason: L('In SQL only the keywords are in capitals: gUw for one, . for the others.'),
     },
     best: known('guujgUwww.j0.'),
     hints: [L('Lower case the first line, then upper case each keyword.'), L('`guu`, `j`, `gUw`. Then `ww.` and `j0.`.')],
@@ -170,8 +170,8 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('Mark the spot'),
     intro: [
-      L('To delete many lines without counting them, mark one end first. `ma` puts mark a on the cursor\'s line, and `\'a` jumps back to that line from anywhere.'),
-      L('Then go to the other end. `\'a` is a motion, so `d\'a` deletes every line from here to the mark.'),
+      L('To delete a long stretch without counting lines, put a mark at one end: `ma`.'),
+      L('Go to the other end and press `d\'a`. It deletes back to the mark. `\'a` alone only jumps there.'),
     ],
     newCommands: [cmd('m', 'set a mark: ma'), cmd("'", "jump to a mark's line: 'a")],
     text: mk1,
@@ -180,7 +180,7 @@ export const CH16: EditLevel[] = [
     allowed: [...HJKL, 'w', 'b', '0', '^', '$', 'gg', 'G', ...BASIC_EDIT, 'd', 'dd', 'm', "'"],
     recommended: {
       keys: keys("maGkkd'a"),
-      reason: L("Mark where the old code starts, go to where it ends, and delete back to the mark. You never count the lines, and it works the same for 9 lines or 90."),
+      reason: L('9 lines or 90, the keys are the same.'),
     },
     best: known("maGkkd'a"),
     hints: [L('Mark this line, then go to the last old line.'), L("`ma`, then `G` and `kk`. Then `d'a`.")],
@@ -192,8 +192,8 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('The copy is still there'),
     intro: [
-      L('Did you paste over a selection (`vep`)? The text you replaced goes into the register, the place for copied text. So the next `p` pastes that, not your copy.'),
-      L('Register 0 keeps your last copy, whatever you deleted since: `"0p` pastes it.'),
+      L('After you paste over a selection (`vep`), the next `p` gives you the text you replaced, not your copy.'),
+      L('Your copy is still in register 0, one of the places where Vim keeps text. `"0p` pastes it.'),
     ],
     newCommands: [cmd('"', 'pick a register: "0p pastes your last copy')],
     text: rg1,
@@ -202,7 +202,7 @@ export const CH16: EditLevel[] = [
     allowed: [...LINE, 'gg', 'G', ...BASIC_EDIT, 'v', 'y', 'iw', 'p', 'P', 'd', '"'],
     recommended: {
       keys: keys('yej0vepj0ve"0pj0ve"0p'),
-      reason: L('Copy the name once. After the first paste over TODO, p would paste TODO back; "0p still pastes the name.'),
+      reason: L('You copy the name once. With p, the second TODO would only get TODO again.'),
     },
     best: known('yej0vepj0ve"0pj0ve"0p'),
     hints: [L('Copy the name, then paste it over each TODO.'), L('`ye`, then `j0vep`. For the next two: `j0ve"0p`.')],
@@ -214,8 +214,8 @@ export const CH16: EditLevel[] = [
     chapter: 16,
     title: L('Every matching line'),
     intro: [
-      L('The lines to delete are all over the file? Do not look for them one by one: `:g/debug/d` runs `d` (delete line) on every line that has debug in it.'),
-      L('`:g!/debug/d` (or `:v/debug/d`) does it on the lines that do not.'),
+      L('When the lines to delete are all over the file, let Vim find them: `:g/debug/d` deletes every line with debug in it.'),
+      L('`:g!/debug/d` or `:v/debug/d` deletes the lines without it.'),
     ],
     newCommands: [cmd(':g', 'run a command on every matching line: :g/word/d')],
     text: gl1,
@@ -224,7 +224,7 @@ export const CH16: EditLevel[] = [
     allowed: [...JUMP, ...BASIC_EDIT, 'd', 'dd', '.', ':g', ':v'],
     recommended: {
       keys: keys(':g/debug/d<CR>'),
-      reason: L('Four lines to delete, spread out. One :g command finds and deletes all of them, and it costs the same for 40.'),
+      reason: L('You could find these four one by one, but not forty.'),
       whyLonger: L('b appears only in the debug lines here, so a one-letter pattern works. In real code a word you can read is safer.'),
     },
     best: known(':g/b/d<CR>'),

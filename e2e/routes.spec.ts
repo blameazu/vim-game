@@ -139,4 +139,14 @@ test('with large text on the smallest phone, no page is wider than the screen', 
     await settle(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
   }
+  // Every way through the menu can be read, also when the name is short, and so can the puzzles of earlier days.
+  await page.goto('/');
+  await expect(page.getByTestId('nav-profile')).toBeVisible();
+  await settle(page);
+  await page.evaluate(() => {
+    document.querySelector('.nav-name')!.textContent = 'Me';
+    document.querySelectorAll('details').forEach((d) => (d.open = true));
+  });
+  for (const link of await page.locator('.nav-link').all()) expect((await link.boundingBox())!.width).toBeGreaterThan(30);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'everything unfolded').toBeLessThanOrEqual(0);
 });

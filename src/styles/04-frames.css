@@ -346,27 +346,29 @@ details.side-fold > summary .side-note {
   outline: none;
 }
 @media (max-width: 40em) {
-  /* A long name gives way, the other pages keep their words. */
+  /* A long name gives way, the other pages keep their words. What has no room at all takes a second line. */
   .app-header .nav {
-    flex-wrap: nowrap;
     max-width: 100%;
+    /* On the usual 360 px they fit on one line, also before the typeface has arrived. */
+    column-gap: var(--space-2);
   }
   .nav-link {
     flex: none;
   }
   .nav-link:has(.nav-name) {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 2.5em;
     min-width: 0;
+    max-width: max-content;
+  }
+  .nav-name {
     max-width: 16ch;
+  }
+  /* The two puzzles of an earlier day stand under each other. */
+  .earlier-table :is(th, td) {
+    display: block;
   }
   .route-count {
     display: block;
-  }
-}
-/* Very large text on a phone: the pages take a second line. */
-@media (max-width: 15em) {
-  .app-header .nav {
-    flex-wrap: wrap;
   }
 }

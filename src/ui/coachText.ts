@@ -61,6 +61,9 @@ export function coachNext(tip: CoachTip, level: Level, played: readonly Key[], f
   const { when, next } = pageStrings.coach;
   const taught = untried(level, played);
   const missed = missedNames(tip, level);
-  const name = [...(first ? [first] : []), ...taught.filter((c) => missed.includes(c)), ...missed, ...taught].find((c) => when[c]);
+  // A command this level teaches comes before a comparison of older ones.
+  const compared = first ? [first] : [];
+  const lesson = taught.filter((c) => missed.includes(c));
+  const name = [...compared.filter((c) => taught.includes(c)), ...lesson, ...compared, ...missed, ...taught].find((c) => when[c]);
   return name ? next(name, when[name]!) : null;
 }

@@ -1,4 +1,4 @@
-import { LOG_DAYS, MAX_SESSIONS, STORAGE_KEY, emptyEndless, readEndless, type DayLog, type EndlessData } from './endlessData';
+import { LOG_DAYS, MAX_SESSIONS, STORAGE_KEY, WEEKS, emptyEndless, readEndless, type DayLog, type EndlessData, type WeekMoves } from './endlessData';
 import {
   SYNC_KEY,
   addLog,
@@ -44,6 +44,17 @@ const grownLog = (own: DayLog | undefined, before: DayLog | undefined, after: Da
     ? own
     : addLog(own, { r: after.r - (before?.r ?? 0), k: after.k - (before?.k ?? 0), u: after.u - (before?.u ?? 0), ms: after.ms - (before?.ms ?? 0) });
 
+/** This device's rounds of a week with what this play added (stage 125). */
+function grownWeek(own: WeekMoves | undefined, before: WeekMoves | undefined, after: WeekMoves | undefined): WeekMoves | undefined {
+  if (!after || after === before) return own;
+  const out: WeekMoves = { ...own };
+  for (const [c, [t, n]] of Object.entries(after)) {
+    const [bt, bn] = before?.[c] ?? [0, 0];
+    if (n > bn) out[c] = [(own?.[c]?.[0] ?? 0) + t - bt, (own?.[c]?.[1] ?? 0) + n - bn];
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /**
  * The game played on from everything together (`before` became `after`): this device's part with the same play added.
  * `after` must come from `before` by playing, so lists keep the same entries and only grow at the end.
@@ -61,6 +72,13 @@ export function ownAfter(own: EndlessData, before: EndlessData, after: EndlessDa
     log[date] = { ...(m && { m }), ...(e && { e }) };
   }
   const logDays = Object.keys(log).sort().slice(-LOG_DAYS);
+  const weeks = { ...own.weeks };
+  for (const [week, w] of Object.entries(after.weeks)) {
+    if (w === before.weeks[week]) continue;
+    const m = grownWeek(own.weeks[week]?.m, before.weeks[week]?.m, w.m);
+    const e = grownWeek(own.weeks[week]?.e, before.weeks[week]?.e, w.e);
+    weeks[week] = { ...(m && { m }), ...(e && { e }) };
+  }
   return {
     v: 1,
     open: Math.max(own.open, after.open),
@@ -80,6 +98,7 @@ export function ownAfter(own: EndlessData, before: EndlessData, after: EndlessDa
     paceDone: after.paceDone,
     bestSet: after.bestSet,
     dailySets: { ...own.dailySets, ...Object.fromEntries(Object.entries(after.dailySets).filter(([date, r]) => r !== before.dailySets[date])) },
+    weeks: Object.fromEntries(Object.keys(weeks).sort().slice(-WEEKS).map((w) => [w, weeks[w]!])),
   };
 }
 
@@ -103,6 +122,8 @@ export function sinceReset(d: EndlessData, at: string): EndlessData {
     log: later(d.log),
     last: Object.fromEntries(Object.entries(d.last).filter(([, x]) => x > day)),
     dailySets: later(d.dailySets),
+    // A week that began before the reset holds practice from before it too: it goes.
+    weeks: later(d.weeks),
   };
 }
 

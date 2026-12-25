@@ -138,14 +138,24 @@ export interface EndlessData {
   bestSet: { m?: number; e?: number };
   /** The best result of each daily set played, by UTC date (stage 54). */
   dailySets: Record<string, DailySetResult>;
+  /**
+   * Per week (the Monday's UTC date) and track, each command practiced that week: the sum of its rounds' ms per
+   * key and how many rounds (stage 125). The profile compares weeks on the same commands. Missing before stage 125.
+   */
+  weeks: Record<string, { m?: WeekMoves; e?: WeekMoves }>;
 }
+
+/** Command → [sum of ms per shortest key over its rounds, rounds] (stage 125). */
+export type WeekMoves = Record<string, [number, number]>;
+/** Weeks kept (stage 125): a little over three months. */
+export const WEEKS = 16;
 
 export const STORAGE_KEY = 'vim-path-coach/endless';
 export const MAX_SESSIONS = 30;
 /** Daily sets whose result is kept. */
 export const DAILY_SETS = 60;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {} });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {}, weeks: {} });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -171,6 +181,26 @@ function parseLog(x: unknown): EndlessData['log'] {
 }
 
 const dates = (x: unknown): Record<string, string> => (isObject(x) ? Object.fromEntries(Object.entries(x).filter((e): e is [string, string] => typeof e[1] === 'string' && DATE.test(e[1]))) : {});
+
+function weekMoves(x: unknown): WeekMoves | undefined {
+  if (!isObject(x)) return undefined;
+  const out: WeekMoves = {};
+  for (const [c, v] of Object.entries(x)) if (Array.isArray(v) && num(v[0]) > 0 && num(v[1]) > 0) out[c] = [num(v[0]), num(v[1])];
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function parseWeeks(x: unknown): EndlessData['weeks'] {
+  const out: EndlessData['weeks'] = {};
+  if (!isObject(x)) return out;
+  for (const week of Object.keys(x).filter((k) => DATE.test(k)).sort().slice(-WEEKS)) {
+    const w = x[week];
+    if (!isObject(w)) continue;
+    const m = weekMoves(w.m);
+    const e = weekMoves(w.e);
+    if (m || e) out[week] = { ...(m && { m }), ...(e && { e }) };
+  }
+  return out;
+}
 
 function parseDailySets(x: unknown): EndlessData['dailySets'] {
   const out: EndlessData['dailySets'] = {};
@@ -217,6 +247,8 @@ export function readEndless(data: unknown): EndlessData {
       last: dates(raw.last),
       paceDone: dates(raw.paceDone),
       dailySets: parseDailySets(raw.dailySets),
+      // Missing before stage 125.
+      weeks: parseWeeks(raw.weeks),
       bestSet: isObject(raw.bestSet) ? { ...(num(raw.bestSet.m) > 0 && { m: num(raw.bestSet.m) }), ...(num(raw.bestSet.e) > 0 && { e: num(raw.bestSet.e) }) } : {},
     };
   } catch {

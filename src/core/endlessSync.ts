@@ -7,12 +7,14 @@ import {
   SAMPLES,
   START,
   STORAGE_KEY,
+  WEEKS,
   emptyEndless,
   parseEndless,
   readEndless,
   type DayLog,
   type EndlessData,
   type Sample,
+  type WeekMoves,
 } from './endlessData';
 
 /**
@@ -103,6 +105,29 @@ const sum = <T extends Record<string, number>>(list: readonly T[]) => {
   return out;
 };
 export const addLog = (a: DayLog | undefined, b: DayLog | undefined): DayLog | undefined => (a && b ? { r: a.r + b.r, k: a.k + b.k, u: a.u + b.u, ms: a.ms + b.ms } : (a ?? b));
+/** Two devices' rounds of the same week and track, added up (stage 125). */
+export function addWeek(a: WeekMoves | undefined, b: WeekMoves | undefined): WeekMoves | undefined {
+  if (!a || !b) return a ?? b;
+  const out: WeekMoves = { ...a };
+  for (const [c, [t, n]] of Object.entries(b)) out[c] = [(out[c]?.[0] ?? 0) + t, (out[c]?.[1] ?? 0) + n];
+  return out;
+}
+
+/** Each week's rounds of several devices, added up, the newest WEEKS weeks. */
+export function addWeeks(list: readonly EndlessData['weeks'][]): EndlessData['weeks'] {
+  const out: EndlessData['weeks'] = {};
+  for (const week of [...new Set(list.flatMap((w) => Object.keys(w)))].sort().slice(-WEEKS)) {
+    let m: WeekMoves | undefined;
+    let e: WeekMoves | undefined;
+    for (const w of list) {
+      m = addWeek(m, w[week]?.m);
+      e = addWeek(e, w[week]?.e);
+    }
+    out[week] = { ...(m && { m }), ...(e && { e }) };
+  }
+  return out;
+}
+
 const latest = (list: readonly Record<string, string>[]) => {
   const out: Record<string, string> = {};
   for (const x of list) for (const [k, d] of Object.entries(x)) if (d > (out[k] ?? '')) out[k] = d;
@@ -168,6 +193,7 @@ export function combine(devices: readonly EndlessData[]): EndlessData {
     paceDone: latest(list.map((d) => d.paceDone as Record<string, string>)),
     bestSet: { ...(m > 0 && { m }), ...(e > 0 && { e }) },
     dailySets: Object.fromEntries(Object.entries(dailySets).sort(([x], [y]) => (x < y ? -1 : 1)).slice(-DAILY_SETS)),
+    weeks: addWeeks(list.map((d) => d.weeks)),
   };
 }
 

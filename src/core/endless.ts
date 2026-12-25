@@ -5,6 +5,7 @@ import { missedCommands, splitCommands } from './commands';
 import { DAILY_GOAL, EDIT_LADDER, editLearned, LADDER, LOG_DAYS, MAX_SESSIONS, type DayLog, SAMPLES, type EditSkill, type EndlessData, type EndlessModeName, type Sample, type SessionSummary, type Track } from './endlessData';
 import { EDIT_ALLOWED, hasBigCount } from './endlessEdit';
 import { reach, spots } from './endlessReach';
+import { recordWeek } from './endlessWeeks';
 
 export * from './endlessData';
 
@@ -364,7 +365,7 @@ export function addRound(d: EndlessData, round: Round, r: RoundResult, date: str
   const asked = { ...d.asked, [round.focus]: (d.asked[round.focus] ?? 0) + 1 };
   const last = { ...d.last };
   for (const c of new Set([...round.uses, round.focus])) last[c] = date;
-  let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
+  let data: EndlessData = { ...d, skills, misses, asked, last, log: logRound(d.log, date, round.target ? 'e' : 'm', round.best.length, r), weeks: recordWeek(d.weeks, date, round.target ? 'edit' : 'move', round.uses, sample.t), days: { ...d.days, [date]: (d.days[date] ?? 0) + 1 }, totalRounds: d.totalRounds + 1 };
   let opened: string | null = null;
   if (round.target) {
     // An edit the main path has not taught yet waits until it has (stage 87): `learned` is what it taught so far.

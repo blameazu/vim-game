@@ -338,6 +338,17 @@ export const zhTW: Strings & PageStrings = {
     practice: '接下來練習這些',
     practiceEmpty: '沒有特別要加強的：沒有你一直漏用的指令。',
     practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}。`,
+    speed: '無限練習的速度',
+    speedTracks: { move: '移動', edit: '編輯' },
+    speedNeed: '有兩週、每週至少玩 10 個無限練習回合之後，這裡會告訴你有沒有變快。',
+    speedFaster: (pct: number, weeks: number) => `同樣的招，你比在這裡的第一週快了 ${pct}%（共 ${weeks} 週）。`,
+    speedSame: (weeks: number) => `同樣的招，你的速度和在這裡的第一週差不多（共 ${weeks} 週）。`,
+    speedHelp: '每一週只和前一週也練過的招比，所以新開的、比較難的招不會讓你看起來變慢。',
+    speedWeek: (week: string) => `${week} 那週`,
+    speedNotCompared: '和前一週一樣的招太少',
+    speedSlow: '現在對你最慢的招（不是漏用，只是慢）：',
+    speedSlowOne: (cmd: string, secs: string) => `${k(cmd)} 每鍵 ${secs} 秒`,
+    speedPractice: '去練這幾招',
   },
 
   share: {

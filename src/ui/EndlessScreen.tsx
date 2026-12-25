@@ -62,6 +62,8 @@ const ta = pageStrings.advice;
 const MAX_ROUND_MS = 20_000;
 /** After a sprint, keys do nothing for this long. */
 const SCORE_PAUSE_MS = 800;
+/** Rounds, counted over all visits, in which a newcomer sees what this round's other keys do (stage 131): one set. */
+const NEWCOMER_ROUNDS = 25;
 /** What a problem report names as the level: endless practice, with the last round in `shown`. */
 const REPORT_LEVEL: Level = { kind: 'move', id: 'endless', version: 1, chapter: 0, title: { en: 'Endless practice', 'zh-TW': '無限練習' }, intro: [], newCommands: [], text: [], start: { line: 0, ch: 0 }, goals: [], allowed: [], recommended: { keys: [], reason: { en: '' } }, best: { keys: [], proven: true }, hints: [{ en: '' }, { en: '' }] };
 
@@ -558,6 +560,9 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
   const isEdit = !!playing.round.target;
   const focusCmd = playing.round.focus;
   const focusUsed = playing.round.uses.includes(focusCmd);
+  // Someone who came straight here (stage 131): in their first set, what every untaught key of this round's shortest way does.
+  const newcomer = !drill && !ownTexts && learned !== undefined && data.totalRounds < NEWCOMER_ROUNDS;
+  const unknown = newcomer ? playing.round.uses.filter((c) => c !== focusCmd && !learned?.has(c)) : [];
 
   // A beaten pace goal and a new move (stage 90: one place for what a round brought, not a stack of boxes).
   const notices = (
@@ -678,6 +683,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
           {mode === 'daily' && dailyRef.current && (
             <p className="dim small" data-testid="endless-daily-intro">
               <CodeText text={t.dailyIntro(dailyRef.current.date)} />
+              {/* A friend's link says at once what to beat (stage 131); the race line comes after 3 rounds. */}
+              {(dailyRef.current.vs ?? 0) > 0 && <span data-testid="endless-daily-vs"> {t.dailyVs(dailyRef.current.vs!)}</span>}
             </p>
           )}
           <p className="endless-focus" data-testid="endless-focus">
@@ -685,6 +692,24 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
             {/* The very first rounds say what to do (stage 90); it stays on this line, so nothing below moves when it goes. */}
             {!isEdit && data.totalRounds < 3 && <span className="dim"> · {t.firstRounds}</span>}
           </p>
+          {/* Kept for the whole first set, even empty, so the editor does not move between rounds. */}
+          {newcomer && (
+            <p className="dim small" data-testid="endless-legend">
+              {unknown.length > 0 ? (
+                <>
+                  {t.legend}{' '}
+                  {unknown.map((c, i) => (
+                    <span key={c}>
+                      {i > 0 && ' · '}
+                      <kbd>{label(c)}</kbd> {describe(c)}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                '\u00a0'
+              )}
+            </p>
+          )}
           {isEdit && <Target id="endless-target" target={playing.round.target!} lines={lines} />}
           <div className="editor-wrap">
             <VimEditor

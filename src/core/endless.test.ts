@@ -69,6 +69,16 @@ describe('endless practice', () => {
     expect(mastery(Array(MIN_SAMPLES).fill({ e: 1, t: TARGET_MS_PER_KEY * 2 }))).toBeCloseTo(0.5);
   });
 
+  it('counts a clear, quick round more, so someone who knows Vim moves on sooner (stage 131)', () => {
+    const quick = { e: 1, t: 400 };
+    expect(mastery([quick, quick])).toBe(1);
+    // Not quick enough, or not the fewest keys: one round each, as before.
+    expect(mastery([{ e: 1, t: 600 }, { e: 1, t: 600 }])).toBeCloseTo(2 / MIN_SAMPLES);
+    expect(mastery([{ e: 0.9, t: 300 }])).toBeLessThan(1 / MIN_SAMPLES + 0.01);
+    // A slow player's raised target does not make their rounds count more.
+    expect(mastery([{ e: 1, t: 1000 }, { e: 1, t: 1000 }], 3000)).toBeCloseTo(2 / MIN_SAMPLES);
+  });
+
   it('opens the next move once every open move is mastered', () => {
     let d: EndlessData = emptyEndless();
     let opened: string | null = null;

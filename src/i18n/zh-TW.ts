@@ -511,6 +511,8 @@ export const zhTW: Strings & PageStrings = {
     trend: (now: number, before: number) => `最近 7 天：${now} 鍵/分；再之前 7 天：${before}。${now > before ? `快了 ${now - before}。` : now === before ? '速度一樣。' : `慢了 ${before - now}：剛開放的招式，或隔了幾天沒練，都會慢一陣子。`}`,
     dailyIntro: (date: string) => `今日一組 ${date}：今天每個人都是同樣的 25 回合，看誰最快。只用 h j k l w b e 0 $ ^。按 F2 從頭再來。`,
     dailyProgress: (n: number, total: number) => `今日一組 ${n}/${total}`,
+    dailyVs: (kpm: number) => `朋友打出 ${kpm} 鍵/分，換你。`,
+    legend: '這回合也用得到：',
     vsAhead: (by: number) => `▲ 比朋友快 ${by} 鍵/分`,
     vsBehind: (by: number) => `▼ 比朋友慢 ${by} 鍵/分`,
     ownAhead: (by: number) => `▲ 比你今天最好快 ${by} 鍵/分`,

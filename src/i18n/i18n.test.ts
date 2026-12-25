@@ -89,7 +89,7 @@ describe('agreed terms', () => {
 
   it('are the only ones used in English levels', () => {
     const avoid = /\bEx commands?|\boperators?\b|\bblank line|\byanks?\b/i;
-    const intro = 'Why type the same thing twice? `y` plus a motion copies (yank), and `yy` copies the whole line.';
+    const intro = 'Need another line that is almost the same? Do not type it again: `yy` copies the line. `y` and a motion copies only that part (Vim says yank).';
     expect(ALL_LEVELS.flatMap(levelTexts).filter((s) => s !== intro && avoid.test(s))).toEqual([]);
   });
 });

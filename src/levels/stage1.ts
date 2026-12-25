@@ -15,9 +15,9 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 1,
     title: { en: 'Four directions' },
     intro: [
-      { en: 'To move the cursor, use `h` `j` `k` `l`. They do what the arrow keys do, but your fingers stay on the middle row of the keyboard.' },
-      { en: 'They move the cursor one step: left, down, up, right.' },
-      { en: 'Land on each target in order: 1, 2, 3.' },
+      { en: 'To move the cursor, use `h` `j` `k` `l`: left, down, up, right.' },
+      { en: 'They do what the arrow keys do, but your hand stays on the middle row.' },
+      { en: 'Land on 1, 2 and 3, in that order.' },
     ],
     newCommands: [
       { keys: 'h', description: { en: 'left' } },
@@ -35,7 +35,7 @@ export const STAGE1_LEVELS: Level[] = [
     allowed: BASIC,
     recommended: {
       keys: parseKeys('lllljjkhh'),
-      reason: { en: 'Go straight to each target. Never step past it and come back.' },
+      reason: { en: 'Go straight to each one. Walking past it and back costs keys.' },
     },
     best: proven('lllljjhhk'),
     hints: [L('Go right first, until you are on target 1. Target 2 is straight below it, on the last line.'), L('Press `l` until you are on target 1, then `jj`.')],
@@ -47,8 +47,7 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Jump by words' },
     intro: [
-      { en: 'The place is a few words away? Moving one letter at a time is slow.' },
-      { en: '`w` jumps forward to the start of the next word.' },
+      { en: 'One letter at a time is slow when the place is a few words away. `w` jumps to the start of the next word.' },
       { en: '`b` jumps back to the start of a word.' },
     ],
     newCommands: [
@@ -65,7 +64,7 @@ export const STAGE1_LEVELS: Level[] = [
     allowed: [...BASIC, 'w', 'b'],
     recommended: {
       keys: parseKeys('wwwjwwbb'),
-      reason: { en: 'Each word is one key with w or b, no matter how long the word is.' },
+      reason: { en: 'A long word costs one key too, with w or b.' },
     },
     best: proven('wwwjwwbb'),
     hints: [L('Every target is the start of a word, so go word by word, not letter by letter.'), L('Press `w` three times.')],
@@ -77,9 +76,8 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Word ends' },
     intro: [
-      { en: 'Sometimes you need the last letter of a word, and `w` goes past it.' },
-      { en: '`e` jumps to the end of the word.' },
-      { en: 'Press it again to reach the end of the next word.' },
+      { en: 'When you need the last letter of a word, `w` goes past it.' },
+      { en: '`e` stops right there. Press it again for the end of the next word.' },
     ],
     newCommands: [{ keys: 'e', description: { en: 'end of word' } }],
     text: ['Jump to the end of every word.', 'It helps when fixing typos.'],
@@ -92,7 +90,7 @@ export const STAGE1_LEVELS: Level[] = [
     allowed: WORDS,
     recommended: {
       keys: parseKeys('eeeeeeje'),
-      reason: { en: 'Every target is the end of a word, so e reaches each one in a single jump.' },
+      reason: { en: 'Every target is the end of a word: one e each.' },
     },
     best: proven('wleeeeje'),
     hints: [L('Every target is the last letter of a word. Which key stops there?'), L('Press `e` until you land on it.')],
@@ -104,8 +102,8 @@ export const STAGE1_LEVELS: Level[] = [
     chapter: 2,
     title: { en: 'Line edges' },
     intro: [
-      { en: 'A long line, and you do not want to walk to its end? `$` jumps there in one key. `0` (zero) jumps to the start.' },
-      { en: 'After `$`, `j` and `k` keep you at the end of each line.' },
+      { en: 'When a line is long, do not walk along it. `$` goes to its end and `0` (zero) to its start.' },
+      { en: 'After `$`, `j` and `k` stay at the line ends.' },
     ],
     newCommands: [
       { keys: '0', description: { en: 'start of line' } },
@@ -122,7 +120,7 @@ export const STAGE1_LEVELS: Level[] = [
     allowed: ALL,
     recommended: {
       keys: parseKeys('$j0j$'),
-      reason: { en: 'Line ends are one key away with $ and 0, however long the line is.' },
+      reason: { en: 'Holding down l gets you to the end too, only slowly.' },
     },
     best: proven('$j0j$'),
     hints: [L('Every target is at one end of a line. You do not have to walk there.'), L('Press `$`.')],

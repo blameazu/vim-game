@@ -26,6 +26,8 @@ describe('when to use a command', () => {
     const compare = { kind: 'compare' as const, player: 30, recommended: 12, betterKeys: [], missed: ['.', 'gn'] };
     expect(coachNext(compare, level, parseKeys('ciwentry<Esc>'))).toContain('`gn` when the same word needs the same change');
     expect(coachNext({ ...compare, missed: [] }, level, level.recommended.keys)).toBeNull();
+    // The line above may compare / and *: this one still names what the level teaches.
+    expect(coachNext(compare, level, parseKeys('ciwentry<Esc>/item<CR>'), '*')).toContain('`gn`');
   });
 
   it('says what a number does with G and |, not that it repeats them (stage 111)', () => {

@@ -175,7 +175,7 @@ export const CH3: MoveLevel[] = [
     version: 1,
     chapter: 3,
     title: L('Line hopper'),
-    intro: [L('Challenge: use `f`, `t`, `;`, `,` and counts to hit every target.')],
+    intro: [L('Challenge: hit every target in as few keys as you can. Look at each one first: what is the shortest way there?')],
     newCommands: [],
     text: x3,
     start: { line: 0, ch: 0 },

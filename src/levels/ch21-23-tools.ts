@@ -82,7 +82,7 @@ export const CH21: MoveLevel[] = [
     version: 1,
     chapter: 21,
     title: L('Challenge: around the class'),
-    intro: [L('No new commands. Use `ge`, `+`, `-` and what you know.')],
+    intro: [L('No new commands. For each target, choose the one that gets you there in the fewest keys.')],
     newCommands: [],
     text: fch,
     start: { line: 0, ch: 0 },

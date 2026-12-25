@@ -318,18 +318,18 @@ test('the ghost is off by default, follows the best finish when on, and stays on
   await expect(page.getByTestId('ghost-toggle')).toHaveCount(0);
 });
 
-test('home marks one row to do first, and the quests fold into one line', async ({ page }) => {
+test('home has one thing to do first, and the quests fold into one line', async ({ page }) => {
   await at(page, TODAY);
   const best: Record<string, unknown> = {};
   for (const l of LEVELS) best[l.id] = { levelVersion: l.version, stars: 3, keys: 1 };
   await seed_(page, { version: 3, records: [], best, personalBest: {}, review: {} });
   await page.goto('/');
-  // Nothing to review: today's first daily is suggested, and only one row is.
-  await expect(page.getByTestId('suggested')).toHaveCount(1);
-  await expect(page.getByTestId('daily-beginner')).toContainText('first');
+  // The big button says what comes first; no row of today says so too.
+  await expect(page.locator('.btn-primary').filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByTestId('daily-beginner')).not.toContainText('first');
   await expect(page.getByTestId('quests-summary')).toContainText('0/3 done');
   await expect(page.getByTestId('quest-levels')).toBeHidden();
   await page.getByTestId('quests-summary').click();
   await expect(page.getByTestId('quest-levels')).toBeVisible();
-  await page.screenshot({ path: 'test-results/home-suggested.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/home-quests.png', fullPage: true });
 });

@@ -578,7 +578,7 @@ export interface SetSummary {
   faster: { command: string; from: number; to: number } | null;
   /** The player's usual pace (the daily goal, from earlier days), to read the set against; null without one. */
   usual: number | null;
-  /** The weakest open move now: what the next set works on. */
+  /** The weakest open move now: what the next set works on. Null when the page shows all of them at 100%. */
   weakest: string | null;
 }
 
@@ -634,7 +634,7 @@ export function finishSet(d: EndlessData, track: Track, set: SessionStats, befor
     improved,
     faster,
     usual: opts.today ? paceGoal(d, opts.today, track) : null,
-    weakest: weakest && weakest[1] < 1 ? weakest[0] : null,
+    weakest: weakest && Math.round(weakest[1] * 100) < 100 ? weakest[0] : null,
   };
   return { data: summary.record ? { ...d, bestSet: { ...d.bestSet, [t]: kpm } } : d, summary };
 }

@@ -4,9 +4,11 @@ import { LEVELS } from '../levels';
 import { zhTW } from '../i18n/zh-TW';
 import { enPages } from '../i18n/en-pages';
 import { en } from '../i18n/en';
+import { lastLearned } from './comeback';
 import { AREAS, goodUses } from './growth';
+import { stepByStep } from './newcomer';
 import { emptySave, type SaveData } from './storage';
-import type { PlayRecord } from './types';
+import type { MoveLevel, PlayRecord } from './types';
 import { PART_STARTS, commandCount, currentPart, learnedLastTime, partOf, partProgress } from './way';
 
 const play = (id: string, day: string, mode?: PlayRecord['mode']): PlayRecord => {
@@ -59,6 +61,18 @@ describe('what was learned last time', () => {
   it('leaves out what was known before: a count is introduced for moves and again for .', () => {
     const both = [play('counts', '2026-12-01'), play('again-at-colon', '2026-12-04'), play('again-count-dot', '2026-12-04')];
     expect(learnedLastTime(LEVELS, { ...emptySave(), records: both }, '2026-12-05')).toEqual(['@:']);
+  });
+  it('leaves out what the player got through without, until they use it (stage 139)', () => {
+    const level = LEVELS.find((l) => l.id === 'repeat-find')!;
+    const keys = stepByStep(level as MoveLevel).map((key, t) => ({ key, t }));
+    const long: PlayRecord = { ...play('repeat-find', '2026-12-03'), keys, totalKeys: keys.length, stars: 1 };
+    const save = { ...emptySave(), best: { 'repeat-find': { levelVersion: level.version, stars: 1 as const, keys: keys.length } }, records: [play('till-t', '2026-12-03'), long] };
+    expect(learnedLastTime(LEVELS, save, '2026-12-05')).toEqual(['t', 'T']);
+    expect(lastLearned(LEVELS, save)).toEqual([]);
+    expect(learnedLastTime(LEVELS, { ...save, records: [...save.records, play('repeat-find', '2026-12-03', { kind: 'review', command: ';' })] }, '2026-12-05')).toEqual(['t', 'T', ';', ',']);
+  });
+  it('is nothing when the last day was only practice', () => {
+    expect(learnedLastTime(LEVELS, { ...emptySave(), records: [...records, play('move-w-b', '2026-12-04', { kind: 'review', command: 'w' })] }, '2026-12-05')).toEqual([]);
   });
   it('is nothing for a save without records', () => expect(learnedLastTime(LEVELS, after(30), '2026-12-05')).toEqual([]));
 });

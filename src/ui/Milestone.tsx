@@ -17,6 +17,8 @@ const Keys = ({ list }: { list: readonly string[] }) => (
   </>
 );
 
+const SHOWN_TASKS = 3;
+
 /** The keys a chapter's levels take without its commands, and the player's best for the same levels. */
 export interface KeysSaved {
   levels: number;
@@ -41,10 +43,11 @@ export function ChapterCard({ done, saved, learned, onTask, onDrill, onRealVim }
         </p>
       )}
       {saved && <p data-testid="chapter-saved">{t.saved(saved.levels, saved.naive, saved.you)}</p>}
-      {done.tasks.length > 0 && (
+      {/* A few are enough to choose from; home lists them all. After the last chapter the big button leads to them. */}
+      {done.tasks.length > 0 && !done.pathDone && (
         <p data-testid="new-tasks">
           <span className="dim">{t.newTasks}</span>{' '}
-          {done.tasks.map((l) => (
+          {done.tasks.slice(0, SHOWN_TASKS).map((l) => (
             <button key={l.id} type="button" className="btn" onClick={() => onTask(l.id)} data-testid={`new-${l.id}`}>
               {loc(l.title)}
             </button>

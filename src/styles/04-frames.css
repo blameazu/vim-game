@@ -236,19 +236,7 @@ summary.chapter-head .chapter-title::before {
   margin: 0.25rem 0 0;
 }
 
-/* Stage 15: the suggested row and the folded quests. */
-.row-btn.suggested {
-  border-left: 3px solid var(--accent);
-}
-.suggested-tag {
-  margin-left: 0.5rem;
-  font-size: var(--fs-label);
-  color: var(--accent);
-  border: var(--border-width) solid var(--accent);
-  border-radius: var(--radius-small);
-  padding: 0 0.3rem;
-  vertical-align: middle;
-}
+/* Stage 15: the folded quests. */
 details.side-fold > summary {
   cursor: pointer;
   list-style: none;

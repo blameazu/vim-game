@@ -32,8 +32,6 @@ export const tasksToDo = (save: SaveData): LevelInfo[] => TASKS.filter((l) => ex
 
 /** One thing to do today: a review, a daily puzzle or the daily shortest. */
 export interface TodayStep {
-  /** The row it stands for on the home screen. */
-  row: string;
   /** What the button that leads there says. */
   label: string;
   levelId: string;
@@ -42,18 +40,18 @@ export interface TodayStep {
 
 /**
  * The one suggestion for today: practice what you miss first, then today's daily puzzles, then the daily
- * shortest. The home screen marks it, and the result of a daily puzzle leads on to it.
+ * shortest. The result of a daily puzzle leads on to it.
  */
 export function nextOfToday(save: SaveData, today: string, queue: readonly ReviewItem[]): TodayStep | null {
   const review = queue[0];
-  if (review) return { row: `review-${review.command}`, label: review.blind ? r.nextMemory : r.next(review.command), levelId: review.levelId, mode: reviewMode(review) };
+  if (review) return { label: review.blind ? r.nextMemory : r.next(review.command), levelId: review.levelId, mode: reviewMode(review) };
   for (const tier of ['beginner', 'advanced'] as const) {
     const level = dailyPuzzle(POOLS[tier], tier, today);
     if (extraOpen(level, save) && !dailyResult(save, today, tier))
-      return { row: `daily-${tier}`, label: t.nextOfToday(t.dailyName(tier)), levelId: level.id, mode: { kind: 'daily', date: today, tier } };
+      return { label: t.nextOfToday(t.dailyName(tier)), levelId: level.id, mode: { kind: 'daily', date: today, tier } };
   }
   if (isPast(LEVELS, GOLF_AFTER, save) && golfResult(save, today).tries === 0)
-    return { row: 'golf', label: t.nextOfToday(t.golf), levelId: golfForDate(today).id, mode: { kind: 'golf', date: today } };
+    return { label: t.nextOfToday(t.golf), levelId: golfForDate(today).id, mode: { kind: 'golf', date: today } };
   return null;
 }
 
@@ -232,17 +230,8 @@ export function ContinueBar({ save, today, onPlay, monk, onRealVim, comeback, no
   );
 }
 
-/** The one row suggested first today: a word, not only a color. */
-function Suggested() {
-  return (
-    <span className="suggested-tag" data-testid="suggested">
-      {t.suggested}
-    </span>
-  );
-}
-
 /** The daily shortest: one puzzle, the proven shortest shown up front. */
-function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 'today' | 'onPlay'> & { suggested: boolean }) {
+function GolfRow({ save, today, onPlay }: Pick<HomeProps, 'save' | 'today' | 'onPlay'>) {
   const open = isPast(LEVELS, GOLF_AFTER, save);
   if (!open) return null;
   const level = golfForDate(today);
@@ -252,14 +241,13 @@ function GolfRow({ save, today, onPlay, suggested }: Pick<HomeProps, 'save' | 't
     <li>
       <button
         type="button"
-        className={suggested ? 'row-btn suggested' : 'row-btn'}
+        className="row-btn"
         onClick={() => onPlay(level.id, { kind: 'golf', date: today })}
         data-testid="golf"
         data-level={level.id}
       >
         <span>
           {t.golf}
-          {suggested && <Suggested />}
         </span>
         <span className="row-sub">
           {best ? t.golfDone(best.totalKeys, shortest, tries) : t.golfOpen(shortest)}
@@ -279,7 +267,6 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
     return { tier, level, open: extraOpen(level, save) };
   });
   const anyDaily = tiers.some((d) => d.open);
-  const suggest = comeback ? undefined : nextOfToday(save, today, queue)?.row;
   const setOpen = isPast(LEVELS, DAILY_SET_AFTER, save);
   const locked: Locked[] = [
     ...tiers.filter((d) => !d.open).map((d) => ({ after: d.level.unlockAfter!, name: t.dailyName(d.tier) })),
@@ -305,14 +292,13 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
               <li key={tier}>
                 <button
                   type="button"
-                  className={suggest === `daily-${tier}` ? 'row-btn suggested' : 'row-btn'}
+                  className="row-btn"
                   onClick={() => onPlay(level.id, { kind: 'daily', date: today, tier })}
                   data-testid={`daily-${tier}`}
                   data-level={level.id}
                 >
                   <span>
                     {t.tier[tier]}: {loc(level.title)}
-                    {suggest === `daily-${tier}` && <Suggested />}
                   </span>
                   <span className="row-sub">
                     {done ? t.dailyDone(done.stars, done.totalKeys) : t.dailyOpen(XP.daily)}
@@ -321,7 +307,7 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
               </li>
             );
           })}
-          <GolfRow save={save} today={today} onPlay={onPlay} suggested={suggest === 'golf'} />
+          <GolfRow save={save} today={today} onPlay={onPlay} />
           {dailySet && setOpen && (
             <li>
               <button type="button" className="row-btn" onClick={dailySet.onPlay} data-testid="daily-set">
@@ -412,13 +398,12 @@ export function Home({ save, today, now, queue, more, onPlay, dailySet, comeback
                   <li key={item.command}>
                     <button
                       type="button"
-                      className={suggest === `review-${item.command}` ? 'row-btn suggested' : 'row-btn'}
+                      className="row-btn"
                       onClick={() => onPlay(item.levelId, reviewMode(item))}
                       data-testid={`review-${item.command}`}
                     >
                       <span>
                         <CodeText text={item.blind ? r.memoryTitle : t.reviewItem(item.command)} />
-                        {suggest === `review-${item.command}` && <Suggested />}
                       </span>
                       <span className="row-sub">
                         {what && <span className="review-what">{what} · </span>}

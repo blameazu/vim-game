@@ -79,7 +79,7 @@ export const enPages = {
     } as Record<string, string>,
     lockedAt: (rank: number) => `opens at rank ${rank}`,
     gained: (xp: number) => `+${xp} XP`,
-    noXp: 'No new XP this time: you already earned it here. Try for more stars, or play something new.',
+    noXp: 'No new XP this time: you already earned it here.',
     rankUp: (rank: number, belt: string | null) => `Rank up! You are now rank ${rank}${belt ? `, with a ${belt}` : ''}.`,
     masteryUp: (cmd: string, level: number) => `${k(name(cmd))} reached mastery ${level} of 5.`,
     masteryWhy: 'Mastery grows each time you use a command without extra keys, like the recommended path.',
@@ -337,9 +337,6 @@ export const enPages = {
     trendHelp: 'Efficiency: recommended keys divided by your keys (100% = as short as recommended).',
     plays: (n: number) => plural(n, 'play', 'plays'),
     noPlays: 'no plays',
-    practice: 'Practice these next',
-    practiceEmpty: 'Nothing stands out: there is no command you keep missing.',
-    practiceWhy: (cmd: string, what: string) => `${k(name(cmd))} ${what}.`,
     // Stage 125: speed in endless practice, week by week, on the same moves.
     speed: 'Speed in endless practice',
     speedTracks: { move: 'Moves', edit: 'Edits' } as Record<'move' | 'edit', string>,

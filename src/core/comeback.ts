@@ -1,6 +1,7 @@
 import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { dayNumber } from './daily';
+import { neverUsed } from './review';
 
 /** Someone who was away this many days gets a warm-up before new levels. */
 export const COMEBACK_DAYS = 5;
@@ -22,8 +23,9 @@ export function settledIn(levels: readonly LevelInfo[], save: SaveData, today: s
   return new Set(save.records.filter((r) => r.completed && !r.mode && r.startedAt.slice(0, 10) === today && main.has(r.levelId)).map((r) => r.levelId)).size >= 2;
 }
 
-/** The last commands the player learned, oldest first. */
+/** The last commands the player learned, oldest first, without those they got through without. */
 export function lastLearned(levels: readonly LevelInfo[], save: SaveData, max = 3): string[] {
   const all = levels.filter((l) => save.best[l.id]).flatMap((l) => l.newCommands.map((c) => c.keys));
-  return [...new Set(all)].slice(-max);
+  const skipped = neverUsed(save, levels);
+  return [...new Set(all)].filter((c) => !skipped(c)).slice(-max);
 }

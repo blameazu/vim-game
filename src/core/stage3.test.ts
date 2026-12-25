@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, dailyCounts, dailyPuzzle, dailyResult, dayNumber, replayDates, shareText, utcDate } from './daily';
 import { applyReview, INTERVALS, reviewedToday, reviewQueue, weaknesses } from './review';
-import { solvedDailies, toPractice, topCommands, trend } from './stats';
+import { solvedDailies, topCommands, trend } from './stats';
 import { addRecord, emptySave, setReviewCard, type SaveData } from './storage';
 import type { Level, PlayRecord } from './types';
 import { DAILY_ADVANCED, DAILY_BEGINNER, levelById } from '../levels';
@@ -203,9 +203,5 @@ describe('stats', () => {
     const s = [daily('2026-12-07', 'beginner'), daily('2026-12-07', 'beginner'), daily('2026-12-07', 'advanced'), daily('2026-12-08', 'beginner', false)]
       .reduce(addRecord, emptySave());
     expect(solvedDailies(s)).toBe(2);
-  });
-
-  it('suggests the commands missed most', () => {
-    expect(toPractice(save, byId)).toEqual(['$', 'b', 'f']);
   });
 });

@@ -53,3 +53,14 @@ test('the end of a chapter shows how far you are and opens its real task', async
   await page.getByTestId('new-task-html-list').click();
   await expect(page.getByTestId('game')).toHaveAttribute('data-level', 'task-html-list');
 });
+
+test('after the last chapter the card names no tasks: the big button leads to them (stage 139)', async ({ page }) => {
+  await unlockLevels(page, LEVELS.length - 1);
+  await openLevel(page, LEVELS.at(-1)!.id);
+  await pressKeys(page, LEVELS.at(-1)!.recommended.keys);
+  await expect(page.getByTestId('path-end')).toBeVisible();
+  await expect(page.getByTestId('new-tasks')).toHaveCount(0);
+  await expect(page.getByTestId('next')).toContainText('real task');
+  // Keys are read one by one, so a coding font must not draw >= as one sign.
+  for (const sel of ['kbd', 'code']) expect(await page.locator(sel).first().evaluate((el) => getComputedStyle(el).fontVariantLigatures)).toBe('none');
+});

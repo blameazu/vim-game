@@ -3,6 +3,7 @@ import type { SaveData } from './storage';
 import { isOptional, pathDone } from './optional';
 import { firstUnfinished } from './progress';
 import { MASTERY_STEPS } from './growth';
+import { neverUsed } from './review';
 
 /** The path in five parts, by the first chapter of each. Their names are in `strings.parts`. */
 export const PART_STARTS = [0, 5, 9, 17, 24] as const;
@@ -45,21 +46,27 @@ export function commandCount(levels: readonly LevelInfo[], save: SaveData): { le
 }
 
 /**
- * The commands of the last day with new levels before today, oldest first, for the first look at home on a new day.
- * Empty once a level was finished today: the player is back in.
+ * The commands of the last day before today, when it had new levels, oldest first, for the first look at home on a new day.
+ * Without those the player got through without. Empty once a level was finished today: the player is back in.
  */
 export function learnedLastTime(levels: readonly LevelInfo[], save: SaveData, today: string, max = 4): string[] {
   const first = new Map<string, string>();
+  let played = '';
   for (const r of save.records) {
-    if (!r.completed || r.mode) continue;
+    if (!r.completed) continue;
     const day = r.startedAt.slice(0, 10);
+    if (day < today && day > played) played = day;
+    if (r.mode) continue;
     if (day >= today) return [];
     if (day < (first.get(r.levelId) ?? '~')) first.set(r.levelId, day);
   }
   const own = levels.filter((l) => first.has(l.id) && l.newCommands.length > 0);
   const last = own.reduce((day, l) => (first.get(l.id)! > day ? first.get(l.id)! : day), '');
+  // Only practice on the last day: what came before it was not "last time".
+  if (last !== played) return [];
+  const skipped = neverUsed(save, levels);
   const keysOf = (of: readonly LevelInfo[]) => of.flatMap((l) => l.newCommands.map((c) => c.keys));
   // A count is introduced twice, for moves and for `.`: only the first time is it something new.
   const known = new Set(keysOf(own.filter((l) => first.get(l.id)! < last)));
-  return keysOf(own.filter((l) => first.get(l.id) === last && !l.stop)).filter((c) => !known.has(c)).slice(-max);
+  return keysOf(own.filter((l) => first.get(l.id) === last && !l.stop)).filter((c) => !known.has(c) && !skipped(c)).slice(-max);
 }

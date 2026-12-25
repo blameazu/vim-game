@@ -110,8 +110,6 @@
 .skill-key {
   display: inline-block;
   min-width: 2.5em;
-  /* Commands are read letter by letter: no joined == or ~~. */
-  font-variant-ligatures: none;
 }
 .skill-dots {
   color: var(--warn);

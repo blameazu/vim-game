@@ -71,7 +71,8 @@ export function weaknesses(save: SaveData, levelById: (id: string) => LevelInfo 
 }
 
 /** The names a level's new commands have in splitCommands. */
-const introduced = (l: LevelInfo): string[] => l.newCommands.flatMap((c) => c.keys.split(' ')).map((c) => (c === '1-9' ? 'count' : c));
+const namesOf = (keys: string): string[] => keys.split(' ').map((c) => (c === '1-9' ? 'count' : c));
+const introduced = (l: LevelInfo): string[] => l.newCommands.flatMap((c) => namesOf(c.keys));
 
 /**
  * Commands the player did with the full hint (the second one shows the keys), and not on a later day
@@ -90,6 +91,17 @@ function hinted(save: SaveData, levels: readonly LevelInfo[], levelById: (id: st
     }
   }
   return out;
+}
+
+/**
+ * New commands of a level (as `keys` writes them) that a shorter way needed and the player has not used in any play kept:
+ * finished without them, so home must not say they were learned (stage 139).
+ */
+export function neverUsed(save: SaveData, levels: readonly LevelInfo[]): (keys: string) => boolean {
+  const byId = new Map(levels.map((l) => [l.id, l]));
+  const missed = weaknesses(save, (id) => byId.get(id));
+  const used = new Set(missed.size ? save.records.filter((r) => r.completed).flatMap((r) => [...commandsUsed(r)]) : []);
+  return (keys) => namesOf(keys).every((c) => missed.has(c) && !used.has(c));
 }
 
 export type ReviewReason =

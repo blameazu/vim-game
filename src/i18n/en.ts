@@ -143,7 +143,6 @@ export const en = {
     dailyDone: (stars: number, keys: number) => `✓ ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ${keysText(keys)}`,
     dailyOpen: (xp: number) => `Not played yet · +${xp} XP`,
     golf: 'Daily shortest',
-    suggested: 'first',
     dailyName: (tier: 'beginner' | 'advanced'): string => (tier === 'beginner' ? 'beginner daily puzzle' : 'advanced daily puzzle'),
     opensAfter: (chapter: string, names: readonly string[]) => `Finish "${chapter}" to open: ${names.join(', ')}`,
     dailySet: 'Daily set (speed)',

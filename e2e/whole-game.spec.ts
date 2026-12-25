@@ -48,7 +48,6 @@ test("Enter goes through today's puzzles one after the other, then home", async 
     await page.keyboard.press('Enter');
   }
   await expect(page.getByTestId('level-select')).toBeVisible();
-  await expect(page.getByTestId('suggested')).toHaveCount(0);
 });
 
 test('after the last level the way on is the first real task, on the result and at home', async ({ page }) => {

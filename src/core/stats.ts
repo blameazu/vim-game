@@ -2,7 +2,6 @@ import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { splitCommands } from './commands';
 import { addDays } from './daily';
-import { weaknesses } from './review';
 
 export interface CommandCount {
   command: string;
@@ -45,14 +44,6 @@ export function trend(save: SaveData, levelById: (id: string) => LevelInfo | und
   }
   for (const d of out) if (d.plays > 0) d.efficiency = Math.round((sums.get(d.date)! / d.plays) * 100);
   return out;
-}
-
-/** The commands most worth practicing: missed most often, most recent first on ties. */
-export function toPractice(save: SaveData, levelById: (id: string) => LevelInfo | undefined, max = 3): string[] {
-  return [...weaknesses(save, levelById).values()]
-    .sort((a, b) => b.misses - a.misses || b.lastAt.localeCompare(a.lastAt))
-    .slice(0, max)
-    .map((w) => w.command);
 }
 
 /** Daily puzzles finished at least once (each date and tier counts once). */

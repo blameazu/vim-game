@@ -15,6 +15,8 @@ body {
   line-height: var(--lh-body);
   accent-color: var(--accent);
   font-variant-numeric: tabular-nums;
+  /* Every key is a character of its own: coding fonts draw >= and != as one sign. */
+  font-variant-ligatures: none;
 }
 
 /* The header has one place on every page, so the menu never jumps. Pages to read or play in are narrower under it. */

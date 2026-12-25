@@ -26,6 +26,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
+    "fontverter": "^2.1.0",
+    "subset-font": "^2.10.0",
     "typescript": "^7.0.2",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"

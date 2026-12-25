@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { loadLocale, strings } from './i18n';
 import { watchForKeyboard } from './core/device';
 import { reloadOnceForUpdate, unlessLeaving } from './ui/reloadOnce';
+import './fonts/fonts.css';
 import './styles.css';
 
 // Before anything shows: a key pressed while the page loads counts.

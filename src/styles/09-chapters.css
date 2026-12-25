@@ -51,6 +51,7 @@
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-small);
   font: inherit;
+  font-family: var(--font-plain);
 }
 @media (max-width: 40em) {
   .route-row {

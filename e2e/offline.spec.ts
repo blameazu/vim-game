@@ -86,7 +86,8 @@ test('the home screen loads within its size budget and without the editor', asyn
     const body = await res.body();
     const size = body.length;
     if (type === 'script') scripts.push({ url: res.url(), size, code: body.toString() });
-    else styles.push({ url: res.url(), size });
+    // The rules of the site's own typefaces grow with the texts, not with the look: e2e/fonts.spec.ts has their limit.
+    else styles.push({ url: res.url(), size: body.toString().replace(/@font-face ?\{[^}]*\}/g, '').length });
   });
   await page.goto('/');
   await expect(page.getByTestId('continue')).toBeVisible();

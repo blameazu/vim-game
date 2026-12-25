@@ -78,6 +78,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 只搬程式時，證明玩家看到的都沒變：改之前和之後各跑 `npx vite-node scripts/same-check.ts <檔名>`，再用 `--diff 舊 新` 比對
 - 比較幾個 build 好的版本，新玩家在慢網路和慢電腦上要等多久：`npx vite-node scripts/load-time.ts [次數] 名稱=資料夾/dist …`
 - 重拍 README 和分享預覽的圖：`npx vite-node scripts/shots.ts`（先 build 再開 preview，見檔案開頭）
+- 換網站的字型（`src/fonts/faces.ts`）或新玩家的首頁以後，更新先載入哪些字（先開 `npm run dev`）：`npx vite-node scripts/fonts.ts`
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
 - 和真正的 Vim 9.1 比對（電腦要有 `vim`）：`npx vite-node scripts/compare-vim.ts`、`npx vite-node scripts/windows-vim.ts`
 - 照 CI 的方式跑瀏覽器測試：`CI=1 npm run test:e2e`

@@ -13,4 +13,4 @@
 | README 和分享預覽的圖 | `scripts/shots.ts` | 遊戲本身的截圖 |
 | App 圖示 | `scripts/make-icons.mjs` | 程式產生 |
 
-字型使用系統內建的等寬字型（見 `--font-mono`），不隨遊戲散布。
+字型使用系統內建的等寬字型（見 `--font-mono`），不隨遊戲散布。要用自己的字型時，放進 `src/fonts/`，授權檔會跟著網站發布（階段 138）。

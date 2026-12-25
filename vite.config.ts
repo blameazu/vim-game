@@ -1,10 +1,13 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { STORAGE_KEY } from './src/core/storage';
+import { builtCss, charsOf, devCss, isText, nameOf, parts } from './src/fonts/cut';
+import { FACES } from './src/fonts/faces';
+import first from './src/fonts/first.json';
 import { chineseLevelsModule, chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 
@@ -12,7 +15,7 @@ import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
 const SITE_URL = `${(process.env.SITE_URL || 'https://blameazu.github.io/vim-game').replace(/\/+$/, '')}/`;
 
 /** Files in public/ that only link previews read: no player should download them for offline play. */
-const NOT_OFFLINE = /^social/;
+const NOT_OFFLINE = /^social|^licences\//;
 
 /** How long a page may take to answer before the stored one opens instead. */
 const PAGE_WAIT_MS = 4000;
@@ -28,8 +31,8 @@ function serviceWorker(): Plugin {
     name: 'offline-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const publicFiles = readdirSync('public').filter((f) => !NOT_OFFLINE.test(f));
-      const files = [...Object.keys(bundle), ...publicFiles].filter((f) => f !== 'sw.js').sort();
+      const publicFiles = readdirSync('public');
+      const files = [...Object.keys(bundle), ...publicFiles].filter((f) => f !== 'sw.js' && !NOT_OFFLINE.test(f)).sort();
       const hash = createHash('sha256');
       for (const name of Object.keys(bundle).sort()) {
         const item = bundle[name]!;
@@ -124,11 +127,38 @@ function levelOutlines(): Plugin {
 }
 
 /**
+ * The site's own typefaces (src/fonts/faces.ts), cut down to the characters of its texts by every build (stage 138).
+ * The page's files are checked against the cut, so no text can reach a player with characters left out of it.
+ */
+function typefaces(): Plugin {
+  let serving = false;
+  return {
+    name: 'typefaces',
+    configResolved(config) {
+      serving = config.command === 'serve';
+    },
+    async load(id) {
+      if (!id.endsWith('/src/fonts/fonts.css')) return null;
+      return serving ? devCss(FACES) : builtCss(FACES);
+    },
+    generateBundle(_options, bundle) {
+      if (!FACES.length) return;
+      const cut = new Set(parts().flatMap((p) => [...p.chars]));
+      const left = Object.values(bundle).flatMap((f) => (f.type === 'chunk' ? [...charsOf(f.code)].filter((c) => isText(c) && !cut.has(c)) : []));
+      if (left.length) throw new Error(`Not in the cut typefaces: ${left.join('')}. src/fonts/cut.ts did not find the file with this text.`);
+      for (const face of FACES) this.emitFile({ type: 'asset', fileName: `licences/${face.family.replaceAll(' ', '-')}.txt`, source: readFileSync(`src/fonts/${face.licence}`) });
+    },
+  };
+}
+
+/**
  * main.tsx loads the language and then the app, so the browser would find those files one after another.
  * Naming them in the page lets them download together with the first one; they still run in the same order.
  * The Chinese text is named only for a Chinese browser. It is a guess: the saved setting still decides.
  * An address that opens a level or endless practice names those files too (stage 100). A new player's link to
  * a later level goes home, so it names nothing: those files would only make home wait.
+ * Home names the typefaces it shows, so it appears in them. A level's own files come first: until they are here the
+ * page keeps to the player's typefaces (.waiting), and the words change without moving (stage 138).
  */
 function preloadStart(): Plugin {
   let base = '/';
@@ -161,7 +191,10 @@ function preloadStart(): Plugin {
           add(fileOf(module).slice(base.length));
           return [...found];
         };
-        const first = JSON.stringify(outlines().LEVELS[0]!.id);
+        /** What home writes with, so that it appears in it. Only the first typeface: each one makes a slow line wait longer. */
+        const letters = (part: string) =>
+          FACES.slice(0, 1).flatMap((face) => Object.keys(bundle ?? {}).filter((f) => f.endsWith('.woff2') && f.startsWith(`assets/${nameOf(face, part)}-`))).map((f) => base + f);
+        const firstLevel = JSON.stringify(outlines().LEVELS[0]!.id);
         const chinese = ['/src/i18n/zh-TW.ts', '/src/i18n/zh-TW-outline.ts'].map(fileOf);
         const chineseLevels = [fileOf('/src/i18n/zh-TW-levels.ts')];
         return [
@@ -170,13 +203,14 @@ function preloadStart(): Plugin {
             tag: 'script',
             children: `(() => {
       const path = location.pathname.slice(${base.length});
-      const name = (files) => files.forEach((href) => document.head.append(Object.assign(document.createElement('link'), /css$/.test(href) ? { rel: 'preload', as: 'style', crossOrigin: '', href } : { rel: 'modulepreload', crossOrigin: '', href })));
+      const name = (files) => files.forEach((href) => document.head.append(Object.assign(document.createElement('link'), /css$/.test(href) ? { rel: 'preload', as: 'style', crossOrigin: '', href } : /woff2$/.test(href) ? { rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: '', href } : { rel: 'modulepreload', crossOrigin: '', href })));
       const played = () => { try { return localStorage.getItem(${JSON.stringify(STORAGE_KEY)}); } catch { return null; } };
       const zh = /^zh/i.test(navigator.language);
-      const screen = (files) => name(zh ? files.concat(${JSON.stringify(chineseLevels)}) : files);
+      const screen = (files) => { document.documentElement.className = 'waiting'; name(zh ? files.concat(${JSON.stringify(chineseLevels)}) : files); };
       if (zh) name(${JSON.stringify(chinese)});
-      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${first} || played()))) screen(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
+      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${firstLevel} || played()))) screen(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
       if (/^endless(\\/|$)/.test(path)) screen(${JSON.stringify(filesOf('/src/ui/EndlessScreen.tsx'))});
+      if (path === '') name(zh ? ${JSON.stringify([...letters('latin'), ...letters('home')])} : ${JSON.stringify(letters('latin'))});
     })();`,
             injectTo: 'head',
           },
@@ -201,6 +235,8 @@ function sitePages(): Plugin {
     },
     transformIndexHtml: (html) => pageHtml(html, SITE_PAGES[0]!, SITE_URL),
     closeBundle() {
+      // A build that failed gets here too: its own error must be the one to read.
+      if (!existsSync(join(outDir, 'index.html'))) return;
       const home = readFileSync(join(outDir, 'index.html'), 'utf8');
       for (const page of SITE_PAGES.slice(1)) {
         const file = join(outDir, `${page.path}.html`);
@@ -238,6 +274,7 @@ function contentPolicy(): Plugin {
           // The editor writes its own style sheet.
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data:",
+          "font-src 'self'",
           `connect-src 'self' ${api}`.trim(),
           "object-src 'none'",
           "base-uri 'none'",
@@ -251,10 +288,14 @@ function contentPolicy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), levelOutlines(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
+  // src/fonts/ahead.ts asks for the file with this character.
+  define: { START_LETTER: JSON.stringify(FACES.length ? first.start.slice(0, 1) : '') },
+  plugins: [react(), levelOutlines(), typefaces(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
   // Endless practice prepares rounds in a worker (stage 78); it imports the solver as a module.
   worker: { format: 'es' },
   build: {
+    // A typeface stays a file: the content policy allows none written into the styles.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
       // The browser tests in CI also need the harness page (playwright.config.ts).
       ...(process.env.E2E_BUNDLE ? { input: ['index.html', 'harness.html'] } : {}),

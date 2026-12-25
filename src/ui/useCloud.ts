@@ -112,6 +112,22 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
     [store],
   );
 
+  /** The session of an account whose deletion got no answer. */
+  const deleting = useRef<string | null>(null);
+  const deleted = useCallback(
+    (username: string) => {
+      deleting.current = null;
+      forgetSent(store, username);
+      // The progress here belongs to nobody's account now: the next one takes it without a question.
+      saveOwner(store, null);
+      setLast(null);
+      setAccount(null);
+      setStatus('idle');
+      setNotice(strings.account.deleted);
+    },
+    [setAccount, setLast, store],
+  );
+
   /**
    * The session ended on the server (expired, or the password changed elsewhere). A wrong password is
    * a 401 too, but not this; nor is a late answer to a session the player already left.
@@ -127,6 +143,11 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
           window.setTimeout(() => void syncRef.current());
           return true;
         }
+        // It was deleted after all, only the answer got lost.
+        if (accountRef.current && token && deleting.current === token) {
+          deleted(accountRef.current.username);
+          return true;
+        }
         setLast(accountRef.current ? { username: accountRef.current.username, expired: true } : null);
         setAccount(null);
         setStatus('idle');
@@ -134,7 +155,7 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       }
       return false;
     },
-    [adopt, setAccount, setLast, store],
+    [adopt, deleted, setAccount, setLast, store],
   );
 
   /** Another player's progress took over in another tab, and this one is about to start again: send nothing more. */
@@ -167,6 +188,8 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
         const endless = merge.current?.endlessSync(store);
         const joining = isJoining(store, a.username);
         const merged = await api.sync(a.token, mine(), endless, joining);
+        // The account is still there: whatever ends this session later, it was not that deletion.
+        if (deleting.current === a.token) deleting.current = null;
         if (accountRef.current?.token !== a.token) {
           again.current = true;
           continue;
@@ -373,16 +396,12 @@ export function useCloud(store: (KeyValueStore & { removeItem?(key: string): voi
       try {
         await api.deleteAccount(a.token, password);
       } catch (e) {
-        lost(e, a.token);
+        if (e instanceof ApiError && e.code === 'offline') deleting.current = a.token;
+        const again = deleting.current === a.token;
+        if (lost(e, a.token) && again) return;
         throw e;
       }
-      forgetSent(store, a.username);
-      // The progress here belongs to nobody's account now: the next one takes it without a question.
-      saveOwner(store, null);
-      setLast(null);
-      setAccount(null);
-      setStatus('idle');
-      setNotice(strings.account.deleted);
+      deleted(a.username);
     },
     sync: () => void sync(),
   };

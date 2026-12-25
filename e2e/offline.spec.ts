@@ -74,7 +74,7 @@ test('without a server address there is no leaderboard and no other players', as
 // Load size: what the home screen needs on a first visit, measured on the built game.
 // Budget: about 15% above today's size (docs/decisions.md), so growth is a choice, not an accident.
 const HOME_JS_BUDGET = 540_000;
-const HOME_CSS_BUDGET = 36_000;
+const HOME_CSS_BUDGET = 31_000;
 
 test('the home screen loads within its size budget and without the editor', async ({ page }) => {
   const scripts: { url: string; size: number; code: string }[] = [];

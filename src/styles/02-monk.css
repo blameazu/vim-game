@@ -118,40 +118,11 @@ html[data-cursor='ember'] {
     opacity: 1;
   }
 }
-@keyframes celebrate-in {
-  from {
-    transform: translateY(4px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-@keyframes monk-cheer {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-@keyframes xp-rise {
-  from {
-    transform: translateY(4px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .stars-large .star,
-  .celebrate,
-  .monk-cheer,
-  .xp-gain {
+  .stars-large .star {
     animation: none;
   }
 }
-html[data-terminal='true'] .stars-large .star,
-html[data-terminal='true'] .celebrate,
-html[data-terminal='true'] .xp-gain {
+html[data-terminal='true'] .stars-large .star {
   animation: none;
 }

@@ -412,3 +412,39 @@ html[data-terminal='true'] .ach .ach-mark {
 .belt-ahead .belt-label {
   color: var(--text-dim);
 }
+
+@keyframes celebrate-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes monk-cheer {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes xp-rise {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebrate,
+  .monk-cheer,
+  .xp-gain {
+    animation: none;
+  }
+}
+html[data-terminal='true'] .celebrate,
+html[data-terminal='true'] .xp-gain {
+  animation: none;
+}

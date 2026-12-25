@@ -38,5 +38,7 @@ const mine = shares(tests, JSON.parse(readFileSync(TIMES, 'utf8')) as Record<str
 const file = join(mkdtempSync(join(tmpdir(), 'share-')), 'tests.txt');
 writeFileSync(file, mine.join('\n'));
 console.log(`share ${n} of ${of}: ${mine.length} of ${total} tests${mine.some(needsFirefox) ? ', with Firefox' : ''}`);
-const run = spawnSync('npx', ['playwright', 'test', '--test-list', file, ...rest], { stdio: 'inherit', shell, env: { ...process.env, E2E_EXPECTED: String(mine.length) } });
+// vite-node says development, and the site built with that has no offline play and is a third larger.
+const { NODE_ENV: _development, ...env } = process.env;
+const run = spawnSync('npx', ['playwright', 'test', '--test-list', file, ...rest], { stdio: 'inherit', shell, env: { ...env, E2E_EXPECTED: String(mine.length) } });
 process.exit(run.status ?? 1);

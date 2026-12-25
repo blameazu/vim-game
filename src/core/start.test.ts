@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { bestStars, cheatSheet, firstUnfinished, isPast, isUnlocked, learnedSoFar } from './progress';
+import { isOptional } from './optional';
 import { findCommand } from './findCommand';
 import { isNewcomer } from './newcomer';
 import { mergeSaves } from './merge';
@@ -74,7 +75,9 @@ describe('levels added or changed behind a player', () => {
       old.slice(0, -1).forEach((l, i) => {
         const save = before(l.id, start);
         const next = firstUnfinished(LEVELS, save);
-        expect(next, l.id).toBe(at(l.id) + 1);
+        // An optional chapter is only next for whoever is in one already.
+        const ahead = LEVELS.findIndex((x, k) => k > at(l.id) && (!isOptional(x) || isOptional(l)));
+        expect(next, l.id).toBe(ahead);
         expect(isUnlocked(LEVELS, at(old[i + 1]!.id), save), old[i + 1]!.id).toBe(true);
       });
     }

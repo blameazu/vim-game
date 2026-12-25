@@ -1,5 +1,6 @@
 import { Annotation, EditorSelection } from '@codemirror/state';
 import { wordUnderCursor } from '../../core/motions';
+import { noteTyped } from './changeList';
 import { recordPaste } from './insertMode';
 import { jumpsOf, searchedInPlace } from './jumpList';
 import { registerText } from './macros';
@@ -195,6 +196,7 @@ export function patchKeys(): void {
     const docBefore = viewOf(cm).state.doc;
     const jumps = jumpsOf(cm);
     live.motionBefore = cm.state.vim?.lastMotion;
+    const wasTyping = !!cm.state.vim?.insertMode;
     if (live.handling === 1 || origin === 'macro') live.textObject = /^[ia]$/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
     const newCommand = !/\D/.test((cm.state.vim?.inputState?.keyBuffer ?? []).join(''));
     // A macro that keeps calling itself ends here, before the browser runs out of stack.
@@ -208,6 +210,8 @@ export function patchKeys(): void {
       const start = cm.state.vim && keepsColumn ? { motion: cm.state.vim.lastMotion, at: cm.getCursor(), doc: viewOf(cm).state.doc, visual: cm.state.vim.visualMode } : null;
       const wasVisual = !!cm.state.vim?.visualMode && cm.state.vim.inputState.keyBuffer.length === 0;
       const handled = patchedKey.call(this, cm, key, origin);
+      // With nothing before it, Esc does not step back.
+      if (wasTyping && key === '<Esc>' && !cm.state.vim?.insertMode && from.ch === 0) noteTyped(viewOf(cm), cm.getCursor());
       const word = key === '*' || key === '#' ? wordUnderCursor(cm.getLine(from.line), from.ch) : null;
       if (handled && newCommand && (key === 'n' || key === 'N' || word)) searchedInPlace(cm, from, jumps);
       // p with an empty register gives up in codemirror-vim, but forgets to leave Visual mode.

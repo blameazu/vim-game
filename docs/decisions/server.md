@@ -47,3 +47,4 @@
 - 階段 82：太好猜的密碼不收（常見的、最多兩種字元、連續的、使用者名稱加最多四個數字）；只在設新密碼時檢查｜每個名字只能猜幾次，所以只有最前面的幾個猜測要擋，短名單就夠。
 - 階段 82：`preview_urls = false`、`[observability] enabled = false`｜Cloudflare 預設替每個舊版本留一個公開網址，連著同一個資料庫；請求記錄裡有玩家的 IP。看錯誤用 `wrangler tail`。
 - 階段 82：伺服器留哪些資料寫在帳號那一區（`pageStrings.privacy`）｜多存一種資料，或改變保留多久時，那裡和 `docs/backend-setup.md` 要一起改。
+- 階段 108：插在舊關卡之間的新關卡要加進 `server/src/app.ts` 的 `ADDED_BETWEEN`｜排行榜存的「走到哪一關」是一個位置，中間多一關，所有存過的位置都會錯一格。

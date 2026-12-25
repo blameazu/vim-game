@@ -1,3 +1,4 @@
+import { asCode } from '../core/codeText';
 import type { Key } from '../core/types';
 import type { Deed, KeyAdvice } from '../core/keyAdvice';
 import type { Strings } from './en';
@@ -7,7 +8,7 @@ import type { PageStrings } from './en-pages';
 const sec = (ms: number) => (ms / 1000).toFixed(1);
 
 const keysText = (n: number) => `${n} 鍵`;
-const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+const k = (keys: readonly Key[] | Key) => asCode(typeof keys === 'string' ? keys : keys.join(''));
 const COMMAND_LINE = `在這一行，Backspace 可以刪字，Enter 執行，Esc 關掉。`;
 /** A key by the name on the keyboard. */
 const keyName = (key: Key) => (NAMED[key] ?? k(key));
@@ -101,6 +102,7 @@ export const zhTW: Strings & PageStrings = {
     earlierChapters: (from: number, to: number) => `第 ${from}–${to} 章，在你的起點之前`,
     laterChapters: (n: number) => `之後還有 ${n} 章`,
     lockedHint: '先完成前一關。',
+    optional: '可跳過',
     chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
     sideLabel: '今天',
     challenge: '挑戰',
@@ -162,6 +164,7 @@ export const zhTW: Strings & PageStrings = {
     beltPath: {
       heading: '腰帶之路',
       from: (rank: number) => `第 ${rank} 級起`,
+      practice: (days: number, of: number) => `還要在 ${of} 個不同的日子練習（現在 ${days} 天）：複習拿 3 星、當天的每日題或型`,
       current: '你在這裡',
       reached: '已拿到',
       ahead: '還沒拿到',
@@ -198,6 +201,7 @@ export const zhTW: Strings & PageStrings = {
     drill: '在無限練習專練這章的指令',
     title: (ch: number, name: string) => `第 ${ch} 章完成：${name}`,
     next: '下一章：',
+    optional: (names) => `可以跳過：${names.join('、')}。都是小技巧，之後的關卡用不到，想學的時候在章節列表裡找得到。`,
     newTasks: '新開的實際情境，馬上用得到：',
     way: (done, total) => `已完成 ${done} 關，全部 ${total} 關，過一半了。`,
     invite: '它一開始用到的移動你都會了。目標一個接一個，中間不停，看看你能多快。',
@@ -258,6 +262,7 @@ export const zhTW: Strings & PageStrings = {
     continue: '繼續：',
     allDone: '所有關卡都完成了。',
     whatNow: '這個遊戲要教的，你都學過了。真正記牢，要靠在自己的編輯器裡用。每天都用 Vim 的話，不用再回來練；還沒有的話，做做實際情境、一天複習三題，就不容易忘。',
+    pathDone: '整條主線都完成了，只剩可以跳過的關卡。',
     moreStars: '再拿星星：',
     realTask: '實際情境：',
     nextOfToday: (name: string) => `接著做${name}（Enter）`,
@@ -381,9 +386,9 @@ export const zhTW: Strings & PageStrings = {
       mover: ['移動高手', '完成所有移動章節（0 到 4）。'],
       'no-repeat': ['不做第二次', '完成第 0 到 12 章，學會巨集。'],
       'find-change': ['找到就改', '完成第 0 到 18 章。'],
-      'ctrl-hand': ['左手放在 Ctrl 上', '完成第 0 到 24 章。'],
+      'ctrl-hand': ['左手放在 Ctrl 上', '完成第 0 到 24 章，可跳過的章節不算。'],
       'only-looking': ['先看再動手', '完成十個「只看不改」的關。'],
-      editor: ['編輯者', '完成所有主線關卡。'],
+      editor: ['編輯者', '完成所有主線關卡，可跳過的章節不算。'],
       'perfect-chapter': ['完美的一章', '一章裡每一關都拿到 3 顆星。'],
       'all-three-stars': ['收集星星', '所有主線關卡都拿到 3 顆星。'],
       'first-task': ['上工了', '完成一個實際情境。'],
@@ -395,7 +400,7 @@ export const zhTW: Strings & PageStrings = {
       'first-quest': ['任務完成', '完成一個每週任務。'],
       'yellow-belt': ['黃帶', '到達等級 3。'],
       'green-belt': ['綠帶', '到達等級 7。'],
-      'black-belt': ['黑帶', '到達等級 15。'],
+      'black-belt': ['黑帶', '到達等級 15，並在 10 個不同的日子練習：複習拿 3 星、當天的每日題或型。'],
       'master-one': ['大師', '把一個指令練到熟練度 5。'],
       'half-area': ['半座庭園', '道場的一個區域熟練度到 50%。'],
     } as Record<string, [string, string]>,
@@ -955,6 +960,8 @@ export const zhTW: Strings & PageStrings = {
         played: `${k('@@')} 會再播一次上一個巨集，但你還沒播過。先播一個，例如 ${k('@a')}。`,
         jump: `${k('<C-o>')} 會回到你跳走的地方，但你還沒跳過。${k('G')}、${k('gg')} 和搜尋都算跳，${k('j')} 不算。`,
         back: `${k('<C-i>')} 是按過 ${k('<C-o>')} 之後再往回走。先按 ${k('<C-o>')}。`,
+        changed: `${k('g;')} 會回到你上次修改的地方，但你還沒改過任何東西。`,
+        typed: `${k('gi')} 會從你上次停下來的地方繼續打字，但你還沒打過字。這裡先用 ${k('i')}。`,
         colon: `${k('@:')} 會再執行上一個 ${k(':')} 指令，但你還沒用過。先打一個。`,
         selection: `${k('gv')} 會重新選取上次的範圍，但你還沒選過。先選取一段文字。`,
       })[needs],
@@ -1118,6 +1125,7 @@ export const zhTW: Strings & PageStrings = {
       ':%s///c': '和 `:%s` 一樣取代，但每一個都先問你，`:%s/old/new/gc`',
       ":'<,'>s": '只取代選取的那幾行：先按 `V` 選，再打 `:s/old/new/g`',
       ":'<,'>sort": '只排序選取的那幾行',
+      ':2,5d': '用行號指定要處理的行：`:2,5d` 刪掉第 2 到 5 行，`:7m2` 把第 7 行移到第 2 行下面',
       ':norm': '在很多行執行 Normal 模式的按鍵，例如用 `:%norm A;` 在每一行結尾加 ;',
       ':sort': '把檔案的每一行排序',
       '?': '往上搜尋；打要找的文字，再按 Enter',
@@ -1129,6 +1137,13 @@ export const zhTW: Strings & PageStrings = {
       "i'": '代表游標周圍單引號裡的文字',
       ap: '代表一段，加上後面的空行',
       'i<': '代表游標周圍角括號裡的文字',
+      'i`': '代表游標周圍反引號裡的文字',
+      'a(': '代表游標周圍的括號，連同裡面的東西',
+      'a[': '代表游標周圍的方括號，連同裡面的東西',
+      'a{': '代表游標周圍的大括號，連同裡面的東西',
+      gi: '回到上次停下來的地方，直接繼續打字',
+      'g;': '回到上次修改的地方，再按一次就到更早的一個',
+      'i<C-u>': '打字時清掉這一行剛打的字，不用離開 Insert 模式',
       ':v': '在每個不符合的行執行指令，例如 `:v/keep/d`',
       '>>': '把這一行往右縮排，游標在行內哪裡都可以',
       '<<': '把這一行往左縮排，游標在行內哪裡都可以',
@@ -1247,6 +1262,13 @@ export const zhTW: Strings & PageStrings = {
       'a"': '整個字串連引號都不要',
       'i\'': '要換掉單引號裡的文字',
       'i<': '要換掉 < > 裡的型別',
+      'i`': '要換掉反引號裡的文字',
+      'a(': '括號要連裡面的東西一起拿掉',
+      'a[': '方括號要連裡面的東西一起拿掉',
+      'a{': '大括號要連裡面的東西一起拿掉',
+      'gi': '打字打到一半去看別的地方，現在要回來繼續打',
+      'g;': '想再看一次剛才改過的地方',
+      'i<C-u>': '這一行打錯了，想從頭打',
       '>>': '有一行要多縮排一點',
       '<<': '有一行要少縮排一點',
       '>': '好幾行都要多縮排一點',

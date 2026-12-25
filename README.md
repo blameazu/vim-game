@@ -12,7 +12,7 @@ shows which keys you wasted, a better path, and why.
 ## What you get
 
 - **Start from zero.** The first five levels teach typing, deleting, undoing, saving and getting out of Vim.
-- **155 levels in 32 chapters**, from `h j k l` to text objects, macros, Visual mode, registers and the Ctrl commands. Already know some? Start from any chapter.
+- **161 levels in 32 chapters**, from `h j k l` to text objects, macros, Visual mode, registers and the Ctrl commands. Already know some? Start from any chapter.
 - **Real keys in a real editor.** You press the same keys as in Vim, and `:wq` and `Ctrl-v` are typed for real.
 - **Endless practice.** One target after another, picked for your weakest moves. The daily set gives everyone the same 25 rounds, with a link to race a friend.
 - **43 real tasks**: fix JSON, rename a variable, sort imports, quiet the logs.

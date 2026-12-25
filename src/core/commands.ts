@@ -1,3 +1,4 @@
+import { lineCommand } from './lineCommand';
 import type { Key } from './types';
 
 export type GateMode = 'normal' | 'insert' | 'prompt' | 'confirm' | 'visual' | 'visual line' | 'visual block';
@@ -30,7 +31,7 @@ const BLOCK_INSERT = new Set(['I', 'A']);
 const VISUAL_CASE: Record<string, string> = { u: 'gu', U: 'gU', '~': 'g~' };
 /** Visual keys that start typing. */
 export const VISUAL_TO_INSERT = new Set(['c', 's', 'C', 'S']);
-const OBJECT_ALIASES: Record<string, string> = { ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', t: 't', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
+const OBJECT_ALIASES: Record<string, string> = { '`': '`', ')': '(', b: '(', "'": "'", '"': '"', w: 'w', p: 'p', s: 's', t: 't', '(': '(', '{': '{', '}': '{', B: '{', '[': '[', ']': '[', '<': '<', '>': '<' };
 
 /** What `:` starts with on a selection: the lines from its first to its last. */
 export const SELECTED = "'<,'>";
@@ -38,14 +39,20 @@ export const SELECTED = "'<,'>";
 const ASKS = '///c';
 const ASKING = /^%?s(?:ubstitute)?\/(?:\\.|[^\\/])*\/(?:\\.|[^\\/])*\/[a-z]*c[a-z]*$/;
 
+/** The names of every command that src/core/lineCommand.ts reads and that has no name of its own, after one of them. */
+export const BY_NUMBER = ':2,5d';
+/** With the c flag: no level takes it, since the answers `a` and `y` are commands of the long tasks (see afterConfirm). */
+export const BY_NUMBER_ASKING = ':2,5s' + ASKS;
+
 /**
  * The allowed-list name of a `:` command: `s/a/b/` and `s/a/b/g` are `:s`,
  * `%s/a/b/` is `:%s`, `%s/a/b/gc` is `:%s///c`, and `'<,'>s/a/b/` is `:'<,'>s`.
+ * Lines by their numbers (`2,5m0`, `.,+2s/a/b/`, `12`) are `:2,5d`, whatever is done with them.
  * Anything else is itself (`wq` is `:wq`).
  */
 export function exName(text: string): string {
   const t = text.trim();
-  if (t.startsWith(SELECTED)) return ':' + SELECTED + exName(t.slice(SELECTED.length)).slice(1);
+  if (new RegExp(`^${SELECTED}(s(ubstitute)?/|sort\\b|%|$)`).test(t)) return ':' + SELECTED + exName(t.slice(SELECTED.length)).slice(1);
   if (ASKING.test(t)) return (t[0] === '%' ? ':%s' : ':s') + ASKS;
   if (/^%s(ubstitute)?\//.test(t)) return ':%s';
   if (/^s(ubstitute)?\//.test(t)) return ':s';
@@ -53,6 +60,8 @@ export function exName(text: string): string {
   if (/^(%|\d+,\d+)?norm(al)?!?\s/.test(t)) return ':norm';
   if (/^%?sort\b/.test(t)) return ':sort';
   if (/^v(global)?\//.test(t)) return ':v';
+  const lines = lineCommand(t);
+  if (lines) return lines.verb === 's' && ASKING.test('s' + lines.rest) ? BY_NUMBER_ASKING : BY_NUMBER;
   return ':' + t;
 }
 
@@ -90,6 +99,8 @@ function parseMotionTail(keys: readonly Key[], i: number, parts: string[]): Norm
 /** After Ctrl-r in Insert mode the next key names what to paste. The whole command is called `<C-r>0`. */
 const PASTE = '<C-r>';
 const PASTE_REGISTER = /^[a-z0-9"+]$/;
+/** Ctrl-u in Insert mode, named apart from the Normal-mode key that moves half a screen. */
+const UNTYPE = 'i<C-u>';
 
 const isRegister = (k: Key) => /^[a-z]$/.test(k);
 const isMark = (k: Key) => /^[a-z]$/.test(k);
@@ -139,6 +150,9 @@ export function parseNormal(keys: readonly Key[], recording = false, visual: Vis
     } else if (n === 'd') {
       // gd goes to the declaration of the word under the cursor.
       return { status: 'complete', parts: [...parts, 'gd'] };
+    } else if (n === ';' || n === 'i') {
+      // g; goes to the last change, gi types on where typing ended.
+      return { status: 'complete', parts: [...parts, 'g' + n] };
     }
   }
   if (SCROLLS.has(k)) return parts.length ? { status: 'invalid' } : { status: 'complete', parts: [k] };
@@ -229,7 +243,7 @@ export class CommandGate {
 
   private isAllowed(part: string, visual: boolean): boolean {
     if (part === '<Esc>') return true;
-    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'gd', 'g~', 'g~~'].some((a) => this.allowed.has(a));
+    if (part === 'g') return ['gg', 'gu', 'gU', 'guu', 'gUU', 'gn', 'ge', 'gE', 'gv', 'gd', 'g;', 'gi', 'g~', 'g~~'].some((a) => this.allowed.has(a));
     if (part === ':') return this.exCommands.some((c) => c.startsWith(SELECTED) === visual);
     return this.allowed.has(part);
   }
@@ -251,6 +265,7 @@ export class CommandGate {
         this.pasting = true;
         return { ok: true };
       }
+      if (key === '<C-u>' && this.allowed.has(UNTYPE)) return { ok: true };
       if (isChar(key) || key === '<BS>' || key === '<CR>' || key === '<Esc>') return { ok: true };
       return { ok: false, reason: 'insertKey' };
     }
@@ -308,7 +323,7 @@ export interface CommandUse {
   to: number;
 }
 
-const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc']);
+const INSERT_ENTRY = new Set(['i', 'a', 'A', 'I', 'o', 'O', 's', 'S', 'C', 'cc', 'gi']);
 
 /**
  * The mode once a `:` or `/` prompt closes. `ran` is true for <CR>, false when it was given up.
@@ -381,6 +396,7 @@ export function splitCommands(keys: readonly Key[]): CommandUse[] {
       if (keys[i - 1] === PASTE && start === i - 1) {
         if (PASTE_REGISTER.test(k)) out.push({ parts: [PASTE + k], from: start, to: i + 1 });
       } else if (k === PASTE) start = i;
+      else if (k === '<C-u>') out.push({ parts: [UNTYPE], from: i, to: i + 1 });
       else if (k === '<Esc>') mode = 'normal';
       return;
     }

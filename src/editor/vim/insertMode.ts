@@ -1,7 +1,8 @@
 import { CodeMirror } from '@replit/codemirror-vim';
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { V, live, viewOf } from './shared';
+import { typingFrom } from './changeList';
+import { Pos, V, live, viewOf } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -43,7 +44,33 @@ export function deleteBefore(view: EditorView): boolean {
   return true;
 }
 
+/**
+ * Ctrl-u in Insert mode (ins_bs in Vim's edit.c): first what was typed, then what stood before it on the line,
+ * but not the indent. At the start of the line it joins the line above, like Backspace.
+ */
+function deleteTyped(cm: any): void {
+  const view = viewOf(cm);
+  const { line, ch } = cm.getCursor();
+  if (ch === 0) return void deleteBefore(view);
+  const indent = /^\s*/.exec(cm.getLine(line))![0].length;
+  const began = typingFrom(view);
+  const stop = Math.max(indent < ch ? indent : 0, began && began.line === line && began.ch < ch ? began.ch : 0);
+  const to = cm.indexFromPos(new Pos(line, ch));
+  view.dispatch({ changes: { from: to - (ch - stop), to }, userEvent: 'delete.backward', scrollIntoView: true });
+}
+
 export function patchInsertMode(): void {
+  V.defineAction('deleteTyped', (cm: any) => {
+    // `.` and macros do the same again, through the table of keys below.
+    const { lastInsertModeChanges } = V.getVimGlobalState_().macroModeState;
+    if (lastInsertModeChanges.maybeReset) Object.assign(lastInsertModeChanges, { changes: [], maybeReset: false });
+    lastInsertModeChanges.changes.push(new V.InsertModeKey('Ctrl-U', { key: 'u', ctrlKey: true }));
+    deleteTyped(cm);
+  });
+  V.mapCommand('<C-u>', 'action', 'deleteTyped', {}, { context: 'insert' });
+  (CodeMirror as any).keys['Ctrl-U'] = deleteTyped;
+
+
   // codemirror-vim files Ctrl-r 0 as a change of its own, and `.` then forgot the command it was typed in.
   V.mapCommand('<C-r><register>', 'action', 'insertRegister', {}, { context: 'insert' });
   V.defineAction('insertRegister', (cm: any, args: any) => {

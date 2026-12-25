@@ -6,6 +6,7 @@ import { addDays, dayNumber, utcDate } from './daily';
 import { drillOf } from './endlessData';
 import { freshId, hasFresh } from './fresh';
 import { goodUses } from './growth';
+import { pathDone } from './optional';
 import { parOf } from './scoring';
 
 /** Days to wait after a good practice, per Leitner box. */
@@ -279,7 +280,7 @@ export function reviewQueue(
   }
   const inOrder = [...items].sort((a, b) => b.rank - a.rank || a.command.localeCompare(b.command));
   const list = away ? inOrder : shareOut(inOrder, missedDoneToday(save, levelById, today));
-  if (!away && levels.every((l) => save.best[l.id])) roundUp(list, levels);
+  if (!away && pathDone(levels, save)) roundUp(list, finished);
   // One play of a level practices everything in it: f and F on the same level are one review, not two.
   const levelIds = new Set<string>();
   const once = list.filter((it) => !levelIds.has(it.levelId) && !!levelIds.add(it.levelId));

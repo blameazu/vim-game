@@ -192,6 +192,94 @@ export const DIFFERENCES: readonly GuideRow[] = [
   },
 ];
 
+/**
+ * Everyday commands that the game cannot teach (stage 108): the browser keeps the key for itself, or one short
+ * text has nothing to scroll and no other file to go to.
+ */
+export const BEYOND: readonly GuideRow[] = [
+  {
+    id: 'scroll-here',
+    editors: ALL,
+    title: T('Bring this line to the middle: `zz`', '把這一行移到畫面中間：`zz`'),
+    text: T(
+      'For when you land at the edge of the screen, after a search or `G`, and want to see what is around. The text scrolls and the cursor stays on its letter. `zt` puts the line at the top, `zb` at the bottom.',
+      '搜尋或按 `G` 之後，游標常常停在畫面邊緣，看不到前後文，這時就用它。文字會捲動，游標留在同一個字母上。`zt` 把這一行放到最上面，`zb` 放到最下面。',
+    ),
+  },
+  {
+    id: 'complete-word',
+    editors: TERMINAL,
+    title: T('Finish a long word: Ctrl-N while typing', '打字時補完長的字：Ctrl-N'),
+    text: T(
+      'For a name that is already in the file. Type its first letters in Insert mode, then press Ctrl-N, again for the next match. Keep typing to accept it.',
+      '要打的名字檔案裡已經有了，就用它。在 Insert 模式先打前幾個字母，再按 Ctrl-N 就會補完；不是你要的就再按一次。繼續打字就是接受。',
+    ),
+  },
+  {
+    id: 'complete-word-vscode',
+    editors: ['vscode'],
+    title: T('Pick a suggestion: Ctrl-N while typing', '打字時選提示：Ctrl-N'),
+    text: T('When the suggestion box is open, Ctrl-N goes down in it and Ctrl-P goes up. Enter takes the marked one. Your hands stay on the letters.', '提示框打開時，Ctrl-N 往下選，Ctrl-P 往上選，Enter 用選到的那一個。手不用離開字母鍵。'),
+  },
+  {
+    id: 'delete-word-typing',
+    editors: ALL,
+    title: T('Take back a word: Ctrl-W while typing', '打字時刪掉前一個字：Ctrl-W'),
+    text: T(
+      'For a word that came out wrong. Ctrl-W in Insert mode deletes the word before the cursor, and you go on typing. A browser closes the tab with this key, so learn it here only.',
+      '剛打的字打錯了就用它。在 Insert 模式按 Ctrl-W，會刪掉游標左邊的那個字，然後繼續打。瀏覽器會用這個鍵關掉分頁，所以只能在真正的編輯器裡練。',
+    ),
+  },
+  {
+    id: 'other-file',
+    editors: ALL,
+    title: T('Open another file: `:e`', '打開另一個檔案：`:e`'),
+    text: T('Save first with `:w`, then `:e todo.txt` and Enter. You do not leave the editor, and what you copied with `y` can be pasted there.', '先用 `:w` 存檔，再輸入 `:e todo.txt` 按 Enter。不用離開編輯器，用 `y` 複製的東西也能貼到那裡。'),
+  },
+  {
+    id: 'back-to-file',
+    editors: ALL,
+    title: T('Back to the file before: Ctrl-^', '回到上一個檔案：Ctrl-^'),
+    text: T('For work that goes back and forth between two files. Open both once with `:e`, then this key switches between them. On most keyboards it is Ctrl-6.', '要在兩個檔案之間來回時用。先用 `:e` 各打開一次，之後按這個鍵就會互相切換。在大部分鍵盤上就是 Ctrl-6。'),
+  },
+  {
+    id: 'open-files',
+    editors: TERMINAL,
+    title: T('A file you opened earlier: `:b`', '回到之前開過的檔案：`:b`'),
+    text: T('With three files or more. `:ls` lists what is open. `:b` and a part of the name goes there: `:b todo`. A part is enough when only one file has it.', '開了三個以上的檔案時用。`:ls` 列出開過的檔案，`:b` 加上檔名的一部分就會過去，例如 `:b todo`。只要那一部分不會和別的檔案重複就行。'),
+  },
+  {
+    id: 'file-under-cursor',
+    editors: ALL,
+    title: T('Open the file that is named here: `gf`', '打開游標上寫的檔案：`gf`'),
+    text: T('For a path in the text, as in an import or a log. Put the cursor on it and press `gf`. Ctrl-O brings you back.', '文字裡寫著檔案路徑時用，例如 import 或 log。把游標移到路徑上再按 `gf`，就會打開那個檔案。Ctrl-O 可以回來。'),
+  },
+  {
+    id: 'definition-vim',
+    editors: ['vim'],
+    title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
+    text: T(
+      'With the cursor on a function name, it goes to the place that defines it, also in another file. Vim needs a list of names for that: run `ctags -R` in the project first. In `:help` it follows links without any list.',
+      '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。Vim 需要一份名稱清單，所以要先在專案裡執行 `ctags -R`。在 `:help` 裡不用清單，它會直接打開連結。',
+    ),
+  },
+  {
+    id: 'definition-nvim',
+    editors: ['nvim'],
+    title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
+    text: T(
+      'With the cursor on a function name, it goes to the place that defines it, also in another file. Set up a language server first, or run `ctags -R` in the project. In `:help` it follows links without either.',
+      '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。要先設定好 language server，或在專案裡執行 `ctags -R`。在 `:help` 裡都不用，它會直接打開連結。',
+    ),
+  },
+  {
+    id: 'definition-vscode',
+    editors: ['vscode'],
+    title: T('Where is this defined? Ctrl-]', '這個東西在哪裡定義？Ctrl-]'),
+    text: T('With the cursor on a function name, it goes to the place that defines it, also in another file. VS Code needs support for your language. Ctrl-O brings you back.', '游標在函式名稱上時，它會跳到定義的地方，在別的檔案也可以。VS Code 要支援你的程式語言才行。Ctrl-O 可以回來。'),
+  },
+];
+
 /** What the player sees when something odd happens, and the way out. */
 export const TROUBLE: readonly GuideRow[] = [
   {

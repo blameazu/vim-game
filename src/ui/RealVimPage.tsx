@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SaveData } from '../core/storage';
 import { cheatSheet, learnedSoFar } from '../core/progress';
-import { DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, type EditorId, type GuideRow } from '../core/realVim';
+import { BEYOND, DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, type EditorId, type GuideRow } from '../core/realVim';
 import { loc, say as T, strings } from '../i18n';
 import { LEVELS } from '../levels/outline';
 import { CodeText } from './CodeText';
@@ -114,6 +114,13 @@ export function RealVimPage({ save, onBack }: { save: SaveData; onBack: () => vo
           {T('Not the same as in the game', '和遊戲不一樣的地方')}
         </h2>
         <Rows rows={rowsFor(DIFFERENCES, editor, learned)} />
+      </section>
+      <section className="panel no-print" aria-labelledby="beyond-h">
+        <h2 id="beyond-h" className="panel-title">
+          {T('Worth learning there', '在那裡值得學的')}
+        </h2>
+        <p className="dim small">{T('Used every day, but the game cannot teach them: a browser keeps some of these keys, and there is only one short text here.', '每天都用得到，但遊戲教不了：有些鍵被瀏覽器拿走了，而且這裡只有一段短文字。')}</p>
+        <Rows rows={rowsFor(BEYOND, editor, learned)} />
       </section>
       <section className="panel no-print" aria-labelledby="stuck-h">
         <h2 id="stuck-h" className="panel-title">

@@ -1,3 +1,4 @@
+import { isOptional, levelAfter } from './optional';
 import type { Key, LevelInfo, MoveLevel, Pos } from './types';
 import type { Frame } from './motions';
 import type { SaveData } from './storage';
@@ -46,8 +47,12 @@ export interface ChapterDone {
   /** Commands the chapter taught, in order. */
   commands: string[];
   next?: { chapter: number; commands: string[] };
+  /** Chapters in between that can be left out. */
+  optional: number[];
   /** Levels finished, this one included, of all main levels; `half` when this chapter took the player past the middle. */
   levels: { done: number; total: number; half: boolean };
+  /** Every level is finished, apart from optional ones. */
+  pathDone: boolean;
   /** Chapters of the same part of the path (core/way.ts) that are not finished yet. */
   partLeft: number;
   /** Real tasks this level opened. */
@@ -64,14 +69,17 @@ export function chapterJustDone(levels: readonly LevelInfo[], level: LevelInfo, 
   const { chapter } = level;
   if (!levels.every((l) => l.chapter !== chapter || l === level || before.best[l.id])) return null;
   const done = levels.filter((l) => l === level || before.best[l.id]).length;
-  const size = levels.filter((l) => l.chapter === chapter).length;
-  const next = levels[levels.findIndex((l) => l.chapter === chapter) + size]?.chapter;
-  const open = levels.filter((l) => l.chapter !== chapter && partOf(l.chapter) === partOf(chapter) && !before.best[l.id]);
+  const inChapter = levels.filter((l) => l.chapter === chapter);
+  const next = levelAfter(levels, inChapter.at(-1)!.id)?.chapter;
+  const optional = [...new Set(levels.filter((l) => isOptional(l) && l.chapter > chapter && l.chapter < (next ?? 0)).map((l) => l.chapter))];
+  const open = levels.filter((l) => l.chapter !== chapter && !isOptional(l) && partOf(l.chapter) === partOf(chapter) && !before.best[l.id]);
   return {
     chapter,
     commands: commandsOf(levels, chapter),
+    optional,
+    pathDone: levels.every((l) => l === level || isOptional(l) || before.best[l.id]),
     partLeft: new Set(open.map((l) => l.chapter)).size,
-    levels: { done, total: levels.length, half: done * 2 >= levels.length && (done - size) * 2 < levels.length },
+    levels: { done, total: levels.length, half: done * 2 >= levels.length && (done - inChapter.length) * 2 < levels.length },
     tasks: tasks.filter((l) => l.unlockAfter === level.id),
     ...(next === undefined ? {} : { next: { chapter: next, commands: commandsOf(levels, next) } }),
   };

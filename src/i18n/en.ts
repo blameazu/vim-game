@@ -1,3 +1,4 @@
+import { asCode } from '../core/codeText';
 import type { Key } from '../core/types';
 
 /** Milliseconds as seconds with one decimal. */
@@ -5,7 +6,7 @@ const sec = (ms: number) => (ms / 1000).toFixed(1);
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const keysText = (n: number) => plural(n, 'key', 'keys');
-export const k = (keys: readonly Key[] | Key) => `\`${Array.isArray(keys) ? keys.join('') : keys}\``;
+export const k = (keys: readonly Key[] | Key) => asCode(typeof keys === 'string' ? keys : keys.join(''));
 /** How to get out of the : and / line. */
 export const COMMAND_LINE = `In this line Backspace deletes, Enter runs it, Esc closes it.`;
 /** A key by the name on the keyboard. */
@@ -92,6 +93,7 @@ export const en = {
     practice: 'practice',
     best: (n: number) => `best ${keysText(n)}`,
     starsLabel: (n: number) => `${n} of 3 stars`,
+    optional: 'optional',
     chapterMeta: (done: number, total: number, stars: number, max: number) => `${done}/${total} · ★ ${stars}/${max}`,
     sideLabel: 'Today',
   },
@@ -124,6 +126,7 @@ export const en = {
     continue: 'Continue:',
     allDone: 'Every level done.',
     whatNow: 'You have learned what this game teaches. It sticks when you use it in your own editor. If you use Vim every day, you need nothing more here. If not, real tasks and three reviews a day keep it fresh.',
+    pathDone: 'The whole path is done. Only optional levels are left.',
     moreStars: 'More stars:',
     realTask: 'Real task:',
     nextOfToday: (name: string) => `Next: ${name} (Enter)`,

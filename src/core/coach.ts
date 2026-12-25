@@ -2,7 +2,7 @@ import { applyMotion, initialCursor, samePos, type Frame, type MotionCommand, ty
 import { motionKeys, solveShortest } from './solver';
 import { goalProgress } from './goals';
 import type { Key, Level } from './types';
-import { isVisual, missedCommands, splitCommands } from './commands';
+import { BY_NUMBER, isVisual, missedCommands, splitCommands } from './commands';
 
 /** Why a better path works. Each code maps to one short sentence in i18n. */
 export type WhyCode =
@@ -590,7 +590,7 @@ function deleteThenType(input: CoachInput): Candidate[] {
 }
 
 /** Commands that end a piece of an edit path: any change, a repeat, a macro or an Ex command. */
-const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort', ':%s///c', ":'<,'>s", ":'<,'>sort"]);
+const PIECE_ENDS = new Set([...CHANGES, '.', '@', '@@', '@:', ':s', ':%s', ':g', ':v', ':norm', ':sort', ':%s///c', ":'<,'>s", ":'<,'>sort", BY_NUMBER]);
 
 export interface EditPiece extends KeyRange {
   /** Line of the cursor when the change starts (0-based, as numbered in the starting text). -1 on an added line. */

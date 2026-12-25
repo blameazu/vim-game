@@ -1,6 +1,7 @@
+import { isOptional, pathDone } from './optional';
 import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
-import { AREAS, MAX_MASTERY, areaProgress, masteryOf, rankOf, xpOf, type Belt, BELTS } from './growth';
+import { AREAS, MAX_MASTERY, areaProgress, masteryOf, rankIn, type Belt, BELTS } from './growth';
 import { playedOnDay } from './daily';
 import { splitCommands } from './commands';
 
@@ -29,7 +30,8 @@ const levelOf = (c: AchievementContext, id: string) => c.levelById(id);
 const chapterLevels = (c: AchievementContext, chapter: number) => c.main.filter((l) => l.chapter === chapter);
 const allDone = (c: AchievementContext, ls: readonly LevelInfo[]) => ls.length > 0 && ls.every((l) => c.save.best[l.id]);
 const allThree = (c: AchievementContext, ls: readonly LevelInfo[]) => ls.length > 0 && ls.every((l) => (c.save.best[l.id]?.stars ?? 0) >= 3);
-const rank = (c: AchievementContext) => rankOf(xpOf(c.save, c.main, c.tasks).total);
+const optionalTask = (c: AchievementContext, l: LevelInfo) => c.main.some((m) => m.id === l.unlockAfter && isOptional(m));
+const rank = (c: AchievementContext) => rankIn(c.save, c.main, c.tasks);
 const beltAtLeast = (c: AchievementContext, belt: Belt) => BELTS.indexOf(rank(c).belt) >= BELTS.indexOf(belt);
 const chapters = (c: AchievementContext) => [...new Set(c.main.map((l) => l.chapter))];
 
@@ -87,13 +89,14 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   // Along the long middle of the path, where nothing else is new.
   { id: 'no-repeat', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 12)) },
   { id: 'find-change', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 18)) },
-  { id: 'ctrl-hand', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 24)) },
+  { id: 'ctrl-hand', group: 'chapters', check: (c) => allDone(c, c.main.filter((l) => l.chapter <= 24 && !isOptional(l))) },
   { id: 'only-looking', group: 'chapters', check: (c) => c.main.filter((l) => l.stop && c.save.best[l.id]).length >= 10 },
-  { id: 'editor', group: 'chapters', check: (c) => allDone(c, c.main) },
+  { id: 'editor', group: 'chapters', check: (c) => pathDone(c.main, c.save) },
   { id: 'perfect-chapter', group: 'chapters', check: (c) => chapters(c).some((ch) => allThree(c, chapterLevels(c, ch))) },
   { id: 'all-three-stars', group: 'chapters', check: (c) => allThree(c, c.main) },
   { id: 'first-task', group: 'chapters', check: (c) => c.tasks.some((l) => c.save.best[l.id]) },
-  { id: 'all-tasks', group: 'chapters', check: (c) => allDone(c, c.tasks) },
+  // A task that an optional chapter opens is as optional as the chapter.
+  { id: 'all-tasks', group: 'chapters', check: (c) => allDone(c, c.tasks.filter((l) => !optionalTask(c, l))) },
 
   // Daily puzzles and review.
   { id: 'first-daily', group: 'daily', check: (c) => c.save.growth.dailies.length > 0 },

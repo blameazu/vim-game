@@ -22,7 +22,7 @@ export function jsPattern(vim: string): string {
  * keys run out while typing, Vim leaves Insert mode as Esc does.
  */
 const normKeys = (text: string): string =>
-  text.replace(/^(.*?\bnorm(?:al)?!?\s+)(.*)$/, (_, head: string, typed: string) => head + typed.replace(/</g, '<lt>') + '<Esc>');
+  text.replace(/^(.*?(?:\b|\d)norm(?:al)?!?\s+)(.*)$/, (_, head: string, typed: string) => head + typed.replace(/</g, '<lt>') + '<Esc>');
 
 /**
  * The new text of `:s`, as codemirror-vim wants it: `&` and `\0` stand for the match, `\1` for its first group,
@@ -41,11 +41,11 @@ export const typedReplacement = (text: string): string =>
 
 /** The same for the pattern inside `:s/a/b/`, `:%s/a/b/`, `:'<,'>s/a/b/`, `:g/a/cmd` and `:v/a/cmd`. */
 export function jsExCommand(text: string): string {
-  const m = /^(\s*(?:(?:%|'<,'>)?s(?:ubstitute)?|g(?:lobal)?!?|v(?:global)?)\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);
+  const m = /^(\s*(?:(?:%|'<,'>|\d+,\d+)?s(?:ubstitute)?|(?:\d+,\d+)?(?:g(?:lobal)?!?|v(?:global)?))\/)((?:\\.|[^\\/])*)(\/?)(.*)$/.exec(text);
   if (!m) return normKeys(text);
   const [, head, pattern, slash, rest] = m as unknown as [string, string, string, string, string];
   // The command after :g or :v can hold a pattern of its own.
-  if (/^\s*[gv]/.test(head)) return head + jsPattern(pattern) + slash + jsExCommand(rest);
+  if (/^\s*[\d,]*[gv]/.test(head)) return head + jsPattern(pattern) + slash + jsExCommand(rest);
   const [, into, flags] = /^((?:\\.|[^\\/])*)(.*)$/.exec(rest) as unknown as [string, string, string];
   return head + jsPattern(pattern) + slash + replacement(into) + flags;
 }

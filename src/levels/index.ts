@@ -36,19 +36,33 @@ export function withVisual(level: Level): Level {
   return add.length ? { ...level, allowed: [...level.allowed, ...add] } : level;
 }
 
+/**
+ * Redo is taught in chapter 5. From then on it goes with `u`: it only brings back what the player undid, so it
+ * cannot make a shorter way. Levels that start with undone changes say themselves what they allow.
+ */
+export function withRedo(level: Level): Level {
+  if (level.kind !== 'edit' || !level.allowed.includes('u') || level.allowed.includes('<C-r>') || level.history || level.undoFrom) return level;
+  return { ...level, allowed: [...level.allowed, '<C-r>'] };
+}
+
 /** The last level of each chapter: its challenge. */
 const challengeOnly = (levels: readonly Level[]): Level[] =>
   levels.map((l, i) => (levels[i + 1]?.chapter !== l.chapter ? withVisual(l) : l));
 
-export const TASKS = BASE_TASKS.map(withVisual) as typeof BASE_TASKS;
+export const TASKS = BASE_TASKS.map((t) => withRedo(withVisual(t))) as typeof BASE_TASKS;
 
 const [hjkl, wb, e, zeroDollar, mix] = STAGE1_LEVELS as [Level, Level, Level, Level, Level];
 
 /** Put each stop after the level it names. */
 const withStops = (levels: readonly Level[]): Level[] => levels.flatMap((l) => (STOPS[l.id] ? [l, STOPS[l.id]!] : [l]));
 
+const redoOnwards = (levels: readonly Level[]): Level[] => {
+  const from = levels.findIndex((l) => l.newCommands.some((c) => c.keys === '<C-r>'));
+  return levels.map((l, i) => (i > from ? withRedo(l) : l));
+};
+
 /** Every level in play order. */
-export const LEVELS: readonly Level[] = challengeOnly(withStops([
+export const LEVELS: readonly Level[] = redoOnwards(challengeOnly(withStops([
   ...CH0,
   hjkl,
   ...CH1,
@@ -87,7 +101,7 @@ export const LEVELS: readonly Level[] = challengeOnly(withStops([
   ...CH29,
   ...CH30,
   ...CH31,
-]));
+])));
 
 /** Every playable level: the main path, the daily pool and the real tasks. */
 export const ALL_LEVELS: readonly Level[] = [...LEVELS, ...DAILY_POOL, ...TASKS];

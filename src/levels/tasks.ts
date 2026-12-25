@@ -1,3 +1,4 @@
+import { BY_NUMBER } from '../core/commands';
 import type { EditLevel, Pos } from '../core/types';
 import { ALL, OBJECTS, OPS, L, keys, known } from './helpers';
 import { CH11, CH12 } from './ch9-12-more';
@@ -56,7 +57,7 @@ const TAGS = [...BACK, 'it', 'at'];
 const PASTE = [...TAGS, '<C-r>0', '<C-r>"'];
 const STRAIGHT = [...PASTE, ":'<,'>s", ":'<,'>sort", '=', '=='];
 const CLIPBOARD = [...STRAIGHT, '"+', '<C-r>+'];
-const AGAIN = [...CLIPBOARD, 'gv'];
+const AGAIN = [...CLIPBOARD, 'gv', 'i`', 'a(', 'a[', 'a{', 'gi', 'g;', 'i<C-u>'];
 
 const SETS = {
   'op-challenge': { chapter: 6, allowed: OPS },
@@ -302,10 +303,10 @@ export const TASKS: readonly EditLevel[] = [
     story: 'The shop needs four web servers instead of one. Each gets the next name and the next port.',
     text: ['web1: 8081'],
     target: ['web1: 8081', 'web2: 8082', 'web3: 8083', 'web4: 8084'],
-    rec: 'qaYp<C-a>$<C-a>q2@a', reason: 'Copy the line and raise both numbers once, in a macro. Every replay starts from the newest line.',
-    hints: ['Copy the line, then raise each number by 1.', '`qa`, `Yp`, `<C-a>$<C-a>`, `q`. Then `2@a`.'],
+    best: 'qaYp<C-a>$<C-a>q2@a', whyLonger: '`Y` copies the line in one key. It is in chapter 22, which you can leave out.', rec: 'qayyp<C-a>$<C-a>q2@a', reason: 'Copy the line and raise both numbers once, in a macro. Every replay starts from the newest line.',
+    hints: ['Copy the line, then raise each number by 1.', '`qa`, `yyp`, `<C-a>$<C-a>`, `q`. Then `2@a`.'],
     ways: [
-      { name: 'Without recording', keys: 'Yp<C-a>$<C-a>Yp<C-a>$<C-a>Yp<C-a>$<C-a>', when: 'Good for one or two copies. From three on, a macro is less work.' },
+      { name: 'Without recording', keys: 'yyp<C-a>$<C-a>yyp<C-a>$<C-a>yyp<C-a>$<C-a>', when: 'Good for one or two copies. From three on, a macro is less work.' },
     ],
   }),
   task({
@@ -351,7 +352,7 @@ export const TASKS: readonly EditLevel[] = [
     text: ['lang="en";', 'home="Start";', 'cart="Your cart";', 'help="Any questions?";', 'exit="Sign out";'],
     target: ['lang="en";', 'home=t("Start");', 'cart=t("Your cart");', 'help=t("Any questions?");', 'exit=t("Sign out");'],
     start: { line: 1, ch: 0 },
-    rec: 'qaca"t(<C-r>")<Esc>+q3@a', reason: 'ca" takes any text out, whatever it says, and Ctrl-r " puts it back while you type. Recorded once, it works on every line.',
+    best: 'qaca"t(<C-r>")<Esc>+q3@a', whyLonger: '`+` goes down to the first letter in one key. It is in chapter 21, which you can leave out.', rec: 'qaca"t(<C-r>")<Esc>j0q3@a', reason: 'ca" takes any text out, whatever it says, and Ctrl-r " puts it back while you type. Recorded once, it works on every line.',
     hints: ['The same change on four lines, and the text in the middle is different each time.', 'Record it with `qa`. `ca"` takes the text out, and `<C-r>"` puts it back between t( and ).'],
   }),
   task({
@@ -396,10 +397,10 @@ export const TASKS: readonly EditLevel[] = [
     story: 'Release day. Underline the title with =, sort the five changes, and make them a list with "- " in front.',
     text: ['Release 2.4', '', 'fix: login on phones', 'add: dark mode', 'fix: slow search', 'add: export', 'fix: typo in help', '', 'Thanks to everyone!'],
     target: ['Release 2.4', '===========', '', '- add: dark mode', '- add: export', '- fix: login on phones', '- fix: slow search', '- fix: typo in help', '', 'Thanks to everyone!'],
-    rec: 'YpVr=jjV4j:sort<CR><C-v>4jI-<Space><Esc>', reason: 'Three selections, three tools: a line for r, five lines for :sort, and a block for I.',
-    hints: ['The title first, then the order, then the dashes.', '`YpVr=`, `jjV4j:sort`, then `<C-v>4j` and `I`.'],
+    best: 'YpVr=jjV4j:sort<CR><C-v>4jI-<Space><Esc>', whyLonger: '`Y` copies the line in one key. It is in chapter 22, which you can leave out.', rec: 'yypVr=jjV4j:sort<CR><C-v>4jI-<Space><Esc>', reason: 'Three selections, three tools: a line for r, five lines for :sort, and a block for I.',
+    hints: ['The title first, then the order, then the dashes.', '`yypVr=`, `jjV4j:sort`, then `<C-v>4j` and `I`.'],
     ways: [
-      { name: 'Repeat the dash line by line', keys: 'YpVr=jjV4j:sort<CR>I-<Space><Esc>j.j.j.j.', when: 'Good for a few lines: `.` needs no selection.' },
+      { name: 'Repeat the dash line by line', keys: 'yypVr=jjV4j:sort<CR>I-<Space><Esc>j.j.j.j.', when: 'Good for a few lines: `.` needs no selection.' },
     ],
   }),
   task({
@@ -410,7 +411,7 @@ export const TASKS: readonly EditLevel[] = [
     rec: "jV5j:sort<CR><C-v>5jI<Space><Space>'<Esc>gv$A',<Esc>", reason: 'gv brings the block back, and $ lets it follow every line end, so both ends are typed only once.',
     hints: ['Six lines: sort them, type the front of all of them, then the end of all of them.', '`V5j:sort`, then `<C-v>5j` and `I`. After that `gv$` and `A`.'],
     ways: [
-      { name: 'Record one line', keys: "jV5j:sort<CR>qaI<Space><Space>'<Esc>A',<Esc>+q5@a", when: 'Good when a line needs more than a start and an end: a macro can hold any change.' },
+      { name: 'Record one line', keys: "jV5j:sort<CR>qaI<Space><Space>'<Esc>A',<Esc>jq5@a", when: 'Good when a line needs more than a start and an end: a macro can hold any change.' },
     ],
   }),
   task({
@@ -421,5 +422,6 @@ export const TASKS: readonly EditLevel[] = [
     rec: 'jjV}:s/el/item/g<CR>', reason: 'Twelve changes in one command, and the selection keeps it away from the other el.',
     hints: ['Select the function, then replace only there.', '`jj`, `V}`, `:`, then `s/el/item/g`.'],
   }),
-  ...LONG_TASKS.map(task),
+  // Whoever knows Vim gives line numbers in a file this long, although no level teaches it.
+  ...LONG_TASKS.map((t) => task({ ...t, allowed: [...SETS[t.after].allowed, BY_NUMBER] })),
 ];

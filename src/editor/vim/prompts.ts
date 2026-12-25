@@ -1,6 +1,8 @@
-import { exName } from '../../core/commands';
+import { BY_NUMBER, BY_NUMBER_ASKING, exName } from '../../core/commands';
+import { isJump, lineCommand } from '../../core/lineCommand';
 import { jsExCommand, jsPattern, typedReplacement } from '../../core/vimPattern';
-import { jumpsOf, searchedInPlace } from './jumpList';
+import { byNumber, landAfterEach } from './lineCommands';
+import { jumping, jumpsOf, searchedInPlace } from './jumpList';
 import { registerText } from './macros';
 import { upToMatch } from './motions';
 import { Pos, V, live, proto } from './shared';
@@ -47,17 +49,9 @@ export function patchPrompts(): void {
   };
   /** Vim ends :s, :sort, :d and :g on the first letter of a line: the last one changed, or the first one sorted. */
   settleEx = (cm: any, name: string, from: number, text: string, before: string) => {
-    if (name === ':g' || name === ':v') {
-      const [, not, pattern, command] = /^\s*\w+(!?)\/((?:\\.|[^\\/])*)\/(d|s)\b/.exec(text) ?? [];
-      if (!command) return;
-      // On the last line it was run on, or the one after when that is deleted. codemirror-vim stayed where it was typed.
-      const query = new RegExp(jsPattern(pattern!), /[A-Z]/.test(pattern!) ? '' : 'i');
-      const inverted = name === ':v' || not === '!';
-      const lines = before.split('\n').flatMap((l, i) => (query.test(l) !== inverted ? [i] : []));
-      const line = Math.min(lines.at(-1)! - (command === 'd' ? lines.length - 1 : 0), cm.lastLine());
-      cm.setCursor(line, Math.max(0, (cm.getLine(line) as string).search(/\S/)));
-      return;
-    }
+    // These end where they should already.
+    if (name === BY_NUMBER || name === BY_NUMBER_ASKING) return;
+    if (name === ':g' || name === ':v') return landAfterEach(cm, text, before.split('\n'));
     const sorted = name.endsWith('sort');
     if (!sorted && !/(^:%?|>)(s|d)$/.test(name)) return;
     const line = sorted ? (name.includes('<') ? from : 0) : cm.getCursor().line;
@@ -95,14 +89,24 @@ export function patchPrompts(): void {
         const before = this.getValue();
         const { vim } = this.state;
         const { lastSelection } = vim;
-        try {
-          callback?.(jsExCommand(text));
-        } catch {
-          // Already shown under the editor: a broken pattern, or :s// with no pattern before it.
-        }
+        const verb = lineCommand(text)?.verb ?? lineCommand(`%${text.trim()}`)?.verb;
+        const command = () => {
+          try {
+            callback?.(byNumber(text) ?? jsExCommand(text));
+          } catch {
+            // Already shown under the editor: a broken pattern, or :s// with no pattern before it.
+          }
+          return asking(this) || this.getValue() !== before;
+        };
+        if (verb && isJump(verb)) jumping(this, command);
+        else command();
         // The command ends Visual mode once more, and gv then forgot what was selected.
         vim.lastSelection = lastSelection;
         const name = exName(text);
+        // :norm that typed at the end of a line left the cursor behind it.
+        const at = this.getCursor();
+        const end = Math.max(0, this.getLine(at.line).length - 1);
+        if (!asking(this) && at.ch > end) this.setCursor(new Pos(at.line, end));
         if (!asking(this) && (this.getValue() !== before || name.endsWith('sort'))) settleEx(this, name, line, text, before);
       };
       if (macro.isPlaying) {

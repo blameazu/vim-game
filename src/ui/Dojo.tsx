@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SaveData } from '../core/storage';
 import type { Look } from '../core/settings';
-import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, rankOf, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
+import { AREAS, MAX_MASTERY, REWARDS, areaProgress, isRewardOpen, masteryOf, practiceDays, rankIn, xpOf, type GrowthChange, type RewardKind } from '../core/growth';
 import { learnedSoFar } from '../core/progress';
 import { ACHIEVEMENTS } from '../core/achievements';
 import { reviewQueue } from '../core/review';
@@ -23,7 +23,7 @@ const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY -
 /** Rank, belt and XP toward the next rank, with the monk unless pure terminal mode is on. */
 export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5, children }: { save: SaveData; look: Look; terminal: boolean; pose?: 'normal' | 'insert'; scale?: number; children?: ReactNode }) {
   const xp = xpOf(save, LEVELS, TASKS);
-  const r = rankOf(xp.total);
+  const r = rankIn(save, LEVELS, TASKS);
   const belt = t.belts[r.belt] ?? r.belt;
   return (
     <div className="monk-summary" data-testid="monk-summary">
@@ -64,7 +64,7 @@ export interface DojoProps {
 export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canSignIn }: DojoProps) {
   const [pose, setPose] = useState<'normal' | 'insert'>('normal');
   const xp = xpOf(save, LEVELS, TASKS);
-  const r = rankOf(xp.total);
+  const r = rankIn(save, LEVELS, TASKS);
   const known = useMemo(() => learnedSoFar(LEVELS, save), [save]);
   const review = useMemo(() => new Set(reviewQueue(save, openLevels(save), levelById, today).filter((i) => !i.blind).map((i) => i.command)), [save, today]);
 
@@ -158,7 +158,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canS
         </div>
       </section>
 
-      <BeltPath belt={r.belt} text={{ ...t.beltPath, names: t.belts }} />
+      <BeltPath belt={r.belt} days={practiceDays(save)} text={{ ...t.beltPath, names: t.belts }} />
 
       <section className="block" aria-labelledby="ach-h" data-testid="achievements">
         <h2 id="ach-h" className="block-title">
@@ -230,7 +230,7 @@ function areaPercent(p: number): number {
 
 /** What this play gave: XP, a new rank or belt, and commands whose mastery went up. */
 export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
-  const r = rankOf(xpOf(save, LEVELS, TASKS).total);
+  const r = rankIn(save, LEVELS, TASKS);
   const belt = t.belts[r.belt] ?? r.belt;
   const nameOf = (id: string) => a.list[id]?.[0] ?? id;
   // The first step only says that the command was used, and the level just did.

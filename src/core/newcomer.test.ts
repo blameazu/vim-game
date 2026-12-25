@@ -37,10 +37,12 @@ describe('chapterJustDone', () => {
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last))).toEqual({
       levels: { done: last + 1, total: LEVELS.length, half: false },
       partLeft: 4,
+      pathDone: false,
       tasks: [],
       chapter: 0,
       commands: ['i', '<Esc>', 'x', 'u', ':wq'],
       next: { chapter: 1, commands: ['h', 'j', 'k', 'l'] },
+      optional: [],
     });
     expect(chapterJustDone(LEVELS, LEVELS[last]!, saveUpTo(last + 1))).toBeNull();
     expect(chapterJustDone(LEVELS, LEVELS[0]!, emptySave())).toBeNull();

@@ -1,7 +1,7 @@
 import type { LevelInfo, PlayRecord } from './types';
 import type { Growth, SaveData } from './storage';
 import { splitCommands } from './commands';
-import { utcDate } from './daily';
+import { playedOnDay, utcDate } from './daily';
 
 /**
  * Stage 4 growth: XP, rank (belt) and command mastery. Everything comes from
@@ -133,12 +133,36 @@ export interface Rank {
   span: number;
 }
 
-/** A new belt every two ranks; black from rank 15 on. */
+/** A new belt every two ranks. For black, rank 15 is not enough: see rankIn. */
 export function rankOf(xp: number): Rank {
   let rank = 1;
   while (xp >= xpForRank(rank + 1)) rank++;
   const belt = BELTS[Math.min(BELTS.length - 1, Math.floor((rank - 1) / 2))]!;
   return { rank, belt, into: xp - xpForRank(rank), span: xpForRank(rank + 1) - xpForRank(rank) };
+}
+
+/** Different days of practice that the black belt asks for, besides its rank. */
+export const BLACK_BELT_DAYS = 10;
+
+/**
+ * Days with something that brings old commands back: a review passed, kata, or that day's puzzle.
+ * A puzzle of an older date played later does not count, or ten of them in one evening would do.
+ */
+export function practiceDays(save: SaveData): number {
+  const days = new Set([...save.growth.reviews.map((r) => r.slice(r.lastIndexOf('|') + 1)), ...Object.keys(save.growth.kata)]);
+  for (const r of save.records) if (r.completed && r.mode?.kind === 'daily' && playedOnDay(r)) days.add(r.mode.date);
+  return days.size;
+}
+
+/**
+ * The player's rank and belt. The rank comes from XP alone, and so did the belt until stage 108. Levels and
+ * tasks alone then reached the black belt, which should mean that the commands stayed. Whoever has it keeps
+ * it: `achieved` has held "black-belt" since the first black belt, and nothing is ever taken out of it.
+ */
+export function rankIn(save: SaveData, main: readonly LevelInfo[], tasks: readonly LevelInfo[]): Rank {
+  const r = rankOf(xpOf(save, main, tasks).total);
+  if (save.growth.achieved.includes('black-belt')) return { ...r, belt: 'black' };
+  return r.belt === 'black' && practiceDays(save) < BLACK_BELT_DAYS ? { ...r, belt: 'brown' } : r;
 }
 
 /** Mastery 0 to 5 for a number of good uses. */
@@ -159,8 +183,8 @@ export const AREAS = [
   { id: 'tower', commands: ['i', 'a', 'A', 'I', 'o', 'O', 'x', 'r', 'u', 'dd', 'd', 'c', 'y', 'yy', 'p', 'P', '.', 'D', 'C', 'J', '~', ':s', ':%s', 'q', '@', 'v', 'V'] },
   { id: 'pool', commands: ['iw', 'aw', 'i"', 'i(', 'i{', 'i[', 'ip'] },
   // Chapters 15 and later. Apart from the four above, so that nobody's percentage went down.
-  { id: 'lookout', commands: ["'", '?', 'N', 'ge', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd'] },
-  { id: 'forge', commands: ['>>', '<<', '>', '<', 'gU', 'guu', 'S', 'gn', 'a"', "i'", 'ap', 'i<', 'X', 's', 'Y', 'g~', 'g~~', '<C-r>', '<C-a>', '<C-x>', 'it', 'at', '==', '='] },
+  { id: 'lookout', commands: ["'", '?', 'N', 'ge', '+', '-', '|', '<C-d>', '<C-u>', '<C-o>', '<C-i>', 'gd', 'g;'] },
+  { id: 'forge', commands: ['>>', '<<', '>', '<', 'gU', 'guu', 'S', 'gn', 'a"', "i'", 'i`', 'a(', 'a[', 'ap', 'i<', 'X', 's', 'Y', 'g~', 'g~~', '<C-r>', '<C-a>', '<C-x>', 'it', 'at', '==', '=', 'gi', 'i<C-u>'] },
   { id: 'library', commands: ['m', '"', ':g', ':v', ':norm', ':sort', '@@', '@:', '<C-v>', '<C-r>0', '<C-r>"', ':%s///c', ":'<,'>s", ":'<,'>sort", '"+', '<C-r>+', 'gv'] },
 ] as const;
 
@@ -183,8 +207,8 @@ export interface GrowthChange {
 export function growthChange(before: SaveData, after: SaveData, main: readonly LevelInfo[], tasks: readonly LevelInfo[]): GrowthChange {
   const xb = xpOf(before, main, tasks).total;
   const xa = xpOf(after, main, tasks).total;
-  const rb = rankOf(xb);
-  const ra = rankOf(xa);
+  const rb = rankIn(before, main, tasks);
+  const ra = rankIn(after, main, tasks);
   const mastery: GrowthChange['mastery'] = [];
   for (const c of Object.keys(after.growth.uses)) {
     const lb = masteryOf(before, c).level;

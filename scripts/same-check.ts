@@ -135,7 +135,7 @@ async function editor(): Promise<void> {
   const texts = [...KATA_TEXTS, ...MORE_TEXTS, ...LEVELS.map((l) => l.text), ['<ul>', '  <li class="a">one</li>', '  <li>two</li>', '</ul>'], [''], ['a'], ['', '', 'x', '']];
   const cases: { name: string; setup: object; keys: Key[] }[] = [];
   for (const l of [...LEVELS, ...TASKS]) {
-    const setup = { text: l.text, start: l.start, editable: l.kind === 'edit', ...(l.kind === 'edit' ? { undoFrom: l.undoFrom, history: l.history, clipboard: l.clipboard } : {}) };
+    const setup = { text: l.text, start: l.start, editable: l.kind === 'edit', ...(l.kind === 'edit' ? { undoFrom: l.undoFrom, history: l.history, before: l.before, clipboard: l.clipboard } : {}) };
     cases.push({ name: `path ${l.id}`, setup, keys: l.recommended.keys }, { name: `best ${l.id}`, setup, keys: l.best.keys });
   }
   for (let i = 0; i < editorRuns; i++) {

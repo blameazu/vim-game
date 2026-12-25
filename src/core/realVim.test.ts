@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor } from './realVim';
+import { BEYOND, DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor } from './realVim';
 import { LEVELS } from '../levels';
 import type { Localized } from './types';
 
-const rows = [...FIRST_STEPS, ...DIFFERENCES, ...TROUBLE];
+const rows = [...FIRST_STEPS, ...DIFFERENCES, ...BEYOND, ...TROUBLE];
 const spans = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
 
 describe('the real Vim guide', () => {

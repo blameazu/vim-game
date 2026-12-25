@@ -35,7 +35,7 @@ test('a newcomer who knows some Vim starts further on, and can go back to the no
 test('a command is found by its keys or by a word, with the level that teaches it', async ({ page }) => {
   await unlockLevels(page, before(5));
   await page.goto('/chapters');
-  await page.getByTestId('route-search').fill('ctrl-r');
+  await page.getByTestId('route-search').fill('ctrl-a');
   await expect(page.getByTestId('route-found').getByRole('listitem')).toHaveCount(1);
   await expect(page.getByTestId('found-start-24')).toBeVisible();
   await page.getByTestId('route-search').fill('paste');

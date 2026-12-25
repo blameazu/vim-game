@@ -6,6 +6,7 @@ import { FIND, L, at, cmd, keys, known } from './helpers';
 const order = ['Order: TX-48213-B', 'Date: May 4', 'Status:'];
 const urls = ['web:   "https://shop.test"', 'login: "http://localhost"', 'mail:  "http://old.test"', 'files: "http://10.0.0.7"'];
 const sums = ['show(price * count)', 'show(total + tax)'];
+const save = ['def save(order):', '    # TODO tset this leter', '    store(order)'];
 const post = ['<title>Baking bread</title>', '<h1>Untitled</h1>', '<p>Text</p>', '<div>Read more</div>'];
 
 const EDITS = ['i', 'a', 'A', 'x', 'u', 'c', 'd', '.', 'iw', 'aw', 'i"', 'i(', 'y', 'p', 'P', 'v'];
@@ -72,6 +73,27 @@ export const CH27: EditLevel[] = [
   },
   {
     kind: 'edit',
+    id: 'insert-restart',
+    version: 1,
+    chapter: 27,
+    title: L('Start the line again'),
+    intro: [
+      L('You are typing, and the line goes wrong. `<C-u>` in Insert mode deletes what you typed on this line, and you just go on typing.'),
+      L('If you have not typed anything yet, it takes everything to the left of the cursor but keeps the indent. In Normal mode, `<C-u>` still moves half a screen.'),
+      L('The second line should say: check(order)'),
+    ],
+    newCommands: [cmd('i<C-u>', 'while typing: delete what is to the left on this line')],
+    text: save,
+    start: at(save, 1, 'leter', 0, 4),
+    target: ['def save(order):', '    check(order)', '    store(order)'],
+    // Without cc, S and C, which do the same from Normal mode.
+    allowed: [...FIND, 'i', 'a', 'A', 'x', 'u', 'c', 'd', 'iw', 'aw', 'i(', 'i<C-u>'],
+    recommended: { keys: keys('A<C-u>check(order)<Esc>'), reason: L('No Esc, and no Backspace held down. From Normal mode, cc does the same to a whole line.') },
+    best: known('A<C-u>check(order)<Esc>'),
+    hints: [L('Go to the end of the line to type. From there, one key takes everything on the left away.'), L('`A`, `<C-u>`, type `check(order)`, Esc.')],
+  },
+  {
+    kind: 'edit',
     id: 'insert-challenge',
     version: 2,
     chapter: 27,
@@ -81,7 +103,7 @@ export const CH27: EditLevel[] = [
     text: post,
     start: at(post, 0, 'bread'),
     target: ['<title>Baking bread</title>', '<h1>Baking bread</h1>', '<p>Baking bread.</p>', '<div><b>Read more</b></div>'],
-    allowed: [...FIND, ...EDITS, 'it', 'at', '<C-r>0', '<C-r>"'],
+    allowed: [...FIND, ...EDITS, 'it', 'at', '<C-r>0', '<C-r>"', 'i<C-u>'],
     recommended: {
       keys: keys('yitjvitpjcit<C-r>0.<Esc>jcit<b><C-r>"</b><Esc>'),
       reason: L('vitp swaps the heading, Ctrl-r 0 still has the title after that, and Ctrl-r " has what the last change took out.'),

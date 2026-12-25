@@ -1,3 +1,4 @@
+import { isOptional } from './optional';
 import { addRecord, setPersonalBest } from './storage';
 import type { CommandIntro, Key, Level, LevelInfo, PlayRecord } from './types';
 import type { SaveData } from './storage';
@@ -15,12 +16,20 @@ export function isPast(levels: readonly LevelInfo[], levelId: string, save: Save
   return i >= 0 && i < startIndex(levels, save);
 }
 
+const lastIndex = (levels: readonly LevelInfo[], test: (l: LevelInfo, i: number) => boolean): number =>
+  levels.reduce((last, l, i) => (test(l, i) ? i : last), -1);
+
 /** A level is open if it is the first one, was finished before, the previous one was finished, or the player starts there or later. */
 export function isUnlocked(levels: readonly LevelInfo[], index: number, save: SaveData): boolean {
   if (index <= startIndex(levels, save)) return true;
   const done = (i: number) => !!levels[i] && !!save.best[levels[i].id];
   // A stop never closes the level after it: that one may have been open before the stop was added.
-  return done(index) || done(index - 1) || (!!levels[index - 1]?.stop && done(index - 2));
+  if (done(index) || done(index - 1) || (!!levels[index - 1]?.stop && done(index - 2))) return true;
+  // An optional chapter closes nothing either: the first level after it opens with the last one before it.
+  const before = levels[index - 1];
+  if (!before || !isOptional(before) || before.chapter === levels[index]!.chapter) return false;
+  const last = lastIndex(levels, (l, i) => i < index && !isOptional(l));
+  return done(last) || (!!levels[last]?.stop && done(last - 1));
 }
 
 /** Best stars for a level. Stars from an older version of it count too: a change of ours takes nothing away. */
@@ -31,28 +40,45 @@ export function bestStars(level: LevelInfo, save: SaveData): number {
 /**
  * The next level on the path: from where the player started, then stops that were added
  * behind them later, and then what they left out. Any other level behind them is next: it may teach
- * something the levels after it need, also when we only moved it.
+ * something the levels after it need, also when we only moved it. Optional chapters are part of it only
+ * while the player is in one: finished no level after them yet, and at least one of theirs.
  */
 export function firstUnfinished(levels: readonly LevelInfo[], save: SaveData): number {
   const start = startIndex(levels, save);
-  const open = (i: number) => i < levels.length && !save.best[levels[i]!.id];
+  const furthest = lastIndex(levels, (l) => !!save.best[l.id]);
+  const inside = furthest >= 0 && isOptional(levels[furthest]!) && furthest >= start;
+  const wanted = (l: LevelInfo, i: number) => !save.best[l.id] && (!isOptional(l) || (inside && i > furthest));
+  const open = (i: number) => i < levels.length && wanted(levels[i]!, i);
   let place = start;
   while (place < levels.length) {
     let end = place;
     while (open(end)) end++;
-    const passedBy = place > start && end < levels.length && levels.slice(place, end).every((l) => l.stop);
+    const passedBy = place > start && end <= furthest && levels.slice(place, end).every((l) => l.stop);
     if (end > place && !passedBy) break;
     place = end + 1;
   }
-  const ahead = place < levels.length ? place : levels.findIndex((l, i) => i >= start && !save.best[l.id]);
-  const i = ahead === -1 ? levels.findIndex((l) => !save.best[l.id]) : ahead;
+  const ahead = place < levels.length ? place : levels.findIndex((l, i) => i >= start && wanted(l, i));
+  const behind = ahead === -1 ? levels.findIndex(wanted) : ahead;
+  const i = behind === -1 ? levels.findIndex((l) => !save.best[l.id]) : behind;
   return i === -1 ? levels.length - 1 : i;
 }
 
-/** Every command name the player has met up to and including this level. */
-export function learnedCommands(levels: readonly LevelInfo[], index: number): Set<string> {
+/** What only an optional chapter teaches, and the player left out. Later levels allow it, but nothing may suggest it. */
+function leftOut(levels: readonly LevelInfo[], save: SaveData): Set<string> {
+  const start = startIndex(levels, save);
+  const known = (l: LevelInfo, i: number) => !isOptional(l) || i < start || !!save.best[l.id];
+  const taught = (ls: readonly LevelInfo[]) => ls.flatMap((l) => l.newCommands.flatMap((c) => c.keys.split(' ')));
+  const met = new Set(taught(levels.filter(known)));
+  return new Set(taught(levels.filter((l, i) => !known(l, i))).filter((c) => !met.has(c)));
+}
+
+/** Every command name the player has met up to and including this level, without what they left out when their save is given. */
+export function learnedCommands(levels: readonly LevelInfo[], index: number, save?: SaveData): Set<string> {
   const out = new Set<string>();
   levels.slice(0, index + 1).forEach((l) => l.allowed.forEach((a) => out.add(a)));
+  // The level the player is in may be one of them.
+  const own = new Set(levels[index]?.newCommands.flatMap((c) => c.keys.split(' ')));
+  if (save) for (const c of leftOut(levels, save)) if (!own.has(c)) out.delete(c);
   return out;
 }
 
@@ -62,13 +88,13 @@ export function learnedSoFar(levels: readonly LevelInfo[], save: SaveData): Set<
   levels.forEach((l, i) => {
     if (save.best[l.id]) last = Math.max(last, i);
   });
-  return last < 0 ? new Set() : learnedCommands(levels, last);
+  return last < 0 ? new Set() : learnedCommands(levels, last, save);
 }
 
 /** Commands the coach may suggest in a level: learned so far and allowed there. */
-export function coachCommands(levels: readonly LevelInfo[], index: number): Set<string> {
+export function coachCommands(levels: readonly LevelInfo[], index: number, save?: SaveData): Set<string> {
   const allowed = new Set(levels[index]?.allowed ?? []);
-  return new Set([...learnedCommands(levels, index)].filter((c) => allowed.has(c)));
+  return new Set([...learnedCommands(levels, index, save)].filter((c) => allowed.has(c)));
 }
 
 export interface CheatEntry extends CommandIntro {

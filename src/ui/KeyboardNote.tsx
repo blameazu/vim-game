@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { needsKeyboard, onKeyboardFound } from '../core/device';
 import { strings } from '../i18n';
+import { here, siteUrl } from './address';
 
 const t = strings.touch;
 
@@ -27,7 +28,8 @@ export function KeyboardNote({ vs, progress, hold = false, children }: KeyboardN
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   if (!shown) return null;
 
-  const address = location.origin + location.pathname + location.search;
+  const { path, search } = here();
+  const address = siteUrl() + path + search;
   const canShare = typeof navigator.share === 'function';
   const send = async () => {
     if (canShare) {

@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { clock, dailyShareText } from '../../core/endlessDaily';
 import { ShareBox } from '../ShareBox';
-import { siteUrl } from '../useRouter';
+import { siteUrl } from '../address';
 import { t, type DailyEnd } from './shared';
 
 /** The daily set's result: speed, time, each round as ■ or □, against the friend and the player's best, and text to share. */

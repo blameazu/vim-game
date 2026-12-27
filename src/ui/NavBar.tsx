@@ -1,8 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { strings } from '../i18n';
+import { hrefOf } from './address';
 import { pathOf, type Screen } from './routes';
 
-const BASE = import.meta.env.BASE_URL ?? '/';
 const t = strings.nav;
 
 export type Go = (s: Screen) => void;
@@ -15,7 +15,7 @@ export function PageLink({ to, go, current, testId, className, children }: { to:
     go(to);
   };
   return (
-    <a href={BASE + pathOf(to)} className={className} aria-current={current ? 'page' : undefined} data-testid={testId} onClick={onClick}>
+    <a href={hrefOf(pathOf(to))} className={className} aria-current={current ? 'page' : undefined} data-testid={testId} onClick={onClick}>
       {children}
     </a>
   );

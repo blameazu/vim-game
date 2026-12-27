@@ -12,3 +12,4 @@ playwright-report/
 .dev.vars*
 test-results-hints.jsonl
 rehearsals/
+dist-itch/

@@ -24,7 +24,7 @@ import type { Screen } from './routes';
 import { ShareBox } from './ShareBox';
 import { StatsAsk } from './StatsAsk';
 import type { Cloud } from './useCloud';
-import { siteUrl } from './useRouter';
+import { siteUrl } from './address';
 
 export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'again' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
   screen: Extract<Screen, { name: 'result' }>;

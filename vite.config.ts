@@ -291,10 +291,11 @@ function contentPolicy(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // The copy for itch.io (src/ui/address.ts) has no pages of its own and is not stored for offline play.
   // src/fonts/ahead.ts asks for the file with this character.
   define: { START_LETTER: JSON.stringify(FACES.length ? first.start.slice(0, 1) : '') },
-  plugins: [react(), levelOutlines(), typefaces(), preloadStart(), contentPolicy(), serviceWorker(), sitePages()],
+  plugins: [react(), levelOutlines(), typefaces(), preloadStart(), contentPolicy(), ...(mode === 'itch' ? [] : [serviceWorker(), sitePages()])],
   // Endless practice prepares rounds in a worker (stage 78); it imports the solver as a module.
   worker: { format: 'es' },
   build: {
@@ -318,4 +319,4 @@ export default defineConfig({
     // Solver and coach checks are CPU-bound and run in parallel; 5 s is too tight on a busy machine.
     testTimeout: 60_000,
   },
-});
+}));

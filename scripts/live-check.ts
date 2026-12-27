@@ -69,6 +69,11 @@ if (version) {
     return missing.length ? `missing: ${missing.join(', ')}` : null;
   });
 
+  await eventually('the page in Chinese is there', async () => {
+    const res = await get(`${site}zh`);
+    return res.ok && (await res.text()).includes('lang="zh-Hant-TW"') ? null : `status ${res.status}`;
+  });
+
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ locale: 'en-US' })).newPage();
   page.setDefaultTimeout(20_000);

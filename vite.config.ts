@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -9,7 +9,8 @@ import { builtCss, charsOf, devCss, isText, nameOf, parts } from './src/fonts/cu
 import { FACES } from './src/fonts/faces';
 import first from './src/fonts/first.json';
 import { chineseLevelsModule, chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
-import { pageHtml, SITE_PAGES, sitemap } from './src/site/pages';
+import { pageHtml, SITE_PAGES, sitemap, ZH_PAGE } from './src/site/pages';
+import { ZH_PICTURE, zhHtml } from './src/site/zhPage';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
 const SITE_URL = `${(process.env.SITE_URL || 'https://blameazu.github.io/vim-game').replace(/\/+$/, '')}/`;
@@ -243,6 +244,9 @@ function sitePages(): Plugin {
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, pageHtml(home, page, SITE_URL));
       }
+      // Not part of the game: no player downloads it, or its picture, for offline play.
+      writeFileSync(join(outDir, `${ZH_PAGE.path}.html`), zhHtml(home, SITE_URL));
+      copyFileSync('shots/zh-TW-result.png', join(outDir, ZH_PICTURE));
       writeFileSync(join(outDir, '404.html'), pageHtml(home, { ...SITE_PAGES[0]!, openLinks: true }, SITE_URL));
       writeFileSync(join(outDir, 'sitemap.xml'), sitemap(SITE_URL));
     },

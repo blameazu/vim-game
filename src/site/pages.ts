@@ -19,6 +19,8 @@ export interface SitePage {
    * some apps open that one instead of the link that was shared.
    */
   openLinks?: true;
+  /** The same thing in the other language is at this address (`ZH_PAGE`). Search engines show each reader their own. */
+  inBothLanguages?: true;
 }
 
 const HOME_IMAGE = { image: 'social.png', imageAlt: 'Two replays of one level: 13 keys the long way, 8 keys the recommended way.' };
@@ -29,6 +31,7 @@ export const SITE_PAGES: readonly SitePage[] = [
     title: 'Vim Path Coach: learn Vim by playing',
     description: 'Short levels, one new command at a time, and a coach that shows which keys you wasted. Free, no account. 邊玩邊學 Vim，教練告訴你哪幾鍵多按了。',
     ...HOME_IMAGE,
+    inBothLanguages: true,
   },
   {
     path: 'endless/daily',
@@ -65,10 +68,26 @@ export const SITE_PAGES: readonly SitePage[] = [
   },
 ];
 
-const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * A page about the game in Chinese, for people who search in Chinese (stage 152). The game itself has one address for
+ * both languages, and a search engine reads that one in English. This page is not a screen of the game: src/site/zhPage.ts.
+ */
+export const ZH_PAGE: SitePage = {
+  path: 'zh',
+  title: 'Vim 教學遊戲：邊玩邊學，免安裝的中文練習',
+  description: '從怎麼離開 Vim 開始，一次只學一招。過關後，教練會指出哪幾鍵多按了、怎麼走更好。免費，不用註冊，打開瀏覽器就能練習。',
+  ...HOME_IMAGE,
+  inBothLanguages: true,
+};
+
+export const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The part of index.html between these marks is about one page. */
 const BLOCK = /<!-- page -->[\s\S]*?<!-- \/page -->/;
+
+/** Both pages have to name both, themselves too. The game follows the browser's language, so it is also for everyone else. */
+const languageLinks = (site: string): string[] =>
+  [['en', ''], ['zh-Hant', ZH_PAGE.path], ['x-default', '']].map(([lang, path]) => `<link rel="alternate" hreflang="${lang}" href="${escape(site + path)}" />`);
 
 /** The page's head tags. `site` is the full address of the site, with a slash at the end. */
 export function headTags(page: SitePage, site: string): string {
@@ -79,6 +98,7 @@ export function headTags(page: SitePage, site: string): string {
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     ...(page.openLinks ? [] : [`<link rel="canonical" href="${url}" />`, `<meta property="og:url" content="${url}" />`]),
+    ...(page.inBothLanguages && !page.openLinks ? languageLinks(site) : []),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="Vim Path Coach" />`,
     `<meta property="og:title" content="${title}" />`,
@@ -96,4 +116,4 @@ export const pageHtml = (html: string, page: SitePage, site: string): string => 
 
 /** For search engines: hand its address to them once (docs/questions.md). */
 export const sitemap = (site: string): string =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${escape(site + p.path)}</loc></url>`).join('\n')}\n</urlset>\n`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...SITE_PAGES, ZH_PAGE].map((p) => `  <url><loc>${escape(site + p.path)}</loc></url>`).join('\n')}\n</urlset>\n`;

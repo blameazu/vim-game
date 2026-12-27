@@ -1,5 +1,5 @@
 import type { Localized } from '../core/types';
-import { loadSettings, type LanguagePref } from '../core/settings';
+import { loadSettings, saveSettings, type LanguagePref } from '../core/settings';
 import { en, type Strings } from './en';
 import type { PageStrings } from './en-pages';
 import { shortKey } from './shortKey';
@@ -22,7 +22,14 @@ function startLocale(): Locale {
   try {
     const store = typeof localStorage === 'undefined' ? null : localStorage;
     const langs = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
-    return pickLocale(loadSettings(store).language, langs);
+    const settings = loadSettings(store);
+    const locale = pickLocale(settings.language, langs);
+    // From the page in Chinese (src/site/zhPage.ts). Kept, or a reload would turn the game into English. A language the player chose stays.
+    if (settings.language === 'auto' && locale === 'en' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('lang') === 'zh-TW') {
+      saveSettings(store, { ...settings, language: 'zh-TW' });
+      return 'zh-TW';
+    }
+    return locale;
   } catch {
     return 'en';
   }

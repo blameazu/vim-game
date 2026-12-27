@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect, clickLevel, pressKeys, readSave, saveWith } from './fixtures';
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY } from '../src/core/storage';
@@ -191,6 +192,33 @@ test('a link to a later level goes home for a new player, and does not load the 
   await page.waitForTimeout(300);
   expect(loaded.filter((u) => /editor|PlayPage/.test(u))).toEqual([]);
   await context.close();
+});
+
+test.describe('from the page in Chinese', () => {
+  test.use({ locale: 'en-US' });
+  test('the game opens in Chinese and stays so, and players never download that page', async ({ page, request }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto('/zh');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+    expect(await page.evaluate(() => document.scripts.length)).toBe(0);
+    expect(await page.evaluate(() => document.images[0]!.naturalWidth)).toBeGreaterThan(0);
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([]);
+    await page.getByRole('link', { name: '開始玩' }).first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+    expect(await (await request.get('/sw.js')).text()).not.toMatch(/zh\.html|zh-result/);
+    expect(errors).toEqual([]);
+  });
+
+  test('a language the player chose stays', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vim-path-coach/settings', JSON.stringify({ version: 1, language: 'en' })));
+    await page.goto('/?lang=zh-TW');
+    await expect(page.getByTestId('continue')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
 });
 
 test('shared links have a real page with its own preview, and players never download the pictures', async ({ page, request, baseURL }) => {

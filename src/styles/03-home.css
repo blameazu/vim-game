@@ -22,6 +22,7 @@
 }
 body:has(.way-map) {
   background: var(--sea);
+  overflow-x: clip; /* 100vw counts the scrollbar too, which would make the page a little too wide */
 }
 .sign {
   position: absolute;

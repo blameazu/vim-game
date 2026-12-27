@@ -94,3 +94,18 @@ test('on a phone the menu keeps its height with and without the sound button', a
   await context.close();
   expect(tops[1]).toBe(tops[0]);
 });
+
+test('with a scrollbar that takes room, as on Windows, home has none along the bottom', async ({ playwright, baseURL, launchOptions }) => {
+  // Playwright hides scrollbars, so the other tests cannot see one.
+  const browser = await playwright.chromium.launch({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    await page.goto(baseURL!);
+    await page.locator('.way-map canvas').waitFor();
+    const bars = await page.evaluate(() => ({ side: innerWidth - document.documentElement.clientWidth, bottom: innerHeight - document.documentElement.clientHeight }));
+    expect(bars.side).toBeGreaterThan(0);
+    expect(bars.bottom).toBe(0);
+  } finally {
+    await browser.close();
+  }
+});

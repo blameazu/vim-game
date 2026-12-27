@@ -69,6 +69,10 @@ if (version) {
     return missing.length ? `missing: ${missing.join(', ')}` : null;
   });
 
+  await eventually('Google can see whose site it is', async () => {
+    const html = await (await get(site)).text();
+    return html.includes('name="google-site-verification"') ? null : 'the tag for Search Console is missing';
+  });
   await eventually('the page in Chinese is there', async () => {
     const res = await get(`${site}zh`);
     return res.ok && (await res.text()).includes('lang="zh-Hant-TW"') ? null : `status ${res.status}`;

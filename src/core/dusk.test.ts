@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../levels/kata';
 import { LEVELS } from '../levels';
 import { textEquals } from './goals';
-import { ROAD_STEPS, biggestLoss, knownOf, lightOf, roadsFrom, shortcut, brighter, MAX_LIGHT, type Road, type Step } from './dusk';
+import { ROAD_STEPS, biggestLoss, hasRoad, knownOf, lightOf, roadsFrom, shortcut, brighter, MAX_LIGHT, type Road, type Step } from './dusk';
 import { MAX_RUNS, addRun, emptyDusk, joinDusk, readDusk } from './duskData';
 import { EDIT_LADDER, LADDER, emptyEndless, parseEndless, type Round } from './endless';
 import { ownAfter, sinceReset } from './endlessMerge';
@@ -111,6 +111,12 @@ describe('what cost the most light', () => {
   it('names the command left out most, with its worst target', () => {
     const loss = biggestLoss([step('fo', 'f', 'llll'), step('fo', 'f', 'lllllll'), step('ww', 'w', 'lll'), step('j', 'j', 'j')]);
     expect(loss).toEqual({ kind: 'keys', command: 'f', times: 2, extra: 7, keys: [...'lllllll'], best: ['f', 'o'] });
+  });
+  it('names an edit whole, as the roads do', () => {
+    const edit = step('dw', 'dw', 'xxxx');
+    expect(biggestLoss([{ ...edit, round: { ...edit.round, target: ['two'] } }])).toMatchObject({ command: 'dw', extra: 2 });
+    expect(hasRoad({ moves: ['w'], edits: ['dw'] }, 'dw')).toBe(true);
+    expect(hasRoad({ moves: ['w'], edits: [] }, 'dw')).toBe(false);
   });
   it('with no key too many, the slowest, when there is something to compare', () => {
     expect(biggestLoss([step('w', 'w', 'w', 300), step('w', 'w', 'w', 300), step('e', 'e', 'e', 900), step('e', 'e', 'e', 900)])).toEqual({ kind: 'slow', command: 'e', msPerKey: 900 });

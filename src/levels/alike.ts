@@ -17,7 +17,6 @@ export const ALIKE: Readonly<Record<string, string>> = {
   'op-challenge': 'jwcf=return<Esc>f*;hdt;jdddd',
   'dot-change': 'ciwtotal<Esc>/count<CR>.n.n.',
   'word-challenge': 'jWWEjjjjEjWGWEW',
-  'sub-s': ':s/true/off/g<CR>',
   'visual-v': 'vjF,ld',
   'case-line': 'guujgUiwww.j0.',
   'indent-case-challenge': 'wgUiwjjfp.>>j.',
@@ -58,7 +57,6 @@ export const ALIKE: Readonly<Record<string, string>> = {
   'quick-cc~2': 'jccn<Space>=<Space>w*h<Esc>jccshow(n)<Esc>',
   'insert-wrap~2': 'wciw[<C-r>"](<C-r>")<Esc>',
   'select-sort~2': 'jVjjjj:sort<CR>',
-  'select-again~2': 'Vjj:s/,/./g<CR>gv:s/EUR/USD/g<CR>',
 };
 
 /** The level with its longer form and the keys that form allows for 3 stars. */

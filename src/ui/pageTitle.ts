@@ -13,6 +13,8 @@ export function pageTitle(screen: Screen, level: LevelInfo | undefined): string 
         return strings.endless.title;
       case 'windows':
         return strings.windows.title;
+      case 'dusk':
+        return strings.dusk.title;
       case 'realVim':
         return strings.realVim.link;
       case 'chapters':

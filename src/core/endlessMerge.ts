@@ -1,3 +1,4 @@
+import { MAX_RUNS } from './duskData';
 import { LOG_DAYS, MAX_SESSIONS, STORAGE_KEY, WEEKS, emptyEndless, readEndless, type DayLog, type EndlessData, type WeekMoves } from './endlessData';
 import {
   SYNC_KEY,
@@ -99,6 +100,7 @@ export function ownAfter(own: EndlessData, before: EndlessData, after: EndlessDa
     bestSet: after.bestSet,
     dailySets: { ...own.dailySets, ...Object.fromEntries(Object.entries(after.dailySets).filter(([date, r]) => r !== before.dailySets[date])) },
     weeks: Object.fromEntries(Object.keys(weeks).sort().slice(-WEEKS).map((w) => [w, weeks[w]!])),
+    dusk: { best: Math.max(own.dusk.best, after.dusk.best), runs: own.dusk.runs + after.dusk.runs - before.dusk.runs, last: [...own.dusk.last, ...appended(before.dusk.last, after.dusk.last)].slice(-MAX_RUNS) },
   };
 }
 
@@ -107,6 +109,7 @@ export function sinceReset(d: EndlessData, at: string): EndlessData {
   const day = at.slice(0, 10);
   const later = <T>(x: Record<string, T>) => Object.fromEntries(Object.entries(x).filter(([date]) => date > day));
   const days = later(d.days);
+  const runs = d.dusk.last.filter((r) => r.date > day);
   const sessions = d.sessions.filter((s) => s.date > day);
   const best = (list: typeof sessions) => Math.max(0, ...list.map((s) => s.kpm));
   const sprints = sessions.filter((s) => s.mode === 'sprint');
@@ -124,6 +127,7 @@ export function sinceReset(d: EndlessData, at: string): EndlessData {
     dailySets: later(d.dailySets),
     // A week that began before the reset holds practice from before it too: it goes.
     weeks: later(d.weeks),
+    dusk: { best: Math.max(0, ...runs.map((r) => r.steps)), runs: runs.length, last: runs },
   };
 }
 

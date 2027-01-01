@@ -242,6 +242,13 @@ export const en = {
     label: (round: number) => `#${round}`,
   },
 
+  /** Before dark (stage 154). The page's own words are in src/ui/dusk/text.ts. */
+  dusk: {
+    title: 'Before dark',
+    entry: 'Hurry along with the moves you know. How far do you get?',
+    entryBest: (n: number) => `Farthest: ${n} ${n === 1 ? 'step' : 'steps'}`,
+  },
+
   /** Split windows with Ctrl-W (stage 50). The level texts are in src/levels/windows.ts. */
   windows: {
     title: 'Split windows',

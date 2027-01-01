@@ -49,6 +49,12 @@ export const SITE_PAGES: readonly SitePage[] = [
     imageAlt: 'A practice round: a text with one target to reach.',
   },
   {
+    path: 'before-dark',
+    title: 'Before dark: a Vim game against the night · Vim Path Coach',
+    description: 'The night follows you along the path, and every extra key lets it closer. How far can you get with the Vim you know? 用學過的指令趕路，你能走多遠？',
+    ...HOME_IMAGE,
+  },
+  {
     path: 'chapters',
     title: 'All chapters and Vim commands · Vim Path Coach',
     description: 'Every chapter of the game and the Vim commands it teaches, from i and Esc to macros and registers. Find a command and start there.',

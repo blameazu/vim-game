@@ -5,7 +5,7 @@ import { expect, test, unlockLevels } from './fixtures';
 import { serve } from './server';
 
 /** Pages that open from home, each with the way back and its title on top (stage 66). */
-const PAGES = [`levels/${LEVELS[0]!.id}`, 'endless', 'endless/daily', 'windows', 'chapters', 'real-vim'];
+const PAGES = [`levels/${LEVELS[0]!.id}`, 'endless', 'endless/daily', 'windows', 'before-dark', 'chapters', 'real-vim'];
 
 const header = (page: Page) =>
   page.locator('main .game-header').evaluate((el) => {

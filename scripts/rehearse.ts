@@ -257,7 +257,7 @@ async function rehearse(old: Version, now: Version, serverFirst: boolean) {
     await page.getByTestId('continue').waitFor();
     kept('after the update', before, await stored<Save>(page, SAVE));
     check('after the update: endless practice', (await practice(page)) === practised, `${await practice(page)} rounds`);
-    for (const path of ['chapters', 'profile', 'profile/records', 'endless', 'leaderboard', 'windows', 'real-vim']) await opens(page, path, 'new version');
+    for (const path of ['chapters', 'profile', 'profile/records', 'endless', 'leaderboard', 'windows', 'before-dark', 'real-vim']) await opens(page, path, 'new version');
 
     // What is new can be played, and an old level still can.
     const added = now.levels.filter((l) => !old.levels.some((o) => o.id === l.id));

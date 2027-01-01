@@ -444,6 +444,12 @@ export const zhTW: Strings & PageStrings = {
     label: (round: number) => `#${round}`,
   },
 
+  dusk: {
+    title: '趕在天黑前',
+    entry: '用學過的指令趕路，你能走多遠？',
+    entryBest: (n: number) => `最遠走了 ${n} 步`,
+  },
+
   windows: {
     title: '分割視窗',
     entry: '選修：用真正的 Ctrl-W 同時看好幾個檔案。',

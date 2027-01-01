@@ -12,6 +12,7 @@
 | [levels](decisions/levels.md) | 關卡和實際情境的內容 |
 | [practice](decisions/practice.md) | 每日題、複習、型、自由練習、每日最短 |
 | [endless](decisions/endless.md) | 無限練習、今日一組 |
+| [before-dark](decisions/before-dark.md) | 趕在天黑前（`/before-dark`） |
 | [growth](decisions/growth.md) | 修行者、等級、成就、每週任務、美術 |
 | [storage](decisions/storage.md) | 存檔和設定 |
 | [interface](decisions/interface.md) | 首頁、導覽、網址、各頁面、分割視窗、分享預覽 |

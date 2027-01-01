@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 const { defaultBrowserType: _, ...pixel } = devices['Pixel 7'];
 test.use({ ...pixel });
 
-const PAGES = ['', `levels/${LEVELS[0]!.id}`, 'endless', 'endless/daily', 'windows', 'chapters', 'real-vim', 'profile', 'profile/records', 'profile/settings'];
+const PAGES = ['', `levels/${LEVELS[0]!.id}`, 'endless', 'endless/daily', 'windows', 'before-dark', 'chapters', 'real-vim', 'profile', 'profile/records', 'profile/settings'];
 const FIRST = `levels/${LEVELS[0]!.id}`;
 
 /** Records what the page hands to the share sheet; `closed`: the player closes it without choosing. */

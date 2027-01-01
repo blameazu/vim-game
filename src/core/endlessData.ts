@@ -3,6 +3,7 @@
  * rest (endless.ts), because the home screen shows today's rounds without loading the practice.
  */
 
+import { emptyDusk, readDusk, type DuskData } from './duskData';
 import { isNewer } from './isNewer';
 
 /** Commands in the order they open. The first `START` are open from the beginning. */
@@ -152,6 +153,8 @@ export interface EndlessData {
    * key and how many rounds (stage 125). The profile compares weeks on the same commands. Missing before stage 125.
    */
   weeks: Record<string, { m?: WeekMoves; e?: WeekMoves }>;
+  /** Runs before dark (stage 154). */
+  dusk: DuskData;
 }
 
 /** Command → [sum of ms per shortest key over its rounds, rounds] (stage 125). */
@@ -164,7 +167,7 @@ export const MAX_SESSIONS = 30;
 /** Daily sets whose result is kept. */
 export const DAILY_SETS = 60;
 
-export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {}, weeks: {} });
+export const emptyEndless = (): EndlessData => ({ v: 1, open: START, editOpen: EDIT_START, skills: {}, misses: {}, asked: {}, days: {}, totalRounds: 0, bestStreak: 0, bestSprint: 0, bestEditSprint: 0, sessions: [], log: {}, last: {}, paceDone: {}, bestSet: {}, dailySets: {}, weeks: {}, dusk: emptyDusk() });
 
 const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -258,6 +261,7 @@ export function readEndless(data: unknown): EndlessData {
       dailySets: parseDailySets(raw.dailySets),
       // Missing before stage 125.
       weeks: parseWeeks(raw.weeks),
+      dusk: readDusk(raw.dusk),
       bestSet: isObject(raw.bestSet) ? { ...(num(raw.bestSet.m) > 0 && { m: num(raw.bestSet.m) }), ...(num(raw.bestSet.e) > 0 && { e: num(raw.bestSet.e) }) } : {},
     };
   } catch {

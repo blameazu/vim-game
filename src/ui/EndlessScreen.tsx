@@ -22,7 +22,7 @@ import { textEquals } from '../core/goals';
 import { adviseRefused, type AdviceContext } from '../core/keyAdvice';
 import { classifyKeyEvent } from '../core/keys';
 import type { KeyValueStore } from '../core/storage';
-import type { Key, Level } from '../core/types';
+import type { Key } from '../core/types';
 import { VimEditor, type KeyDecision } from '../editor/VimEditor';
 import { refused, type BurstOptions } from '../editor/effects';
 import type { Engine } from '../editor/engine';
@@ -45,6 +45,7 @@ import { Skills } from './endless/Skills';
 import { SprintEnd } from './endless/SprintEnd';
 import { StatsBar } from './endless/StatsBar';
 import { editsOf, levelOf, movesOf, nextRound, wantsTwoPlace, type Drill } from './endless/nextRound';
+import { REPORT_LEVEL, shownOf } from './endless/report';
 import { endRound, starsOf } from './endless/roundEnd';
 import { searchesAhead } from './endless/searchAhead';
 import { keepFocus, label, t, type Daily, type DailyEnd, type Feedback, type Mode, type Playing, type Practice, type SprintResult } from './endless/shared';
@@ -64,13 +65,6 @@ const MAX_ROUND_MS = 20_000;
 const SCORE_PAUSE_MS = 800;
 /** Rounds, counted over all visits, in which a newcomer sees what this round's other keys do (stage 131): one set. */
 const NEWCOMER_ROUNDS = 25;
-/** What a problem report names as the level: endless practice, with the last round in `shown`. */
-const REPORT_LEVEL: Level = { kind: 'move', id: 'endless', version: 1, chapter: 0, title: { en: 'Endless practice', 'zh-TW': '無限練習' }, intro: [], newCommands: [], text: [], start: { line: 0, ch: 0 }, goals: [], allowed: [], recommended: { keys: [], reason: { en: '' } }, best: { keys: [], proven: true }, hints: [{ en: '' }, { en: '' }] };
-
-/** The last round as a report shows it, on one line: the move, start, goal, shortest path and the text (lines split by |). */
-const shownOf = (r: Round) =>
-  `last round: ${r.target ? 'edit' : 'move'} ${r.focus}, start ${r.start.line + 1}:${r.start.ch + 1}${r.target ? '' : `, target ${r.goal.line + 1}:${r.goal.ch + 1}`}, shortest \`${r.best.join('')}\`, text \`${r.text.join(' | ')}\`${r.target ? `, to make \`${r.target.join(' | ')}\`` : ''}`;
-
 /** A round on the player's own text, in a report: nothing of the text or the keys (stage 104). */
 const OWN_SHOWN = "last round: on the player's own text (not sent)";
 

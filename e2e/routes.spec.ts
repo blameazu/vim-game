@@ -132,7 +132,7 @@ test('with large text on the smallest phone, no page is wider than the screen', 
   await account(page, 'up', 'a_name_of_20_letters', 'correct horse');
   await page.getByTestId('recovery-done').click();
   await expect(page.getByTestId('sync-status')).toHaveText(/synced|in your account/);
-  for (const path of ['/', '/profile', '/profile/records', '/profile/settings', '/leaderboard', '/chapters', '/real-vim', '/windows', '/endless', '/practice/0', `/shortest/${new Date().toISOString().slice(0, 10)}`, `/levels/${LEVELS[5]!.id}`]) {
+  for (const path of ['/', '/profile', '/profile/records', '/profile/settings', '/leaderboard', '/chapters', '/real-vim', '/windows', '/before-dark', '/endless', '/practice/0', `/shortest/${new Date().toISOString().slice(0, 10)}`, `/levels/${LEVELS[5]!.id}`]) {
     await page.goto(path);
     await expect(page.locator('main')).toBeVisible();
     if (path === '/leaderboard') await expect(page.getByTestId('board-progress')).toContainText('a_name_of_20_letters');

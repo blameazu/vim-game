@@ -22,6 +22,7 @@ import { LevelSelect } from './ui/LevelSelect';
 // Only the home screen loads at once. The other pages load when they open (the editor only with a level).
 const PlayPage = lazyScreen(() => import('./ui/PlayPage').then((m) => m.PlayPage));
 const EndlessScreen = lazyScreen(() => import('./ui/EndlessScreen').then((m) => m.EndlessScreen));
+const DuskScreen = lazyScreen(() => import('./ui/DuskScreen').then((m) => m.DuskScreen));
 const WindowsScreen = lazyScreen(() => import('./ui/WindowsScreen').then((m) => m.WindowsScreen));
 const ResultPage = lazyScreen(() => import('./ui/ResultPage').then((m) => m.ResultPage));
 const ProfilePage = lazyScreen(() => import('./ui/ProfilePage').then((m) => m.ProfilePage));
@@ -94,7 +95,7 @@ function modeLabel(level: LevelInfo, mode: PlayMode | undefined, today: string):
 /** Today's endless rounds and the days in a row, for the practice panel (never stops the home screen). */
 function endlessToday(store: KeyValueStore | null, today: string) {
   const d = loadEndless(store).all;
-  return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null, played: d.totalRounds > 0, went: wentWell(d) };
+  return { dates: Object.keys(d.days), today: d.days[today] ?? 0, goal: DAILY_GOAL, days: dayStreak(d, today), dailySet: d.dailySets[today]?.kpm ?? null, played: d.totalRounds > 0, farthest: d.dusk.best, went: wentWell(d) };
 }
 
 /** Endless rounds ever finished: once tried, the result screen stops pointing there. */
@@ -266,7 +267,7 @@ export function App() {
   const toWindows = () => go({ name: 'windows' }, 'push');
   const today = utcDate(new Date(now));
   // Endless practice saves by itself: send it when the player leaves it.
-  const practicing = screen.name === 'endless';
+  const practicing = screen.name === 'endless' || screen.name === 'dusk';
   const syncCloud = useRef(cloud.sync);
   syncCloud.current = cloud.sync;
   useEffect(() => (practicing ? () => syncCloud.current() : undefined), [practicing]);
@@ -403,6 +404,17 @@ export function App() {
     );
   } else if (screen.name === 'endless') {
     body = <EndlessScreen store={store} today={today} describe={endlessText} onExit={toSelect} learned={learnedSoFar(LEVELS, save)} weak={endlessWeak} dailyOpen={isPast(LEVELS, DAILY_SET_AFTER, save)} {...(screen.daily ? { daily: screen.daily } : {})} {...(screen.chapter !== undefined ? { drill: { chapter: screen.chapter, ...drillOf(LEVELS.filter((l) => l.chapter === screen.chapter).flatMap((l) => l.newCommands.map((c) => c.keys))) }, onDrillEnd: () => go({ name: 'endless' }, 'replace') } : {})} onDaily={(daily) => go(daily ? { name: 'endless', daily } : { name: 'endless' }, 'replace')} {...(screen.own ? { own: true } : {})} onOwn={() => go({ name: 'endless', own: true }, 'push')} onOwnEnd={() => go({ name: 'endless' }, 'replace')} />;
+  } else if (screen.name === 'dusk') {
+    body = (
+      <DuskScreen
+        store={store}
+        today={today}
+        describe={endlessText}
+        learned={learnedSoFar(LEVELS, save)}
+        onExit={toSelect}
+        {...(settings.terminal ? {} : { monk: (pose, scale) => <Monk pose={pose} gi={look.gi} belt={rankInfo.belt} scale={scale} label="" /> })}
+      />
+    );
   } else if (screen.name === 'windows') {
     body = <WindowsScreen store={store} onExit={toSelect} />;
   } else if (screen.name === 'chapters') {
@@ -461,7 +473,7 @@ export function App() {
         side={isNewcomer(save) ? <Intro onEndless={toEndless} onChapters={() => go({ name: 'chapters' }, 'push')} {...(cloud.enabled && !cloud.account ? { onSignIn: () => go({ name: 'profile', tab: 'settings' }, 'push') } : {})} /> :
             <Home save={save} today={today} now={now} queue={queue} more={more} comeback={comeback && !!queue[0]} onPlay={play} dailySet={{ kpm: endlessToday(store, today).dailySet ?? null, onPlay: () => go({ name: 'endless', daily: { date: today } }, 'push') }} />
         }
-        practice={<PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onWindows={toWindows} endless={endlessToday(store, today)} />}
+        practice={<PracticePanel save={save} today={today} onPlay={play} onSandbox={() => play(sandboxId(0))} onEndless={toEndless} onDusk={() => go({ name: 'dusk' }, 'push')} onWindows={toWindows} endless={endlessToday(store, today)} />}
         sideLabel={isNewcomer(save) ? strings.intro.sideLabel : strings.select.sideLabel}
         chaptersLink={(later) => <ChaptersLink go={go} later={later} />}
         bottom={
@@ -576,10 +588,10 @@ export function App() {
           &gt;_
         </span>
         <span className="app-title">{strings.appTitle}</span>
-        {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless' || screen.name === 'windows') && <SoundButton />}
+        {(screen.name === 'play' || screen.name === 'result' || screen.name === 'endless' || screen.name === 'dusk' || screen.name === 'windows') && <SoundButton />}
         <NavBar current={screen.name} go={go} account={cloud.enabled ? (cloud.account?.username ?? null) : undefined} signInAgain={cloud.enabled && !cloud.account && cloud.last?.expired === true} />
       </header>
-      {(screen.name === 'play' || screen.name === 'endless' || screen.name === 'windows') && (
+      {(screen.name === 'play' || screen.name === 'endless' || screen.name === 'dusk' || screen.name === 'windows') && (
         <KeyboardNote key={pathOf(screen)} hold vs={screen.name === 'endless' ? screen.daily?.vs : undefined} />
       )}
       {!storageOk && (

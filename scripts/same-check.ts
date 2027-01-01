@@ -405,7 +405,7 @@ const ENDLESS: Record<string, (p: Player, random: () => number) => Promise<void>
 };
 
 /** The pages without an editor, for a new player, one on the way and one who finished. */
-const PAGES = ['', 'chapters', 'real-vim', 'profile', 'profile/records', 'profile/settings', 'windows', 'levels/nothing'];
+const PAGES = ['', 'chapters', 'real-vim', 'profile', 'profile/records', 'profile/settings', 'windows', 'before-dark', 'levels/nothing'];
 async function pages(name: string, locale: string, done: number | null): Promise<void> {
   const p = await Player.open(browser, `pages, ${name}, ${locale}`, locale, done === null ? {} : { [STORAGE_KEY]: finished(done) });
   await measured(p.page, async () => {

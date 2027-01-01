@@ -1,3 +1,4 @@
+import { joinDusk } from './duskData';
 import type { KeyValueStore } from './storage';
 import {
   DAILY_SETS,
@@ -194,6 +195,7 @@ export function combine(devices: readonly EndlessData[]): EndlessData {
     bestSet: { ...(m > 0 && { m }), ...(e > 0 && { e }) },
     dailySets: Object.fromEntries(Object.entries(dailySets).sort(([x], [y]) => (x < y ? -1 : 1)).slice(-DAILY_SETS)),
     weeks: addWeeks(list.map((d) => d.weeks)),
+    dusk: joinDusk(list.map((d) => d.dusk)),
   };
 }
 

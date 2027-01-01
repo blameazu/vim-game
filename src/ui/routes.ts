@@ -22,6 +22,7 @@ export type Screen =
   | { name: 'leaderboard'; levelId?: string }
   | { name: 'endless'; daily?: { date: string; vs?: number }; chapter?: number; own?: true }
   | { name: 'windows' }
+  | { name: 'dusk' }
   | { name: 'realVim' }
   | { name: 'chapters' }
   | { name: 'play'; levelId: string; attempt: number; mode?: PlayMode }
@@ -76,6 +77,8 @@ export function pathOf(s: Screen): string {
       return s.daily ? dailyPath(s.daily.date, s.daily.vs) : s.chapter !== undefined ? `endless/chapter/${s.chapter}` : s.own ? 'endless/own' : 'endless';
     case 'windows':
       return 'windows';
+    case 'dusk':
+      return 'before-dark';
     case 'chapters':
       return 'chapters';
     case 'realVim':
@@ -118,6 +121,7 @@ export function screenOf(path: string, search: string): Screen {
   // Practice on the player's own text (stage 104). The text itself is never in the address.
   if (head === 'endless' && id === 'own' && parts.length === 2) return { name: 'endless', own: true };
   if (head === 'windows' && parts.length === 1) return { name: 'windows' };
+  if (head === 'before-dark' && parts.length === 1) return { name: 'dusk' };
   // A chapter's commands (stage 65).
   if (head === 'endless' && id === 'chapter' && parts.length === 3 && /^\d{1,2}$/.test(tail ?? '')) return { name: 'endless', chapter: Number(tail) };
   // Today's set, or a friend's set with their speed to race (stage 54). The date comes after the ?, so that

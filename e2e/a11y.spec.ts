@@ -145,6 +145,27 @@ test('endless practice, after a round, and the end of a sprint', async ({ page }
   await check(page, 'endless (sprint over)');
 });
 
+test('before dark: a camp, a road, paused and the end', async ({ page }) => {
+  await page.clock.install();
+  await unlockLevels(page, 60);
+  await page.goto('/before-dark');
+  await expect(page.getByTestId('dusk-way-0')).toBeFocused();
+  await check(page, 'before dark (camp)');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('dusk-road')).toBeVisible();
+  await check(page, 'before dark (road)');
+  await page.locator('.cm-content').focus();
+  await page.keyboard.press('j');
+  await page.getByTestId('dusk-skip').focus();
+  await expect(page.getByTestId('dusk-paused')).toBeVisible();
+  await check(page, 'before dark (paused)');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dusk-paused')).toHaveCount(0);
+  await page.clock.runFor(50_000);
+  await expect(page.getByTestId('dusk-over')).toBeVisible();
+  await check(page, 'before dark (end)');
+});
+
 test('split windows: the list, a level, paused and the result', async ({ page }) => {
   await page.goto('/windows');
   await expect(page.getByTestId('windows')).toBeVisible();

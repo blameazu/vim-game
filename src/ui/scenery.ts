@@ -10,7 +10,7 @@ const CLOUD = '#fffdf2';
 const SEA = '#4fb3cf';
 const WAVE = '#8fd6e4';
 /** Ground, light, dark, path, edge of the path, cliff, dark cliff, light cliff. */
-const LANDS = [
+export const LANDS = [
   ['#7dbb4e', '#a4d468', '#56953f', '#f3dc9c', '#d8b56c', '#b67d4d', '#87553a', '#d29c63'],
   ['#d99a3d', '#efbb58', '#b9742c', '#f3dfb0', '#cf9f62', '#96573b', '#6b3a30', '#b4714b'],
   ['#e9f2f6', SNOW, '#c4d9e6', '#cdb79a', '#a98f77', '#7f93ab', '#5c6d88', '#a3b5c9'],
@@ -176,7 +176,7 @@ function peak(r: Rect, x: number, top: number, wide: number, foot: number, color
   }
 }
 
-function sky(r: Rect, width: number, foot: number) {
+export function sky(r: Rect, width: number, foot: number) {
   r(SKY, 0, 0, width, foot);
   // The air gets lighter toward the land, in bands that melt into each other.
   ['#9ad2e9', '#aadbec', HAZE].forEach((band, i) => {
@@ -262,7 +262,7 @@ function house(r: Rect, x: number, foot: number, [roof, shade]: readonly [string
 }
 
 /** A few things that grow together, and bare ground beside them. */
-function ground(r: Rect, width: number, top: number, high: number, land: number, rnd: () => number) {
+export function ground(r: Rect, width: number, top: number, high: number, land: number, rnd: () => number) {
   const [color, light, dark] = LANDS[land]!;
   r(color, 0, top, width, high);
   for (let x = rnd() * 20; x < width; x += 24 + rnd() * 50) {
@@ -458,6 +458,15 @@ export function drawLife(canvas: HTMLCanvasElement, { width, height, rows, strea
   });
   const water = rows[0]!.y + 14 + (from > 0 ? 3 : 0);
   for (let x = 0, k = 0; x < width; x += 23 + ((k * 7) % 19), k++) if ((k * 3 + Math.floor(n / 5)) % 4) r(WAVE, x + (Math.floor(n / 5 + k) % 3), water + 3 + ((k * 2) % 5), 5 + (k % 3));
+}
+
+/** Trees of a land along a road that runs from edge to edge (stage 154). */
+export function trees(r: Rect, width: number, foot: number, land: number, from: number) {
+  for (let x = from, i = 0; x < width; x += 32 + ((i * 13) % 23), i++) {
+    const size = 1 + ((i * 7) % 3 === 0 ? 1 : 0);
+    if (land === SNOWY) pine(r, x, foot, size);
+    else tree(r, x, foot, size, land === SHORE ? GREEN : [RED, ORANGE, GOLD][i % 3]!);
+  }
 }
 
 /** The strip of sky and land at the top of every other page. Trees stand only where no words do, outside `free`. */

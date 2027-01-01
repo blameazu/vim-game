@@ -78,7 +78,7 @@ test('a first visit downloads only what home shows, and English none of the Chin
 
 test('every Chinese word of the pages is in the typeface', async ({ page }) => {
   await start(page, 60);
-  for (const path of ['/', '/profile', '/profile/settings', '/chapters', '/endless', '/real-vim', '/windows', `/levels/${LEVELS[20]!.id}`, `/levels/${LEVELS[45]!.id}`]) {
+  for (const path of ['/', '/profile', '/profile/settings', '/chapters', '/endless', '/real-vim', '/windows', '/before-dark', `/levels/${LEVELS[20]!.id}`, `/levels/${LEVELS[45]!.id}`]) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     expect(await inOtherTypefaces(page), path).toEqual([]);

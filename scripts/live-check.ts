@@ -7,6 +7,8 @@
  */
 import { chromium } from '@playwright/test';
 import { LEVELS } from '../src/levels';
+import { GUIDE_PAGES } from '../src/site/guidePage';
+import { escape } from '../src/site/pages';
 import { pressKeys } from '../e2e/fixtures';
 
 const [address, api] = process.argv.slice(2);
@@ -76,6 +78,15 @@ if (version) {
   await eventually('the page in Chinese is there', async () => {
     const res = await get(`${site}zh`);
     return res.ok && (await res.text()).includes('lang="zh-Hant-TW"') ? null : `status ${res.status}`;
+  });
+
+  await eventually('the guides are there', async () => {
+    const missing: string[] = [];
+    for (const { page } of GUIDE_PAGES) {
+      const res = await get(site + page.path);
+      if (!res.ok || !(await res.text()).includes(`<title>${escape(page.title)}</title>`)) missing.push(`${page.path} (${res.status})`);
+    }
+    return missing.length ? `missing: ${missing.join(', ')}` : null;
   });
 
   const browser = await chromium.launch();

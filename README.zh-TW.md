@@ -23,6 +23,8 @@
 |---|---|
 | ![關卡：用字為單位跳到三個有編號的目標](shots/zh-TW-level.png) | ![今日一組：速度、省鍵率，以及比朋友快多少](shots/zh-TW-daily.png) |
 
+想查指令：[指令表](https://blameazu.github.io/vim-game/guide/zh/cheat-sheet)、[離開 Vim](https://blameazu.github.io/vim-game/guide/zh/exit-vim)、[刪除](https://blameazu.github.io/vim-game/guide/zh/delete)、[複製貼上](https://blameazu.github.io/vim-game/guide/zh/copy-paste)、[搜尋與取代](https://blameazu.github.io/vim-game/guide/zh/search-replace)、[文字物件](https://blameazu.github.io/vim-game/guide/zh/text-objects)。
+
 哪裡怪怪的、或看不懂？用每一關最下面的「回報這一關的問題」，或[開一個 issue](https://github.com/blameazu/vim-game/issues)。
 
 ## 開發

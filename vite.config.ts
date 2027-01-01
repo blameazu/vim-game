@@ -10,6 +10,7 @@ import { FACES } from './src/fonts/faces';
 import first from './src/fonts/first.json';
 import { chineseLevelsModule, chineseOutlineModule, outlineModule, outlines } from './src/levels/outlineOf';
 import { pageHtml, SITE_PAGES, sitemap, ZH_PAGE } from './src/site/pages';
+import { GUIDE_PAGES, guideHtml } from './src/site/guidePage';
 import { ZH_PICTURE, zhHtml } from './src/site/zhPage';
 
 /** The site's full address: link previews and search engines need it. The deploy workflow sets it. */
@@ -209,7 +210,7 @@ function preloadStart(): Plugin {
       const zh = /^zh/i.test(navigator.language);
       const screen = (files) => { document.documentElement.className = 'waiting'; name(zh ? files.concat(${JSON.stringify(chineseLevels)}) : files); };
       if (zh) name(${JSON.stringify(chinese)});
-      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${firstLevel} || played()))) screen(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
+      if (/^(practice|shortest)\\//.test(path) || (/^levels\\//.test(path) && (path === 'levels/' + ${firstLevel} || played() || /[?&]start=1/.test(location.search)))) screen(${JSON.stringify(filesOf('/src/ui/PlayPage.tsx'))});
       if (/^endless(\\/|$)/.test(path)) screen(${JSON.stringify(filesOf('/src/ui/EndlessScreen.tsx'))});
       if (path === '') name(zh ? ${JSON.stringify([...letters('latin'), ...letters('home')])} : ${JSON.stringify(letters('latin'))});
     })();`,
@@ -247,8 +248,13 @@ function sitePages(): Plugin {
       // Not part of the game: no player downloads it, or its picture, for offline play.
       writeFileSync(join(outDir, `${ZH_PAGE.path}.html`), zhHtml(home, SITE_URL));
       copyFileSync('shots/zh-TW-result.png', join(outDir, ZH_PICTURE));
+      for (const g of GUIDE_PAGES) {
+        const file = join(outDir, `${g.page.path}.html`);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, guideHtml(home, g, SITE_URL));
+      }
       writeFileSync(join(outDir, '404.html'), pageHtml(home, { ...SITE_PAGES[0]!, openLinks: true }, SITE_URL));
-      writeFileSync(join(outDir, 'sitemap.xml'), sitemap(SITE_URL));
+      writeFileSync(join(outDir, 'sitemap.xml'), sitemap(SITE_URL, GUIDE_PAGES.map((g) => g.page)));
     },
   };
 }

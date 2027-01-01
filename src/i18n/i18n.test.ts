@@ -1,3 +1,4 @@
+import { GUIDES } from '../site/guides';
 import { codeSpans as spansOf } from '../core/codeText';
 import { describe, expect, it } from 'vitest';
 import { DIFFERENCES, FIRST_STEPS, STARTER, TROUBLE } from '../core/realVim';
@@ -83,7 +84,7 @@ function strings(x: unknown): string[] {
 describe('agreed terms', () => {
   it('are the only ones used in Chinese', () => {
     const avoid = /插入模式|一般模式|運算子|變更|撤銷|還原|記號|匹配|區塊選取|空格|互換|對調|連接埠|每日挑戰|往前|往後/;
-    const page = [FIRST_STEPS, DIFFERENCES, TROUBLE, STARTER];
+    const page = [FIRST_STEPS, DIFFERENCES, TROUBLE, STARTER, GUIDES];
     expect([...Object.values(ZH_LEVELS), ...strings(zhTW), ...strings(page)].filter((s) => avoid.test(s))).toEqual([]);
   });
 
@@ -91,5 +92,6 @@ describe('agreed terms', () => {
     const avoid = /\bEx commands?|\boperators?\b|\bblank line|\byanks?\b/i;
     const intro = 'Need another line that is almost the same? Do not type it again: `yy` copies the line. `y` and a motion copies only that part (Vim says yank).';
     expect(ALL_LEVELS.flatMap(levelTexts).filter((s) => s !== intro && avoid.test(s))).toEqual([]);
+    expect(strings(GUIDES).filter((s) => avoid.test(s))).toEqual([]);
   });
 });

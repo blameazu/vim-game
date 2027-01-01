@@ -4,6 +4,7 @@ import { cheatSheet, learnedSoFar } from '../core/progress';
 import { BEYOND, DIFFERENCES, EDITORS, FIRST_STEPS, STARTER, TROUBLE, rowsFor, type EditorId, type GuideRow } from '../core/realVim';
 import { loc, say as T, strings } from '../i18n';
 import { LEVELS } from '../levels/outline';
+import { GuidesLink } from './PageRows';
 import { CodeText } from './CodeText';
 import { whenToUse } from './whenToUse';
 import '../styles/08-real-vim.css';
@@ -177,6 +178,9 @@ export function RealVimPage({ save, onBack }: { save: SaveData; onBack: () => vo
           </>
         )}
       </section>
+      <div className="no-print">
+        <GuidesLink />
+      </div>
     </main>
   );
 }

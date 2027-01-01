@@ -1,3 +1,4 @@
+import { GUIDE_PAGES } from '../src/site/guidePage';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, clickLevel, pressKeys, readSave, saveWith } from './fixtures';
 import { LEVELS } from '../src/levels';
@@ -218,6 +219,47 @@ test.describe('from the page in Chinese', () => {
     await page.goto('/?lang=zh-TW');
     await expect(page.getByTestId('continue')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
+test.describe('from a guide', () => {
+  test.use({ locale: 'en-US' });
+
+  test('every guide can be read without the game, on a phone too', async ({ page, request }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const files = await (await request.get('/sw.js')).text();
+    expect(files).not.toContain('guide');
+    for (const { page: p, lang } of GUIDE_PAGES) {
+      await page.goto(`/${p.path}`);
+      await expect(page).toHaveTitle(p.title);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang === 'en' ? 'en' : 'zh-Hant-TW');
+      expect(await page.evaluate(() => document.scripts.length)).toBe(0);
+      for (const width of [320, 1200]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${p.path} at ${width}`).toBeLessThanOrEqual(0);
+      }
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, p.path).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('a new player starts at its level, in its language, and a later visit changes nothing', async ({ page }) => {
+    await page.goto('/guide/zh/text-objects');
+    await page.getByRole('link', { name: '去練習' }).click();
+    await expect(page.locator('.cm-content')).toBeVisible();
+    await expect(page).toHaveURL(/\/levels\/obj-word$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW');
+    await page.reload();
+    await expect(page.locator('.cm-content')).toBeVisible();
+    // Now a guide about a later chapter: the way chosen first stays.
+    await page.goto('/guide/search-replace');
+    await page.getByRole('link', { name: 'Practice now' }).click();
+    await expect(page.getByTestId('link-locked')).toBeVisible();
+    await page.getByTestId('link-chapters').click();
+    await expect(page.getByTestId('route-from-top')).toBeVisible();
+    await page.getByTestId('guides-link').click();
+    await expect(page).toHaveURL(/\/guide\/zh\/cheat-sheet$/);
   });
 });
 

@@ -81,6 +81,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 - 換網站的字型（`src/fonts/faces.ts`）或新玩家的首頁以後，更新先載入哪些字（先開 `npm run dev`）：`npx vite-node scripts/fonts.ts`
 - 重新產生型和每日最短的題庫（慢，數分鐘）：`npx vite-node scripts/kata-pool.ts`、`npx vite-node scripts/golf-pool.ts [題數]`
 - 和真正的 Vim 9.1 比對（電腦要有 `vim`）：`npx vite-node scripts/compare-vim.ts`、`npx vite-node scripts/windows-vim.ts`
+- 改了給搜尋的人看的說明（`src/site/guides.ts`）以後，用真正的 Vim 檢查每個指令：`npx vite-node scripts/guides-vim.ts [頁面]`
 - 照 CI 的方式跑瀏覽器測試：`CI=1 npm run test:e2e`
 - 量伺服器每種請求的資料庫用量（在本機，先在 `server/` 執行 `npm ci --ignore-scripts`）：`npx vite-node scripts/server-load.ts [人數]`
 - 伺服器部署（CI 自動，或使用者手動）：見 `docs/backend-setup.md`

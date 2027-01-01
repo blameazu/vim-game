@@ -1,0 +1,578 @@
+import type { Localized } from '../core/types';
+
+/**
+ * Pages that answer one question about Vim each, for people who search for it (stage 157). Like the page in Chinese
+ * they are plain HTML written by the build (guidePage.ts), and the game must not import this file.
+ *
+ * Every row says what it does to a text (`demo`, which the reader sees, or `check`, which only the script sees):
+ * `npx vite-node scripts/guides-vim.ts` types all of them in a real Vim. Run it after every change here.
+ */
+
+export const T = (en: string, zh: string): Localized => ({ en, 'zh-TW': zh });
+
+/**
+ * In a text, `[words](slug)` is a link to another guide.
+ * In an example, `¦` stands before the letter the cursor is on.
+ */
+export interface Effect {
+  from: string;
+  /** With a `¦` the cursor is checked too. */
+  to?: string;
+  /** What a copy holds afterwards. A copied line ends with a line break. */
+  copies?: string;
+  /** The keys that are really typed, when they are not the ones in the first column. `<CR>` after a `:` command goes without saying. */
+  type?: string;
+}
+
+/** For commands that leave Vim: the file is changed first, except with `unchanged`. */
+export interface Leaving {
+  unchanged?: true;
+  saves: boolean;
+  leaves: boolean;
+}
+
+export interface Row {
+  keys: string;
+  does: Localized;
+  demo?: Effect;
+  check?: Effect;
+  leaving?: Leaving;
+}
+
+export type Block =
+  | { h: Localized; id?: string }
+  | { p: Localized }
+  | { list: Localized[] }
+  /** A question or a message on the screen, and what to do. */
+  | { cases: [Localized, Localized][] }
+  | { rows: Row[] };
+
+export interface Guide {
+  slug: string;
+  /** Names it in the list of guides. */
+  name: Localized;
+  title: Localized;
+  description: Localized;
+  h1: Localized;
+  /** The answer, before anything else. */
+  lead: Localized[];
+  body: Block[];
+  /** The level to practice it in: the first one of its chapter, so that it can open for a new player. */
+  level: string;
+  practice: Localized;
+}
+
+const row = (keys: string, en: string, zh: string, rest: Omit<Row, 'keys' | 'does'>): Row => ({ keys, does: T(en, zh), ...rest });
+/** With a before and after that the reader sees. */
+const demo = (keys: string, en: string, zh: string, from: string, to: string, type?: string): Row => row(keys, en, zh, { demo: { from, to, ...(type ? { type } : {}) } });
+/** The same, without showing it. */
+const check = (keys: string, en: string, zh: string, from: string, to: string, type?: string): Row => row(keys, en, zh, { check: { from, to, ...(type ? { type } : {}) } });
+const copy = (keys: string, en: string, zh: string, from: string, copies: string): Row => row(keys, en, zh, { demo: { from, copies } });
+const leave = (keys: string, en: string, zh: string, saves: boolean, leaves = true, unchanged?: true): Row => row(keys, en, zh, { leaving: { saves, leaves, ...(unchanged ? { unchanged } : {}) } });
+
+const NORMAL_FIRST = T(
+  'Press Esc first, so that you are in Normal mode. After a command that starts with `:` or `/`, press Enter.',
+  '先按 Esc 回到 Normal 模式再打指令。`:` 或 `/` 開頭的指令，打完要按 Enter。',
+);
+const CURSOR = T('In the examples, the dark square is the cursor.', '例子裡的深色方塊是游標。');
+
+const EXIT: Guide = {
+  slug: 'exit-vim',
+  name: T('Exit Vim', '離開 Vim'),
+  title: T('How to exit Vim, with or without saving', '怎麼離開 Vim：存檔離開、不存檔離開'),
+  description: T(
+    'Press Esc, type :q! and press Enter to leave without saving, or :wq to save and leave. What to do when it refuses or the keys do nothing.',
+    '按 Esc，輸入 :q! 再按 Enter，不存檔離開；要存檔就輸入 :wq。離不開、跳出錯誤訊息、按鍵沒反應時怎麼辦，這裡都有。',
+  ),
+  h1: T('How to exit Vim', '怎麼離開 Vim'),
+  lead: [
+    T('To leave without saving: press Esc, type `:q!`, press Enter.', '不存檔離開：按 Esc，輸入 `:q!`，按 Enter。'),
+    T('To save and leave: press Esc, type `:wq`, press Enter.', '存檔再離開：按 Esc，輸入 `:wq`，按 Enter。'),
+  ],
+  body: [
+    { h: T('Every way out', '所有離開的方法') },
+    { p: T('What you type after `:` appears in the bottom line of the screen. If it appears in your text instead, press Esc and type it again.', '`:` 後面打的字會出現在畫面最底下。如果出現在文章裡，按 Esc 再打一次。') },
+    {
+      rows: [
+        leave(':wq', 'save and leave', '存檔並離開', true),
+        leave(':q!', 'leave, and throw away what you changed', '離開，修改全部丟掉', false),
+        leave(':q', 'leave when you changed nothing', '什麼都沒改時離開', false, true, true),
+        leave(':w', 'save and stay', '存檔，繼續編輯', true, false),
+        leave(':x', 'save if something changed, and leave', '有修改才存檔，然後離開', true),
+        leave('ZZ', 'the same as `:x`, without Enter', '和 `:x` 一樣，不用按 Enter', true),
+        leave('ZQ', 'the same as `:q!`, without Enter', '和 `:q!` 一樣，不用按 Enter', false),
+        leave(':wqa', 'save every open file and leave', '所有打開的檔案都存檔，然後離開', true),
+        leave(':qa!', 'leave at once, whatever is open, without saving', '不管開了幾個檔案，全部不存檔離開', false),
+      ],
+    },
+    { h: T('When Vim does not let you out', '離不開的時候') },
+    {
+      cases: [
+        [T('`E37: No write since last change`', '`E37: No write since last change`'), T('You changed the file and typed `:q`. Use `:wq` to keep the changes or `:q!` to lose them.', '你改過檔案，又只打了 `:q`。想留下修改用 `:wq`，不要了用 `:q!`。')],
+        [
+          T('`E45: \'readonly\' option is set` or `E212: Can\'t open file for writing`', '`E45: \'readonly\' option is set` 或 `E212: Can\'t open file for writing`'),
+          T('You may not write to this file. Leave with `:q!`. If it belongs to the system, open it again with `sudoedit` and the file name.', '你沒有寫入這個檔案的權限。先用 `:q!` 離開。如果是系統的檔案，改用 `sudoedit 檔名` 打開。'),
+        ],
+        [T('The keys only add letters', '按什麼都變成打字'), T('You are in Insert mode, and the bottom line says `-- INSERT --`. Press Esc first.', '你在 Insert 模式，畫面底下寫著 `-- INSERT --`。先按 Esc。')],
+        [T('The bottom line says `recording @q`', '畫面底下寫著 `recording @q`'), T('You pressed `q` and then a letter, so Vim records your keys. Press `q` once more, then leave as usual.', '你按了 `q` 又按了一個字母，Vim 正在把按鍵錄下來。再按一次 `q` 停止，然後照平常離開。')],
+        [T('A list of old commands opened', '打開了一排舊指令'), T('You typed `q:` and not `:q`. Type `:q` and press Enter to close the list, then once more to leave.', '你把 `:q` 打成 `q:` 了。輸入 `:q` 按 Enter 關掉它，再做一次才是離開。')],
+        [T('`:q` closed something, but you are still in Vim', '打了 `:q`，卻還在 Vim 裡'), T('More than one window was open. `:qa` closes all of them.', '你開了不只一個視窗。`:qa` 會全部關掉。')],
+        [T('Nothing moves at all', '畫面完全不動'), T('You may have pressed Ctrl-S, which stops the output of many terminals. Press Ctrl-Q.', '可能按到了 Ctrl-S，很多終端機會因此停住。按 Ctrl-Q 就會恢復。')],
+        [T('Vim is gone and the terminal says `Stopped`', 'Vim 不見了，終端機寫著 `Stopped`'), T('Ctrl-Z put Vim in the background. Type `fg` and press Enter to get it back, then leave.', 'Ctrl-Z 把 Vim 放到背景了。輸入 `fg` 按 Enter 叫回來，再離開。')],
+        [T('Ctrl-C does not end Vim', '按 Ctrl-C 沒有用'), T('It only stops the current command. Use one of the commands above.', 'Ctrl-C 只會中斷現在的指令。要用上面表格裡的指令離開。')],
+      ],
+    },
+    { h: T('`git commit` opened Vim', '打 `git commit` 卻跑進 Vim') },
+    {
+      list: [
+        T('To commit: press `i`, type the message, press Esc, type `:wq` and press Enter.', '要 commit：按 `i`，打訊息，按 Esc，輸入 `:wq` 再按 Enter。'),
+        T('To stop the commit: type `:cq` and press Enter. This also works for `git commit --amend` and a rebase, where `:q!` goes on with the old message.', '不想 commit 了：輸入 `:cq` 再按 Enter。`git commit --amend` 和 rebase 也要用它，因為 `:q!` 會用原本的訊息繼續做下去。'),
+        T('To use another editor from now on: `git config --global core.editor nano`', '以後想用別的編輯器：`git config --global core.editor nano`'),
+      ],
+    },
+  ],
+  level: 'survive-insert',
+  practice: T('The first five levels let you type, undo, save and leave until it feels normal. Nothing can break.', '遊戲的前五關就是練打字、復原、存檔和離開，不會弄壞任何檔案。'),
+};
+
+const DELETE: Guide = {
+  slug: 'delete',
+  name: T('Delete', '刪除'),
+  title: T('How to delete in Vim: a line, a word, or everything', 'Vim 刪除指令：刪整行、刪一個字、刪到行尾、全部刪除'),
+  description: T(
+    'dd deletes a line, dw a word, D to the end of the line, :%d the whole file. Each command with a before and after.',
+    'dd 刪整行，diw 刪一個字，D 刪到行尾，:%d 清空整個檔案。每個指令都有刪除前後的例子。',
+  ),
+  h1: T('How to delete in Vim', 'Vim 怎麼刪除'),
+  lead: [
+    T('`dd` deletes the line the cursor is on. `3dd` deletes three lines, and `:%d` everything in the file.', '`dd` 刪掉游標所在的那一行，`3dd` 刪三行，`:%d` 清空整個檔案。'),
+    T('`u` brings back what you deleted.', '刪錯了按 `u` 復原。'),
+  ],
+  body: [
+    { p: NORMAL_FIRST },
+    { p: CURSOR },
+    { h: T('Lines', '刪整行') },
+    {
+      rows: [
+        demo('dd', 'this line', '這一行', 'one\nt¦wo\nthree', 'one\n¦three'),
+        demo('2dd', 'two lines, this one and the next', '兩行：這一行和下一行', 'o¦ne\ntwo\nthree', '¦three'),
+        demo('dG', 'from this line to the end of the file', '從這一行刪到檔案結尾', 'one\nt¦wo\nthree', '¦one'),
+        demo('dgg', 'from this line to the top of the file', '從這一行刪到檔案開頭', 'one\nt¦wo\nthree', '¦three'),
+        demo(':2,3d', 'lines 2 to 3. `:set number` shows the numbers', '第 2 到第 3 行。`:set number` 會顯示行號', '¦one\ntwo\nthree\nfour', 'one\n¦four'),
+        demo('dip', 'this paragraph, up to the empty line', '這一段，到空行為止', 'a¦ = 1\nb = 2\n\nc = 3', '¦\nc = 3'),
+        demo(':%d', 'everything in the file', '檔案裡的所有內容', 'one\nt¦wo\nthree', '¦'),
+      ],
+    },
+    { h: T('Words and letters', '刪字和字母') },
+    {
+      rows: [
+        demo('x', 'the letter under the cursor', '游標下的字母', 'caa¦at', 'caa¦t'),
+        demo('X', 'the letter before the cursor', '游標前面的字母', 'caa¦t', 'ca¦t'),
+        demo('diw', 'the word the cursor is in', '游標所在的字，在字的哪裡都可以', 'the o¦ld name', 'the ¦ name'),
+        demo('daw', 'the word and the space after it', '那個字連同後面的空白', 'the o¦ld name', 'the ¦name'),
+        demo('dw', 'from the cursor to the next word', '從游標刪到下一個字', 'the o¦ld name', 'the o¦name'),
+        demo('db', 'back to the start of the word', '往回刪到字的開頭', 'the ol¦d name', 'the ¦d name'),
+      ],
+    },
+    { p: T('`dw` starts at the cursor, so in the middle of a word it leaves the first half. `daw` takes the whole word wherever you are in it.', '`dw` 從游標的位置開始刪，停在字中間時會留下前半個字。`daw` 不管停在哪裡，都會刪掉整個字。') },
+    { h: T('Up to somewhere on the line', '刪到行尾、行首或某個字母') },
+    {
+      rows: [
+        demo('D', 'to the end of the line. `d$` is the same', '刪到行尾，和 `d$` 一樣', 'total = 5¦ // old', 'total = ¦5'),
+        demo('d0', 'back to the start of the line', '往回刪到行首', 'x = ¦total', '¦total'),
+        demo('dt)', 'up to the next `)`, which stays', '刪到下一個 `)` 前面，`)` 會留著', 'run(a¦, b, c)', 'run(a¦)'),
+        demo('df,', 'up to the next `,`, and the `,` too', '刪到下一個 `,`，連 `,` 一起', '¦one, two', '¦ two'),
+      ],
+    },
+    { h: T('Inside quotes, brackets and tags', '刪引號、括號、標籤裡面的內容') },
+    {
+      rows: [
+        demo('di"', 'the text inside the quotes', '引號裡面的文字', 'name = "A¦nn"', 'name = "¦"'),
+        demo('di(', 'what is inside the brackets', '括號裡面的內容', 'run(a, ¦b)', 'run(¦)'),
+        demo('da(', 'the brackets too', '連括號一起', 'run(a, ¦b);', 'run¦;'),
+        demo('dit', 'the text between two HTML tags', 'HTML 標籤之間的文字', '<b>o¦ld</b>', '<b>¦</b>'),
+      ],
+    },
+    { p: T('With `c` in place of `d` you delete and start typing at once: `ci"` changes what is in the quotes. There are more of these in [text objects](text-objects).', '把 `d` 換成 `c`，刪掉之後就能直接打字：`ci"` 換掉引號裡的字。更多用法在[文字物件](text-objects)。') },
+    { h: T('Every line with a certain word', '刪掉所有含有某個字的行') },
+    {
+      rows: [
+        demo(':g/debug/d', 'every line that has `debug`', '刪掉所有含有 `debug` 的行', '¦start\ndebug 1\nstop\ndebug 2', 'start\n¦stop'),
+        demo(':v/error/d', 'every line that does not have `error`', '只留下含有 `error` 的行', '¦ok\nerror 1\nok\nerror 2', 'error 1\n¦error 2'),
+        demo(':g/^$/d', 'every empty line', '所有空行', '¦one\n\ntwo\n\nthree', 'one\ntwo\n¦three'),
+        check(':%s/\\s\\+$//e', 'spaces at the end of every line', '每一行結尾多餘的空白', '¦one  \ntwo\nthree ', 'one\ntwo\nthree'),
+      ],
+    },
+    { h: T('Good to know', '補充') },
+    {
+      cases: [
+        [T('Deleted text is also a copy', '刪掉的文字也會被複製'), T('`p` pastes it again, so `dd` and `p` move a line. What you copied before is not lost: `"0p` pastes the last thing you copied with `y`.', '按 `p` 可以貼回來，所以 `dd` 再 `p` 就是搬移一行。之前用 `y` 複製的還在：`"0p` 會貼上它。')],
+        [T('Delete without a copy', '刪掉但不要複製'), T('Put `"_` in front: `"_dd` deletes the line, and `p` still pastes what you had before.', '前面加上 `"_`：`"_dd` 刪掉這一行，`p` 貼出來的還是原本那份。')],
+        [T('Delete while you are typing', '打字的時候刪除'), T('Backspace works as everywhere. Ctrl-W deletes the word before the cursor.', 'Backspace 和平常一樣。Ctrl-W 刪掉游標前面的一個字。')],
+      ],
+    },
+  ],
+  level: 'op-delete',
+  practice: T('Chapter 6 of the game teaches `d` with every move you know, and shows when a shorter way was there.', '遊戲第 6 章教你用 `d` 配上各種移動指令。過關後會告訴你，有沒有更少鍵的刪法。'),
+};
+
+const REPLACE: Guide = {
+  slug: 'search-replace',
+  name: T('Search and replace', '搜尋與取代'),
+  title: T('Find and replace in Vim: the whole file or some lines', 'Vim 搜尋與取代：整個檔案、選取的幾行、逐個確認'),
+  description: T(
+    ':%s/old/new/g replaces everywhere in the file, and gc asks at each match. Search, whole words, upper and lower case, slashes and line breaks.',
+    ':%s/old/new/g 取代整個檔案，加上 c 會逐個確認。搜尋、只找完整的字、忽略大小寫、斜線和換行怎麼打，都有例子。',
+  ),
+  h1: T('Find and replace in Vim', 'Vim 怎麼搜尋和取代'),
+  lead: [
+    T('`:%s/old/new/g` and Enter replaces every `old` in the file with `new`.', '輸入 `:%s/old/new/g` 按 Enter，整個檔案的 `old` 都會換成 `new`。'),
+    T('To be asked at each one, end it with `gc`: `:%s/old/new/gc`. To search only, type `/old` and press Enter.', '想一個一個確認，結尾改成 `gc`：`:%s/old/new/gc`。只想搜尋，輸入 `/old` 按 Enter。'),
+  ],
+  body: [
+    { p: NORMAL_FIRST },
+    { p: CURSOR },
+    { h: T('Search', '搜尋') },
+    {
+      rows: [
+        demo('/two', 'search down. `n` goes on to the next match, `N` back', '往下搜尋。按 `n` 到下一個結果，按 `N` 往回', '¦one two', 'one ¦two'),
+        demo('?one', 'search up', '往上搜尋', 'one tw¦o', '¦one two'),
+        demo('*', 'the next place with the word under the cursor', '跳到下一個和游標下一樣的字', 'i¦d = 1\nuse(id)', 'id = 1\nuse(¦id)'),
+        demo('/two\\c', 'search without regard to upper and lower case', '搜尋時不分大小寫', '¦one TWO', 'one ¦TWO'),
+        check(':noh', 'take the marks off the matches, until the next search', '關掉搜尋結果的標記，下次搜尋才會再出現', '¦one two', '¦one two', '/two<CR>gg0:noh<CR>'),
+      ],
+    },
+    { h: T('Replace', '取代') },
+    {
+      rows: [
+        demo(':s/a/b/', 'the first one on this line', '這一行的第一個', '¦a a a\na a', '¦b a a\na a'),
+        demo(':s/a/b/g', 'every one on this line', '這一行的全部', '¦a a a\na a', '¦b b b\na a'),
+        demo(':%s/a/b/g', 'every one in the file', '整個檔案的全部', '¦a a a\na a', 'b b b\n¦b b'),
+        demo(':2,3s/a/b/g', 'only in lines 2 to 3', '只取代第 2 到第 3 行', '¦a a\na a\na a', 'a a\nb b\n¦b b'),
+        demo(':.,$s/a/b/g', 'from this line to the end of the file', '從這一行到檔案結尾', 'a a\n¦a a\na a', 'a a\nb b\n¦b b'),
+      ],
+    },
+    { p: T('Without the `g` at the end, only the first match on each line changes. It is the most common surprise.', '結尾沒有 `g` 的話，每一行只會換第一個。很多人第一次都會漏掉。') },
+    { p: T('For some lines only, press `V`, select them with `j`, then type `:s/a/b/g`. Vim puts `\'<,\'>` after the `:` by itself. Leave it there, it means the selected lines.', '只想換某幾行，按 `V`，用 `j` 選起來，再輸入 `:s/a/b/g`。Vim 會自己在 `:` 後面加上 `\'<,\'>`，意思是選取的那幾行，留著就好。') },
+    { h: T('Ask at each match', '一個一個確認') },
+    { p: T('With `:%s/old/new/gc`, Vim stops at every match and waits for one key:', '用 `:%s/old/new/gc`，Vim 會停在每個符合的地方，等你按一個鍵：') },
+    {
+      rows: [
+        check('y', 'replace this one', '取代這一個', '¦a a a', 'b a a', ':%s/a/b/gc<CR>ynn'),
+        check('n', 'leave this one', '跳過這一個', '¦a a a', 'a b b', ':%s/a/b/gc<CR>nyy'),
+        check('a', 'replace this one and all that follow', '取代這一個和後面全部', '¦a a a', 'a b b', ':%s/a/b/gc<CR>na'),
+        check('l', 'replace this one, then stop', '取代這一個就結束', '¦a a a', 'a b a', ':%s/a/b/gc<CR>nl'),
+        check('q', 'stop here. What was replaced stays so', '到這裡結束，已經取代的不會變回去', '¦a a a', 'b a a', ':%s/a/b/gc<CR>yq'),
+      ],
+    },
+    { h: T('Words, slashes, line breaks', '完整的字、斜線、換行') },
+    {
+      rows: [
+        demo(':%s/\\<id\\>/key/g', 'only the whole word, not the `id` in `width`', '只換完整的字，`width` 裡的 `id` 不會動', '¦id width', '¦key width'),
+        demo(':%s/cat/dog/gi', '`i` at the end: upper and lower case do not matter', '結尾加 `i`：不分大小寫', '¦Cat cat', '¦dog dog'),
+        demo(':%s#/usr#/opt#g', 'with `/` in the text, put another sign between the parts', '文字裡有 `/` 時，改用別的符號隔開', '¦/usr/bin', '¦/opt/bin'),
+        demo(':%s/, /\\r/g', 'replace with a line break: `\\r`', '換成換行：用 `\\r`', '¦a, b, c', 'a\nb\n¦c'),
+        demo(':%s/\\n/, /', 'join the lines: a line break in the search part is `\\n`', '把換行換掉：搜尋的那一半要用 `\\n`', '¦a\nb', '¦a, b, '),
+        demo(':%s/draft //g', 'leave the new part empty to delete', '取代成空的，就是刪掉', '¦draft one', '¦one'),
+        demo(':%s/\\w\\+/"&"/g', '`&` is the text that was found', '`&` 代表找到的文字', '¦ann bob', '¦"ann" "bob"'),
+        demo(':%s/\\(\\w\\+\\) \\(\\w\\+\\)/\\2 \\1/', 'swap two words: `\\1` and `\\2` are the parts in brackets', '交換兩個字：`\\1` 和 `\\2` 是括號裡的部分', '¦ann lee', '¦lee ann'),
+      ],
+    },
+    { p: T('In the search part, `.` `*` `[` `^` `$` `~` and `\\` have a special meaning. Put a `\\` in front to find the sign itself: `:%s/1\\.5/2/g`.', '搜尋的那一半裡，`.` `*` `[` `^` `$` `~` 和 `\\` 有特別的意思。要找符號本身，前面加 `\\`：`:%s/1\\.5/2/g`。') },
+    { h: T('When you want to change only a few', '只想改其中幾個') },
+    {
+      list: [
+        T('Put the cursor on the word and press `*`, then `N` to come back.', '游標放在那個字上，按 `*`，再按 `N` 回來。'),
+        T('Type `cgn`, the new word, and Esc. This changes one match.', '輸入 `cgn`，打新的字，按 Esc。這樣就改好一個。'),
+        T('Press `.` to change the next one, or `n` to leave it and go on.', '按 `.` 改下一個；不想改的按 `n` 跳過。'),
+      ],
+    },
+    { h: T('Messages', '跳出訊息時') },
+    {
+      cases: [
+        [T('`E486: Pattern not found`', '`E486: Pattern not found`'), T('There is no match. Look at upper and lower case first: Vim tells them apart unless you add `\\c` or `i`.', '沒有符合的地方。先檢查大小寫：沒加 `\\c` 或 `i` 時，Vim 會分大小寫。')],
+        [T('Too much was replaced', '換錯太多了'), T('Press `u` once. The whole replace is one change.', '按一次 `u`。整次取代算一個修改，會全部復原。')],
+      ],
+    },
+  ],
+  level: 'sub-s',
+  practice: T('Chapter 11 of the game goes from one line to the whole file, with real names to change.', '遊戲第 11 章從一行練到整個檔案，要改的是程式裡真的會遇到的名稱。'),
+};
+
+const COPY: Guide = {
+  slug: 'copy-paste',
+  name: T('Copy and paste', '複製貼上'),
+  title: T('Copy and paste in Vim, also to other programs', 'Vim 複製貼上：整行、全選、系統剪貼簿'),
+  description: T(
+    'yy copies a line and p pastes it. Copy a word, a selection or the whole file, paste over text, and use the clipboard of your computer with "+y.',
+    'yy 複製一行，p 貼上。複製一個字、一段、整個檔案，貼上時蓋掉舊的文字，還有用 "+y 複製到別的程式。',
+  ),
+  h1: T('Copy and paste in Vim', 'Vim 怎麼複製貼上'),
+  lead: [
+    T('`yy` copies the line, `p` pastes it below. To copy a part, press `v`, move to select, and press `y`.', '`yy` 複製一行，`p` 貼在下面。只要一部分的話，按 `v`，移動游標選起來，再按 `y`。'),
+    T('These copies stay inside Vim. For the clipboard of your computer, put `"+` in front: `"+y` copies, `"+p` pastes.', '這樣複製的內容只在 Vim 裡。要用電腦的剪貼簿，前面加 `"+`：`"+y` 複製，`"+p` 貼上。'),
+  ],
+  body: [
+    { p: NORMAL_FIRST },
+    { p: CURSOR },
+    { h: T('Copy', '複製') },
+    {
+      rows: [
+        copy('yy', 'the line', '這一行', 'o¦ne\ntwo', 'one\n'),
+        copy('2yy', 'two lines', '兩行', 'o¦ne\ntwo\nthree', 'one\ntwo\n'),
+        copy('yiw', 'the word under the cursor', '游標下的字', 'the n¦ame', 'name'),
+        copy('yi"', 'the text inside the quotes', '引號裡面的文字', 'say "h¦i all"', 'hi all'),
+        copy('y$', 'to the end of the line', '從游標到行尾', 'x = ¦1 + 2', '1 + 2'),
+        copy('yip', 'this paragraph', '這一段', 'o¦ne\ntwo\n\nthree', 'one\ntwo\n'),
+        copy(':%y', 'the whole file, and the cursor stays', '整個檔案，游標不會動', 'one\nt¦wo', 'one\ntwo\n'),
+      ],
+    },
+    { h: T('Paste', '貼上') },
+    {
+      rows: [
+        demo('p', 'a copied line goes below this one', '複製的是整行，貼在這一行下面', 'o¦ne\ntwo', 'one\n¦one\ntwo', 'yyp'),
+        demo('P', 'a copied line goes above this one', '複製的是整行，貼在這一行上面', 'one\nt¦wo', 'one\n¦two\ntwo', 'yyP'),
+        demo('p', 'a copied word goes after the cursor, and with `P` before it', '複製的是字，貼在游標後面；`P` 貼在前面', '¦ab -', 'ab -a¦b', 'yiw$p'),
+        demo('3p', 'paste three times', '連貼三次', '¦-', '---¦-', 'yl3p'),
+      ],
+    },
+    { h: T('Select first, then copy', '先選取再複製') },
+    {
+      rows: [
+        row('v', 'select letters: move, then `y`', '選取文字：移動游標，再按 `y`', { demo: { from: 'the ¦old name', copies: 'old name', type: 'veey' } }),
+        row('V', 'select whole lines: move, then `y`', '選取整行：移動游標，再按 `y`', { demo: { from: 'o¦ne\ntwo\nthree', copies: 'one\ntwo\n', type: 'Vjy' } }),
+        row('Ctrl-v', 'select a rectangle, for example a column', '選取矩形，例如表格的一欄', { demo: { from: '¦1 a\n2 b', copies: '1\n2', type: '<C-v>jy' } }),
+        row('ggVG', 'select the whole file', '全選', { demo: { from: 'one\nt¦wo', copies: 'one\ntwo\n', type: 'ggVGy' } }),
+      ],
+    },
+    { p: T('With `d` in place of `y` you cut, and `p` pastes that too.', '把 `y` 換成 `d` 就是剪下，一樣用 `p` 貼上。') },
+    { h: T('Cut, move, paste over', '剪下、搬移、蓋掉舊的') },
+    {
+      rows: [
+        demo('ddp', 'move the line down: cut it, paste it below', '把這一行往下搬：剪下，貼在下一行下面', '¦two\none', 'one\n¦two'),
+        demo('xp', 'swap two letters', '交換兩個字母', '¦hte', 't¦he'),
+        demo('viwp', 'select the word and paste over it', '選取這個字，貼上蓋掉它', 'n¦ew old', 'new ne¦w', 'yiwwviwp'),
+        demo('"0p', 'paste the last copy, also after you deleted something else', '貼上最後一次複製的內容，中間刪過別的東西也沒關係', '¦one\ntwo', '¦one', 'yyjdd"0pkdd'),
+      ],
+    },
+    { p: T('Each time you delete or paste over something, that text becomes what `p` pastes. So for the second place, use `"0p`, or start with `P`, which keeps your copy when you paste over a selection.', '每次刪除或蓋掉文字，被蓋掉的文字就會變成 `p` 貼出來的內容。所以要貼第二個地方時，用 `"0p`；或者選取後改按 `P`，蓋掉時不會換掉你複製的內容。') },
+    { h: T('Copy to and from other programs', '和別的程式互相複製'), id: 'clipboard' },
+    {
+      list: [
+        T('Select with `v` or `V`, then type `"+y`. Now paste it anywhere with Ctrl-V or Command-V.', '用 `v` 或 `V` 選起來，輸入 `"+y`，就能在別的程式用 Ctrl-V 或 Command-V 貼上。'),
+        T('`"+yy` copies the line and `:%y+` the whole file.', '`"+yy` 複製這一行，`:%y+` 複製整個檔案。'),
+        T('`"+p` pastes what you copied in the browser. While you type, Ctrl-R and then `+` does the same.', '`"+p` 貼上在瀏覽器複製的內容。正在打字時，按 Ctrl-R 再按 `+`。'),
+      ],
+    },
+    { h: T('When the clipboard does not work', '剪貼簿沒有用的時候') },
+    {
+      cases: [
+        [
+          T('Other programs do not get what you copied with `"+y`', '用 `"+y` 複製了，別的程式卻貼不出來'),
+          T('Type `:echo has("clipboard")`. If it says `0`, this Vim was built without it. On Ubuntu and Debian, `sudo apt install vim-gtk3` has it. Neovim on Linux needs `xclip` or `wl-clipboard`.', '輸入 `:echo has("clipboard")`。出現 `0`，就是這個 Vim 沒有剪貼簿功能。Ubuntu 和 Debian 可以裝 `sudo apt install vim-gtk3`。Linux 上的 Neovim 要裝 `xclip` 或 `wl-clipboard`。'),
+        ],
+        [
+          T('Vim runs on another computer, through `ssh`', 'Vim 在另一台電腦上，用 `ssh` 連進去'),
+          T('`"+y` copies on that computer, not on yours. Hold Shift (Option in iTerm2 on a Mac) while you select with the mouse, and copy with your terminal.', '`"+y` 會複製到那台電腦，不是你眼前這台。按住 Shift（Mac 的 iTerm2 是 Option）用滑鼠選取，再用終端機的複製。'),
+        ],
+        [
+          T('Pasted code moves further to the right on every line', '貼上的程式碼一行比一行往右'),
+          T('Vim took the paste for typing and indented it. Press `u`, type `:set paste`, press `i` and paste again, then type `:set nopaste`. `"+p` does not have this problem.', 'Vim 以為是你在打字，自動加了縮排。按 `u` 復原，輸入 `:set paste`，按 `i` 再貼一次，最後輸入 `:set nopaste`。用 `"+p` 貼就不會這樣。'),
+        ],
+        [
+          T('Use the clipboard all the time', '想讓 `y` 和 `p` 直接用剪貼簿'),
+          T('Put `set clipboard=unnamedplus` in your `.vimrc`, or `set clipboard=unnamed` on a Mac. Deleted text goes to the clipboard too then.', '在 `.vimrc` 加上 `set clipboard=unnamedplus`，Mac 用 `set clipboard=unnamed`。這樣刪掉的文字也會進剪貼簿。'),
+        ],
+      ],
+    },
+  ],
+  level: 'op-delete',
+  practice: T('Chapter 6 of the game teaches `y` and `p` together with `d` and `c`. The clipboard has its own chapter, 30.', '遊戲第 6 章把 `y`、`p` 和 `d`、`c` 一起教。剪貼簿在第 30 章。'),
+};
+
+const OBJECTS: Guide = {
+  slug: 'text-objects',
+  name: T('Text objects', '文字物件'),
+  title: T('Vim text objects: ciw, di", dap and the rest', 'Vim 文字物件：ciw、di"、dap 怎麼用'),
+  description: T(
+    'ciw changes the word you are in, di" empties the quotes, dap deletes a paragraph. All text objects with a before and after.',
+    'ciw 換掉整個字，di" 清空引號，dap 刪掉一段。i 和 a 差在哪裡，所有文字物件都有前後對照的例子。',
+  ),
+  h1: T('Vim text objects', 'Vim 文字物件'),
+  lead: [
+    T('A text object is a piece of text such as a word, a string or a paragraph. Put a verb in front and it works on the whole piece, wherever the cursor is in it: `ciw` changes the word, `di"` deletes what is in the quotes.', '文字物件就是「一個字」「引號裡的內容」「一段」這種範圍。前面加上動詞，就會處理整個範圍，游標停在裡面哪裡都可以：`ciw` 換掉整個字，`di"` 刪掉引號裡的內容。'),
+  ],
+  body: [
+    { h: T('Three parts', '分成三個部分') },
+    {
+      list: [
+        T('The verb: `d` deletes, `c` deletes and lets you type, `y` copies, `v` selects.', '動詞：`d` 刪除，`c` 刪掉並開始打字，`y` 複製，`v` 選取。'),
+        T('`i` or `a`: `i` is the inside, `a` takes what is around it too, such as the quotes or a space.', '`i` 或 `a`：`i` 是裡面，`a` 連外面的引號、括號或空白一起。'),
+        T('The object: `w` a word, `"` a string, `(` brackets, `p` a paragraph, `t` a tag.', '範圍：`w` 一個字，`"` 一個字串，`(` 括號，`p` 一段，`t` 標籤。'),
+      ],
+    },
+    { p: T('Once you know the parts, you can build every command below yourself. They are typed in Normal mode, so press Esc first. In the examples, the dark square is the cursor.', '知道這三個部分，下面的指令都可以自己組出來。在 Normal 模式使用，先按 Esc。例子裡的深色方塊是游標。') },
+    { h: T('`i` or `a`', '`i` 和 `a` 差在哪裡') },
+    {
+      rows: [
+        demo('diw', 'the word only', '只有字', 'the o¦ld name', 'the ¦ name'),
+        demo('daw', 'the word and a space', '字和一個空白', 'the o¦ld name', 'the ¦name'),
+        demo('di"', 'the text, the quotes stay', '只有文字，引號留著', 'say "h¦i";', 'say "¦";'),
+        demo('da"', 'the quotes and the space before them too', '連引號和前面的空白一起', 'say "h¦i";', 'say¦;'),
+      ],
+    },
+    { p: T('To change something, `i` is usually right. To delete it completely, use `a`, so that no second space or empty pair of quotes is left.', '要換掉內容，通常用 `i`。要整個刪掉就用 `a`，才不會留下多的空白或空的引號。') },
+    { h: T('Words and paragraphs', '字和段落') },
+    {
+      rows: [
+        demo('ciw', 'change the word: type the new one, then Esc', '換掉這個字：打新的字，再按 Esc', 'let c¦nt = 0', 'let coun¦t = 0', 'ciwcount<Esc>'),
+        demo('ciW', 'everything up to the spaces, signs too', '到空白為止，符號也算在內', 'cd src/u¦i/old', 'cd li¦b', 'ciWlib<Esc>'),
+        demo('das', 'a sentence', '一個句子', 'One. T¦wo. Three.', 'One. ¦Three.'),
+        demo('dip', 'the lines up to the next empty line', '這一段，到空行為止', 'a¦ = 1\nb = 2\n\nc = 3', '¦\nc = 3'),
+        demo('dap', 'the empty line after it too', '連後面的空行一起', 'a¦ = 1\nb = 2\n\nc = 3', '¦c = 3'),
+      ],
+    },
+    { h: T('Quotes', '引號') },
+    {
+      rows: [
+        demo('ci"', 'change what is between `"` and `"`', '換掉 `"` 和 `"` 之間的內容', 'name = "A¦nn"', 'name = "Bo¦b"', 'ci"Bob<Esc>'),
+        demo("ci'", "the same with `'`", "`'` 也一樣", "f('a¦b')", "f('¦x')", "ci'x<Esc>"),
+        demo('di`', 'and with backticks', '反引號也可以', 'x = `a¦b`', 'x = `¦`'),
+      ],
+    },
+    { p: T('The cursor may also be before the quotes, as long as it is on the same line. `ci"` goes to the first string after it.', '游標在引號前面也可以，只要在同一行。`ci"` 會找到後面的第一個字串。') },
+    { h: T('Brackets and tags', '括號和標籤') },
+    {
+      rows: [
+        demo('ci(', 'inside `( )`. `cib` is the same', '`( )` 裡面，和 `cib` 一樣', 'add(1, ¦2)', 'add(¦x)', 'ci(x<Esc>'),
+        demo('di[', 'inside `[ ]`', '`[ ]` 裡面', 'a = [1, ¦2]', 'a = [¦]'),
+        demo('di{', 'inside `{ }`, over several lines too. `diB` is the same', '`{ }` 裡面，跨很多行也可以，和 `diB` 一樣', 'if (x) {\n  a¦();\n  b();\n}', 'if (x) {\n¦}'),
+        demo('da{', 'the `{ }` too', '連 `{ }` 一起', 'f = { a: ¦1 };', 'f = ¦;'),
+        demo('di<', 'inside `< >`', '`< >` 裡面', 'List<s¦tr>', 'List<¦>'),
+        demo('cit', 'between an opening and a closing tag', '一對標籤之間', '<b>o¦ld</b>', '<b>ne¦w</b>', 'citnew<Esc>'),
+        demo('dat', 'the tags too', '連標籤一起', 'a <b>o¦ld</b> c', 'a ¦ c'),
+      ],
+    },
+    { p: T('With brackets in brackets, the inner ones count, and a number goes further out: `d2i(` takes the pair around it. Put the cursor inside the brackets or on one of them. When the cursor is to the left of them, new versions of Vim find them by themselves, and older ones do nothing.', '括號裡還有括號時，算最裡面那一對；加上數字就往外算，`d2i(` 是外面那一對。游標要在括號裡面，或停在括號上。游標在括號左邊時，新版的 Vim 會自己找到它，舊版沒有反應。') },
+    { h: T('Use them with other commands', '和其他指令一起用') },
+    {
+      rows: [
+        demo('.', 'repeat the change on another word: `ciw`, type, Esc, then go there and press `.`', '在另一個字重複同樣的修改：`ciw`、打字、Esc，移過去再按 `.`', '¦a = a', 'x = ¦x', 'ciwx<Esc>$.'),
+        demo('gUiw', 'make the word upper case', '把這個字改成大寫', 'max_s¦ize = 9', '¦MAX_SIZE = 9'),
+        demo('>i{', 'indent everything inside the braces', '把大括號裡面往右縮排', 'if (x) {\n¦a();\n}', 'if (x) {\n\t¦a();\n}'),
+        row('vi(', 'select the inside, to see it first', '先選起來看看範圍對不對', { demo: { from: 'add(1, ¦2)', copies: '1, 2', type: 'vi(y' } }),
+      ],
+    },
+  ],
+  level: 'obj-word',
+  practice: T('Chapter 7 of the game teaches words, quotes, brackets and paragraphs, one at a time. Chapters 14, 19 and 26 have most of the others.', '遊戲第 7 章一個一個教字、引號、括號和段落。其他的大多在第 14、19、26 章。'),
+};
+
+const SHEET: Guide = {
+  slug: 'cheat-sheet',
+  name: T('Cheat sheet', '指令表'),
+  title: T('Vim cheat sheet: the commands you need first', 'Vim 指令表：新手先學這些就夠用'),
+  description: T(
+    'Move, edit, delete, copy, search, replace, undo, save and quit. The Vim commands beginners use every day, on one page you can print.',
+    '移動、編輯、刪除、複製、搜尋、取代、復原、存檔和離開。新手每天會用到的 Vim 指令都在這一頁，可以印出來。',
+  ),
+  h1: T('Vim cheat sheet', 'Vim 指令表'),
+  lead: [
+    T('Lost? Press Esc, then use a command from this page. `u` undoes the last one, and `:q!` with Enter leaves without saving.', '不知道現在怎麼了，就先按 Esc，再用這一頁的指令。按錯了用 `u` 復原，`:q!` 加 Enter 可以不存檔離開。'),
+  ],
+  body: [
+    { h: T('Type, save, leave', '打字、存檔、離開') },
+    {
+      rows: [
+        check('i', 'type before the cursor', '在游標前面打字', 'a¦c', 'a¦bc', 'ib<Esc>'),
+        check('a', 'type after the cursor', '在游標後面打字', '¦ac', 'a¦bc', 'ab<Esc>'),
+        check('I', 'type at the start of the line', '在行首打字', 'b¦c', '¦abc', 'Ia<Esc>'),
+        check('A', 'type at the end of the line', '在行尾打字', '¦ab', 'ab¦c', 'Ac<Esc>'),
+        check('o', 'type on a new line below', '在下面開新的一行打字', '¦a\nc', 'a\n¦b\nc', 'ob<Esc>'),
+        check('O', 'type on a new line above', '在上面開新的一行打字', '¦b', '¦a\nb', 'Oa<Esc>'),
+        check('Esc', 'stop typing, back to Normal mode', '停止打字，回到 Normal 模式', '¦ab', 'b', 'i<Esc>x'),
+        leave(':w', 'save', '存檔', true, false),
+        leave(':wq', 'save and leave', '存檔並離開', true),
+        leave(':q!', 'leave without saving', '不存檔離開', false),
+      ],
+    },
+    { h: T('Undo and repeat', '復原和重複') },
+    {
+      rows: [
+        check('u', 'undo', '復原', '¦ab', '¦ab', 'xu'),
+        check('Ctrl-r', 'redo', '重做', '¦ab', '¦b', 'xu<C-r>'),
+        check('.', 'do the last change again', '重複上一次的修改', '¦abc', '¦c', 'x.'),
+        check('3', 'a number in front does it that many times: `3j`, `3x`', '前面加數字就做那麼多次：`3j`、`3x`', '¦abcd', '¦d', '3x'),
+      ],
+    },
+    { h: T('Move', '移動') },
+    {
+      rows: [
+        check('h j k l', 'left, down, up, right', '左、下、上、右', '¦ab\ncd', '¦ab\ncd', 'ljkh'),
+        check('w', 'to the next word', '到下一個字', '¦one two', 'one ¦two'),
+        check('b', 'back one word', '往回一個字', 'one ¦two', '¦one two'),
+        check('e', 'to the end of the word', '到字尾', '¦one two', 'on¦e two'),
+        check('0', 'to the start of the line', '到行首', '  on¦e', '¦  one'),
+        check('^', 'to the first letter of the line', '到這一行的第一個字母', '  on¦e', '  ¦one'),
+        check('$', 'to the end of the line', '到行尾', '¦one', 'on¦e'),
+        check('gg', 'to the top of the file', '到檔案開頭', 'a\n¦b', '¦a\nb'),
+        check('G', 'to the end of the file', '到檔案結尾', '¦a\nb', 'a\n¦b'),
+        check(':12', 'to line 12', '到第 12 行', '¦a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm', 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n¦l\nm'),
+        check('}', 'to the next empty line, `{` back', '到下一個空行，`{` 往回', '¦a\n\nb', 'a\n¦\nb'),
+        check('%', 'to the matching bracket', '到配對的括號', 'f¦(a)', 'f(a¦)'),
+        check('fx', 'to the next `x` on the line. `;` goes on', '到這一行的下一個 `x`，按 `;` 繼續找', '¦a x x', 'a x ¦x', 'fx;'),
+        check('tx', 'just before the next `x`', '停在下一個 `x` 前面', '¦a bx', 'a ¦bx'),
+        check('Ctrl-o', 'back to where you were before a jump', '跳走之後，回到原本的位置', 'a\n¦b\nc', 'a\n¦b\nc', 'G<C-o>'),
+      ],
+    },
+    { h: T('Delete, change, copy', '刪除、修改、複製') },
+    {
+      rows: [
+        check('x', 'delete a letter', '刪一個字母', '¦abc', '¦bc'),
+        check('dd', 'delete the line', '刪掉這一行', '¦a\nb', '¦b'),
+        check('D', 'delete to the end of the line', '刪到行尾', 'a¦bc', '¦a'),
+        check('diw', 'delete the word', '刪掉這個字', 'a o¦ne b', 'a ¦ b'),
+        check('ciw', 'change the word', '換掉這個字', 'a o¦ne b', 'a ¦x b', 'ciwx<Esc>'),
+        check('cc', 'change the line', '換掉這一行', 'o¦ne\ntwo', '¦x\ntwo', 'ccx<Esc>'),
+        check('ci"', 'change what is in the quotes', '換掉引號裡的內容', '"o¦ne"', '"¦x"', 'ci"x<Esc>'),
+        check('r', 'replace one letter', '換掉一個字母', '¦cat', '¦bat', 'rb'),
+        check('J', 'join the next line to this one', '把下一行接上來', '¦a\nb', 'a¦ b'),
+        check('~', 'switch upper and lower case', '切換大小寫', '¦ab', 'A¦b'),
+        row('yy', 'copy the line', '複製這一行', { check: { from: '¦a\nb', copies: 'a\n' } }),
+        check('p', 'paste after the cursor or below the line', '貼在游標後面，或這一行下面', '¦a\nb', 'a\n¦a\nb', 'yyp'),
+        check('P', 'paste before the cursor or above the line', '貼在游標前面，或這一行上面', 'a\n¦b', 'a\n¦b\nb', 'yyP'),
+      ],
+    },
+    { p: T('`d`, `c` and `y` work with every move above: `dw`, `d$`, `ct,`, `yG`. See [delete](delete), [copy and paste](copy-paste) and [text objects](text-objects).', '`d`、`c`、`y` 後面可以接上面任何一個移動指令：`dw`、`d$`、`ct,`、`yG`。詳細的例子在[刪除](delete)、[複製貼上](copy-paste)和[文字物件](text-objects)。') },
+    { h: T('Select', '選取') },
+    {
+      rows: [
+        check('v', 'select letters, then `d`, `c` or `y`', '選取文字，再按 `d`、`c` 或 `y`', '¦abc', '¦c', 'vld'),
+        check('V', 'select whole lines', '選取整行', 'a¦b\nc\nd', '¦d', 'Vjd'),
+        check('Ctrl-v', 'select a rectangle', '選取矩形', '¦ab\ncd', '¦b\nd', '<C-v>jd'),
+        check('>>', 'indent the line, `<<` the other way', '整行往右縮排，`<<` 往左', '¦a', '\t¦a'),
+      ],
+    },
+    { h: T('Search and replace', '搜尋和取代') },
+    {
+      rows: [
+        check('/word', 'search. `n` is the next match, `N` the one before', '搜尋。`n` 是下一個，`N` 是上一個', '¦a word', 'a ¦word'),
+        check('*', 'search for the word under the cursor', '搜尋游標下的字', '¦ab ab', 'ab ¦ab'),
+        check(':%s/old/new/g', 'replace in the whole file', '取代整個檔案', '¦old old', '¦new new'),
+        check(':s/old/new/g', 'replace on this line', '取代這一行', '¦old old\nold', '¦new new\nold'),
+      ],
+    },
+    { h: T('How to learn them', '怎麼記住') },
+    {
+      p: T(
+        'Do not learn the page by heart. Start with `i`, Esc, `u`, `:wq`, the four moves and `dd`. When something takes many keys, look here for a shorter way and use that one for a day.',
+        '不用把整頁背起來。先用 `i`、Esc、`u`、`:wq`、四個方向和 `dd`。覺得按很多鍵的時候，再回來找有沒有更短的做法，用一天就會記得。',
+      ),
+    },
+  ],
+  level: 'survive-insert',
+  practice: T('The game teaches almost every command on this page, one at a time, and shows which keys you wasted.', '這一頁的指令，遊戲幾乎都會教。一次只學一個，過關後還會告訴你哪幾鍵多按了。'),
+};
+
+/** The cheat sheet comes first: the game links to it, and it leads to the others. */
+export const GUIDES: readonly Guide[] = [SHEET, EXIT, DELETE, COPY, REPLACE, OBJECTS];

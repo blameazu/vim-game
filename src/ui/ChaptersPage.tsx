@@ -11,7 +11,7 @@ import { drillOf } from '../core/endlessData';
 import { CodeText } from './CodeText';
 import { Emblem } from './Emblem';
 import type { Go } from './NavBar';
-import { RealVimLink } from './PageRows';
+import { GuidesLink, RealVimLink } from './PageRows';
 import { whenToUse } from './whenToUse';
 import '../styles/09-chapters.css';
 
@@ -181,6 +181,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
         })
       )}
       <RealVimLink go={go} />
+      <GuidesLink />
     </main>
   );
 }

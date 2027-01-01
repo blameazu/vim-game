@@ -5,7 +5,7 @@
 - **真人試玩（兩分鐘）**：把 `docs/playtest-kit.md` 的那則訊息貼給三個沒學過 Vim 的朋友，再把回答原封不動貼給我。不用陪他們玩，也不用記錄。等新外觀上線後再傳，才不用請同一個人玩兩次。
 - **換一個權限更小的 Cloudflare token（建議，不急）**：如果現在的 token 是用「Edit Cloudflare Workers」範本建立的，它可以改你帳號裡所有的 Worker。可以換成只能改 `vim-game-api` 的 token，步驟在 `docs/backend-setup.md`「自動部署伺服器」。換好、確認部署成功後，刪掉舊的。
 - **GitHub 頁面右上角的說明（1 分鐘，使用者已同意，Claude 沒有改設定的權限）**：repo 首頁 About 的齒輪 → Website 填 `https://blameazu.github.io/vim-game/`，Topics 加 `vim`、`learn-vim`、`game`、`education`。現在沒有網址，找到 repo 的人要讀 README 才知道去哪裡玩。
-- **讓 Google 找得到（階段 152）**：驗證用的標記已經在 `index.html`，不能拿掉。上線後在 [Google Search Console](https://search.google.com/search-console) 按「驗證」，再到 Sitemap 提交 `sitemap.xml`。
+- **讓 Google 找得到（階段 152）**：驗證用的標記已經在 `index.html`，不能拿掉。上線後在 [Google Search Console](https://search.google.com/search-console) 按「驗證」，再到 Sitemap 提交 `sitemap.xml`。之後新增的說明頁（階段 157）也在裡面，不用再做一次。
 - **授權條款**：repo 是公開的，但沒有 LICENSE，別人依法不能使用或修改程式。想開放的話告訴我選哪一種（常見的是 MIT）；想保留就維持現狀。
 
 ## 已決定

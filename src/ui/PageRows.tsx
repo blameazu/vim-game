@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { strings } from '../i18n';
+import { locale, say, strings } from '../i18n';
+import { hrefOf, IN_FRAME } from './address';
 import { Emblem } from './Emblem';
 import { PageLink, type Go } from './NavBar';
 import type { Screen } from './routes';
@@ -30,3 +31,11 @@ export const ChaptersLink = ({ go, later }: { go: Go; later: readonly number[] }
     )}
   </PageRow>
 );
+
+/** The way to the guides (src/site/guides.ts): pages to read, not screens of the game, and not in the copy for itch.io. */
+export const GuidesLink = () =>
+  IN_FRAME ? null : (
+    <a className="page-row" href={hrefOf(`guide/${locale === 'en' ? '' : 'zh/'}cheat-sheet`)} data-testid="guides-link">
+      <strong>{say('Look something up', '查指令')}</strong> <span className="dim small">{say('A cheat sheet, and how to delete, copy, replace or get out of Vim', '指令表，還有刪除、複製、取代和離開 Vim 的說明')}</span>
+    </a>
+  );

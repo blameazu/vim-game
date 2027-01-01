@@ -7,6 +7,7 @@ import { DAILY_GOAL, dayStreak, drillOf, wentWell } from './core/endlessData';
 import { loadEndless, resetEndless } from './core/endlessSync';
 import { loadSettings, saveSettings, type LanguagePref, type Look, type Settings, type TextSize } from './core/settings';
 import { bestStars, coachCommands, firstUnfinished, isPast, isUnlocked, learnedCommands, learnedSoFar, saveFinishedPlay, topicCommands } from './core/progress';
+import { startFromLink } from './core/startLink';
 import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, missedForEndless, missedLately, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
@@ -50,7 +51,8 @@ import { pageTitle } from './ui/pageTitle';
 import { useRouter } from './ui/useRouter';
 import { NavBar, PageLink } from './ui/NavBar';
 import { Horizon } from './ui/WayMap';
-import { pathOf } from './ui/routes';
+import { here } from './ui/address';
+import { pathOf, screenOf } from './ui/routes';
 import { PageFocus } from './ui/focus';
 import { KeyboardNote, useNeedsKeyboard } from './ui/KeyboardNote';
 import { ChaptersLink, RealVimLink } from './ui/PageRows';
@@ -103,7 +105,14 @@ const endlessRounds = (store: KeyValueStore | null) => loadEndless(store).all.to
 export function App() {
   const store = useMemo(() => browserStore(), []);
   // Older saves get their growth evidence from their records at once.
-  const [save, setSave] = useState<SaveData>(() => grow(loadSave(store), todayNow()));
+  const [save, setSave] = useState<SaveData>(() => {
+    const stored = loadSave(store);
+    const { path, search } = here();
+    const s = screenOf(path, search);
+    const started = s.name === 'play' ? startFromLink(LEVELS, s.levelId, search, stored, new Date()) : stored;
+    if (started !== stored) writeSave(store, started);
+    return grow(started, todayNow());
+  });
   const [storageOk, setStorageOk] = useState(() => canWrite(store));
   const { screen, go, home } = useRouter();
   const noKeys = useNeedsKeyboard();

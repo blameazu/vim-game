@@ -85,6 +85,10 @@ The server replays every movement-level score with the same model the game uses;
 the allowed commands and finish on the last key count as checked. Editing-level scores cannot be replayed
 there; only impossible ones are refused.
 
+## Guides
+
+Pages that answer one question each, for people who search: [cheat sheet](https://blameazu.github.io/vim-game/guide/cheat-sheet), [exit Vim](https://blameazu.github.io/vim-game/guide/exit-vim), [delete](https://blameazu.github.io/vim-game/guide/delete), [copy and paste](https://blameazu.github.io/vim-game/guide/copy-paste), [search and replace](https://blameazu.github.io/vim-game/guide/search-replace), [text objects](https://blameazu.github.io/vim-game/guide/text-objects). Their text is in `src/site/guides.ts`; after a change, `npx vite-node scripts/guides-vim.ts` types every command in a real Vim.
+
 ## Notes
 
 - Levels are data in `src/levels/`. Interface text is in `src/i18n/en.ts` and `src/i18n/zh-TW.ts`; level text translations are in `src/i18n/zh-TW-levels.ts` (`npx vite-node scripts/level-strings.ts` lists every level text).

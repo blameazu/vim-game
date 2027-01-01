@@ -1,7 +1,9 @@
 import { ZH_LEVELS } from '../i18n/zh-TW-levels';
 import { zhTW } from '../i18n/zh-TW';
 import { LEVELS, TASKS } from '../levels';
-import { escape, pageHtml, ZH_PAGE } from './pages';
+import { ABOUT_STYLE, guidePath, plainPage } from './guidePage';
+import { GUIDES } from './guides';
+import { escape, ZH_PAGE } from './pages';
 
 /**
  * The page about the game in Chinese, written by the build (vite.config.ts). It is plain HTML with the game's own
@@ -52,6 +54,10 @@ export const zhBody = (): string => `<div class="app about">
 <li>${TASKS.length} 個實際情境，例如修 JSON、改變數名稱、排序 import。</li>
 <li>無限練習會多出你最弱的招式，練到手指記住。</li>
 </ul>
+<h2>想先查指令</h2>
+<ul>
+${GUIDES.map((g) => `<li><a href="./${guidePath(g.slug, 'zh-TW')}">${escape(g.title['zh-TW']!)}</a></li>`).join('\n')}
+</ul>
 <h2>每一章教的 Vim 指令</h2>
 <div class="about-chapters">
 ${chapters()}
@@ -62,31 +68,14 @@ ${FAQ.map(([q, a]) => `<h3>${escape(q)}</h3>\n<p>${rich(a)}</p>`).join('\n')}
 </main>
 </div>`;
 
-const STYLE = `
-.about { max-width: 960px; }
-.about-name { margin: 0; font: 400 var(--fs-title) / 1.5 var(--font-title); }
-.about h1 { margin: var(--space-5) 0 var(--space-3); font: 400 3rem / var(--lh-tight) var(--font-title); }
-.about h2 { margin: var(--space-6) 0 var(--space-3); font: 400 var(--fs-big) / var(--lh-tight) var(--font-title); }
-.about h3 { margin: var(--space-4) 0 var(--space-2); font: 400 var(--fs-title) / var(--lh-tight) var(--font-title); }
-.about p, .about ul { max-width: 44em; }
-.about .btn { display: inline-block; margin: var(--space-2) var(--space-3) var(--space-2) var(--space-1); }
+const STYLE = `${ABOUT_STYLE}
 .about img { display: block; width: 100%; height: auto; aspect-ratio: 1650 / 1160; object-fit: cover; object-position: top; margin: var(--space-5) 0; border: 4px solid var(--ink); }
-.about code { padding: 1px 6px; background: var(--key-bg); color: var(--key-text); font: var(--fs-code) var(--font-code); white-space: nowrap; }
 .about-chapters { columns: 2; column-gap: var(--space-6); }
 .about-chapters section { break-inside: avoid; margin-bottom: var(--space-5); }
 .about-chapters h3 { margin-top: 0; }
 .about dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
 .about dd { margin: 0; }
-@media (max-width: 700px) { .about-chapters { columns: 1; } .about h1 { font-size: var(--fs-big); } }
+@media (max-width: 700px) { .about-chapters { columns: 1; } }
 `;
 
-/** `built` is the game's index.html after the build: this page keeps its head but none of its code. */
-export function zhHtml(built: string, site: string): string {
-  const head = pageHtml(built, ZH_PAGE, site)
-    .replace(/<html lang="[^"]*"/, '<html lang="zh-Hant-TW"')
-    .replace(/\s*<script\b[\s\S]*?<\/script>/g, '')
-    .replace(/\s*<link rel="(?:modulepreload|manifest)"[^>]*>/g, '');
-  return head
-    .replace('</head>', () => `<style>${STYLE}</style>\n  </head>`)
-    .replace(/<body>[\s\S]*<\/body>/, () => `<body>\n${zhBody()}\n  </body>`);
-}
+export const zhHtml = (built: string, site: string): string => plainPage(built, ZH_PAGE, site, 'zh-Hant-TW', zhBody(), STYLE);

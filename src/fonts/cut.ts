@@ -87,7 +87,8 @@ export function parts(): Part[] {
   const texts = sources().map((f) => ({ f: f.replaceAll('\\', '/'), text: readFileSync(f, 'utf8') }));
   const all = new Set(texts.flatMap((t) => [...charsOf(t.text)]));
   const besideLevels = new Map<string, number>();
-  const others = [...texts.filter((t) => !t.f.endsWith('i18n/zh-TW-levels.ts')).map((t) => t.text), chineseOutlineModule()];
+  // The pages for search engines (src/site/) are not in the game: a character only they have must not make home or a level wait.
+  const others = [...texts.filter((t) => !t.f.endsWith('i18n/zh-TW-levels.ts') && !t.f.includes('/site/')).map((t) => t.text), chineseOutlineModule()];
   for (const c of others.join('')) if (isHan(c)) besideLevels.set(c, (besideLevels.get(c) ?? 0) + 1);
   return partsOf(all, besideLevels, first);
 }

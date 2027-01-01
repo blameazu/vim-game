@@ -101,7 +101,7 @@ test('with a scrollbar that takes room, as on Windows, home has none along the b
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     await page.goto(baseURL!);
-    await page.locator('.way-map canvas').waitFor();
+    await page.locator('.way-map canvas').first().waitFor();
     const bars = await page.evaluate(() => ({ side: innerWidth - document.documentElement.clientWidth, bottom: innerHeight - document.documentElement.clientHeight }));
     expect(bars.side).toBeGreaterThan(0);
     expect(bars.bottom).toBe(0);

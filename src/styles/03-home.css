@@ -10,7 +10,6 @@
   width: 100vw;
   margin-left: calc(50% - 50vw);
   overflow: hidden;
-  box-shadow: 0 4px 0 var(--ink);
 }
 .way-map canvas {
   display: block;
@@ -20,8 +19,12 @@
   position: relative;
   z-index: 1;
 }
+.way-life {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
 body:has(.way-map) {
-  background: var(--sea);
+  background-color: var(--sea);
   overflow-x: clip; /* 100vw counts the scrollbar too, which would make the page a little too wide */
 }
 .sign {
@@ -41,7 +44,7 @@ body:has(.way-map) {
   display: block;
   position: relative;
   background: var(--bg-panel);
-  box-shadow: var(--frame);
+  box-shadow: var(--frame), var(--edge);
   outline: 1px solid transparent;
 }
 .sign-done .sign-face {
@@ -52,9 +55,12 @@ body:has(.way-map) {
   color: var(--bg-panel);
 }
 .sign-later {
-  --ink: var(--star-off);
   color: var(--text-dim);
   cursor: default;
+}
+.sign-later .sign-face {
+  background: var(--locked);
+  box-shadow: 0 -4px 0 var(--star-off), 0 4px 0 var(--star-off), -4px 0 0 var(--star-off), 4px 0 0 var(--star-off);
 }
 .sign:focus-visible {
   z-index: 1;
@@ -76,6 +82,24 @@ body:has(.way-map) {
   position: absolute;
   transform: translate(-50%, calc(-100% - 18px));
   pointer-events: none;
+}
+/* Drawn in the same pixels as the land. */
+.lead-monk .monk {
+  width: calc(16 * var(--px));
+  height: calc(18 * var(--px));
+}
+.lead-monk-there {
+  transform: translate(-50%, -100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lead-monk .monk {
+    animation: breathe 1.4s steps(1) infinite;
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: translateY(var(--px));
+  }
 }
 /* What you have done so far: on the sky, in the corner. */
 .way-so-far {
@@ -153,7 +177,7 @@ body:has(.way-map) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
-  margin-top: var(--space-5);
+  margin-top: var(--space-1);
 }
 @media (min-width: 65em) {
   .home-grid {
@@ -197,7 +221,7 @@ body:has(.way-map) {
   /* No room on the map: under it. */
   .way-so-far {
     position: static;
-    margin: var(--space-5) 4px 0;
+    margin: var(--space-2) 4px 0;
     box-shadow: var(--frame);
   }
 }
@@ -395,10 +419,11 @@ summary.chapter-head:focus-visible .panel-title {
   color: var(--warn);
 }
 .recovery {
-  border: var(--border-width) solid var(--warn);
-  border-radius: var(--radius);
+  background: var(--coach-bg);
+  box-shadow: var(--frame-thin);
+  outline: 1px solid transparent;
   padding: var(--space-3) var(--space-4);
-  margin: var(--space-3) 0;
+  margin: var(--space-4) 3px;
 }
 
 /* A link inside text or under a panel. */
@@ -477,9 +502,11 @@ summary.chapter-head:focus-visible .panel-title {
   align-items: center;
   gap: 0 var(--space-2);
   padding: var(--space-3) 0;
-  border-bottom: var(--border-width) solid var(--rule);
   color: var(--text);
   text-decoration: none;
+}
+* + .page-row {
+  border-top: var(--border-width) solid var(--rule);
 }
 .page-row:hover strong,
 .page-row:focus-visible strong {

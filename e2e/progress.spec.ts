@@ -1,7 +1,7 @@
 import { LEVELS } from '../src/levels';
 import { STORAGE_KEY, emptySave } from '../src/core/storage';
 import type { PlayRecord } from '../src/core/types';
-import { expect, pressKeys, test, unlockLevels } from './fixtures';
+import { expect, pressKeys, saveWith, test, unlockLevels } from './fixtures';
 
 /** Stage 98: what the player can do now, what is next, how far it is. */
 
@@ -62,4 +62,39 @@ test('the list of chapters says what each is for and how far its part is', async
   await page.goto('/chapters');
   await expect(page.locator('#part-0')).toContainText('3 of 24 levels');
   await expect(page.getByTestId('route-0')).toContainText('Open a file in Vim, change it, save it and get out.');
+});
+
+test('on a phone the figure on the map covers no chapter number, wherever it stands', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  // One chapter of each column, with a terrace above it.
+  for (const chapter of [0, 2, 5, 12]) {
+    await page.evaluate((save) => localStorage.setItem('vim-path-coach/save', save), saveWith(LEVELS.findIndex((l) => l.chapter === chapter)));
+    await page.reload();
+    await expect(page.getByTestId(`sign-${chapter}`)).toHaveAttribute('aria-current', 'step');
+    const covered = await page.evaluate(() => {
+      const monk = document.querySelector('.lead-monk .monk')!.getBoundingClientRect();
+      return [...document.querySelectorAll('.sign-face')].filter((face) => {
+        const box = face.getBoundingClientRect();
+        return box.left < monk.right && box.right > monk.left && box.top < monk.bottom && box.bottom > monk.top;
+      }).length;
+    });
+    expect(covered, `chapter ${chapter}`).toBe(0);
+  }
+});
+
+test('the figure walks from the chapter just finished to the next one', async ({ page }) => {
+  const last = LEVELS.findIndex((l) => l.chapter === 2) - 1;
+  await unlockLevels(page, last);
+  await page.goto('/');
+  await page.getByTestId('continue').click();
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await pressKeys(page, LEVELS[last]!.recommended.keys);
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.getByTestId('nav-select').click();
+  await expect(page.getByTestId('sign-2')).toHaveAttribute('aria-current', 'step');
+  const walks = () => page.evaluate(() => document.querySelector('.lead-monk')!.getAnimations().length);
+  expect(await walks()).toBe(1);
+  // It arrives, and stands there from then on.
+  await expect.poll(walks).toBe(0);
 });

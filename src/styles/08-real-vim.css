@@ -25,13 +25,17 @@
 }
 .editor-pick {
   border: 0;
-  padding: 0;
-  margin: var(--space-3) 0;
+  background: var(--bg-panel);
+  box-shadow: var(--frame);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 4px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
 }
 .editor-pick legend {
+  float: left; /* in the window, not on its frame */
+  width: 100%;
   padding: 0;
   margin-bottom: var(--space-2);
   color: var(--text-dim);

@@ -86,7 +86,7 @@ test('a finished level shows the XP it gave; replaying the same way gives none',
   await expect(page.getByTestId('xp-gain')).toHaveText('+25 XP');
   // Used once: the level itself said so (stage 109). From mastery 2 on it is news.
   await expect(page.getByTestId('mastery-up')).toHaveCount(0);
-  await expect(page.getByTestId('growth-note').getByTestId('monk')).toBeVisible();
+  await expect(page.getByTestId('result-scene').getByTestId('monk')).toBeVisible();
   await page.getByTestId('retry').click();
   await expect(page.locator('.cm-content')).toBeFocused();
   await pressKeys(page, first.recommended.keys);
@@ -113,7 +113,7 @@ test('while playing, the monk follows the Vim mode and cheers at the finish', as
   await pressKeys(page, level.recommended.keys);
   await expect(page.getByTestId('companion').getByTestId('monk')).toHaveAttribute('data-pose', 'cheer');
   await expect(page.getByTestId('result')).toBeVisible();
-  await expect(page.getByTestId('growth-note').getByTestId('monk')).toHaveAttribute('data-pose', 'cheer');
+  await expect(page.getByTestId('result-scene').getByTestId('monk')).toHaveAttribute('data-pose', 'cheer');
 });
 
 test('the dojo: i and Esc change the stance, Esc again goes home', async ({ page }) => {

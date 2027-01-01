@@ -101,6 +101,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
         </button>
         <h1 className="game-title">{strings.chaptersPage.link}</h1>
       </header>
+      <section className="panel">
       <p>
         {say(
           'New to Vim? Go from top to bottom. Know some already? Find the first chapter with a command you are not sure about, and start there. The chapters before it stay open.',
@@ -119,16 +120,17 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
         <span>{say('Find a command', '找指令')}</span>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={say('ciw, Ctrl-r, paste…', 'ciw、Ctrl-r、貼上…')} autoCapitalize="off" autoComplete="off" spellCheck={false} data-testid="route-search" />
       </label>
+      </section>
       <p className="visually-hidden" role="status">
         {query.trim() && say(`${found.length} found`, `找到 ${found.length} 個`)}
       </p>
       {query.trim() ? (
         found.length === 0 ? (
-          <p className="dim" data-testid="route-none">
+          <p className="panel dim" data-testid="route-none">
             {say('The game does not teach this one. Try another word.', '遊戲沒有教這個。換個字試試。')}
           </p>
         ) : (
-          <ul className="route-list" data-testid="route-found">
+          <ul className="panel route-list" data-testid="route-found">
             {found.map(({ command, level }) => (
               <li key={level.id + command.keys} className="route-row">
                 <span className="route-chapter">
@@ -160,7 +162,7 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
         PART_STARTS.map((from, i) => {
           const inPart = CHAPTERS.filter((ch) => ch >= from && ch < (PART_STARTS[i + 1] ?? Infinity));
           return (
-            <section key={from} aria-labelledby={`part-${i}`}>
+            <section key={from} className="panel route-window" aria-labelledby={`part-${i}`}>
               <h2 id={`part-${i}`} className="block-title route-part">
                 {strings.parts[i]} <span className="dim small">{say('Chapters', '第')} {inPart[0]}–{inPart.at(-1)}{say('', ' 章')} · {end.partCount(parts[i]!.done, parts[i]!.total)}</span>
               </h2>
@@ -180,8 +182,10 @@ export function ChaptersPage({ save, onPlay, onStart, go, onBack }: ChaptersPage
           );
         })
       )}
-      <RealVimLink go={go} />
-      <GuidesLink />
+      <div className="panel">
+        <RealVimLink go={go} />
+        <GuidesLink />
+      </div>
     </main>
   );
 }

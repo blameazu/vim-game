@@ -130,7 +130,7 @@ test('the result screen celebrates, but not with reduced motion', async ({ page 
   await playLevel(page, 0);
   const anim = () => page.locator('.stars-large .star').first().evaluate((el) => getComputedStyle(el).animationName);
   expect(await anim()).toBe('star-stamp');
-  await expect(page.getByTestId('growth-note').locator('.monk-cheer')).toHaveCount(1);
+  await expect(page.getByTestId('result-scene').locator('.monk-cheer')).toHaveCount(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await anim()).toBe('none');
   expect(await page.getByTestId('achievement-new').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');

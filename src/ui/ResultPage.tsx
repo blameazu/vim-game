@@ -12,7 +12,7 @@ import type { Settings } from '../core/settings';
 import type { SaveData } from '../core/storage';
 import type { LevelInfo } from '../core/types';
 import { strings } from '../i18n';
-import { GrowthNote } from './Dojo';
+import { GrowthNote, ResultMonk } from './Dojo';
 import { FeedbackForm } from './FeedbackForm';
 import { LevelBoardPanel } from './LevelBoardPanel';
 import { CodeText } from './CodeText';
@@ -26,7 +26,7 @@ import { StatsAsk } from './StatsAsk';
 import type { Cloud } from './useCloud';
 import { siteUrl } from './address';
 
-export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'again' | 'rankUp' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
+export interface ResultPageProps extends Omit<ResultScreenProps, 'level' | 'record' | 'known' | 'improvedFrom' | 'again' | 'rankUp' | 'scene' | 'milestone' | 'extra' | 'footer' | 'onEndless'> {
   screen: Extract<Screen, { name: 'result' }>;
   level: LevelInfo;
   save: SaveData;
@@ -109,11 +109,12 @@ export function ResultPage({ screen, save, settings, look, cloud, go, hasBoard, 
       again={!!screen.again}
       {...(screen.improvedFrom === undefined ? {} : { improvedFrom: screen.improvedFrom })}
       rankUp={mode?.kind !== 'golf' && screen.growth.rankAfter > screen.growth.rankBefore}
+      scene={settings.terminal ? null : <ResultMonk change={screen.growth} earned={screen.earned} save={save} look={look} glad={record.stars === 3} />}
       extra={
         <>
           {/* The daily shortest gives no XP: no growth note. */}
           {screen.invite && <EndlessInvite onEndless={onEndless} />}
-          {mode?.kind !== 'golf' && <GrowthNote change={screen.growth} earned={screen.earned} quests={screen.quests} save={save} look={look} terminal={settings.terminal} />}
+          {mode?.kind !== 'golf' && <GrowthNote change={screen.growth} earned={screen.earned} quests={screen.quests} save={save} />}
           {extra}
           {askAccount && <AccountAsk done={done} go={go} />}
         </>

@@ -57,6 +57,8 @@
   /* A window: a thick line of ink with its corners cut. A button has a thinner one. */
   --frame: 0 -4px 0 var(--ink), 0 4px 0 var(--ink), -4px 0 0 var(--ink), 4px 0 0 var(--ink);
   --frame-thin: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink);
+  /* The lower edge of anything to press stands out. */
+  --edge: inset 0 -3px 0 rgb(35 33 61 / 0.18);
   --max-width: 1000px;
   --max-width-home: 1200px;
   --anim: 0ms;
@@ -84,6 +86,8 @@
   --chip-bg: var(--ink);
   --chip-text: #fffdf2;
   --coach-bg: #fff1bd;
+  --locked: #e9e1c8;
+  --good: #dff0c8;
   --dock-bg: var(--bg-panel);
   --bar-bg: var(--bg-panel); /* the status bar, and Vim's own line */
   --star: #a35c00;
@@ -91,6 +95,11 @@
   --star-on-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2323213d' d='M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM7 3h4v1h-4zM0 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM9 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM1 10h2v1h-2zM8 10h2v1h-2z'/%3E%3Cpath fill='%23ffc21f' d='M5 1h1v1h-1zM5 2h1v1h-1zM4 3h3v1h-3zM1 4h9v1h-9zM2 5h7v1h-7zM3 6h5v1h-5zM3 7h5v1h-5zM2 8h3v1h-3zM6 8h3v1h-3zM2 9h2v1h-2zM7 9h2v1h-2z'/%3E%3C/svg%3E");
   --star-off-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2377748f' d='M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h4v1h-4zM7 3h4v1h-4zM0 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM9 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM1 10h2v1h-2zM8 10h2v1h-2z'/%3E%3Cpath fill='%23efe8cf' d='M5 1h1v1h-1zM5 2h1v1h-1zM4 3h3v1h-3zM1 4h9v1h-9zM2 5h7v1h-7zM3 6h5v1h-5zM3 7h5v1h-5zM2 8h3v1h-3zM6 8h3v1h-3zM2 9h2v1h-2zM7 9h2v1h-2z'/%3E%3C/svg%3E");
   --budget-bg: var(--rule);
+  --bar: #3f9b4f; /* bars of progress: a fill with a line of light, in a frame of ink */
+  --bar-light: #7cc887;
+  --shine: rgb(255 255 255 / 0.3);
+  --bar-other: #b3aec4;
+  --bar-other-light: #d3cfdf;
   --budget-used: #3f9b4f;
   --budget-over: #c9302c;
   --budget-far: #77748f;

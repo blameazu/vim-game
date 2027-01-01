@@ -10,6 +10,7 @@ import { say, strings } from '../i18n';
 import { FirstStep } from './FirstStep';
 import { pageStrings } from '../i18n/pages';
 import { Monk } from './Monk';
+import { Stage } from './Stage';
 import { openLevels } from './Home';
 import { CodeText } from './CodeText';
 import { questText } from './WeekQuests';
@@ -18,8 +19,6 @@ import '../styles/10-profile.css';
 
 const t = { ...strings.growth, ...pageStrings.dojo };
 const a = pageStrings.achievements;
-const dots = (level: number) => '★'.repeat(level) + '☆'.repeat(MAX_MASTERY - level);
-
 
 /** Rank, belt and XP toward the next rank, with the monk unless pure terminal mode is on. */
 export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5, children }: { save: SaveData; look: Look; terminal: boolean; pose?: 'normal' | 'insert'; scale?: number; children?: ReactNode }) {
@@ -29,9 +28,9 @@ export function MonkSummary({ save, look, terminal, pose = 'normal', scale = 5, 
   return (
     <div className="monk-summary" data-testid="monk-summary">
       {!terminal && (
-        <div className={`dojo-stage dojo-${look.dojo}`} data-testid="dojo-stage">
+        <Stage dojo={look.dojo} width={48} height={36} scale={scale} testId="dojo-stage">
           <Monk pose={pose} gi={look.gi} belt={r.belt} scale={scale} label={t.monkLabel(r.rank, belt)} />
-        </div>
+        </Stage>
       )}
       <div className="monk-stats">
         <p className="monk-rank" data-testid="rank">
@@ -91,7 +90,7 @@ export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canS
   return (
     <div className="dojo" data-testid="dojo">
       <section className="block monk-block" aria-label={t.rank(r.rank)}>
-        <MonkSummary save={save} look={look} terminal={terminal} pose={pose} scale={6}>
+        <MonkSummary save={save} look={look} terminal={terminal} pose={pose}>
           {xp.total === 0 ? (
             <FirstStep what={say('Finish a level to earn your first XP.', '過一關就有第一筆 XP。')} onPlay={onPlay} canSignIn={canSignIn} />
           ) : (
@@ -135,7 +134,9 @@ export function Dojo({ save, today, look, terminal, onLook, onBack, onPlay, canS
                       <li key={c} data-testid={`skill-${c}`}>
                         <code className="skill-key">{c === 'count' ? '3w' : c}</code>{' '}
                         <span role="img" aria-label={t.mastery(m.level)} className="skill-dots">
-                          {dots(m.level)}
+                          {Array.from({ length: MAX_MASTERY }, (_, i) => (
+                            <span key={i} className={i < m.level ? 'star star-on' : 'star'}>{i < m.level ? '★' : '☆'}</span>
+                          ))}
                         </span>{' '}
                         {!(review.has(c) && m.next === null) && <span className="small dim">{detail}</span>}
                         {review.has(c) && <span className="tag small"> {t.review}</span>}
@@ -229,8 +230,24 @@ function areaPercent(p: number): number {
   return p > 0 ? Math.max(1, Math.round(p * 100)) : 0;
 }
 
+/** The player at the end of a level, arms up when there is something to be glad about. */
+export function ResultMonk({ change, earned, save, look, glad }: { change: GrowthChange; earned: readonly string[]; save: SaveData; look: Look; glad: boolean }) {
+  const r = rankIn(save, LEVELS, TASKS);
+  const rankUp = change.rankAfter > change.rankBefore;
+  // Beside the words, or on a narrow window a strip above them.
+  const [strip] = useState(() => innerWidth < 720);
+  return (
+    <Stage dojo={look.dojo} width={strip ? Math.ceil(innerWidth / 4) : 52} height={strip ? 26 : 35} scale={4} testId="result-scene">
+      {/* The monk jumps for joy on a rank up or a new achievement. */}
+      <div className={rankUp || earned.length > 0 ? 'monk-cheer' : undefined}>
+        <Monk pose={glad || rankUp || change.xp > 0 ? 'cheer' : 'normal'} gi={look.gi} belt={r.belt} scale={4} label={t.monkLabel(r.rank, t.belts[r.belt] ?? r.belt)} />
+      </div>
+    </Stage>
+  );
+}
+
 /** What this play gave: XP, a new rank or belt, and commands whose mastery went up. */
-export function GrowthNote({ change, earned, quests, save, look, terminal }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData; look: Look; terminal: boolean }) {
+export function GrowthNote({ change, earned, quests, save }: { change: GrowthChange; earned: readonly string[]; quests: readonly string[]; save: SaveData }) {
   const r = rankIn(save, LEVELS, TASKS);
   const belt = t.belts[r.belt] ?? r.belt;
   const nameOf = (id: string) => a.list[id]?.[0] ?? id;
@@ -245,14 +262,6 @@ export function GrowthNote({ change, earned, quests, save, look, terminal }: { c
     );
   return (
     <section className="panel growth-note" aria-label={t.heading} data-testid="growth-note">
-      {!terminal && (
-        <div className={`dojo-stage dojo-${look.dojo}`}>
-          {/* The monk jumps for joy on a rank up or a new achievement. */}
-          <div className={change.rankAfter > change.rankBefore || earned.length > 0 ? 'monk-cheer' : undefined}>
-            <Monk pose={change.xp > 0 || change.rankAfter > change.rankBefore ? 'cheer' : 'normal'} gi={look.gi} belt={r.belt} scale={3} label={t.monkLabel(r.rank, belt)} />
-          </div>
-        </div>
-      )}
       <div>
         {change.xp > 0 ? (
           <p>

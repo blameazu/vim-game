@@ -47,6 +47,8 @@ export interface ResultScreenProps {
   milestone?: ReactNode;
   /** Right under the buttons: XP, share box, review note. */
   extra?: ReactNode;
+  /** The player's monk beside the stars. */
+  scene?: ReactNode;
   /** After the replays, for whoever scrolls: the board, questions and feedback. */
   footer?: ReactNode;
   /** Offered with E: endless practice, when its first moves were just learned. */
@@ -56,7 +58,7 @@ export interface ResultScreenProps {
   onLevels: () => void;
 }
 
-export function ResultScreen({ level, record, learned, topic, known, improvedFrom, again, rankUp, hasNext, nextLabel, milestone, extra, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
+export function ResultScreen({ level, record, learned, topic, known, improvedFrom, again, rankUp, hasNext, nextLabel, milestone, extra, scene, footer, onEndless, onRetry, onNext, onLevels }: ResultScreenProps) {
   const playerKeys = useMemo(() => record.keys.map((k) => k.key), [record]);
   const recommended = level.recommended.keys;
   const setup = useMemo(() => setupOf(level), [level]);
@@ -170,55 +172,60 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
 
   return (
     <main className="result" data-testid="result">
-      <h1 className="result-title" aria-describedby="result-stars result-you">
-        {t.heading}{strings.colon}<span className="dim">{loc(level.title)}</span>
-      </h1>
+      <section className="panel result-top">
+        {scene}
+        <div className="result-said">
+          <h1 className="result-title" aria-describedby="result-stars result-you">
+            {t.heading}{strings.colon}<span className="dim">{loc(level.title)}</span>
+          </h1>
 
-      <div className="score-row">
-        <div className="score-stars" id="result-stars" style={{ '--star-gap': `${gap}ms` } as CSSProperties}>
-          <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
-          {nextStar && <p className="next-star">{nextStar}</p>}
-          {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
-        </div>
-        {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
-        <dl className={atBest && !plain ? 'score-table score-alone' : 'score-table'}>
-          <div className={better ? 'score-you score-shorter' : 'score-you'} id="result-you" style={{ ...bar(record.totalKeys), ...(improvedFrom !== undefined ? { '--was': Math.min(1, improvedFrom / longest), '--shrinks-at': `${shrinksAt}ms` } : {}) } as CSSProperties}>
-            <dt>{t.you}</dt>
-            <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
+          <div className="score-row">
+            <div className="score-stars" id="result-stars" style={{ '--star-gap': `${gap}ms` } as CSSProperties}>
+              <Stars count={record.stars} label={t.starsLabel(record.stars)} large />
+              {nextStar && <p className="next-star">{nextStar}</p>}
+              {record.hintsUsed > 0 && <p className="dim small">{t.hintUsed}</p>}
+            </div>
+            {/* Bars on one scale: how much longer your way was shows before the numbers are read. */}
+            <dl className={atBest && !plain ? 'score-table score-alone' : 'score-table'}>
+              <div className={better ? 'score-you score-shorter' : 'score-you'} id="result-you" style={{ ...bar(record.totalKeys), ...(improvedFrom !== undefined ? { '--was': Math.min(1, improvedFrom / longest), '--shrinks-at': `${shrinksAt}ms` } : {}) } as CSSProperties}>
+                <dt>{t.you}</dt>
+                <dd data-testid="result-keys">{t.keys(record.totalKeys)}</dd>
+              </div>
+              {!atBest && (
+                <div style={bar(rec)}>
+                  <dt>{t.recommended}</dt>
+                  <dd>{t.keys(rec)}</dd>
+                </div>
+              )}
+              {!oneBest && (
+                <div style={bar(shortest)}>
+                  <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
+                  <dd data-testid="best-known">
+                    {t.keys(shortest)}
+                    {yours && <span className="dim small"> ({t.yours})</span>}
+                  </dd>
+                </div>
+              )}
+              {plain && (
+                <div style={bar(plain.keys)} data-testid="naive-keys">
+                  <dt>{t.naiveRow(plain.kind)}</dt>
+                  <dd>{t.keys(plain.keys)}</dd>
+                </div>
+              )}
+            </dl>
           </div>
-          {!atBest && (
-            <div style={bar(rec)}>
-              <dt>{t.recommended}</dt>
-              <dd>{t.keys(rec)}</dd>
-            </div>
+          {improvedFrom !== undefined && (
+            <p className="improved" data-testid="improved">
+              {t.improved(improvedFrom, record.totalKeys)}
+            </p>
           )}
-          {!oneBest && (
-            <div style={bar(shortest)}>
-              <dt>{known.proven ? t.shortest : t.bestKnown}</dt>
-              <dd data-testid="best-known">
-                {t.keys(shortest)}
-                {yours && <span className="dim small"> ({t.yours})</span>}
-              </dd>
-            </div>
+          {naive && naive.keys > rec && !plain && !milestone && (
+            <p className="dim naive-keys" data-testid="naive-keys">
+              {t.naive(naive.kind, naive.keys, record.totalKeys)}
+            </p>
           )}
-          {plain && (
-            <div style={bar(plain.keys)} data-testid="naive-keys">
-              <dt>{t.naiveRow(plain.kind)}</dt>
-              <dd>{t.keys(plain.keys)}</dd>
-            </div>
-          )}
-        </dl>
-      </div>
-      {improvedFrom !== undefined && (
-        <p className="improved" data-testid="improved">
-          {t.improved(improvedFrom, record.totalKeys)}
-        </p>
-      )}
-      {naive && naive.keys > rec && !plain && !milestone && (
-        <p className="dim naive-keys" data-testid="naive-keys">
-          {t.naive(naive.kind, naive.keys, record.totalKeys)}
-        </p>
-      )}
+        </div>
+      </section>
 
       {milestone}
 

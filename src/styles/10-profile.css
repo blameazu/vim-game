@@ -19,10 +19,10 @@
 }
 .bar {
   display: block;
-  height: 0.8rem;
-  min-width: 2px;
-  background: var(--accent);
-  border-radius: var(--radius-bar);
+  height: 18px;
+  min-width: 9px;
+  background: var(--bar);
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 6px 0 var(--bar-light);
 }
 
 .monk-summary {
@@ -39,55 +39,38 @@
   margin: 0 0 var(--space-2);
 }
 .xp-bar {
-  height: 8px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  height: 16px;
+  border: 3px solid var(--ink);
   overflow: hidden;
   background: var(--bg-editor);
 }
 .xp-bar span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--bar);
+  box-shadow: inset 0 3px 0 var(--bar-light);
 }
 
-/* Dojo backdrops: CSS only, behind the monk. */
+/* The place behind the monk is a drawing (src/ui/scenes.ts); the monk stands on its boards. */
 .dojo-stage {
   position: relative;
   display: flex;
-  align-items: flex-end;
   justify-content: center;
-  padding: var(--space-3) var(--space-5) 10px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  background-color: var(--dojo-sky);
   overflow: hidden;
+  max-width: 100%;
 }
-.dojo-stage::after {
-  /* tatami floor */
-  content: '';
+.monk-summary > .dojo-stage {
+  margin: 4px;
+  box-shadow: var(--frame);
+}
+.dojo-stage canvas {
   position: absolute;
-  left: 0;
-  right: 0;
   bottom: 0;
-  height: 12px;
-  background: repeating-linear-gradient(90deg, #6b6a3a 0 22px, #57562f 22px 24px);
+  image-rendering: pixelated;
 }
-.dojo-stage .monk {
-  position: relative;
-  z-index: 1;
-}
-.dojo-night {
-  background: radial-gradient(circle at 80% 22%, #e9e4c8 0 7px, transparent 8px), linear-gradient(#0d1426, #1b2540);
-}
-.dojo-dawn {
-  background: radial-gradient(circle at 22% 70%, #ffd27a 0 12px, transparent 13px), linear-gradient(#3a2a4a, #b0604a);
-}
-.dojo-bamboo {
-  background: repeating-linear-gradient(90deg, transparent 0 18px, #2f6b3c 18px 22px, transparent 22px 40px), linear-gradient(#173222, #22452e);
-}
-.dojo-snow {
-  background: radial-gradient(#ffffff 1px, transparent 1.5px) 0 0 / 14px 14px, linear-gradient(#56657a, #8796aa);
+.dojo-stage > :not(canvas) {
+  position: absolute;
+  bottom: calc(3 * var(--px));
 }
 
 .area-grid {
@@ -111,11 +94,10 @@
   min-width: 2.5em;
 }
 .skill-dots {
-  color: var(--star);
-  letter-spacing: 1px;
+  white-space: nowrap;
 }
-.dim .skill-dots {
-  color: var(--text-dim);
+.skill-dots .star {
+  margin-right: 1px;
 }
 .skill-later {
   display: flex;
@@ -137,9 +119,7 @@
 }
 .stat-tiles > div {
   padding: var(--space-3);
-  background: var(--bg-panel);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  background: var(--well);
 }
 .stat-tiles dt {
   color: var(--text-dim);
@@ -252,9 +232,6 @@
 }
 .home-side .monk-summary {
   gap: var(--space-3);
-}
-.home-side .dojo-stage {
-  padding: var(--space-2) var(--space-3) 10px;
 }
 .ach-mark {
   display: inline-block;

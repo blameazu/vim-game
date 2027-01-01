@@ -253,8 +253,10 @@ details.side-fold > summary .side-note {
 .keyboard-note {
   display: grid;
   flex: 1 1 100%;
-  border: var(--border-width) solid var(--warn);
-  border-radius: var(--radius);
+  background: var(--coach-bg);
+  box-shadow: var(--frame-thin);
+  outline: 1px solid transparent;
+  margin: var(--space-3) 3px;
   padding: var(--space-3) var(--space-4);
 }
 .keyboard-note > * {
@@ -262,7 +264,7 @@ details.side-fold > summary .side-note {
   min-width: 0;
 }
 .keyboard-note-ok {
-  border-color: var(--accent);
+  background: var(--good);
 }
 .keyboard-note-done {
   visibility: hidden;

@@ -593,6 +593,8 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
     </>
   );
 
+  const feedbackLine = <FeedbackLine hint={hint} bump={bump} feedback={feedback} ended={ended} />;
+
   // The own text is pasted first (stage 104).
   if (ownProp && !ownTexts && !dailyProp && !drill)
     return (
@@ -648,7 +650,7 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
       ) : sprintEnd ? (
         <SprintEnd end={sprintEnd} onAgain={again} againRef={againButton} />
       ) : (
-        <>
+        <div className="endless-window">
           {practicing && (
             <p className="dim small" data-testid="endless-practicing">
               ⏱ {t.practiceIntro[practicing]}
@@ -760,10 +762,11 @@ export function EndlessScreen({ store, today, describe, onExit, daily: dailyProp
               <DailyRace done={dailyRef.current.marks.length} set={s} vs={dailyRef.current.vs ?? 0} own={data.dailySets[dailyRef.current.date]?.kpm ?? 0} />
             ) : mode === 'endless' ? <SetRace set={setStats(setStartRef.current.stats, s)} best={data.bestSet[track === 'edit' ? 'e' : 'm'] ?? 0} /> : <span className="dim">{t.rounds(s.rounds)}</span>}
           </div>
-        </>
+          {feedbackLine}
+        </div>
       )}
 
-      <FeedbackLine hint={hint} bump={bump} feedback={feedback} ended={ended} />
+      {ended && feedbackLine}
 
       {/* Under the editor: above it, they would push the next target away from the eye. At the end of a set, inside its panel. */}
       {!setEnd && notices}

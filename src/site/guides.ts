@@ -656,8 +656,8 @@ const MOVE: Guide = {
     { h: T('When the cursor goes somewhere else', '游標跑到別的地方') },
     {
       cases: [
-        [T('The keys type `G` or `$` into the text', '`G` 和 `$` 變成文字打進檔案裡'), T('You are in Insert mode. Press Esc, then `u` to take the letters out, and try again.', '你在 Insert 模式。按 Esc，再按 `u` 拿掉剛才打的字，然後重新按一次。')],
-        [T('`j` skips a part of a long line', '一行很長，`j` 卻直接跳過下半部'), T('The line is one line for Vim, even when it fills several rows on the screen. `gj` and `gk` move by rows on the screen.', '畫面上排成好幾排，對 Vim 來說還是同一行。`gj` 和 `gk` 會照畫面上的排移動。')],
+        [T('The keys type `G` or `$` into the text', '`G` 和 `$` 變成文字打進檔案裡'), T('You are in Insert mode. Press Backspace to delete those letters, then Esc, and try again.', '你在 Insert 模式。先用 Backspace 刪掉多打的字，按 Esc，然後重新按一次。')],
+        [T('`j` jumps over the rest of a long line', '一行很長，在畫面上排成好幾排，按 `j` 卻直接跳到下一行'), T('The line is one line for Vim, even when it fills several rows on the screen. `gj` and `gk` move by rows on the screen.', '畫面上排成好幾排，對 Vim 來說還是同一行。`gj` 和 `gk` 會照畫面上的排移動。')],
         [T('You want to add text at the end of the file', '想在檔案最後面加上文字'), T('Press `G`, then `o`. This opens a new line below the last one.', '按 `G`，再按 `o`，就會在最後一行下面開新的一行。')],
         [T('You do not know which line you are on', '不知道自己在第幾行'), T('Look at the bottom right of the screen: `12,3` means line 12, column 3. If nothing is there, press Ctrl-G.', '看畫面右下角：`12,3` 就是第 12 行第 3 欄。那裡沒有數字的話，按 Ctrl-G。')],
       ],
@@ -675,7 +675,7 @@ const NEXT = ':let &ul=&ul<CR>';
 const UNDO: Guide = {
   slug: 'undo',
   name: T('Undo and redo', '復原與重做'),
-  title: T('How to undo and redo in Vim: u and Ctrl-r', 'Vim 復原與重做：u、Ctrl-r、回到存檔時的內容'),
+  title: T('How to undo and redo in Vim: u, Ctrl-r and back to the saved file', 'Vim 復原與重做：u、Ctrl-r、回到存檔時的內容'),
   description: T(
     'Press u to undo and Ctrl-r to redo. Undo several changes, go back in time or to the saved file, and see what counts as one change.',
     '按 u 復原，按 Ctrl-r 重做。一次復原好幾個修改、回到幾分鐘前、回到存檔時的內容，還有怎樣算一個修改，都有例子。',
@@ -694,7 +694,7 @@ const UNDO: Guide = {
         check('3u', 'undo three changes', '一次復原三個修改', '¦a b c d e', '¦b c d e', `dw${NEXT}dw${NEXT}dw${NEXT}dw${NEXT}3u`),
         check('Ctrl-r', 'redo one change', '重做一個修改', '¦one two three', '¦two three', `dw${NEXT}dwuu<C-r>`),
         check('3 Ctrl-r', 'redo three changes', '一次重做三個修改', '¦a b c d e', '¦d e', `dw${NEXT}dw${NEXT}dw${NEXT}dw${NEXT}4u3<C-r>`),
-        check('U', 'take back all the latest changes on one line', '同一行最近改的，全部復原', '¦one two three', 'one two three', 'dwdwU'),
+        check('U', 'undo all the latest changes on the line you changed last', '把最後改過的那一行，最近的修改全部復原', '¦one two three', 'one two three', 'dwdwU'),
       ],
     },
     { p: T('`U` works on the line you changed last, and it counts as a change itself: `u` takes it back. For daily work, `u` is enough.', '`U` 只管最後改過的那一行，而且它自己也算一個修改，按 `u` 可以取消它。平常用 `u` 就夠了。') },
@@ -714,14 +714,14 @@ const UNDO: Guide = {
       rows: [
         check(':earlier 5m', 'the text as it was five minutes ago', '回到五分鐘前的內容', '¦one two three', 'one two three', 'dwdw:earlier 5m<CR>'),
         check(':earlier 30s', 'thirty seconds ago. `h` is for hours', '回到 30 秒前。小時用 `h`', '¦one two three', 'one two three', 'dwdw:earlier 30s<CR>'),
-        check(':later 5m', 'five minutes forward again', '回去太多了，拿回後面五分鐘的修改', '¦one two three', 'three', `dw${NEXT}dwuu:later 5m<CR>`),
+        check(':later 5m', 'five minutes forward again', '回到太早以前的話，往新的走五分鐘', '¦one two three', 'three', `dw${NEXT}dwuu:later 5m<CR>`),
         check(':earlier 1f', 'the text as you last saved it', '回到上次存檔時的內容', '¦one two three', 'two three', `dw:w<CR>${NEXT}dw:earlier 1f<CR>`),
       ],
     },
     { h: T('Go back to the saved file', '回到存檔時的內容') },
     {
       rows: [
-        check(':e!', 'open the file again and drop what you did not save', '重新打開檔案，沒存檔的修改全部丟掉', '¦one two\nthree', 'one two\nthree', 'dwdd:e!<CR>'),
+        check(':e!', 'open the file again without the changes you did not save. `u` brings them back', '重新打開檔案，不要沒存檔的修改。後悔的話，按 `u` 可以拿回來', '¦one two\nthree', 'one two\nthree', 'dwdd:e!<CR>'),
       ],
     },
     { p: T('Without the `!`, Vim stops with `E37` when you have changes that are not saved. To drop them and leave as well, use `:q!`, as in [how to exit Vim](exit-vim).', '沒有 `!` 的話，只要有修改還沒存檔，Vim 就會停下來顯示 `E37`。不想留下修改，也想順便離開，就用 `:q!`，見[離開 Vim](exit-vim)。') },
@@ -734,7 +734,7 @@ const UNDO: Guide = {
         [T('`Already at newest change`', '`Already at newest change`'), T('Nothing is left to redo. This is also what you see when you undo, change something else, and then press Ctrl-r.', '已經沒有可以重做的修改了。復原之後又改了別的地方，再按 Ctrl-r 也會看到它。')],
         [T('You undid, typed something new, and want the old text', '復原之後又打了新的字，卻想找回原本的'), T('Press `g-` a few times. It goes through every state of the text in order of time, and `g+` goes forward.', '按幾次 `g-`。它會照時間順序，一步一步回到以前的每個內容，`g+` 則是往新的走。')],
         [T('You pressed Ctrl-Z and Vim is gone', '按了 Ctrl-Z，Vim 就不見了'), T('In most terminals, Ctrl-Z puts Vim in the background. Type `fg` and press Enter to get it back, then use `u`.', '在多數終端機裡，Ctrl-Z 會把 Vim 放到背景。輸入 `fg` 按 Enter 叫回來，再用 `u` 復原。')],
-        [T('You closed the file and opened it again', '關掉檔案又重新打開'), T('The old changes can no longer be undone. To keep them from now on, put `set undofile` in your `vimrc`.', '之前的修改就不能復原了。以後想留著，在 `vimrc` 加上 `set undofile`。')],
+        [T('You closed the file and opened it again', '關掉檔案又重新打開'), T('The old changes can no longer be undone. To keep them from now on, add the line `set undofile` to the settings file of Vim, `~/.vimrc` on Mac and Linux. Make the file if it is not there.', '之前的修改就不能復原了。以後想留著，在 Vim 的設定檔加一行 `set undofile`。Mac 和 Linux 的設定檔是 `~/.vimrc`，沒有就新增一個。')],
       ],
     },
   ],
@@ -745,7 +745,7 @@ const UNDO: Guide = {
 const MANY_LINES: Guide = {
   slug: 'many-lines',
   name: T('Many lines at once', '一次改很多行'),
-  title: T('Comment or indent many lines at once in Vim', 'Vim 多行註解、取消註解、多行縮排'),
+  title: T('Comment, uncomment or indent many lines at once in Vim', 'Vim 多行註解、取消註解、多行縮排'),
   description: T(
     'Ctrl-v, j, I, // and Esc comments many lines. How to uncomment them, and how to indent with >> and V. Each with a before and after.',
     'Ctrl-v 選好幾行，按 I 打 // 再按 Esc，就能一次註解。取消註解、用 >> 和 V 縮排、自動排好縮排，都有前後對照的例子。',
@@ -753,7 +753,7 @@ const MANY_LINES: Guide = {
   h1: T('Comment, uncomment or indent many lines in Vim', 'Vim 怎麼一次註解或縮排很多行'),
   lead: [
     T('To comment: go to the start of the first line, press Ctrl-v, go down with `j`, press `I`, type `//` and press Esc.', '註解：游標移到第一行的行首，按 Ctrl-v，用 `j` 往下選，按 `I`，打 `//`，再按 Esc。'),
-    T('To uncomment: select the `//` with Ctrl-v, `j` and `l`, then press `d`.', '取消註解：用 Ctrl-v、`j` 和 `l` 選住那排 `//`，按 `d`。'),
+    T('To uncomment: go to the first `/` of the top line, press Ctrl-v, go down with `j`, press `l` to take in the second `/`, then press `d`.', '取消註解：游標移到第一行的第一個 `/`，按 Ctrl-v，用 `j` 往下選，按 `l` 把第二個 `/` 也選進來，再按 `d`。'),
     T('To indent: press `V`, select lines with `j`, then press `>`. `<` goes the other way.', '縮排：按 `V`，用 `j` 選好幾行，按 `>` 往右，按 `<` 往左。'),
   ],
   body: [
@@ -771,17 +771,18 @@ const MANY_LINES: Guide = {
     },
     { p: T('While you type after `I`, only the first line changes. The other lines follow when you press Esc.', '按 `I` 打字的時候，只有第一行會變。按下 Esc，其他行才會跟著變。') },
     { p: T('You can also select the lines with `V` and type `:s/^/# /`. Vim puts `\'<,\'>` after the `:` by itself. Leave it there, it means the selected lines.', '也可以先用 `V` 選好幾行，再輸入 `:s/^/# /`。Vim 會自己在 `:` 後面加上 `\'<,\'>`，意思是選取的那幾行，留著就好。') },
+    { p: T('Empty lines get the sign too. To skip them, use `:2,4s/^./# &/`.', '空行也會加上註解符號。想跳過空行，用 `:2,4s/^./# &/`。') },
     { h: T('Uncomment lines', '取消註解') },
     {
       rows: [
         demo('Ctrl-v 2j d', 'delete one column, for `#`', '刪掉一欄，適合 `#`', '¦#a\n#b\n#c', '¦a\nb\nc', '<C-v>2jd'),
-        demo('Ctrl-v 2j l d', 'delete two columns, for `//`', '刪掉兩欄，適合 `//`', '¦//a\n//b\n//c', '¦a\nb\nc', '<C-v>2jld'),
+        demo('Ctrl-v 2j l d', 'delete two columns, for `//`. If a space follows, press `l` twice', '刪掉兩欄，適合 `//`。後面還有空白的話，`l` 按兩次', '¦//a\n//b\n//c', '¦a\nb\nc', '<C-v>2jld'),
         demo(':2,4s/^# //', 'take `# ` off lines 2 to 4. Lines without it stay as they are', '拿掉第 2 到第 4 行開頭的 `# `，沒有的話那一行不會變', '¦one\n# two\nthree\n# four', 'one\ntwo\nthree\n¦four'),
         demo(':%s#^\\s*\\zs// \\?##', 'take `//` off every line, also after an indent', '拿掉每一行開頭的 `//`，前面有縮排也可以', '¦// a\n  //b\nc // d', 'a\n  ¦b\nc // d'),
       ],
     },
     { h: T('Indent lines', '縮排') },
-    { p: T('How far one step goes is a setting. In these examples it is 2 spaces: `:set shiftwidth=2 expandtab`. Without it, Vim uses steps of 8.', '一次縮排多寬是設定出來的。下面的例子是 2 個空白：`:set shiftwidth=2 expandtab`。沒有設定的話，Vim 一次縮排 8 格。') },
+    { p: T('How far one step goes is a setting. In these examples it is 2 spaces: `:set shiftwidth=2 expandtab`. Without it, Vim uses steps of 8 and puts in a Tab. What you set lasts until you close Vim.', '一次縮排多寬是設定出來的。下面的例子是 2 個空白：`:set shiftwidth=2 expandtab`。沒有設定的話，Vim 一次縮排 8 格，而且用的是 Tab。這個設定關掉 Vim 就沒了。') },
     {
       rows: [
         demo('>>', 'this line to the right', '這一行往右', '¦a\nb', '  ¦a\nb', ':set sw=2 et<CR>>>'),
@@ -808,7 +809,7 @@ const MANY_LINES: Guide = {
       cases: [
         [T('Only the first line changed', '只有第一行變了'), T('Leave with Esc, not with Ctrl-C. The bottom line must also say `-- VISUAL BLOCK --` before you press `I`: with `v` in place of Ctrl-v, only one line changes too.', '最後要按 Esc，不要按 Ctrl-C，不然其他行不會跟著變。另外，按 `I` 之前，畫面底下要寫著 `-- VISUAL BLOCK --`：如果按成 `v`，也只會改到一行。')],
         [T('Ctrl-v pastes', '按 Ctrl-v 變成貼上'), T('Your terminal uses this key itself. Press Ctrl-q, which does the same in Vim.', '這個鍵被終端機拿去用了。改按 Ctrl-q，在 Vim 裡的作用一樣。')],
-        [T('`E486: Pattern not found`', '`E486: Pattern not found`'), T('None of the lines starts with what you typed. Look for an indent or a missing space.', '沒有一行的開頭符合。看看前面是不是有縮排，或少了一個空白。')],
+        [T('`E486: Pattern not found`', '`E486: Pattern not found`'), T('None of the lines starts with what you typed. Look for an indent before the sign, or a missing space after it.', '沒有一行的開頭和你打的一樣。看看符號前面是不是有縮排，或後面少了一個空白。')],
         [T('The wrong lines changed', '改錯行了'), T('Press `u` once. All the lines go back together.', '按一次 `u`，所有行會一起復原。')],
       ],
     },

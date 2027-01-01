@@ -1,6 +1,6 @@
 import { test, expect, clickLevel, openHarness, pathsOf, problemWith, readSave, skipFinishPause, typePath, unlockLevels } from './fixtures';
 import { LEVELS } from '../src/levels';
-import { starsFor } from '../src/core/scoring';
+import { parOf, starsFor } from '../src/core/scoring';
 
 // Every level's recommended path and best known (or proven shortest) path, typed into the real editor: every key
 // allowed and counted, the level ends, the record is right. A chapter is played as a player does, from one level to
@@ -24,7 +24,7 @@ for (const chapter of new Set(LEVELS.map((l) => l.chapter))) {
             await typePath(page, path.keys);
             const total = path.keys.length;
             await expect(page.getByTestId('result-keys')).toHaveText(`${total} ${total === 1 ? 'key' : 'keys'}`);
-            const stars = starsFor(true, total, level.recommended.keys.length);
+            const stars = starsFor(true, total, parOf(level));
             await expect(page.locator('.score-row [data-stars]')).toHaveAttribute('data-stars', String(stars));
             const rec = (await readSave(page)).records.at(-1);
             expect(rec).toMatchObject({ levelId: level.id, levelVersion: level.version, totalKeys: total, completed: true, stars });

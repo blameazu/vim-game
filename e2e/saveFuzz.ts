@@ -8,7 +8,7 @@ import { OWNER_KEY } from '../src/core/whoPlayed';
 import { SYNC_KEY, loadEndless } from '../src/core/endlessSync';
 import { STORAGE_KEY as ENDLESS_KEY, readEndless, type EndlessData } from '../src/core/endlessData';
 import { weekOf } from '../src/core/endlessWeeks';
-import { starsFor } from '../src/core/scoring';
+import { parOf, starsFor } from '../src/core/scoring';
 import { handle } from '../server/src/app';
 import { sha256 } from '../server/src/crypto';
 import { MemoryStore } from '../server/src/store';
@@ -375,7 +375,7 @@ export async function fuzzSaves(browser: Browser, { seed, steps, old, log = () =
     /** This play may turn up or not: it was never seen in the save. */
     const maybeThis = () => {
       const keys = level.recommended.keys.length;
-      for (const n of new Set([keys, keys + 2 * extra])) maybe(d, { id: `tab ${step} ${n}`, level: level.id, stars: starsFor(true, n, keys), keys: n, at: '', step });
+      for (const n of new Set([keys, keys + 2 * extra])) maybe(d, { id: `tab ${step} ${n}`, level: level.id, stars: starsFor(true, n, parOf(level)), keys: n, at: '', step });
     };
     if (!(await game.waitFor({ timeout: 2500 }).then(() => true, () => false))) {
       // Locked: the player says they know the earlier chapters.

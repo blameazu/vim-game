@@ -2,6 +2,7 @@ import type { LevelInfo } from './types';
 import type { SaveData } from './storage';
 import { splitCommands } from './commands';
 import { addDays } from './daily';
+import { parOf } from './scoring';
 
 export interface CommandCount {
   command: string;
@@ -26,7 +27,7 @@ export function topCommands(save: SaveData, max = 5): CommandCount[] {
 export interface DayStats {
   date: string;
   plays: number;
-  /** Average of recommended keys / your keys (100 = as short as recommended). null if no plays. */
+  /** Average of keys for 3 stars / your keys (100 = as short as that). null if no plays. */
   efficiency: number | null;
 }
 
@@ -40,7 +41,7 @@ export function trend(save: SaveData, levelById: (id: string) => LevelInfo | und
     const level = levelById(r.levelId);
     if (!day || !r.completed || !level || r.totalKeys === 0) continue;
     day.plays++;
-    sums.set(day.date, (sums.get(day.date) ?? 0) + Math.min(1, level.recommended.keys.length / r.totalKeys));
+    sums.set(day.date, (sums.get(day.date) ?? 0) + Math.min(1, parOf(level) / r.totalKeys));
   }
   for (const d of out) if (d.plays > 0) d.efficiency = Math.round((sums.get(d.date)! / d.plays) * 100);
   return out;

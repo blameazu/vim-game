@@ -1,5 +1,6 @@
 import type { Before, EditHistory, Level, Pos } from '../core/types';
 import { L, at, end, keys, known } from './helpers';
+import { withAlike } from './alike';
 import { freshId } from '../core/fresh';
 import { LEVELS } from '.';
 
@@ -496,4 +497,4 @@ function build(teaching: string, f: Fresh): Level {
     : { ...shared, kind: 'edit', target: f.target!, ...(f.clipboard === undefined ? {} : { clipboard: f.clipboard }), ...(f.history ? { history: f.history } : {}), ...(f.before ? { before: f.before } : {}) };
 }
 
-export const FRESH: readonly Level[] = Object.entries(TEXTS).map(([teaching, f]) => build(teaching, f));
+export const FRESH: readonly Level[] = Object.entries(TEXTS).map(([teaching, f]) => withAlike(build(teaching, f)));

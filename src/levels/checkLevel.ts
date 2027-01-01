@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { simulate, samePos } from '../core/motions';
 import { goalProgress } from '../core/goals';
 import { solveLevel } from '../core/solver';
-import { wayTaken } from '../core/ways';
+import { alikeTaken, wayTaken } from '../core/ways';
+import { parOf } from '../core/scoring';
 import { gateAccepts } from '../core/verify';
 export { gateAccepts };
 import type { Level } from '../core/types';
@@ -55,6 +56,15 @@ export function checkLevel(level: Level) {
       }
     });
 
+    if (level.alike)
+      it('the longer form of the recommended path is allowed, longer, and known to the coach', () => {
+        expect(level.alike).not.toContain(' ');
+        expect(gateAccepts(level, level.alike!)).toBeNull();
+        expect(level.alike!.length).toBeGreaterThan(level.recommended.keys.length);
+        expect(parOf(level)).toBeGreaterThanOrEqual(level.alike!.length);
+        expect(alikeTaken(level, level.alike!)).not.toBeNull();
+      });
+
     it('a recommended path longer than the best known one says why', () => {
       expect(level.best.keys.length).toBeLessThanOrEqual(level.recommended.keys.length);
       if (level.recommended.keys.length > level.best.keys.length) {
@@ -66,7 +76,7 @@ export function checkLevel(level: Level) {
 
     if (level.kind === 'move') {
       it('recommended and best paths finish exactly on their last key (model)', () => {
-        for (const keys of [level.recommended.keys, level.best.keys]) {
+        for (const keys of [level.recommended.keys, level.best.keys, level.alike ?? level.best.keys]) {
           const progress = goalProgress(level, simulate(level.text, level.start, keys));
           expect(progress.at(-1), keys.join('')).toBe(level.goals.length);
           expect(progress.at(-2), keys.join('')).toBe(level.goals.length - 1);

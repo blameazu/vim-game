@@ -42,7 +42,7 @@ TypeScript（strict）、React、Vite、CodeMirror 6、`@replit/codemirror-vim`�
 ### 星等
 - 1 星：完成。
 - 2 星：鍵數 ≤ 推薦解的 1.5 倍。
-- 3 星：鍵數 ≤ 推薦解。
+- 3 星：鍵數 ≤ 推薦解。有一樣好、只是長幾鍵的走法時，算到那一種（`par`；`ways` 和 `src/levels/alike.ts`）。
 
 ### 解答
 - **推薦解（recommended）**：新手學得會、實際編輯也好用的走法。星等以它為準。

@@ -164,6 +164,7 @@ export async function typePath(page: Page, keys: readonly string[]): Promise<voi
 export function pathsOf(level: Level): { name: string; keys: Key[] }[] {
   const paths = [{ name: 'recommended', keys: level.recommended.keys }];
   if (level.best.keys.join('') !== level.recommended.keys.join('')) paths.push({ name: level.best.proven ? 'shortest' : 'best known', keys: level.best.keys });
+  if (level.alike) paths.push({ name: 'just as good', keys: level.alike });
   return paths;
 }
 

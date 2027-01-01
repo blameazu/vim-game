@@ -69,6 +69,8 @@ interface LevelBase {
   best: KnownSolution;
   /** The most keys that still earn 3 stars, where a longer way is as good a choice (see scoring.parOf). */
   par?: number;
+  /** The recommended way with longer, just as sensible keys in places (src/levels/alike.ts). */
+  alike?: Key[];
   /** Two-step hint: first the direction, then the command. */
   hints: [Localized, Localized];
   /** Daily puzzles and real tasks: open once this level is finished. */

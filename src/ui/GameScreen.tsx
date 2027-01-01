@@ -368,7 +368,7 @@ export function GameScreen({ level, reminder, levelLabel, onComplete, answerTo, 
       const label = n > 1 ? { label: `×${n}` } : {};
       if (done >= goalTotal) {
         finish();
-        return starsFor(true, keysRef.current.length, level.recommended.keys.length, hintsRef.current) === 3 ? { ...label, size: 'big' as const } : label;
+        return starsFor(true, keysRef.current.length, parOf(level), hintsRef.current) === 3 ? { ...label, size: 'big' as const } : label;
       }
       if (n > 0) sfx.hit(n - 1);
       else sfx.reached();

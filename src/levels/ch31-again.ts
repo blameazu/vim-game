@@ -19,7 +19,8 @@ const pets = [
   '  leash(pet);',
   '}',
 ];
-const menu = ['Menu', '', 'tea,2,hot', 'juice,3,cold', 'cake,4,cold', 'soup,5,hot', 'milk,2,cold', '', 'Cash only, no cards.'];
+// No empty lines near the prices: { and } would select them as quickly as gv does.
+const menu = ['Corner Cafe', '12 Mill Lane', 'Menu', 'tea,2,hot', 'juice,3,cold', 'cake,4,cold', 'soup,5,hot', 'milk,2,cold', 'Cash only, no cards.', 'Open from 9 to 5.', 'Ask for a cup of hot water, it is free.'];
 const list = ['Packing', '', 'passport', 'socks', '', 'Before you leave', '', 'windows', 'keys'];
 const page = [
   'Team page',
@@ -74,14 +75,14 @@ export const CH31: EditLevel[] = [
   {
     kind: 'edit',
     id: 'select-again',
-    version: 1,
+    version: 2,
     chapter: 31,
     title: L('The same lines again'),
     intro: [L('To replace something else in the same lines, press `gv`. It selects them again.')],
     newCommands: [cmd('gv', 'select the same text again, then d, c or y')],
     text: menu,
-    start: { line: 2, ch: 0 },
-    target: ['Menu', '', 'tea - 2 - warm', 'juice - 3 - cold', 'cake - 4 - cold', 'soup - 5 - warm', 'milk - 2 - cold', '', 'Cash only, no cards.'],
+    start: { line: 3, ch: 0 },
+    target: [...menu.slice(0, 3), 'tea - 2 - warm', 'juice - 3 - cold', 'cake - 4 - cold', 'soup - 5 - warm', 'milk - 2 - cold', ...menu.slice(8)],
     allowed: [...MOVES, ...EDITS, 'v', 'V', 'gv'],
     recommended: {
       keys: keys('Vjjjj:s/,/<Space>-<Space>/g<CR>gv:s/hot/warm<CR>'),

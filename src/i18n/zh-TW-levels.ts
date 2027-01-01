@@ -592,7 +592,7 @@ export const ZH_LEVELS: Record<string, string> = {
   "Press `J` twice, then go to \"It is\".": "按 `J` 兩次，再到「It is」那行。",
   "Big and small letters": "大寫和小寫",
   "Press `~` when only the case is wrong. It switches the letter and moves right.": "只有大小寫錯了，就按 `~` 切換，游標會往右一格。",
-  "`15~` does 15 letters, spaces included.": "`15~` 一次切換 15 個字母，空白也算。",
+  "`15~` does 15 letters, spaces included. It stops at the end of the line, so a number that is too big does no harm.": "`15~` 一次切換 15 個字母，空白也算。到行尾就停，數字太大也沒關係。",
   "With r you would have to type the letter again.": "用 r 的話，還得把字母再打一次。",
   "switch upper and lower case": "切換大小寫",
   "Two letters need to be capitals; the whole second line should be small letters.": "有兩個字母要變大寫；第二行整行要變小寫。",

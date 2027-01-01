@@ -16,10 +16,13 @@ import { CH29 } from './ch29-indent';
 import { CH30 } from './ch30-clipboard';
 import { CH31 } from './ch31-again';
 import { STOPS } from './stops';
-import { DAILY_POOL } from './daily';
+import { withAlike } from './alike';
+import { DAILY_BEGINNER as BEGINNER, DAILY_ADVANCED as ADVANCED } from './daily';
 import { TASKS as BASE_TASKS } from './tasks';
 
-export { DAILY_POOL, DAILY_BEGINNER, DAILY_ADVANCED } from './daily';
+export const DAILY_BEGINNER = BEGINNER.map(withAlike);
+export const DAILY_ADVANCED = ADVANCED.map(withAlike);
+export const DAILY_POOL = [...DAILY_BEGINNER, ...DAILY_ADVANCED];
 
 /** Visual mode is taught in chapter 13. */
 export const VISUAL_CHAPTER = 13;
@@ -49,7 +52,7 @@ export function withRedo(level: Level): Level {
 const challengeOnly = (levels: readonly Level[]): Level[] =>
   levels.map((l, i) => (levels[i + 1]?.chapter !== l.chapter ? withVisual(l) : l));
 
-export const TASKS = BASE_TASKS.map((t) => withRedo(withVisual(t))) as typeof BASE_TASKS;
+export const TASKS = BASE_TASKS.map((t) => withAlike(withRedo(withVisual(t)))) as typeof BASE_TASKS;
 
 const [hjkl, wb, e, zeroDollar, mix] = STAGE1_LEVELS as [Level, Level, Level, Level, Level];
 
@@ -101,7 +104,7 @@ export const LEVELS: readonly Level[] = redoOnwards(challengeOnly(withStops([
   ...CH29,
   ...CH30,
   ...CH31,
-])));
+]))).map(withAlike);
 
 /** Every playable level: the main path, the daily pool and the real tasks. */
 export const ALL_LEVELS: readonly Level[] = [...LEVELS, ...DAILY_POOL, ...TASKS];

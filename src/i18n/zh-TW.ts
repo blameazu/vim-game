@@ -1046,6 +1046,9 @@ export const zhTW: Strings & PageStrings = {
     ways: '其他好走法',
     yourWay: '你的走法',
     tookWay: (name: string, keys: number, recommended: number) => `你的走法：${name}，${keysText(keys)}。推薦解是 ${recommended} 鍵，兩種都是好方法。`,
+    alike: (keys, recommended) => `${keysText(keys)}，和 ${recommended} 鍵的推薦解一樣好。`,
+    alikeWhy: (pairs) =>
+      `你按 ${pairs.map((p) => k(p.mine)).join(' 和 ')}，推薦解${pairs.map((p) => (p.recommended.length ? `按 ${k(p.recommended)}` : '沒有這一步')).join('和 ')}。先想到哪一種就用哪一種。`,
     tip(tip) {
       switch (tip.kind) {
         case 'beat':

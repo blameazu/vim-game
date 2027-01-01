@@ -177,7 +177,7 @@ export const CH10: EditLevel[] = [
     title: L('Big and small letters'),
     intro: [
       L('Press `~` when only the case is wrong. It switches the letter and moves right.'),
-      L('`15~` does 15 letters, spaces included.'),
+      L('`15~` does 15 letters, spaces included. It stops at the end of the line, so a number that is too big does no harm.'),
     ],
     newCommands: [cmd('~', 'switch upper and lower case')],
     text: t1,

@@ -5,7 +5,7 @@ import { coach } from '../core/coach';
 import { coachInstead, coachNext, coachWhy, insteadText } from './coachText';
 import { goalProgress } from '../core/goals';
 import { keysForStars, parOf } from '../core/scoring';
-import { wayTaken } from '../core/ways';
+import { alikeTaken, wayTaken } from '../core/ways';
 import { recordFrames, setupOf } from '../editor/engine';
 import { loc, strings } from '../i18n';
 import { pageStrings } from '../i18n/pages';
@@ -153,9 +153,10 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
   const taken = useMemo(() => (level.kind === 'edit' ? wayTaken(level, playerKeys) : null), [level, playerKeys]);
   // Another sensible way, done well: say when it is the better choice instead of what it left out.
   const goodWay = taken && playerKeys.length > rec && playerKeys.length <= par ? taken : null;
-  const instead = useMemo(() => (goodWay ? null : coachInstead(tip, level, playerKeys)), [goodWay, tip, level, playerKeys]);
-  const why = goodWay ? loc(goodWay.when) : instead ? insteadText(instead) : coachWhy(tip, loc(level.recommended.reason), level);
-  const next = goodWay ? null : coachNext(tip, level, playerKeys, instead?.better);
+  const alike = useMemo(() => (goodWay ? null : alikeTaken(level, playerKeys)), [goodWay, level, playerKeys]);
+  const instead = useMemo(() => (goodWay || alike ? null : coachInstead(tip, level, playerKeys)), [goodWay, alike, tip, level, playerKeys]);
+  const why = goodWay ? loc(goodWay.when) : alike ? (alike.length <= 2 ? pageStrings.coach.alikeWhy(alike) : loc(level.recommended.reason)) : instead ? insteadText(instead) : coachWhy(tip, loc(level.recommended.reason), level);
+  const next = goodWay || alike ? null : coachNext(tip, level, playerKeys, instead?.better);
   // When 2 and 3 stars need the same keys (very short levels), name the 3 stars.
   const goal = record.stars === 1 && keysForStars(2, par) === keysForStars(3, par) ? 3 : record.stars + 1;
   const nextStar =
@@ -234,7 +235,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
           {t.coach}
         </h2>
         <p data-testid="coach-tip">
-          <CodeText text={goodWay ? pageStrings.coach.tookWay(loc(goodWay.name), record.totalKeys, rec) : pageStrings.coach.tip(tip)} />
+          <CodeText text={goodWay ? pageStrings.coach.tookWay(loc(goodWay.name), record.totalKeys, rec) : alike ? pageStrings.coach.alike(record.totalKeys, rec) : pageStrings.coach.tip(tip)} />
         </p>
         <p className="coach-why" data-testid="coach-why">
           <CodeText text={why} />
@@ -284,7 +285,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
             progress={goalProgress(level, playerFrames)}
             label={t.you}
             step={step}
-            highlight={goodWay ? undefined : report.playerRange}
+            highlight={goodWay || alike ? undefined : report.playerRange}
             testId="replay-player"
           />
           <Replay
@@ -294,7 +295,7 @@ export function ResultScreen({ level, record, learned, topic, known, improvedFro
             progress={goalProgress(level, recFrames)}
             label={t.recommended}
             step={step}
-            highlight={goodWay ? undefined : report.betterRange}
+            highlight={goodWay || alike ? undefined : report.betterRange}
             testId="replay-recommended"
           />
         </div>

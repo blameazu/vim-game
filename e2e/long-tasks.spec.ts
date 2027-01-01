@@ -4,6 +4,7 @@ import { LEVELS, TASKS } from '../src/levels';
 // The long real tasks and the other sensible ways through a real task (stage 103).
 const plays = TASKS.flatMap((l) => [
   ...(l.scroll ? [{ level: l, name: 'recommended', keys: l.recommended.keys }, { level: l, name: 'best known', keys: l.best.keys }] : []),
+  ...(l.alike ? [{ level: l, name: 'just as good', keys: l.alike }] : []),
   ...(l.ways ?? []).map((w) => ({ level: l, name: w.name.en, keys: w.keys })),
 ]);
 

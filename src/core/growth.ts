@@ -2,6 +2,7 @@ import type { LevelInfo, PlayRecord } from './types';
 import type { Growth, SaveData } from './storage';
 import { commandsUsed, splitCommands } from './commands';
 import { playedOnDay, utcDate } from './daily';
+import { parOf } from './scoring';
 
 /**
  * Stage 4 growth: XP, rank (belt) and command mastery. Everything comes from
@@ -33,12 +34,11 @@ const dayOf = (r: PlayRecord) => utcDate(new Date(r.startedAt || 0));
 
 /**
  * Commands used well in a finished play: the recommended path uses the
- * command, the player used it too, and the play was no longer than the
- * recommended path. Easy levels cannot raise commands they do not need.
+ * command, the player used it too, and the play was short enough for 3 stars. Easy levels cannot raise commands they do not need.
  */
 export function goodUses(record: PlayRecord, level: LevelInfo): string[] {
   if (!record.completed || record.levelVersion !== level.version) return [];
-  if (record.totalKeys > level.recommended.keys.length) return [];
+  if (record.totalKeys > parOf(level)) return [];
   const used = commandsUsed(record);
   const needed = new Set(splitCommands(level.recommended.keys).flatMap((c) => c.parts));
   return [...needed].filter((c) => used.has(c) && !NOT_A_SKILL.has(c));

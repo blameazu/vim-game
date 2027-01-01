@@ -11,6 +11,7 @@ import { addDays, utcDate } from './core/daily';
 import { GOLF_AFTER, golfDate, golfForDate, golfFromId } from './levels/golf';
 import { applyReview, missedForEndless, missedLately, reviewMode, oneMore, reviewQueue, teaches } from './core/review';
 import { freshOf } from './core/fresh';
+import { regrade } from './core/regrade';
 import { effectiveLook, growthChange, rankIn, syncGrowth } from './core/growth';
 import { newAchievements, syncAchievements } from './core/achievements';
 import { ensureWeek, keepWeek, syncQuests } from './core/quests';
@@ -60,7 +61,7 @@ import { initSound } from './ui/sound';
 
 /** Copy growth evidence and newly earned achievements into the save. */
 function grow(save: SaveData, today: string): SaveData {
-  let s = syncGrowth(save, levelById);
+  let s = syncGrowth(regrade(save, levelById), levelById);
   s = ensureWeek({ save: s, main: LEVELS, levelById, dailiesOpen: [...DAILY_BEGINNER, ...DAILY_ADVANCED].some((l) => extraOpen(l, s) && bestStars(l, s) < 3), learned: learnedSoFar(LEVELS, s) }, today);
   s = syncQuests(s, levelById);
   return syncAchievements({ save: s, main: LEVELS, tasks: TASKS, levelById });

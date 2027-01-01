@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { allowClipboard, BASE_URL, test, expect, clickLevel, pathsOf, pressKeys, unlockLevels, readSave, saveWith, skipFinishPause, typePath } from './fixtures';
 import { DAILY_ADVANCED, DAILY_BEGINNER, LEVELS, TASKS, levelById } from '../src/levels';
 import { addDays, dailyPuzzle } from '../src/core/daily';
-import { starsFor } from '../src/core/scoring';
+import { parOf, starsFor } from '../src/core/scoring';
 import { STORAGE_KEY } from '../src/core/storage';
 import type { DailyTier, Level } from '../src/core/types';
 
@@ -48,7 +48,7 @@ for (let c = 0; c < dailies.length; c += PART) {
           await typePath(page, path.keys);
           const total = path.keys.length;
           await expect(page.getByTestId('result-keys')).toHaveText(`${total} ${total === 1 ? 'key' : 'keys'}`);
-          const stars = starsFor(true, total, level.recommended.keys.length);
+          const stars = starsFor(true, total, parOf(level));
           const rec = (await readSave(page)).records.at(-1);
           expect(rec).toMatchObject({ levelId: level.id, totalKeys: total, stars, completed: true, mode: { kind: 'daily', date, tier } });
           expect(rec.keys.map((k: { key: string }) => k.key)).toEqual(path.keys);

@@ -1,5 +1,6 @@
 import type { CoachTip, WhyCode } from '../core/coach';
 import type { InsteadId } from '../core/instead';
+import type { Key } from '../core/types';
 import type { Deed, KeyAdvice, Needs, NotFound } from '../core/keyAdvice';
 import { COMMAND_LINE, k, keyName, keysText, name, plural } from './en';
 
@@ -444,6 +445,10 @@ export const enPages = {
     ways: 'Other sensible ways',
     yourWay: 'your way',
     tookWay: (name: string, keys: number, recommended: number) => `Your way: ${name}, ${keysText(keys)}. The recommended path takes ${recommended}, and both are good ways to do this.`,
+    /** The recommended way with other keys in places, just as good (stage 153). */
+    alike: (keys: number, recommended: number) => `${keysText(keys)}, as good as the recommended path with ${recommended}.`,
+    alikeWhy: (pairs: readonly { mine: readonly Key[]; recommended: readonly Key[] }[]) =>
+      `You pressed ${pairs.map((p) => k(p.mine)).join(' and ')}, the recommended path ${pairs.map((p) => (p.recommended.length ? k(p.recommended) : 'goes on without it')).join(' and ')}. Use the one that comes to you first.`,
     tip(tip: CoachTip): string {
       switch (tip.kind) {
         case 'beat':

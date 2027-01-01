@@ -221,7 +221,7 @@ function readGrowth(x: unknown): Growth {
 }
 
 /** Kata rounds, daily shortest puzzles and second texts for reviews keep no best result: they are not levels of the path. */
-const countsAsBest = (r: PlayRecord) => r.completed && !freshOf(r.levelId) && r.mode?.kind !== 'kata' && r.mode?.kind !== 'golf';
+export const countsAsBest = (r: PlayRecord) => r.completed && !freshOf(r.levelId) && r.mode?.kind !== 'kata' && r.mode?.kind !== 'golf';
 const resultOf = (r: PlayRecord): BestResult => ({ levelVersion: r.levelVersion, stars: r.stars, keys: r.totalKeys });
 
 /**

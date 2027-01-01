@@ -1,6 +1,6 @@
 import type { DailyTier, LevelInfo, PlayRecord } from './types';
 import type { SaveData } from './storage';
-import { keysForStars } from './scoring';
+import { keysForStars, parOf } from './scoring';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** A date that exists (not 2026-02-31). */
@@ -112,7 +112,7 @@ export function replayDates(today: string): string[] {
 export function shareText(opts: { date: string; tier: DailyTier; record: PlayRecord; level: LevelInfo; url: string }): string {
   const { date, tier, record, level, url } = opts;
   const stars = '★'.repeat(record.stars) + '☆'.repeat(3 - record.stars);
-  const target = keysForStars(3, level.recommended.keys.length);
+  const target = keysForStars(3, parOf(level));
   const hint = record.hintsUsed > 0 ? ' (hint used)' : '';
   const replay = playedOnDay(record) ? '' : ' · replay';
   return [

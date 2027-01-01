@@ -42,7 +42,7 @@ function text(s: string, cursor: string): string {
 }
 
 function example(e: Effect, lang: GuideLanguage): string {
-  const word = lang === 'en' ? { cursor: 'cursor', gives: 'becomes', copies: 'Copies' } : { cursor: '游標', gives: '變成', copies: '複製到' };
+  const word = lang === 'en' ? { cursor: 'cursor', gives: 'becomes', copies: 'Copies' } : { cursor: '游標', gives: '變成', copies: '複製的內容' };
   const after = e.to !== undefined ? `<span class="guide-arrow" role="img" aria-label="${word.gives}">→</span>${text(e.to, word.cursor)}` : `<span class="guide-copies">${word.copies}</span>${text(e.copies!.replace(/\n$/, ''), word.cursor)}`;
   return `<div class="guide-example">${text(e.from, word.cursor)}${after}</div>`;
 }
@@ -97,7 +97,7 @@ ${sections(g.body, lang)}
 <section class="guide-play">
 <h2>${zh ? '在遊戲裡練習' : 'Practice it in the game'}</h2>
 <p>${rich(say(g.practice, lang))}</p>
-<p><a class="btn btn-primary" href="${levelLink(g, lang)}">${zh ? '去練習' : 'Practice now'}</a> <span>${zh ? '免費，不用註冊，用電腦的瀏覽器就能玩' : 'Free, no account, in the browser of a computer'}</span></p>
+<p><a class="btn btn-primary" href="${levelLink(g, lang)}">${zh ? '去練習' : 'Practice now'}</a> <span>${zh ? '免費，不用註冊，用電腦的瀏覽器就能玩' : 'Free, no account. Runs in your browser, on a computer.'}</span></p>
 </section>
 </main>
 <nav class="guide-more" aria-label="${zh ? '其他說明' : 'More guides'}">
